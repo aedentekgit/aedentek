@@ -1,0 +1,590 @@
+{
+ "/today": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/clients/new": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/clients/companies": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/projects": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/deals/board": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/deals/forecast": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/inbox": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/calendar": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/outreach/sequences": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/outreach/templates": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/finance/invoices": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/finance/propagations": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"Quantity\" 52px wide in label.field cols=51.5469px style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"Quantity\" 67px wide in label.field cols=67.1094px style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/finance/commissions": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/finance/settings": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "field \"PROFILE STATUS\" 51px wide in label.field cols=51px style=",
+   "field \"CORPORATE BILLING EMAIL *\" 28px wide in label.field cols=28px style=",
+   "field \"STATUTORY GSTIN\" 28px wide in label.field cols=28px style=",
+   "field \"SIGNATORY DESIGNATION / CAPACI\" 28px wide in label.field cols=28px style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "field \"PROFILE STATUS\" 51px wide in label.field cols=51px style=",
+   "field \"CORPORATE BILLING EMAIL *\" 28px wide in label.field cols=28px style=",
+   "field \"STATUTORY GSTIN\" 28px wide in label.field cols=28px style=",
+   "field \"SIGNATORY DESIGNATION / CAPACI\" 28px wide in label.field cols=28px style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/finance/templates": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "field \"\" 24px wide in div.tmpl-color cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "field \"\" 24px wide in div.tmpl-color cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "field \"\" 24px wide in div.tmpl-color cols=none style="
+  ]
+ },
+ "/accounts/dashboard": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/accounts/sales": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/accounts/expenses": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/accounts/inward-expenses": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/accounts/emi": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/accounts/credit-notes": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/accounts/assets": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/accounts/adjustment-entry": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/accounts/reports": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/staff": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/offer-letters": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/attendance": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/leave": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/salary": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/advances": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/adjustments": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/payroll": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/clients/service-types": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/clients/project-stages": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/accounts/expense-categories": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/accounts/asset-categories": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/leave-types": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/branches": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/shifts": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/roles": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/hr/offer-letter-templates": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "field \"\" 24px wide in div.tmpl-color cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "field \"\" 24px wide in div.tmpl-color cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "field \"\" 24px wide in div.tmpl-color cols=none style="
+  ]
+ },
+ "/profile": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/team": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style=",
+   "[form] field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/library": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/settings": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ },
+ "/support": {
+  "320": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "390": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ],
+  "768": [
+   "field \"\" 38px wide in div.top__branch cols=none style="
+  ]
+ }
+}

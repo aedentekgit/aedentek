@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-11-09T15:48:41.322Z",
+  "ranAt": "2026-11-23T20:21:13.235Z",
   "total": 31,
   "passed": 31,
   "failed": 0,
@@ -7,13 +7,13 @@
     {
       "id": "WZ-01",
       "feature": "Wizard shell",
-      "name": "defaults to Wizard Mode with the step header, progress bar and three step chips",
+      "name": "defaults to Wizard Mode with the step status, completion percent and three step chips",
       "status": "PASS"
     },
     {
       "id": "WZ-02",
       "feature": "Wizard shell",
-      "name": "sections are cards with a coloured edge, uppercase heading and tinted sub-panels",
+      "name": "sections are bordered cards with an uppercase heading and tinted sub-panels",
       "status": "PASS"
     },
     {

@@ -1,8 +1,8 @@
 {
-  "ranAt": "2026-11-09T15:58:31.520Z",
+  "ranAt": "2026-11-23T20:40:06.098Z",
   "total": 45,
-  "passed": 45,
-  "failed": 0,
+  "passed": 44,
+  "failed": 1,
   "results": [
     {
       "id": "THM-01",
@@ -20,7 +20,8 @@
       "id": "THM-03",
       "feature": "Projects page theme",
       "name": "uses the global KPI card style: white card, coloured left edge per tone, tinted icon tile",
-      "status": "PASS"
+      "status": "FAIL",
+      "error": "left edge [{\"bg\":\"rgb(255, 255, 255)\",\"edge\":\"rgba(20, 28, 45, 0.08)\",\"w\":\"1px\",\"icon\":\"color(srgb 0.922745 0.938431 0.987059)\"},{\"bg\":\"rgb(255, 255, 255)\",\"edge\":\"rgba(20, 28, 45, 0.08)\",\"w\":\"1px\",\"icon\":\"color(srgb 0.960392 0.965882 0.915294)\"},{\"bg\":\"rgb(255, 255, 255)\",\"edge\":\"rgba(20, 28, 45, 0.08)\",\"w\":\"1px\",\"icon\":\"color(srgb 0.918431 0.956078 0.98)\"},{\"bg\":\"rgb(255, 255, 255)\",\"edge\":\"rgba(20, 28, 45, 0.08)\",\"w\":\"1px\",\"icon\":\"color(srgb 0.909804 0.956471 0.949804)\"}]"
     },
     {
       "id": "DF-01",

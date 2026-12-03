@@ -471,3 +471,31 @@
   ['tessly:deal-moved', 'tessly:deal-move-pre'].forEach(function (ev) { window.addEventListener(ev, heal); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.toast, [class*="toast"]') && document.querySelector('.dl-board')) heal(); }, true);
 })();
+
+// ---------------------------------------------------------------------------------------------
+// No zoom. The viewport meta (maximum-scale=1, user-scalable=no) covers Android and stops iOS
+// zooming into focused inputs; iOS Safari ignores user-scalable for pinch, so block its gesture
+// events and multi-touch moves here. On desktop, block Ctrl/⌘ + wheel (also trackpad pinch) and
+// Ctrl/⌘ + / − / 0. Scrolling and in-page panning keep working.
+// ---------------------------------------------------------------------------------------------
+(function () {
+  if (typeof window === 'undefined' || window.__noZoom) return;
+  window.__noZoom = true;
+  var stop = function (e) { e.preventDefault(); };
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
+    document.addEventListener(t, stop, { passive: false });
+  });
+  document.addEventListener('touchmove', function (e) {
+    if ((e.touches && e.touches.length > 1) || (typeof e.scale === 'number' && e.scale !== 1)) e.preventDefault();
+  }, { passive: false });
+  window.addEventListener('wheel', function (e) {
+    if (e.ctrlKey || e.metaKey) e.preventDefault();
+  }, { passive: false });
+  window.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    var k = e.key;
+    if (k === '+' || k === '=' || k === '-' || k === '_' || k === '0' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract' || e.code === 'Numpad0') {
+      e.preventDefault();
+    }
+  });
+})();

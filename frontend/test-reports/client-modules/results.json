@@ -1,7 +1,166 @@
 {
-  "ranAt": "2026-11-18T13:25:00.667Z",
-  "total": 0,
-  "passed": 0,
-  "failed": 0,
-  "results": []
+  "ranAt": "2026-11-23T20:43:51.603Z",
+  "total": 26,
+  "passed": 24,
+  "failed": 2,
+  "results": [
+    {
+      "id": "SVC-01",
+      "feature": "Service Type page",
+      "name": "sidebar shows a \"Service Types\" link (now under the Masters group)",
+      "status": "PASS"
+    },
+    {
+      "id": "SVC-02",
+      "feature": "Service Type page",
+      "name": "page renders heading, table and seeded types",
+      "status": "PASS"
+    },
+    {
+      "id": "SVC-03",
+      "feature": "Service Type page",
+      "name": "CREATE active service type through the modal",
+      "status": "PASS"
+    },
+    {
+      "id": "SVC-04",
+      "feature": "Service Type page",
+      "name": "CREATE inactive service type",
+      "status": "PASS"
+    },
+    {
+      "id": "SVC-05",
+      "feature": "Service Type page",
+      "name": "validation: empty name shows an error and does not save",
+      "status": "PASS"
+    },
+    {
+      "id": "SVC-06",
+      "feature": "Service Type page",
+      "name": "validation: duplicate name is rejected",
+      "status": "PASS"
+    },
+    {
+      "id": "SVC-07",
+      "feature": "Service Type page",
+      "name": "status filter: Active hides inactive, Inactive hides active",
+      "status": "PASS"
+    },
+    {
+      "id": "SVC-08",
+      "feature": "Service Type page",
+      "name": "search filters rows",
+      "status": "PASS"
+    },
+    {
+      "id": "SVC-09",
+      "feature": "Service Type page",
+      "name": "UPDATE: edit description via modal",
+      "status": "PASS"
+    },
+    {
+      "id": "SVC-10",
+      "feature": "Service Type page",
+      "name": "UPDATE: clicking the status pill toggles Active ↔ Inactive",
+      "status": "PASS"
+    },
+    {
+      "id": "LOG-01",
+      "feature": "Login credentials",
+      "name": "tab renamed \"Login Credentials\" (no \"Vault\" label)",
+      "status": "PASS"
+    },
+    {
+      "id": "LOG-02",
+      "feature": "Login credentials",
+      "name": "table shows login columns",
+      "status": "PASS"
+    },
+    {
+      "id": "LOG-03",
+      "feature": "Login credentials",
+      "name": "Service Type dropdown lists ACTIVE types only",
+      "status": "PASS"
+    },
+    {
+      "id": "LOG-04",
+      "feature": "Login credentials",
+      "name": "save a new login with an active service type",
+      "status": "FAIL",
+      "error": "new login row missing: Login Credentials Projects Invoices Payments Monthly Billing Contracts & Documents TOTAL INVOICED ₹ 8,26,000 Gross Billed TOTAL PAID ₹ 0 0 settlements Reconciled BALANCE DUE ₹ 8,26,000 Unsettled Exposure Debt Warning ACCOUNT LEAD Rahul Sen HQ: Mumbai STARTUP Login Credentials Login credentials (service, URL, username and password) for the client's cloud infrastructure, databases and deployment repos. Add Login S NO SERVICE TYPE LOGIN URL USERNAME PASSWORD NOTES ACTIONS 1 ZZUI593395 AZURE — ZZUI5"
+    },
+    {
+      "id": "LOG-05",
+      "feature": "Login credentials",
+      "name": "edit and delete a login",
+      "status": "PASS"
+    },
+    {
+      "id": "SVC-11",
+      "feature": "Service Type page",
+      "name": "DELETE service types with confirmation (cancel keeps, confirm removes)",
+      "status": "PASS"
+    },
+    {
+      "id": "REG-01",
+      "feature": "Register client page",
+      "name": "\"Register New Client\" navigates to a full page (no popup)",
+      "status": "PASS"
+    },
+    {
+      "id": "REG-02",
+      "feature": "Register client page",
+      "name": "page has logo, agreement From/To and document upload controls",
+      "status": "PASS"
+    },
+    {
+      "id": "REG-03",
+      "feature": "Register client page",
+      "name": "required-field validation blocks submit",
+      "status": "PASS"
+    },
+    {
+      "id": "REG-04",
+      "feature": "Register client page",
+      "name": "agreement date calculation updates live (1 year / 365 days)",
+      "status": "PASS"
+    },
+    {
+      "id": "REG-05",
+      "feature": "Register client page",
+      "name": "To date before From date shows an error",
+      "status": "PASS"
+    },
+    {
+      "id": "REG-06",
+      "feature": "Register client page",
+      "name": "logo upload previews the image; document upload shows file name",
+      "status": "PASS"
+    },
+    {
+      "id": "REG-07",
+      "feature": "Register client page",
+      "name": "submit creates the client and opens its 360 page",
+      "status": "PASS"
+    },
+    {
+      "id": "REG-08",
+      "feature": "Register client page",
+      "name": "GENERAL section shows agreement dates + calculated duration/remaining + document",
+      "status": "PASS"
+    },
+    {
+      "id": "REG-09",
+      "feature": "Register client page",
+      "name": "logo is saved and shown in the Client Directory",
+      "status": "PASS"
+    },
+    {
+      "id": "REG-10",
+      "feature": "Register client page",
+      "name": "Edit Profile opens the same page prefilled; agreement dates can be changed",
+      "status": "FAIL",
+      "error": "Attempted to use detached Frame '518E89B3532114E1BF82A59921733AF4'."
+    }
+  ]
 }

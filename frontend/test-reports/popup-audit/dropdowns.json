@@ -1,0 +1,7405 @@
+{
+ "320x568": {
+  "/today": [],
+  "/clients/new": [],
+  "/clients/companies": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,307 216×159",
+    "closed": true
+   }
+  ],
+  "/projects": [],
+  "/inbox": [],
+  "/finance/invoices": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,307 216×195",
+    "closed": true
+   }
+  ],
+  "/finance/commissions": [],
+  "/finance/settings": [],
+  "/finance/templates": [],
+  "/accounts/dashboard": [],
+  "/accounts/inward-expenses": [],
+  "/accounts/adjustment-entry": [],
+  "/accounts/reports": [],
+  "/hr/staff": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,307 200×195",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by department",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "108,307 200×232",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,307 270×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave": [],
+  "/hr/salary": [],
+  "/hr/advances": [],
+  "/hr/adjustments": [],
+  "/hr/payroll": [],
+  "/clients/service-types": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "14,210 200×123",
+    "closed": true
+   }
+  ],
+  "/clients/project-stages": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "36,194 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave-types": [],
+  "/hr/branches": [],
+  "/hr/shifts": [],
+  "/hr/roles": [
+   {
+    "where": "filter",
+    "label": "Filter by role status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,307 270×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letter-templates": [],
+  "/profile": [],
+  "/library": [],
+  "/settings": [],
+  "/support": [],
+  "/deals/board": [
+   {
+    "where": "filter",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "108,181 200×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,283 274×273",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,329 274×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,49 274×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": false,
+    "issues": [],
+    "panel": "",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,316 274×87",
+    "closed": true
+   }
+  ],
+  "/deals/forecast": [
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,283 274×273",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,329 274×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,49 274×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": false,
+    "issues": [],
+    "panel": "",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,316 274×87",
+    "closed": true
+   }
+  ],
+  "/calendar": [
+   {
+    "where": "form",
+    "label": "Type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,283 274×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,12 274×270",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "23,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,316 274×87",
+    "closed": true
+   }
+  ],
+  "/outreach/sequences": [
+   {
+    "where": "form",
+    "label": "Owner",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,49 274×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,405 274×87",
+    "closed": true
+   }
+  ],
+  "/outreach/templates": [
+   {
+    "where": "filter",
+    "label": "Template category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "48,254 224×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,283 274×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,329 274×123",
+    "closed": true
+   }
+  ],
+  "/finance/propagations": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,307 216×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,350 278×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Validity Date *",
+    "type": "date",
+    "opened": false,
+    "issues": [],
+    "panel": "",
+    "closed": true
+   }
+  ],
+  "/accounts/sales": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,307 270×249",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Invoice date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "25,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Due date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "25,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment terms",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,335 270×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,55 270×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,12 270×276",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,335 270×123",
+    "closed": true
+   }
+  ],
+  "/accounts/expenses": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,308 200×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,346 278×50",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,347 278×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,346 278×195",
+    "closed": true
+   }
+  ],
+  "/accounts/emi": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,307 200×249",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "108,307 200×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,12 278×294",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Start date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "EMI date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,356 278×123",
+    "closed": true
+   }
+  ],
+  "/accounts/credit-notes": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,307 270×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Reason",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,12 270×263",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Settlement method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,322 270×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,322 270×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,323 270×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,322 270×123",
+    "closed": true
+   }
+  ],
+  "/accounts/assets": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,307 200×249",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "108,307 200×249",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,12 278×287",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Purchase date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,346 278×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,67 278×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,30 278×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,346 278×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Depreciation method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,346 278×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letters": [
+   {
+    "where": "form",
+    "label": "Offer Letter Template *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,294 278×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Department *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,65 278×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch Location *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,344 278×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Anticipated Joining Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Offer Acceptance Deadline",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Offer Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,344 278×159",
+    "closed": true
+   }
+  ],
+  "/hr/attendance": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "108,307 200×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Employee *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,250 278×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,346 278×195",
+    "closed": true
+   }
+  ],
+  "/accounts/expense-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,344 278×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,419 278×123",
+    "closed": true
+   }
+  ],
+  "/accounts/asset-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,344 278×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,419 278×123",
+    "closed": true
+   }
+  ],
+  "/team": [
+   {
+    "where": "form",
+    "label": "Role",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,329 274×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Region",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,198 274×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,316 274×87",
+    "closed": true
+   }
+  ]
+ },
+ "375x667": {
+  "/today": [],
+  "/clients/new": [],
+  "/clients/companies": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,357 271×159",
+    "closed": true
+   }
+  ],
+  "/projects": [],
+  "/inbox": [],
+  "/finance/invoices": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,357 271×195",
+    "closed": true
+   }
+  ],
+  "/finance/commissions": [],
+  "/finance/settings": [],
+  "/finance/templates": [],
+  "/accounts/dashboard": [],
+  "/accounts/inward-expenses": [],
+  "/accounts/adjustment-entry": [],
+  "/accounts/reports": [],
+  "/hr/staff": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,357 200×195",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by department",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,357 200×232",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,357 325×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave": [],
+  "/hr/salary": [],
+  "/hr/advances": [],
+  "/hr/adjustments": [],
+  "/hr/payroll": [],
+  "/clients/service-types": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "47,194 200×123",
+    "closed": true
+   }
+  ],
+  "/clients/project-stages": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "91,194 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave-types": [],
+  "/hr/branches": [],
+  "/hr/shifts": [],
+  "/hr/roles": [
+   {
+    "where": "filter",
+    "label": "Filter by role status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,357 325×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letter-templates": [],
+  "/profile": [],
+  "/library": [],
+  "/settings": [],
+  "/support": [],
+  "/deals/board": [
+   {
+    "where": "filter",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "151,181 200×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,293 329×362",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,383 329×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,383 329×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "23,107 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,415 329×87",
+    "closed": true
+   }
+  ],
+  "/deals/forecast": [
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,293 329×362",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,383 329×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,383 329×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "23,107 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,415 329×87",
+    "closed": true
+   }
+  ],
+  "/calendar": [
+   {
+    "where": "form",
+    "label": "Type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,293 329×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,12 329×312",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "23,64 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,415 329×87",
+    "closed": true
+   }
+  ],
+  "/outreach/sequences": [
+   {
+    "where": "form",
+    "label": "Owner",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,146 329×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,505 329×87",
+    "closed": true
+   }
+  ],
+  "/outreach/templates": [
+   {
+    "where": "filter",
+    "label": "Template category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "48,254 279×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,293 329×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,371 329×123",
+    "closed": true
+   }
+  ],
+  "/finance/propagations": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,357 271×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,335 333×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Validity Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,305 280×350",
+    "closed": true
+   }
+  ],
+  "/accounts/sales": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,12 325×298",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Invoice date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "25,341 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Due date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "25,15 280×314",
+    "closed": false
+   },
+   {
+    "where": "form",
+    "label": "Payment terms",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,377 325×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,377 325×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,25 325×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,376 325×123",
+    "closed": true
+   }
+  ],
+  "/accounts/expenses": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,357 200×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,400 333×50",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,39 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,401 333×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,400 333×195",
+    "closed": true
+   }
+  ],
+  "/accounts/emi": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,357 200×298",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,357 200×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,345 333×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Start date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,39 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "EMI date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,39 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,401 333×123",
+    "closed": true
+   }
+  ],
+  "/accounts/credit-notes": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,357 325×232",
+    "closed": true
+   },
+   {
+    "error": "TypeError: Cannot read properties of undefined (reading 'getBoundingClientRect')"
+   }
+  ],
+  "/accounts/assets": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,12 200×298",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,357 200×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,12 333×341",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Purchase date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,39 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,401 333×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,401 333×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Depreciation method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,401 333×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letters": [
+   {
+    "where": "form",
+    "label": "Offer Letter Template *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,260 333×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Department *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,377 333×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch Location *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,376 333×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Anticipated Joining Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,16 280×314",
+    "closed": false
+   },
+   {
+    "where": "form",
+    "label": "Offer Acceptance Deadline",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,15 280×314",
+    "closed": false
+   },
+   {
+    "where": "form",
+    "label": "Offer Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,376 333×159",
+    "closed": true
+   }
+  ],
+  "/hr/attendance": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,357 200×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Employee *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,260 333×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,341 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,400 333×195",
+    "closed": true
+   }
+  ],
+  "/accounts/expense-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,434 333×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,519 333×123",
+    "closed": true
+   }
+  ],
+  "/accounts/asset-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,434 333×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,519 333×123",
+    "closed": true
+   }
+  ],
+  "/team": [
+   {
+    "where": "form",
+    "label": "Role",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,426 329×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Region",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,298 329×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,416 329×87",
+    "closed": true
+   }
+  ]
+ },
+ "390x844": {
+  "/today": [],
+  "/clients/new": [],
+  "/clients/companies": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,446 286×159",
+    "closed": true
+   }
+  ],
+  "/projects": [],
+  "/inbox": [],
+  "/finance/invoices": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,446 286×195",
+    "closed": true
+   }
+  ],
+  "/finance/commissions": [],
+  "/finance/settings": [],
+  "/finance/templates": [],
+  "/accounts/dashboard": [],
+  "/accounts/inward-expenses": [],
+  "/accounts/adjustment-entry": [],
+  "/accounts/reports": [],
+  "/hr/staff": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,395 166×195",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by department",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "199,395 166×232",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,443 340×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave": [],
+  "/hr/salary": [],
+  "/hr/advances": [],
+  "/hr/adjustments": [],
+  "/hr/payroll": [],
+  "/clients/service-types": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "62,194 200×123",
+    "closed": true
+   }
+  ],
+  "/clients/project-stages": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "106,194 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave-types": [],
+  "/hr/branches": [],
+  "/hr/shifts": [],
+  "/hr/roles": [
+   {
+    "where": "filter",
+    "label": "Filter by role status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,395 340×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letter-templates": [],
+  "/profile": [],
+  "/library": [],
+  "/settings": [],
+  "/support": [],
+  "/deals/board": [
+   {
+    "where": "filter",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "151,181 200×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,310 344×522",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,468 344×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,525 344×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "23,285 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,593 344×87",
+    "closed": true
+   }
+  ],
+  "/deals/forecast": [
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,310 344×522",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,468 344×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,525 344×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "23,285 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,593 344×87",
+    "closed": true
+   }
+  ],
+  "/calendar": [
+   {
+    "where": "form",
+    "label": "Type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,446 344×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,12 344×465",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "23,242 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,593 344×87",
+    "closed": true
+   }
+  ],
+  "/outreach/sequences": [
+   {
+    "where": "form",
+    "label": "Owner",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,323 344×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,682 344×87",
+    "closed": true
+   }
+  ],
+  "/outreach/templates": [
+   {
+    "where": "filter",
+    "label": "Template category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "48,254 294×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,372 344×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   }
+  ],
+  "/finance/propagations": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,445 286×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,352 348×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Validity Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,100 280×350",
+    "closed": true
+   }
+  ],
+  "/accounts/sales": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,395 340×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Invoice date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "25,365 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "error": "TypeError: Cannot read properties of undefined (reading 'getBoundingClientRect')"
+   }
+  ],
+  "/accounts/expenses": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,401 166×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,447 348×50",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,499 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,498 348×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,498 348×195",
+    "closed": true
+   }
+  ],
+  "/accounts/emi": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,401 166×304",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "199,401 166×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,362 348×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Start date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,499 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "EMI date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,498 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": false,
+    "issues": [],
+    "panel": "",
+    "closed": true
+   }
+  ],
+  "/accounts/credit-notes": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,401 340×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Reason",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,449 340×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Settlement method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,498 340×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,498 340×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,498 340×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,498 340×123",
+    "closed": true
+   }
+  ],
+  "/accounts/assets": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,401 166×431",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "199,401 166×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,12 348×388",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Purchase date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,499 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,498 348×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,498 348×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Depreciation method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,498 348×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letters": [
+   {
+    "where": "form",
+    "label": "Offer Letter Template *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,277 348×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Department *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,474 348×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch Location *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,474 348×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Anticipated Joining Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,474 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Offer Acceptance Deadline",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,475 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Offer Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,474 348×159",
+    "closed": true
+   }
+  ],
+  "/hr/attendance": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "199,446 166×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Employee *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,277 348×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,363 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,447 348×195",
+    "closed": true
+   }
+  ],
+  "/accounts/expense-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,610 348×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,695 348×123",
+    "closed": true
+   }
+  ],
+  "/accounts/asset-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,611 348×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,696 348×123",
+    "closed": true
+   }
+  ],
+  "/team": [
+   {
+    "where": "form",
+    "label": "Role",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,603 344×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Region",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,475 344×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,593 344×87",
+    "closed": true
+   }
+  ]
+ },
+ "430x932": {
+  "/today": [],
+  "/clients/new": [],
+  "/clients/companies": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,490 326×159",
+    "closed": true
+   }
+  ],
+  "/projects": [],
+  "/inbox": [],
+  "/finance/invoices": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,449 326×195",
+    "closed": true
+   }
+  ],
+  "/finance/commissions": [],
+  "/finance/settings": [],
+  "/finance/templates": [],
+  "/accounts/dashboard": [],
+  "/accounts/inward-expenses": [],
+  "/accounts/adjustment-entry": [],
+  "/accounts/reports": [],
+  "/hr/staff": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,395 186×195",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by department",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "219,395 186×232",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,443 380×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave": [],
+  "/hr/salary": [],
+  "/hr/advances": [],
+  "/hr/adjustments": [],
+  "/hr/payroll": [],
+  "/clients/service-types": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "102,194 200×123",
+    "closed": true
+   }
+  ],
+  "/clients/project-stages": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "146,194 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave-types": [],
+  "/hr/branches": [],
+  "/hr/shifts": [],
+  "/hr/roles": [
+   {
+    "where": "filter",
+    "label": "Filter by role status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,395 380×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letter-templates": [],
+  "/profile": [],
+  "/library": [],
+  "/settings": [],
+  "/support": [],
+  "/deals/board": [
+   {
+    "where": "filter",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "151,181 200×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,376 384×544",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,534 384×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,612 384×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "23,372 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,681 384×87",
+    "closed": true
+   }
+  ],
+  "/deals/forecast": [
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,376 384×544",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,534 384×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,612 384×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "23,372 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,681 384×87",
+    "closed": true
+   }
+  ],
+  "/calendar": [
+   {
+    "where": "form",
+    "label": "Type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,534 384×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,12 384×553",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "23,330 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,681 384×87",
+    "closed": true
+   }
+  ],
+  "/outreach/sequences": [
+   {
+    "where": "form",
+    "label": "Owner",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,411 384×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,770 384×87",
+    "closed": true
+   }
+  ],
+  "/outreach/templates": [
+   {
+    "where": "filter",
+    "label": "Template category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "48,254 334×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,460 384×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,539 384×123",
+    "closed": true
+   }
+  ],
+  "/finance/propagations": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,465 326×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,342 388×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Validity Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,504 280×350",
+    "closed": true
+   }
+  ],
+  "/accounts/sales": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,395 380×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Invoice date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "25,374 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Due date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "25,458 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment terms",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,543 380×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,546 380×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,546 380×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,547 380×123",
+    "closed": true
+   }
+  ],
+  "/accounts/expenses": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,401 186×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,437 388×50",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,538 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,537 388×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,537 388×195",
+    "closed": true
+   }
+  ],
+  "/accounts/emi": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,401 186×304",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "219,401 186×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,371 388×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Start date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,547 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "EMI date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,547 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,547 388×123",
+    "closed": true
+   }
+  ],
+  "/accounts/credit-notes": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,401 380×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Reason",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,458 380×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Settlement method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,543 380×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,546 380×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,546 380×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,547 380×123",
+    "closed": true
+   }
+  ],
+  "/accounts/assets": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "25,401 186×519",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "219,401 186×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,456 388×464",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Purchase date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,547 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,546 388×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,546 388×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,547 388×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,547 388×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Depreciation method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,546 388×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letters": [
+   {
+    "where": "form",
+    "label": "Offer Letter Template *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,286 388×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Department *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,546 388×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch Location *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,547 388×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Anticipated Joining Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,547 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Offer Acceptance Deadline",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,547 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Offer Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,547 388×159",
+    "closed": true
+   }
+  ],
+  "/hr/attendance": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "219,490 186×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Employee *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,352 388×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "21,437 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,521 388×195",
+    "closed": true
+   }
+  ],
+  "/accounts/expense-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,699 388×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,784 388×123",
+    "closed": true
+   }
+  ],
+  "/accounts/asset-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,747 388×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "21,661 388×123",
+    "closed": true
+   }
+  ],
+  "/team": [
+   {
+    "where": "form",
+    "label": "Role",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,691 384×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Region",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,563 384×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "23,681 384×87",
+    "closed": true
+   }
+  ]
+ },
+ "768x1024": {
+  "/today": [],
+  "/clients/new": [],
+  "/clients/companies": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "358,396 200×159",
+    "closed": true
+   }
+  ],
+  "/projects": [],
+  "/inbox": [],
+  "/finance/invoices": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "366,380 200×195",
+    "closed": true
+   }
+  ],
+  "/finance/commissions": [],
+  "/finance/settings": [],
+  "/finance/templates": [],
+  "/accounts/dashboard": [],
+  "/accounts/sales": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "396,337 200×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Invoice date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "393,187 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Due date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "39,272 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment terms",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,271 340×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "39,356 340×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,356 340×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "39,441 340×123",
+    "closed": true
+   }
+  ],
+  "/accounts/expenses": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "290,337 200×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,269 344×50",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "35,354 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,354 344×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,439 702×195",
+    "closed": true
+   }
+  ],
+  "/accounts/inward-expenses": [],
+  "/accounts/emi": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "429,337 167×304",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "556,337 200×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,269 344×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Start date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "35,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "EMI date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "393,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,643 702×123",
+    "closed": true
+   }
+  ],
+  "/accounts/credit-notes": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "418,337 200×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Reason",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "39,271 340×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Settlement method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,271 340×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "39,356 340×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,356 340×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "39,441 340×123",
+    "closed": true
+   }
+  ],
+  "/accounts/assets": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "356,337 212×558",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "580,337 163×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,269 344×558",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Purchase date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "35,354 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,523 344×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,523 344×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,541 344×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,541 344×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Depreciation method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,542 344×123",
+    "closed": true
+   }
+  ],
+  "/accounts/adjustment-entry": [],
+  "/accounts/reports": [],
+  "/hr/staff": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "314,337 200×195",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by department",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "461,337 200×232",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "556,337 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letters": [
+   {
+    "where": "form",
+    "label": "Offer Letter Template *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,184 344×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Department *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,354 344×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch Location *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,439 344×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Anticipated Joining Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "393,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Offer Acceptance Deadline",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "35,524 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Offer Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,608 344×159",
+    "closed": true
+   }
+  ],
+  "/hr/attendance": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "556,435 200×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Employee *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,184 702×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "35,270 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,269 344×195",
+    "closed": true
+   }
+  ],
+  "/hr/leave": [],
+  "/hr/salary": [],
+  "/hr/advances": [],
+  "/hr/adjustments": [],
+  "/hr/payroll": [],
+  "/clients/service-types": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "440,140 200×123",
+    "closed": true
+   }
+  ],
+  "/clients/project-stages": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "484,140 200×123",
+    "closed": true
+   }
+  ],
+  "/accounts/expense-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,426 344×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,511 344×123",
+    "closed": true
+   }
+  ],
+  "/accounts/asset-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,426 344×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "393,426 344×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave-types": [],
+  "/hr/branches": [],
+  "/hr/shifts": [],
+  "/hr/roles": [
+   {
+    "where": "filter",
+    "label": "Filter by role status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "476,337 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letter-templates": [],
+  "/profile": [],
+  "/library": [],
+  "/settings": [],
+  "/support": [],
+  "/deals/board": [
+   {
+    "where": "filter",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "151,179 520×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,467 240×545",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,546 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,546 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "391,625 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,703 240×87",
+    "closed": true
+   }
+  ],
+  "/deals/forecast": [
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,467 240×545",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,546 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,546 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "391,625 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,703 240×87",
+    "closed": true
+   }
+  ],
+  "/calendar": [
+   {
+    "where": "form",
+    "label": "Type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,507 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,507 240×505",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "137,586 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,664 240×87",
+    "closed": true
+   }
+  ],
+  "/outreach/sequences": [
+   {
+    "where": "form",
+    "label": "Owner",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,507 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,585 494×87",
+    "closed": true
+   }
+  ],
+  "/outreach/templates": [
+   {
+    "where": "filter",
+    "label": "Template category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "553,199 180×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,362 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,441 494×123",
+    "closed": true
+   }
+  ],
+  "/finance/propagations": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "383,380 200×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "199,259 538×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Validity Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "199,421 280×350",
+    "closed": true
+   }
+  ],
+  "/team": [
+   {
+    "where": "form",
+    "label": "Role",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,546 240×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Region",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,546 240×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "137,625 494×87",
+    "closed": true
+   }
+  ]
+ },
+ "820x1180": {
+  "/today": [],
+  "/clients/new": [],
+  "/clients/companies": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "410,396 200×159",
+    "closed": true
+   }
+  ],
+  "/projects": [],
+  "/inbox": [],
+  "/finance/invoices": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "418,380 200×195",
+    "closed": true
+   }
+  ],
+  "/finance/commissions": [],
+  "/finance/settings": [],
+  "/finance/templates": [],
+  "/accounts/dashboard": [],
+  "/accounts/sales": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "448,337 200×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Invoice date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "419,187 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Due date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "39,272 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment terms",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,271 366×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "39,356 366×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,356 366×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "39,441 366×123",
+    "closed": true
+   }
+  ],
+  "/accounts/expenses": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "342,337 200×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,269 370×50",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "35,354 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,354 370×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,439 754×195",
+    "closed": true
+   }
+  ],
+  "/accounts/inward-expenses": [],
+  "/accounts/emi": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "324,337 167×304",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "503,337 200×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,269 370×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Start date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "35,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "EMI date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "419,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,693 754×123",
+    "closed": true
+   }
+  ],
+  "/accounts/credit-notes": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "470,337 200×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Reason",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "39,271 366×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Settlement method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,271 366×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "39,356 366×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,356 366×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "39,441 366×123",
+    "closed": true
+   }
+  ],
+  "/accounts/assets": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "408,337 212×558",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "632,337 163×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,269 370×558",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Purchase date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "35,354 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,523 370×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,523 370×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,608 370×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,608 370×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Depreciation method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,620 370×123",
+    "closed": true
+   }
+  ],
+  "/accounts/adjustment-entry": [],
+  "/accounts/reports": [],
+  "/hr/offer-letters": [
+   {
+    "where": "form",
+    "label": "Offer Letter Template *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,184 370×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Department *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,354 370×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch Location *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,439 370×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Anticipated Joining Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "419,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Offer Acceptance Deadline",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "35,524 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Offer Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,608 370×159",
+    "closed": true
+   }
+  ],
+  "/hr/attendance": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "486,435 200×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Employee *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,184 754×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "35,270 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,269 370×195",
+    "closed": true
+   }
+  ],
+  "/hr/leave": [],
+  "/hr/salary": [],
+  "/hr/advances": [],
+  "/hr/payroll": [],
+  "/clients/service-types": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "492,140 200×123",
+    "closed": true
+   }
+  ],
+  "/clients/project-stages": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "536,140 200×123",
+    "closed": true
+   }
+  ],
+  "/accounts/expense-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,426 370×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,511 370×123",
+    "closed": true
+   }
+  ],
+  "/accounts/asset-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "35,426 370×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "419,426 370×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave-types": [],
+  "/hr/branches": [],
+  "/hr/shifts": [],
+  "/hr/roles": [
+   {
+    "where": "filter",
+    "label": "Filter by role status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "528,337 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letter-templates": [],
+  "/profile": [],
+  "/library": [],
+  "/settings": [],
+  "/support": [],
+  "/deals/board": [
+   {
+    "where": "filter",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "151,179 572×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,545 240×623",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,624 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "417,624 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "417,703 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,781 240×87",
+    "closed": true
+   }
+  ],
+  "/deals/forecast": [
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,545 240×623",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,624 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "417,624 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "417,703 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,781 240×87",
+    "closed": true
+   }
+  ],
+  "/calendar": [
+   {
+    "where": "form",
+    "label": "Type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,585 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "417,585 240×583",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "163,664 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,742 240×87",
+    "closed": true
+   }
+  ],
+  "/outreach/sequences": [
+   {
+    "where": "form",
+    "label": "Owner",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "417,585 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,663 494×87",
+    "closed": true
+   }
+  ],
+  "/outreach/templates": [
+   {
+    "where": "filter",
+    "label": "Template category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "605,199 180×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "417,440 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,519 494×123",
+    "closed": true
+   }
+  ],
+  "/finance/propagations": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "435,380 200×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "251,259 538×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Validity Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "251,421 280×350",
+    "closed": true
+   }
+  ],
+  "/hr/staff": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "366,337 200×195",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by department",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "513,337 200×232",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "608,337 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/adjustments": [],
+  "/team": [
+   {
+    "where": "form",
+    "label": "Role",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,624 240×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Region",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "417,624 240×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "163,703 494×87",
+    "closed": true
+   }
+  ]
+ },
+ "1024x1366": {
+  "/today": [],
+  "/clients/new": [],
+  "/clients/companies": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "613,396 200×159",
+    "closed": true
+   }
+  ],
+  "/projects": [],
+  "/inbox": [],
+  "/finance/invoices": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,380 200×195",
+    "closed": true
+   }
+  ],
+  "/finance/commissions": [],
+  "/finance/settings": [],
+  "/finance/templates": [],
+  "/accounts/dashboard": [],
+  "/accounts/inward-expenses": [],
+  "/accounts/adjustment-entry": [],
+  "/accounts/reports": [],
+  "/hr/staff": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "402,337 200×195",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by department",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "549,337 200×232",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "696,337 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave": [],
+  "/hr/salary": [],
+  "/hr/advances": [],
+  "/hr/adjustments": [],
+  "/hr/payroll": [],
+  "/clients/service-types": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "695,140 200×123",
+    "closed": true
+   }
+  ],
+  "/clients/project-stages": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "739,140 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave-types": [],
+  "/hr/branches": [],
+  "/hr/shifts": [],
+  "/hr/roles": [
+   {
+    "where": "filter",
+    "label": "Filter by role status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "731,337 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letter-templates": [],
+  "/profile": [],
+  "/library": [],
+  "/settings": [],
+  "/support": [],
+  "/deals/board": [
+   {
+    "where": "filter",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "152,179 773×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,638 240×716",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,717 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "519,717 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "519,796 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,874 240×87",
+    "closed": true
+   }
+  ],
+  "/deals/forecast": [
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,638 240×716",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,717 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "519,717 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "519,796 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,874 240×87",
+    "closed": true
+   }
+  ],
+  "/calendar": [
+   {
+    "where": "form",
+    "label": "Type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,678 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "519,678 240×676",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "265,757 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,835 240×87",
+    "closed": true
+   }
+  ],
+  "/outreach/sequences": [
+   {
+    "where": "form",
+    "label": "Owner",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "519,678 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,756 494×87",
+    "closed": true
+   }
+  ],
+  "/outreach/templates": [
+   {
+    "where": "filter",
+    "label": "Template category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "808,199 180×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "519,533 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,612 494×123",
+    "closed": true
+   }
+  ],
+  "/finance/propagations": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "637,380 200×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "455,259 538×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Validity Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "455,421 280×350",
+    "closed": true
+   }
+  ],
+  "/accounts/sales": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "651,337 200×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Invoice date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "621,187 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Due date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "239,272 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment terms",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,271 368×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "239,356 368×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,356 368×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "239,441 368×123",
+    "closed": true
+   }
+  ],
+  "/accounts/expenses": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "388,337 200×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,269 372×50",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "235,354 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,354 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,439 758×195",
+    "closed": true
+   }
+  ],
+  "/accounts/emi": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "527,337 167×304",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "706,337 200×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,269 372×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Start date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "235,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "EMI date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "621,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,693 758×123",
+    "closed": true
+   }
+  ],
+  "/accounts/credit-notes": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "673,337 200×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Reason",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "239,271 368×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Settlement method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,271 368×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "239,356 368×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,356 368×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "239,441 368×123",
+    "closed": true
+   }
+  ],
+  "/accounts/assets": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "475,337 212×558",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "699,337 163×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,269 372×558",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Purchase date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "235,354 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,523 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,523 372×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,608 372×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,608 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Depreciation method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,695 372×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letters": [
+   {
+    "where": "form",
+    "label": "Offer Letter Template *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,184 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Department *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,354 372×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch Location *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,439 372×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Anticipated Joining Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "621,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Offer Acceptance Deadline",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "235,524 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Offer Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,608 372×159",
+    "closed": true
+   }
+  ],
+  "/hr/attendance": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "689,435 200×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Employee *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,184 758×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "235,270 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,269 372×195",
+    "closed": true
+   }
+  ],
+  "/accounts/expense-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,426 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,511 372×123",
+    "closed": true
+   }
+  ],
+  "/accounts/asset-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "235,426 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "621,426 372×123",
+    "closed": true
+   }
+  ],
+  "/team": [
+   {
+    "where": "form",
+    "label": "Role",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,717 240×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Region",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "519,717 240×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "265,796 494×87",
+    "closed": true
+   }
+  ]
+ },
+ "1180x820": {
+  "/today": [],
+  "/clients/new": [],
+  "/clients/companies": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "761,418 200×159",
+    "closed": true
+   }
+  ],
+  "/projects": [],
+  "/inbox": [],
+  "/finance/invoices": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "769,402 200×195",
+    "closed": true
+   }
+  ],
+  "/finance/commissions": [],
+  "/finance/settings": [],
+  "/finance/templates": [],
+  "/accounts/dashboard": [],
+  "/accounts/inward-expenses": [],
+  "/accounts/adjustment-entry": [],
+  "/accounts/reports": [],
+  "/hr/staff": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "551,359 200×195",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by department",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "698,359 200×232",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "845,359 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave": [],
+  "/hr/salary": [],
+  "/hr/advances": [],
+  "/hr/adjustments": [],
+  "/hr/payroll": [],
+  "/clients/service-types": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "828,159 200×123",
+    "closed": true
+   }
+  ],
+  "/clients/project-stages": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "872,159 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/leave-types": [],
+  "/hr/branches": [],
+  "/hr/shifts": [],
+  "/hr/roles": [
+   {
+    "where": "filter",
+    "label": "Filter by role status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "879,359 200×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letter-templates": [],
+  "/profile": [],
+  "/library": [],
+  "/settings": [],
+  "/support": [],
+  "/deals/board": [
+   {
+    "where": "filter",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "945,151 200×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,365 240×443",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,444 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "597,444 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "597,125 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,601 240×87",
+    "closed": true
+   }
+  ],
+  "/deals/forecast": [
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,365 240×443",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Stage",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,444 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Material",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "597,444 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Expected close",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "597,125 280×350",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,601 240×87",
+    "closed": true
+   }
+  ],
+  "/calendar": [
+   {
+    "where": "form",
+    "label": "Type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,405 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Client",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "597,405 240×403",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "343,484 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,562 240×87",
+    "closed": true
+   }
+  ],
+  "/outreach/sequences": [
+   {
+    "where": "form",
+    "label": "Owner",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "597,405 240×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,483 494×87",
+    "closed": true
+   }
+  ],
+  "/outreach/templates": [
+   {
+    "where": "filter",
+    "label": "Template category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "524,215 180×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "597,260 240×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,339 494×123",
+    "closed": true
+   }
+  ],
+  "/finance/propagations": [
+   {
+    "where": "filter",
+    "label": "select-one",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "786,402 200×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "611,259 538×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Validity Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "611,421 280×350",
+    "closed": true
+   }
+  ],
+  "/accounts/sales": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "799,359 200×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Invoice date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "777,187 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Due date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "395,272 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment terms",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,271 368×195",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "395,356 368×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,356 368×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "395,440 368×123",
+    "closed": true
+   }
+  ],
+  "/accounts/expenses": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "537,359 200×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,269 372×50",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "391,354 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,354 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,439 758×195",
+    "closed": true
+   }
+  ],
+  "/accounts/emi": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "675,359 167×304",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "854,359 200×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,269 372×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Start date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "391,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "EMI date",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "777,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,440 758×123",
+    "closed": true
+   }
+  ],
+  "/accounts/credit-notes": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "821,359 200×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Reason",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "395,271 368×304",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Settlement method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,271 368×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "395,356 368×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,356 368×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "395,440 368×123",
+    "closed": true
+   }
+  ],
+  "/accounts/assets": [
+   {
+    "where": "filter",
+    "label": "Filter by category",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "623,359 212×449",
+    "closed": true
+   },
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "847,359 163×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Category *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,269 372×539",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Purchase date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "391,354 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment type",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,439 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Payment mode",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,439 372×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,439 372×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,439 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Depreciation method",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,440 372×123",
+    "closed": true
+   }
+  ],
+  "/hr/offer-letters": [
+   {
+    "where": "form",
+    "label": "Offer Letter Template *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,184 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Department *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,354 372×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch Location *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,439 372×87",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Anticipated Joining Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "777,439 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Offer Acceptance Deadline",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "391,440 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Offer Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,513 372×159",
+    "closed": true
+   }
+  ],
+  "/hr/attendance": [
+   {
+    "where": "filter",
+    "label": "Filter by status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "837,258 200×232",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "label": "Employee *",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,184 758×268",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Date *",
+    "type": "date",
+    "opened": true,
+    "issues": [],
+    "panel": "391,270 280×314",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,269 372×195",
+    "closed": true
+   }
+  ],
+  "/accounts/expense-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,426 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,511 372×123",
+    "closed": true
+   }
+  ],
+  "/accounts/asset-categories": [
+   {
+    "where": "form",
+    "label": "Branch scope",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "391,426 372×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Status",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "777,426 372×123",
+    "closed": true
+   }
+  ],
+  "/team": [
+   {
+    "where": "form",
+    "label": "Role",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,444 240×123",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Region",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "597,444 240×159",
+    "closed": true
+   },
+   {
+    "where": "form",
+    "note": "form closed after previous control — reopened"
+   },
+   {
+    "where": "form",
+    "label": "Branch",
+    "type": "dropdown",
+    "opened": true,
+    "issues": [],
+    "panel": "343,523 494×87",
+    "closed": true
+   }
+  ]
+ }
+}

@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-11-17T06:42:17.323Z",
+  "timestamp": "2026-11-23T20:31:40.834Z",
   "environment": {
     "url": "http://localhost:8089/tessly/",
     "browser": "Google Chrome",
     "viewport": "1440x900"
   },
   "totalTests": 34,
-  "passed": 25,
-  "failed": 9,
+  "passed": 34,
+  "failed": 0,
   "categories": {
     "initialization": [
       {
@@ -28,11 +28,11 @@
       {
         "name": "React root container mounted successfully with full app subtree",
         "passed": true,
-        "details": "child count: 3"
+        "details": "child count: 1"
       },
       {
         "name": "Primary navigation sidebar rendered and visible",
-        "passed": false,
+        "passed": true,
         "details": ""
       }
     ],
@@ -40,87 +40,87 @@
       {
         "name": "Page: Today Dashboard (/today) rendered with high fidelity content and clean URL",
         "passed": true,
-        "details": "textLen: 317, selector found: true, path: /today, noHash: true"
+        "details": "textLen: 2685, selector found: true, path: /today, noHash: true"
       },
       {
         "name": "Page: Clients (People) (/clients/people) rendered with high fidelity content and clean URL",
         "passed": true,
-        "details": "textLen: 317, selector found: true, path: /clients/people, noHash: true"
+        "details": "textLen: 1522, selector found: true, path: /clients/companies, noHash: true"
       },
       {
         "name": "Page: Clients (Companies) (/clients/companies) rendered with high fidelity content and clean URL",
         "passed": true,
-        "details": "textLen: 317, selector found: true, path: /clients/companies, noHash: true"
+        "details": "textLen: 1522, selector found: true, path: /clients/companies, noHash: true"
       },
       {
         "name": "Page: Deals Kanban Board (/deals/board) rendered with high fidelity content and clean URL",
-        "passed": false,
-        "details": "textLen: 317, selector found: false, path: /deals/board, noHash: true"
+        "passed": true,
+        "details": "textLen: 2354, selector found: true, path: /deals/board, noHash: true"
       },
       {
         "name": "Page: Deals Forecast Ladder (/deals/forecast) rendered with high fidelity content and clean URL",
-        "passed": false,
-        "details": "textLen: 317, selector found: false, path: /deals/forecast, noHash: true"
+        "passed": true,
+        "details": "textLen: 2591, selector found: true, path: /deals/forecast, noHash: true"
       },
       {
         "name": "Page: Specification Projects (/projects) rendered with high fidelity content and clean URL",
         "passed": true,
-        "details": "textLen: 317, selector found: true, path: /projects, noHash: true"
+        "details": "textLen: 1282, selector found: true, path: /projects, noHash: true"
       },
       {
         "name": "Page: Client Communications Inbox (/inbox) rendered with high fidelity content and clean URL",
-        "passed": false,
-        "details": "textLen: 317, selector found: false, path: /inbox, noHash: true"
+        "passed": true,
+        "details": "textLen: 1467, selector found: true, path: /inbox, noHash: true"
       },
       {
         "name": "Page: Showroom & Site Calendar (/calendar) rendered with high fidelity content and clean URL",
-        "passed": false,
-        "details": "textLen: 317, selector found: false, path: /calendar, noHash: true"
+        "passed": true,
+        "details": "textLen: 1719, selector found: true, path: /calendar, noHash: true"
       },
       {
         "name": "Page: Architect Outreach Sequences (/outreach/sequences) rendered with high fidelity content and clean URL",
-        "passed": false,
-        "details": "textLen: 317, selector found: false, path: /outreach/sequences, noHash: true"
+        "passed": true,
+        "details": "textLen: 1106, selector found: true, path: /outreach/sequences, noHash: true"
       },
       {
         "name": "Page: Outreach Email Templates (/outreach/templates) rendered with high fidelity content and clean URL",
         "passed": true,
-        "details": "textLen: 317, selector found: true, path: /outreach/templates, noHash: true"
+        "details": "textLen: 1188, selector found: true, path: /outreach/templates, noHash: true"
       },
       {
         "name": "Page: Finance Invoices Schedule (/finance/invoices) rendered with high fidelity content and clean URL",
-        "passed": false,
-        "details": "textLen: 317, selector found: false, path: /finance/invoices, noHash: true"
+        "passed": true,
+        "details": "textLen: 1409, selector found: true, path: /finance/invoices, noHash: true"
       },
       {
         "name": "Page: Sales Commissions Tracker (/finance/commissions) rendered with high fidelity content and clean URL",
-        "passed": false,
-        "details": "textLen: 317, selector found: false, path: /finance/commissions, noHash: true"
+        "passed": true,
+        "details": "textLen: 1040, selector found: true, path: /finance/commissions, noHash: true"
       },
       {
         "name": "Page: Executive Sales & Quota Reports (/reports) rendered with high fidelity content and clean URL",
         "passed": true,
-        "details": "textLen: 317, selector found: true, path: /reports, noHash: true"
+        "details": "textLen: 2685, selector found: true, path: /reports, noHash: true"
       },
       {
         "name": "Page: Sales Team & Quota Roster (/team) rendered with high fidelity content and clean URL",
         "passed": true,
-        "details": "textLen: 317, selector found: true, path: /team, noHash: true"
+        "details": "textLen: 2014, selector found: true, path: /team, noHash: true"
       },
       {
         "name": "Page: Materials & Finish Playbooks (/library) rendered with high fidelity content and clean URL",
         "passed": true,
-        "details": "textLen: 317, selector found: true, path: /library, noHash: true"
+        "details": "textLen: 1913, selector found: true, path: /library, noHash: true"
       },
       {
         "name": "Page: Studio & CRM Settings (/settings) rendered with high fidelity content and clean URL",
         "passed": true,
-        "details": "textLen: 317, selector found: true, path: /settings, noHash: true"
+        "details": "textLen: 2112, selector found: true, path: /settings, noHash: true"
       },
       {
         "name": "Page: Studio Help & Support Desk (/support) rendered with high fidelity content and clean URL",
         "passed": true,
-        "details": "textLen: 317, selector found: true, path: /support, noHash: true"
+        "details": "textLen: 1422, selector found: true, path: /support, noHash: true"
       }
     ],
     "themeAndStyling": [
@@ -163,11 +163,11 @@
       {
         "name": "Kanban board renders draggable deal cards across pipeline stages",
         "passed": true,
-        "details": "deal cards found: 1"
+        "details": "deal cards found: 178"
       },
       {
         "name": "Opening deal detail displays modal / detail drawer",
-        "passed": false,
+        "passed": true,
         "details": ""
       }
     ],
@@ -175,7 +175,7 @@
       {
         "name": "Smooth GSAP & CSS keyframe animation rules loaded and bound",
         "passed": true,
-        "details": "keyframes: 21, transition rules: 129"
+        "details": "keyframes: 24, transition rules: 171"
       }
     ],
     "responsiveDesign": [
@@ -200,8 +200,8 @@
   },
   "summary": {
     "total": 34,
-    "passed": 25,
-    "failed": 9,
-    "successRate": "73.5%"
+    "passed": 34,
+    "failed": 0,
+    "successRate": "100.0%"
   }
 }

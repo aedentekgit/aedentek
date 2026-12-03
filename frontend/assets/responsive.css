@@ -1042,3 +1042,131 @@ html body .dl-card.dl-card--flying {
     transition: none !important;
   }
 }
+
+/* =============================================================================
+   10. PHONE POPUPS — view drawers with printable documents (screen only; print
+   output is unchanged). Found by the iPhone/iPad popup audit: on every phone width
+   the Offer-letter and Commercial-propagation View drawers pushed their Close button
+   off-screen and cut off the document's right-hand column and item table.
+   ============================================================================= */
+/* drawer header: the title block shrinks/wraps so the status pill + Close stay on screen */
+html body .drawer__head > div:not(.row):not(.mobile-sheet-handle) { min-width: 0; flex: 1 1 auto; }
+html body .drawer__head > .row { flex: 0 0 auto; }
+html body .drawer__head .drawer__title { overflow-wrap: anywhere; }
+
+@media screen and (max-width: 760px) {
+  /* --- Offer letter (HR › Offer Letters › View) --- */
+  html body .drawer .hr-print-area .ol-paper .ol-doc__head,
+  html body .drawer .hr-print-area .ol-paper .ol-doc__title-band,
+  html body .drawer .hr-print-area .ol-paper .ol-doc__recipient-row {
+    flex-direction: column !important; align-items: flex-start !important; gap: 12px !important;
+  }
+  html body .drawer .hr-print-area .ol-paper .ol-doc__meta,
+  html body .drawer .hr-print-area .ol-paper .ol-doc__validity { text-align: left !important; width: 100% !important; max-width: 100% !important; }
+  html body .drawer .hr-print-area .ol-paper .ol-doc__tag { white-space: normal !important; max-width: 100%; }
+  html body .drawer .hr-print-area .ol-paper .ol-doc__table { display: block !important; max-width: 100% !important; overflow-x: auto !important; }
+  html body .drawer .hr-print-area .ol-paper .ol-doc__signatures { grid-template-columns: 1fr !important; gap: 22px !important; }
+  html body .drawer .hr-print-area .ol-paper .ol-doc__sig-col { min-width: 0 !important; max-width: 100% !important; text-align: left !important; align-items: flex-start !important; }
+
+  /* --- Commercial propagation (Money › Propagations › View) --- */
+  html body .drawer .printable-invoice-sheet > div:first-child { min-height: 0 !important; background: #fff !important; }
+  html body .drawer .printable-invoice-sheet > div:first-child > svg { display: none !important; }
+  html body .drawer .printable-invoice-sheet > div:first-child > div {
+    flex-direction: column !important; align-items: stretch !important; padding: 0 !important; min-height: 0 !important; height: auto !important;
+  }
+  html body .drawer .printable-invoice-sheet > div:first-child > div > div:first-child {
+    background: #0f172a !important; padding: 18px 20px !important;
+    border-bottom: 4px solid #4d33b6 !important; box-shadow: 0 4px 0 #06b6d4 !important;
+  }
+  html body .drawer .printable-invoice-sheet > div:first-child > div > div:last-child { text-align: left !important; padding: 18px 20px 4px !important; }
+  html body .drawer .printable-invoice-sheet > div:nth-child(2) { grid-template-columns: 1fr !important; gap: 18px !important; padding: 18px 20px !important; }
+  html body .drawer .printable-invoice-sheet > div:nth-child(2) > div { text-align: left !important; }
+  html body .drawer .printable-invoice-sheet > div:nth-child(2) > div * { text-align: left !important; }
+  html body .drawer .printable-invoice-sheet > div:nth-child(3) { padding: 16px 20px !important; overflow-x: auto !important; max-width: 100% !important; }
+  html body .drawer .printable-invoice-sheet > div:nth-child(4) { padding: 16px 20px 22px !important; }
+  html body .drawer .printable-invoice-sheet > div:nth-child(4) > div { flex-wrap: wrap !important; gap: 10px 16px !important; }
+}
+
+/* Phone/tablet tab bar: no dot under the active tab (the highlighted icon + label already mark it). */
+html body .tabbar__active-dot { display: none !important; }
+
+/* No page zoom (see responsive.js "No zoom"): no double-tap zoom on touch devices. */
+html, body { touch-action: manipulation; }
+
+/* 10b. Dropdown lists and date pickers must float ABOVE the form or dialog that opened them.
+   On phones the bottom-sheet forms sit at z-index 100001 (and confirm dialogs at 100000), but the
+   themed dropdown/calendar panels were at 99999 — so on every iPhone-size screen they opened
+   UNDERNEATH the form and were invisible ("tap a dropdown, nothing happens"). */
+html body .theme-dropdown,
+html body .theme-calendar,
+html body .theme-calendar--days { z-index: 100050 !important; }
+
+/* 11. Full-screen web app (Add to Home Screen): the status bar is transparent
+   (black-translucent), so keep the login card clear of the clock / Dynamic Island
+   and the dev panel clear of the home indicator. No effect in normal Safari tabs,
+   where the safe-area insets are zero. */
+html body main.glv3-page {
+  padding-top: max(20px, calc(env(safe-area-inset-top) + 8px)) !important;
+  padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 8px)) !important;
+}
+
+/* 12. iPhone/iPad Safari: keep the status-bar area and Safari's own toolbar TRANSPARENT.
+   iOS 26 Safari extends the background-color of fixed/sticky bars touching the screen edges
+   into its status-bar and toolbar areas (the dark tab bar became a solid dark band under the
+   address bar after every refresh; the header tinted the top). Both bars now paint their fill
+   with an inset box-shadow instead of background-color — identical look, but Safari sees a
+   transparent bar and keeps its glass toolbar / transparent status bar. (The theme-color meta
+   tag was removed from index.html for the same reason.) */
+@media (max-width: 1024px) {
+  html body header.top,
+  html body .top {
+    background: transparent !important;
+    box-shadow:
+      inset 0 0 0 100vmax color-mix(in srgb, var(--card) 92%, transparent),
+      0 1px 2px rgba(20, 28, 45, 0.05),
+      0 10px 24px -18px rgba(20, 28, 45, 0.25) !important;
+  }
+  :root[data-theme="dark"] body header.top,
+  :root[data-theme="dark"] body .top {
+    background: transparent !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      inset 0 0 0 100vmax color-mix(in srgb, var(--card) 92%, transparent),
+      0 16px 36px -12px rgba(0, 0, 0, 0.7) !important;
+  }
+  html body nav.tabbar.tabbar--v5 {
+    background: transparent !important;
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.08),
+      inset 0 0 0 1px var(--side-line, rgba(255, 255, 255, 0.08)),
+      inset 0 0 0 100vmax var(--side, #141619),
+      0 10px 25px rgba(0, 0, 0, 0.55) !important;
+  }
+}
+/* 12b. iOS 26 Safari treats a fixed bar that spans (almost) the full screen width at the
+   bottom as a toolbar and paints its own address bar in that bar's colour — the dark tab bar
+   turned Safari's bar into a solid black band. Keeping the floating tab bar at 80% of the
+   width (it's a centred pill anyway) stops that: Safari keeps its transparent glass bar.
+   Verified in iOS Safari (iPhone 17 Pro simulator) across refreshes. */
+@media (max-width: 1024px) {
+  html body nav.tabbar.tabbar--v5 { width: min(500px, 80vw) !important; }
+}
+@media (max-width: 360px) {
+  html body nav.tabbar.tabbar--v5 { width: min(500px, 86vw) !important; padding: 6px 4px !important; }
+  html body nav.tabbar.tabbar--v5 .tabbar__label { font-size: 9.5px !important; letter-spacing: -0.01em; }
+}
+
+/* 13. Phones: forms/sections that lay their fields out as "as many ≥200px columns as fit"
+   (inline grid-template-columns: repeat(auto-fit, minmax(2xx–4xxpx, 1fr))) squeezed their
+   second column to a sliver on a ~280px-wide card (Tax, Banking & Invoice → Invoice Sender:
+   "PROFI…", "C…", "ST…" fields a few px wide). On phones these become one full-width column;
+   smaller tile grids (minmax under 200px) keep their 2-up layout. Tablets/desktop unchanged. */
+@media (max-width: 760px) {
+  html body :is([style*="minmax(2"], [style*="minmax(3"], [style*="minmax(4"], [style*="minmax( 2"], [style*="minmax( 3"]):is([style*="grid-template-columns"]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html body :is([style*="minmax(2"], [style*="minmax(3"], [style*="minmax(4"], [style*="minmax( 2"], [style*="minmax( 3"]):is([style*="grid-template-columns"]) > * {
+    grid-column: 1 / -1 !important;
+    min-width: 0 !important;
+  }
+}

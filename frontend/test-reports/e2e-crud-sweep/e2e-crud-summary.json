@@ -1,7 +1,7 @@
 {
-  "timestamp": "2026-11-16T13:25:20.266Z",
-  "totalTests": 50,
-  "passed": 50,
+  "timestamp": "2026-11-23T20:24:34.189Z",
+  "totalTests": 52,
+  "passed": 52,
   "failed": 0,
   "results": [
     {
@@ -45,12 +45,22 @@
       "details": ""
     },
     {
-      "title": "Manager is blocked from /api/settings with 403 Forbidden",
+      "title": "Manager can read /api/settings but only the shared sections (no credential sections)",
+      "status": "PASS",
+      "details": "{\"status\":200,\"keys\":[\"theme\",\"invoiceSender\",\"bankDetails\",\"gstSettings\"],\"leaksSecrets\":false}"
+    },
+    {
+      "title": "Staff can read /api/settings but only the shared sections (no credential sections)",
+      "status": "PASS",
+      "details": "{\"status\":200,\"keys\":[\"theme\",\"invoiceSender\",\"bankDetails\",\"gstSettings\"],\"leaksSecrets\":false}"
+    },
+    {
+      "title": "Manager is blocked from writing /api/settings with 403 Forbidden",
       "status": "PASS",
       "details": ""
     },
     {
-      "title": "Staff is blocked from /api/settings with 403 Forbidden",
+      "title": "Staff is blocked from writing /api/settings with 403 Forbidden",
       "status": "PASS",
       "details": ""
     },
@@ -62,7 +72,7 @@
     {
       "title": "Client ID returned",
       "status": "PASS",
-      "details": "ID: 6afb0433359323a2f5f0cb90"
+      "details": "ID: 6b04a0f599a18cc76122ede6"
     },
     {
       "title": "GET /api/clients/:id retrieves created client",

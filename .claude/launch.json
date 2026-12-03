@@ -37,6 +37,26 @@
         "cd backend && MONGODB_URI=mongodb://127.0.0.1:27017/aedentek_crm_e2e PORT=5002 PUBLIC_DIR=\"/Users/aedenteka/Downloads/Projects/CRM/Aedentek CRM/Aedentek CRM/frontend\" CLIENT_ORIGIN=http://localhost:5002 exec node src/server.js"
       ],
       "port": 5002
+    },
+    {
+      "name": "backend-qa",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "MONGODB_URI=mongodb://127.0.0.1:27017/aedentek_crm_qa",
+        "PORT=5003",
+        "node",
+        "backend/src/server.js"
+      ],
+      "port": 5003
+    },
+    {
+      "name": "frontend-qa",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd frontend && npx vite --config /tmp/vite.qa.config.mjs"
+      ],
+      "port": 1240
     }
   ]
 }

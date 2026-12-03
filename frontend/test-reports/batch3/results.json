@@ -1,8 +1,8 @@
 {
-  "ranAt": "2026-11-09T15:54:38.401Z",
+  "ranAt": "2026-11-23T20:41:32.507Z",
   "total": 34,
-  "passed": 34,
-  "failed": 0,
+  "passed": 32,
+  "failed": 2,
   "results": [
     {
       "id": "SB-01",
@@ -38,7 +38,8 @@
       "id": "MS-01",
       "feature": "Masters group",
       "name": "sidebar has a \"Masters\" title holding the category pages",
-      "status": "PASS"
+      "status": "FAIL",
+      "error": "Service Types,Project Stages,Expense Categories,Asset Categories,Leave Types,Branches,Shifts,Roles & Access,Offer Letter Templates"
     },
     {
       "id": "MS-02",
@@ -200,7 +201,8 @@
       "id": "TP-08",
       "feature": "Template colour",
       "name": "the chosen colour is used by real documents (invoice preview of the default template)",
-      "status": "PASS"
+      "status": "FAIL",
+      "error": "document not recoloured"
     },
     {
       "id": "GEN-01",
