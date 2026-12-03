@@ -1,4 +1,5 @@
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend, E2E_BASE } from './helpers/session.mjs';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -54,6 +55,7 @@ server.listen(PORT, async () => {
 
   const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: true });
   await page.setViewport({ width: 1440, height: 900 });
 
   await page.goto(`http://localhost:${PORT}/today`, { waitUntil: 'networkidle0' });

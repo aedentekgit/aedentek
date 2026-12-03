@@ -22,6 +22,7 @@
  */
 
 import {
+  a as AnimatedNumber,
   D as toast,
   Ft as ReactHooks,
   S as confirmModal,
@@ -263,9 +264,50 @@ function branchOptions(list, current, withAll) {
   return out;
 }
 
+function useGlobalBranch() {
+  const store = typeof window !== 'undefined' ? window.TesslyBranch : null;
+  const [st, setSt] = useState(() => (store ? store.get() : { activeBranch: 'All Branches', defaultBranch: '' }));
+  useEffect(() => (store ? store.subscribe(setSt) : undefined), [store]);
+  const branchParam = st.activeBranch && st.activeBranch !== 'All Branches' ? st.activeBranch : '';
+  return { activeBranch: st.activeBranch || 'All Branches', branchParam, defaultBranch: st.defaultBranch || '' };
+}
+
 /* ------------------------------------------------------------------ *
  * Shared presentational primitives
  * ------------------------------------------------------------------ */
+
+function renderKpiValue(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return jsx(AnimatedNumber, { className: 'kpi__value', value: val, fmt: (v) => fmtCount(Math.round(v)) });
+  }
+  if (typeof val === 'string') {
+    const t = val.trim();
+    const inrM = t.match(/^(-?)₹\s*([0-9,]+(?:\.[0-9]+)?)$/);
+    if (inrM) {
+      const sign = inrM[1] === '-' ? -1 : 1;
+      const num = sign * Number(inrM[2].replace(/,/g, ''));
+      const dec = inrM[2].includes('.') ? 2 : 0;
+      if (Number.isFinite(num)) {
+        return jsx(AnimatedNumber, {
+          className: 'kpi__value',
+          value: num,
+          fmt: (v) => `${v < 0 ? '-' : ''}₹${new Intl.NumberFormat('en-IN', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(dec ? Math.abs(v) : Math.round(Math.abs(v)))}`
+        });
+      }
+    }
+    const pctM = t.match(/^(-?[0-9]+(?:\.[0-9]+)?)\s*%$/);
+    if (pctM) {
+      const num = Number(pctM[1]);
+      if (Number.isFinite(num)) return jsx(AnimatedNumber, { className: 'kpi__value', value: num, fmt: (v) => `${Math.round(v)}%` });
+    }
+    const intM = t.match(/^-?[0-9,]+$/);
+    if (intM) {
+      const num = Number(t.replace(/,/g, ''));
+      if (Number.isFinite(num)) return jsx(AnimatedNumber, { className: 'kpi__value', value: num, fmt: (v) => fmtCount(Math.round(v)) });
+    }
+  }
+  return jsx('span', { className: 'kpi__value', children: val });
+}
 
 function KpiRow({ items, className }) {
   return jsxs('div', {
@@ -284,7 +326,7 @@ function KpiRow({ items, className }) {
               item.label
             ]
           }),
-          jsx('span', { className: 'kpi__value', children: item.value }),
+          renderKpiValue(item.value),
           item.foot ? jsx('span', { className: 'kpi__foot', children: item.foot }) : null
         ]
       })
@@ -541,7 +583,7 @@ const HR_MODULE_CONFIG = {
       { name: 'email', label: 'Email', type: 'email', placeholder: 'branch@company.com' },
       { name: 'address', label: 'Address', type: 'textarea', span: 'span-2', placeholder: 'Street, area' },
       { name: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
-      { name: 'isDefault', label: 'Default option', type: 'toggle', span: 'span-2', description: 'Set this branch as default across the CRM' }
+      { name: 'isDefault', label: 'Default option', type: 'toggle', span: 'span-2', onText: 'Default branch', offText: 'Not the default', description: 'New records, filters and dropdowns across the CRM start with this branch.' }
     ],
     payload: (values) => ({
       name: values.name.trim(),
@@ -565,39 +607,25 @@ const HR_MODULE_CONFIG = {
         cell: (r) =>
           jsxs('span', {
             className: 'li__main',
-            children: [
-              jsxs('span', {
-                style: { display: 'inline-flex', alignItems: 'center', gap: 6 },
-                children: [
-                  jsx('b', { children: r.name }),
-                  r.isDefault
-                    ? jsx('span', {
-                        className: 'status-pill status-pill--good branch-default-badge',
-                        style: {
-                          fontSize: '10.5px',
-                          fontWeight: 700,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.04em',
-                          padding: '2px 7px',
-                          borderRadius: '999px',
-                          background: 'var(--primary, #7627c4)',
-                          color: 'var(--on-primary, #ffffff)'
-                        },
-                        children: 'Default'
-                      })
-                    : null
-                ]
-              }),
-              jsx('small', { children: r.code || '—' })
-            ]
+            children: [jsx('b', { children: r.name }), jsx('small', { children: r.code || '—' })]
           })
       },
       { head: 'City', cell: (r) => asText(r.city) },
-      { head: 'Manager', cell: (r) => asText(r.manager) },
       { head: 'Contact', cell: (r) => asText(r.phone || r.email) },
       { head: 'Employees', cell: (r) => fmtCount(r.staffCount) },
+      {
+        head: 'Default',
+        cell: (r) => r.isDefault
+          ? jsxs('span', { className: 'branch-default-pill', children: [jsx(Icon, { name: 'check' }), 'Default'] })
+          : jsx('span', { className: 'faint', children: '—' })
+      },
       { head: 'Status', cell: (r) => jsx(StatusCell, { value: r.status }) }
     ],
+    // Overall head-count across all branches, shown beside the search.
+    toolbarExtra: (k, rows) => {
+      const n = typeof k.employees === 'number' ? k.employees : rows.reduce((t, r) => t + (r.staffCount || 0), 0);
+      return jsxs('span', { className: 'branch-emp-total', children: [jsx(Icon, { name: 'team' }), jsx('b', { children: fmtCount(n) }), ` employee${n === 1 ? '' : 's'} across all branches`] });
+    },
     label: (r) => r.name
   },
 
@@ -623,7 +651,7 @@ const HR_MODULE_CONFIG = {
       textField('code', 'Code', { placeholder: 'CL' }),
       numberField('monthlyQuota', 'Monthly quota', 'main'),
       numberField('annualQuota', 'Annual quota', 'main'),
-      { name: 'paid', label: 'Paid leave', type: 'toggle' },
+      { name: 'paid', label: 'Paid leave', type: 'toggle', onText: 'Paid', offText: 'Unpaid', description: 'Days taken on this leave type are paid in payroll.' },
       { name: 'branch', label: 'Branch scope', type: 'branch' },
       { name: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] }
     ],
@@ -678,6 +706,7 @@ const HR_MODULE_CONFIG = {
       lateDeduction: '',
       lateDeductionPerMin: '',
       shiftAllowance: '',
+      branch: 'All Branches',
       status: ''
     }),
     fields: [
@@ -688,6 +717,7 @@ const HR_MODULE_CONFIG = {
       numberField('lateDeduction', 'Flat late fine', 'main'),
       numberField('lateDeductionPerMin', 'Late fine per minute', 'main'),
       numberField('shiftAllowance', 'Shift allowance', 'main'),
+      { name: 'branch', label: 'Branch scope', type: 'branch' },
       { name: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] }
     ],
     payload: (values) => ({
@@ -698,6 +728,7 @@ const HR_MODULE_CONFIG = {
       lateDeduction: toNum(values.lateDeduction),
       lateDeductionPerMin: toNum(values.lateDeductionPerMin),
       shiftAllowance: toNum(values.shiftAllowance),
+      branch: values.branch || 'All Branches',
       status: values.status
     }),
     kpis: (k) => [
@@ -715,6 +746,7 @@ const HR_MODULE_CONFIG = {
           `${fmtINR(r.lateDeduction)}${Number(r.lateDeductionPerMin) ? ` + ${fmtINR(r.lateDeductionPerMin)}/min` : ''}`
       },
       { head: 'Allowance', cell: (r) => fmtINR(r.shiftAllowance) },
+      { head: 'Branch', cell: (r) => asText(r.branch || 'All Branches') },
       { head: 'Status', cell: (r) => jsx(StatusCell, { value: r.status }) }
     ],
     label: (r) => r.name
@@ -916,12 +948,15 @@ const HR_MODULE_CONFIG = {
 
 function GenericHrModule({ config }) {
   const staff = useStaffOptions(config.needsStaff);
-  const branchList = useBranches(config.fields.some((f) => f.type === 'branch'));
+  const hasBranchField = config.fields.some((f) => f.type === 'branch');
+  const branchList = useBranches(hasBranchField);
+  const { branchParam: gBranch } = useGlobalBranch();
   const [values, setValues] = useState(config.initial);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
-  const paged = usePaged(config.endpoint, { q: query.trim() });
+  const hasBranchScope = hasBranchField || config.endpoint === '/api/hr/advances' || config.endpoint === '/api/hr/adjustments';
+  const paged = usePaged(config.endpoint, { q: query.trim(), ...(hasBranchScope && gBranch ? { branch: gBranch } : {}) });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -956,6 +991,14 @@ function GenericHrModule({ config }) {
       toast(`${missing.label} is required`, { icon: 'x' });
       return;
     }
+    if (hasBranchField && window.TesslyBranch) {
+      const brVal = values.branch || branchList.defaultBranch || 'All Branches';
+      const brErr = window.TesslyBranch.validate(brVal, { allowAll: true });
+      if (brErr) {
+        toast(brErr, { icon: 'x' });
+        return;
+      }
+    }
     setSaving(true);
     const url = editingId ? `${config.endpoint}/${editingId}` : config.endpoint;
     const res = await apiFetch(url, {
@@ -967,6 +1010,7 @@ function GenericHrModule({ config }) {
       toast(res.data.message || `${config.entity} saved`, { icon: 'check' });
       resetForm();
       reload();
+      if (config.entity === 'branch') window.TesslyBranch?.refresh?.(true);
     } else {
       toast((res.data && res.data.message) || res.error || `Could not save the ${config.entity}`, { icon: 'x' });
     }
@@ -987,6 +1031,7 @@ function GenericHrModule({ config }) {
     if (res.ok && res.data && res.data.success) {
       toast(res.data.message || `${config.entity} deleted`, { icon: 'trash' });
       reload();
+      if (config.entity === 'branch') window.TesslyBranch?.refresh?.(true);
     } else {
       toast((res.data && res.data.message) || res.error || `Could not delete the ${config.entity}`, { icon: 'x' });
     }
@@ -1006,18 +1051,21 @@ function GenericHrModule({ config }) {
   const renderControl = (field) => {
     const value = values[field.name];
     if (field.type === 'toggle') {
+      // Setting row: switch + state line + description, left-aligned in a soft bordered box.
       return jsxs('label', {
-        className: 'toggle-control',
-        style: { display: 'inline-flex', alignItems: 'center', gap: 10, cursor: 'pointer', minHeight: 38, marginTop: 4 },
+        className: 'toggle-control toggle-row' + (value ? ' is-on' : ''),
         children: [
           jsx(CheckboxToggle, {
             on: Boolean(value),
             label: field.label,
             onChange: () => setValue(field.name, !value)
           }),
-          jsx('span', {
-            style: { fontSize: 13, fontWeight: 500, color: 'var(--ink)' },
-            children: field.description || (value ? 'Default option active' : 'Set as default option')
+          jsxs('span', {
+            className: 'toggle-row__txt',
+            children: [
+              jsx('b', { children: value ? (field.onText || 'Enabled') : (field.offText || 'Disabled') }),
+              jsx('small', { children: field.description || 'Set as default option' })
+            ]
           })
         ]
       });
@@ -1165,7 +1213,9 @@ function GenericHrModule({ config }) {
             flush: true,
             children: jsxs('div', { children: [
               jsx(HrToolbar, {
-                children: jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search…' })
+                children: config.toolbarExtra
+                  ? [jsx(SearchInput, { key: 'q', value: query, onChange: setQuery, placeholder: 'Search…' }), jsx('span', { key: 'x', className: 'hr-toolbar__extra', children: config.toolbarExtra(kpiData, rows) })]
+                  : jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search…' })
               }),
               loading
               ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the latest records.' })
@@ -1195,6 +1245,7 @@ function GenericHrModule({ config }) {
                                     if (res.ok && res.data && res.data.success) {
                                       toast(`${row.name} is now the default branch`, { icon: 'check' });
                                       reload();
+                                      window.TesslyBranch?.refresh?.(true);
                                     } else {
                                       toast((res.data && res.data.message) || res.error || 'Could not set default branch', { icon: 'x' });
                                     }
@@ -1444,6 +1495,7 @@ function StaffFormPage({ editId }) {
   const isEdit = !!editId;
   const shifts = useCollection('/api/hr/shifts');
   const branchList = useBranches();
+  const { branchParam: gBranch } = useGlobalBranch();
   const [roleOptions, setRoleOptions] = useState([]);
   const [staff, setStaff] = useState(null);
   const [loaded, setLoaded] = useState(!editId);
@@ -1468,10 +1520,11 @@ function StaffFormPage({ editId }) {
   }, [editId]);
 
   useEffect(() => {
-    if (!isEdit && branchList.defaultBranch && !snap.branch) {
-      setSnap((prev) => ({ ...prev, branch: branchList.defaultBranch }));
+    const preferred = gBranch || branchList.defaultBranch;
+    if (!isEdit && preferred && !snap.branch) {
+      setSnap((prev) => ({ ...prev, branch: preferred }));
     }
-  }, [isEdit, branchList.defaultBranch]);
+  }, [isEdit, gBranch, branchList.defaultBranch]);
 
   const shiftOptions = shifts.rows.map((s) => ({ value: s._id, label: s.name }));
   const ctx = { staff, isEdit, shiftOptions, branchList, roleOptions, snap, setSnap };
@@ -1526,6 +1579,13 @@ function StaffFormPage({ editId }) {
     if (!payload.branch || !String(payload.branch).trim()) {
       toast('Branch is required', { icon: 'x' });
       return;
+    }
+    if (window.TesslyBranch) {
+      const brErr = window.TesslyBranch.validate(payload.branch, { allowAll: false });
+      if (brErr) {
+        toast(brErr, { icon: 'x' });
+        return;
+      }
     }
     if (!payload.joiningDate) {
       toast('Joining date is required', { icon: 'x' });
@@ -1669,10 +1729,14 @@ function StaffEmployeesPage() {
   const shifts = useCollection('/api/hr/shifts');
   const everyone = useCollection('/api/staff'); // full roster only to list the department filter options
   const branchList = useBranches();
+  const { activeBranch: gActiveBranch } = useGlobalBranch();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
   const [department, setDepartment] = useState('All');
-  const [branch, setBranch] = useState('All Branches');
+  const [branch, setBranch] = useState(gActiveBranch || 'All Branches');
+  useEffect(() => {
+    setBranch(gActiveBranch || 'All Branches');
+  }, [gActiveBranch]);
   const [sort, setSort] = useState({ field: 'name', dir: 'asc' });
   // Server-side filtering, ordering and pagination (10 per page)
   const paged = usePaged('/api/staff', {
@@ -1889,11 +1953,12 @@ function StaffEmployeesPage() {
 const ATTENDANCE_STATUSES = ['Present', 'Late', 'Absent', 'Half Day', 'On Leave'];
 
 function AttendancePage() {
+  const { branchParam: gBranch } = useGlobalBranch();
   const [month, setMonth] = useState('');
   const [status, setStatus] = useState('All');
   const [query, setQuery] = useState('');
 
-  const paged = usePaged('/api/hr/staff-attendance', { month, status: status === 'All' ? '' : status, q: query.trim() }, { noun: 'records' });
+  const paged = usePaged('/api/hr/staff-attendance', { month, status: status === 'All' ? '' : status, branch: gBranch, q: query.trim() }, { noun: 'records' });
   const { rows, kpis, loading, error, reload } = paged;
   const staff = useStaffOptions(true);
   const kpiData = kpis || {};
@@ -2152,8 +2217,9 @@ function AttendancePage() {
  * ------------------------------------------------------------------ */
 
 function LeavePage() {
+  const { branchParam: gBranch } = useGlobalBranch();
   const [query, setQuery] = useState('');
-  const paged = usePaged('/api/hr/leave', { q: query.trim() }, { noun: 'requests' });
+  const paged = usePaged('/api/hr/leave', { q: query.trim(), branch: gBranch }, { noun: 'requests' });
   const { rows, kpis, loading, error, reload } = paged;
   const staff = useStaffOptions(true);
   const leaveTypes = useCollection('/api/hr/leave-types');
@@ -2661,12 +2727,16 @@ function PayslipDoc({ run, slip }) {
 }
 
 function PayrollPage() {
-  const { rows, kpis, loading, error, reload } = useCollection('/api/hr/payroll');
+  const { activeBranch: gActiveBranch, branchParam: gBranch } = useGlobalBranch();
+  const { rows, kpis, loading, error, reload } = useCollection(`/api/hr/payroll${gBranch ? `?branch=${encodeURIComponent(gBranch)}` : ''}`);
   const branches = useBranches();
   const kpiData = kpis || {};
 
   const [period, setPeriod] = useState('');
-  const [branch, setBranch] = useState('All Branches');
+  const [branch, setBranch] = useState(gActiveBranch || 'All Branches');
+  useEffect(() => {
+    setBranch(gActiveBranch || 'All Branches');
+  }, [gActiveBranch]);
   const [autoReconcile, setAutoReconcile] = useState(true);
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -3325,9 +3395,13 @@ const getInitials = (name) => {
 
 function OfferLettersPage() {
   const branchList = useBranches();
+  const { activeBranch: gActiveBranch, branchParam: gBranch } = useGlobalBranch();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
-  const [branch, setBranch] = useState("All Branches");
+  const [branch, setBranch] = useState(gActiveBranch || "All Branches");
+  useEffect(() => {
+    setBranch(gActiveBranch || "All Branches");
+  }, [gActiveBranch]);
   const [loading, setLoading] = useState(false);
   const [offers, setOffers] = useState([]);
   const [templates, setTemplates] = useState([]);
@@ -3434,7 +3508,7 @@ function OfferLettersPage() {
       candidateAddress: existing?.candidateAddress || "",
       position: existing?.position || "",
       department: existing?.department || "Operations",
-      branch: existing?.branch || (branchList && branchList[0] ? branchList[0] : "Bandra Branch (Mumbai)"),
+      branch: existing?.branch || gBranch || (branchList && branchList[0] ? branchList[0] : "Bandra"),
       joiningDate: existing?.joiningDate ? existing.joiningDate.split("T")[0] : new Date(Date.now() + 14 * 864e5).toISOString().split("T")[0],
       expiryDate: existing?.expiryDate ? existing.expiryDate.split("T")[0] : new Date(Date.now() + 7 * 864e5).toISOString().split("T")[0],
       ctc: existing?.ctc !== undefined ? String(existing.ctc) : "720000",
@@ -3451,6 +3525,13 @@ function OfferLettersPage() {
       if (!state.candidateName || !state.position || !state.ctc) {
         toast("Candidate Name, Position and CTC are required", { icon: "x" });
         return;
+      }
+      if (window.TesslyBranch) {
+        const brErr = window.TesslyBranch.validate(state.branch, { allowAll: false });
+        if (brErr) {
+          toast(brErr, { icon: "x" });
+          return;
+        }
       }
 
       const payload = {
@@ -3994,6 +4075,8 @@ const OL_COLOR_PRESETS = ["#4d33b6", "#2563eb", "#0891b2", "#059669", "#d97706",
 
 const readOlColors = () => {
   try {
+    const srv = typeof window !== "undefined" && window.__tlPreferences && window.__tlPreferences.offerLetterTemplateColors;
+    if (srv && typeof srv === "object" && Object.keys(srv).length) return srv;
     return JSON.parse(localStorage.getItem("tessly:offerLetterTemplateColors") || "{}") || {};
   } catch (e) {
     return {};
@@ -4002,10 +4085,13 @@ const readOlColors = () => {
 
 const writeOlColor = (id, hex) => {
   try {
-    const all = readOlColors();
+    const all = { ...readOlColors() };
     if (hex) all[id] = hex;
     else delete all[id];
     localStorage.setItem("tessly:offerLetterTemplateColors", JSON.stringify(all));
+    if (typeof window !== "undefined" && window.__tlSavePreferences) {
+      window.__tlSavePreferences({ offerLetterTemplateColors: all });
+    }
   } catch (e) {}
 };
 
@@ -4312,40 +4398,8 @@ function OfferLetterTemplatesStudioPage() {
           { label: "Offer Letter Templates" }
         ],
         title: "Offer Letter Templates",
-        sub: "Spec-faithful A4 layout picker for employment contracts & executive appointment documents.",
-        actions: jsxs("div", {
-          className: "row",
-          style: { gap: "8px", alignItems: "center" },
-          children: [
-            jsxs("div", {
-              style: { display: "flex", alignItems: "center", gap: "6px" },
-              children: [
-                jsx("span", { style: { fontSize: "12px", fontWeight: "600", color: "var(--muted)" }, children: "Candidate:" }),
-                jsx("select", {
-                  className: "select",
-                  style: { height: "34px", fontSize: "12px", minWidth: "170px" },
-                  value: sampleIdx,
-                  onChange: (e) => setSampleIdx(Number(e.target.value)),
-                  children: SAMPLE_OFFER_CANDIDATES.map((c, i) =>
-                    jsx("option", { key: i, value: i, children: c.name + " (" + c.role + ")" })
-                  )
-                })
-              ]
-            }),
-            jsx("button", {
-              type: "button",
-              className: "btn btn--outline magnetic",
-              onClick: () => openTemplateDrawer(),
-              children: [jsx(Icon, { name: "plus" }), "New Template"]
-            }),
-            jsx("button", {
-              type: "button",
-              className: "btn btn--primary magnetic",
-              onClick: handleSetDefault,
-              children: [jsx(Icon, { name: "check" }), isSaved ? "Saved as Default" : "Set as Default"]
-            })
-          ]
-        })
+        sub: "Spec-faithful A4 layout picker for employment contracts & executive appointment documents."
+        // Actions moved into the page: New Template -> Template Library head; candidate + Set as Default -> Live Preview bar.
       }),
       jsxs("div", {
         className: "tmpl-page",
@@ -4360,9 +4414,9 @@ function OfferLetterTemplatesStudioPage() {
                 className: "tmpl-gallery",
                 "data-tmpl-gallery": "true",
                 children: [
-                  jsx("div", {
+                  jsxs("div", {
                     className: "tmpl-gallery__head",
-                    children: jsxs("h3", {
+                    children: [jsxs("h3", {
                       children: [
                         "Template Library ",
                         jsx("span", {
@@ -4370,7 +4424,13 @@ function OfferLetterTemplatesStudioPage() {
                           children: "(" + templates.length + " templates)"
                         })
                       ]
-                    })
+                    }),
+            jsx("button", {
+              type: "button",
+              className: "btn btn--sm btn--outline tmpl-gallery__new",
+              onClick: () => openTemplateDrawer(),
+              children: [jsx(Icon, { name: "plus" }), "New Template"]
+            })]
                   }),
                   templates.map((tpl) => {
                     const isSel = tpl._id === selectedId;
@@ -4509,7 +4569,30 @@ function OfferLetterTemplatesStudioPage() {
                           jsxs("span", { className: "tmpl-kpi", children: ["Sheet ", jsx("b", { children: "794 × 1050" })] }),
                           jsxs("span", { className: "tmpl-kpi", children: ["Page ", jsx("b", { children: "A4" })] })
                         ]
-                      })
+                      }),
+                      jsxs("div", { className: "tmpl-preview__actions", children: [
+            jsxs("div", {
+              style: { display: "flex", alignItems: "center", gap: "6px" },
+              children: [
+                jsx("span", { style: { fontSize: "12px", fontWeight: "600", color: "var(--muted)" }, children: "Candidate:" }),
+                jsx("select", {
+                  className: "select",
+                  style: { height: "34px", fontSize: "12px", minWidth: "170px" },
+                  value: sampleIdx,
+                  onChange: (e) => setSampleIdx(Number(e.target.value)),
+                  children: SAMPLE_OFFER_CANDIDATES.map((c, i) =>
+                    jsx("option", { key: i, value: i, children: c.name + " (" + c.role + ")" })
+                  )
+                })
+              ]
+            }),
+            jsx("button", {
+              type: "button",
+              className: "btn btn--sm btn--primary",
+              onClick: handleSetDefault,
+              children: [jsx(Icon, { name: "check" }), isSaved ? "Saved as Default" : "Set as Default"]
+            })
+                      ] })
                     ]
                   }),
                   jsx("div", {

@@ -87,7 +87,7 @@ try {
       headers: adminHdr,
       body: {
         firstName: 'Ravi', lastName: 'StaffTest', email: staffEmail,
-        branch: 'Head Office', department: 'Sales', role: 'Sales Executive',
+        branch: 'Bandra', department: 'Sales', role: 'Sales Executive',
         joiningDate: '2026-11-01', status: 'Active',
         createLogin: true, accessLevel: 'Staff', username: staffUser, password: 'StaffPass123!'
       }
@@ -115,7 +115,7 @@ try {
       headers: adminHdr,
       body: {
         firstName: 'Meera', lastName: 'ManagerTest', email: mgrEmail,
-        branch: 'Head Office', department: 'Operations', role: 'Operations Lead',
+        branch: 'Bandra', department: 'Operations', role: 'Operations Lead',
         joiningDate: '2026-11-01', status: 'Active',
         createLogin: true, accessLevel: 'Manager', username: mgrUser, password: 'ManagerPass123!'
       }
@@ -134,7 +134,7 @@ try {
       headers: adminHdr,
       body: {
         firstName: 'Arjun', lastName: 'AdminTest',
-        branch: 'Head Office', department: 'Management', role: 'Director',
+        branch: 'Bandra', department: 'Management', role: 'Director',
         joiningDate: '2026-11-01', status: 'Active',
         createLogin: true, accessLevel: 'Admin', username: admUser, password: 'AdminPass123!'
       }
@@ -150,19 +150,19 @@ try {
   await test('TC-BE-04', 'Employee creation validation: duplicate username, weak password, invalid username, and Manager->Admin escalation blocked', async () => {
     const dup = await reqJson('POST', '/api/staff', {
       headers: adminHdr,
-      body: { firstName: 'Dup', branch: 'Head Office', joiningDate: '2026-11-01', createLogin: true, accessLevel: 'Staff', username: staffUser, password: 'ValidPass123' }
+      body: { firstName: 'Dup', branch: 'Bandra', joiningDate: '2026-11-01', createLogin: true, accessLevel: 'Staff', username: staffUser, password: 'ValidPass123' }
     });
     assert.equal(dup.status, 400);
 
     const shortPw = await reqJson('POST', '/api/staff', {
       headers: adminHdr,
-      body: { firstName: 'Short', branch: 'Head Office', joiningDate: '2026-11-01', createLogin: true, accessLevel: 'Staff', username: `${TAG}_short`, password: '123' }
+      body: { firstName: 'Short', branch: 'Bandra', joiningDate: '2026-11-01', createLogin: true, accessLevel: 'Staff', username: `${TAG}_short`, password: '123' }
     });
     assert.equal(shortPw.status, 400);
 
     const badUser = await reqJson('POST', '/api/staff', {
       headers: adminHdr,
-      body: { firstName: 'Space', branch: 'Head Office', joiningDate: '2026-11-01', createLogin: true, accessLevel: 'Staff', username: 'bad user', password: 'ValidPass123' }
+      body: { firstName: 'Space', branch: 'Bandra', joiningDate: '2026-11-01', createLogin: true, accessLevel: 'Staff', username: 'bad user', password: 'ValidPass123' }
     });
     assert.equal(badUser.status, 400);
 
@@ -172,7 +172,7 @@ try {
     mgrAuthKey = mgrLoginRes.data.authKey;
     const esc = await reqJson('POST', '/api/staff', {
       headers: { 'X-Auth-Key': mgrAuthKey },
-      body: { firstName: 'Esc', branch: 'Head Office', joiningDate: '2026-11-01', createLogin: true, accessLevel: 'Admin', username: `${TAG}_esc`, password: 'ValidPass123' }
+      body: { firstName: 'Esc', branch: 'Bandra', joiningDate: '2026-11-01', createLogin: true, accessLevel: 'Admin', username: `${TAG}_esc`, password: 'ValidPass123' }
     });
     assert.equal(esc.status, 403, 'Manager must not be allowed to create an Admin login');
   });

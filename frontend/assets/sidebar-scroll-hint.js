@@ -4,7 +4,6 @@
 //   - a "N more" pill at the bottom of the menu while items are hidden below (click to scroll)
 //   - a stronger fade at the top/bottom edge only while there is more to scroll
 //   - a slim scrollbar while hovering the menu
-//   - keeps the active page's menu item scrolled into view
 // It only sets data-* attributes and appends one element, so React-owned classes are untouched.
 (function () {
   if (typeof window === 'undefined' || window.__sideScrollHint) return;
@@ -91,29 +90,21 @@
     }
     function schedule() { if (!raf) raf = nextFrame(update); }
 
-    function revealActive() {
-      var active = nav.querySelector('a.nav__item.is-active');
-      if (!active) return;
-      var a = active.getBoundingClientRect();
-      var n = nav.getBoundingClientRect();
-      if (a.top < n.top + 8 || a.bottom > n.bottom - 40) {
-        active.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
-      }
-      schedule();
-    }
+    // Scrolling the menu on navigation is owned by the React sidebar (index-*.js). Doing it here
+    // as well made two smooth scrolls fight each other on every click, so this file only records
+    // where the clicked link sat on screen; the sidebar uses that to keep it from jumping.
+    nav.addEventListener('click', function (ev) {
+      var a = ev.target.closest && ev.target.closest('a');
+      if (!a || !nav.contains(a)) return;
+      window.__sideAnchor = { el: a, top: a.getBoundingClientRect().top - nav.getBoundingClientRect().top, at: Date.now() };
+    }, true);
 
     nav.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     if (window.ResizeObserver) new ResizeObserver(schedule).observe(nav);
     // Menu items change with role, sub-menus open/close, and the active page changes on navigation
-    new MutationObserver(function (muts) {
-      var activeChanged = muts.some(function (m) {
-        return m.type === 'attributes' && m.target.classList && m.target.classList.contains('is-active');
-      });
-      if (activeChanged) revealActive(); else schedule();
-    }).observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(schedule).observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
-    revealActive();
     schedule();
     setTimeout(schedule, 400); // after the entrance animation settles
   }

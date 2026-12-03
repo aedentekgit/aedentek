@@ -4,6 +4,7 @@ import JournalEntry from '../../models/accounts/JournalEntry.js';
 import {
   postJournal, removeJournalForSource, nextEntryNumber, round2
 } from '../../utils/accountsEngine.js';
+import { validateBranchSelection } from '../../utils/branchHelper.js';
 
 const CASH_ACCOUNTS = ['1010', '1020'];
 
@@ -58,7 +59,8 @@ export const getBankingTransactions = async (req, res, next) => {
     const totalInflows = round2(filtered.reduce((s, r) => s + r.inflow, 0));
     const totalOutflows = round2(filtered.reduce((s, r) => s + r.outflow, 0));
 
-    const accounts = await BankAccount.find();
+    const acctFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const accounts = await BankAccount.find(acctFilter);
     const cashBalance = round2(accounts
       .filter((a) => a.accountType === 'Petty Cash')
       .reduce((s, a) => s + (Number(a.currentBalance) || 0), 0));
@@ -89,7 +91,9 @@ export const getBankingTransactions = async (req, res, next) => {
 // ---------------------------------------------------------------------------
 export const getAllBankAccounts = async (req, res, next) => {
   try {
-    const accounts = await BankAccount.find().sort({ createdAt: 1 });
+    const branch = req.query.branch;
+    const filter = branch && branch !== 'All Branches' ? { branch } : {};
+    const accounts = await BankAccount.find(filter).sort({ createdAt: 1 });
     return res.status(200).json({
       success: true,
       message: 'Bank accounts retrieved successfully',
@@ -114,6 +118,11 @@ export const createBankAccount = async (req, res, next) => {
     if (!body.accountNumber || !String(body.accountNumber).trim()) {
       return res.status(400).json({ success: false, message: 'Account number is required' });
     }
+    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    body.branch = branchRes.branch;
     const account = await BankAccount.create(body);
     return res.status(201).json({
       success: true,
@@ -130,6 +139,13 @@ export const updateBankAccount = async (req, res, next) => {
     const account = await BankAccount.findById(req.params.id);
     if (!account) {
       return res.status(404).json({ success: false, message: 'Bank account not found' });
+    }
+    if (req.body?.branch !== undefined) {
+      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      req.body.branch = branchRes.branch;
     }
     const allowed = [
       'accountNumber', 'accountName', 'accountType', 'bankName', 'ifsc',
@@ -240,6 +256,11 @@ export const createBankTransfer = async (req, res, next) => {
         message: `Insufficient funds — "${from.accountName}" holds ${from.currentBalance}`
       });
     }
+    const branchRes = await validateBranchSelection(body.branch || from.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    body.branch = branchRes.branch;
 
     const transferNumber = await nextEntryNumber(BankTransfer, 'TRF', 'transferNumber');
     const transfer = await BankTransfer.create({

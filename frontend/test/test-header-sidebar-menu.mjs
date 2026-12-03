@@ -1,7 +1,9 @@
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend } from './helpers/session.mjs';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
 const PORT = 8094;
 const MIME_TYPES = {
@@ -20,13 +22,8 @@ const server = http.createServer((req, res) => {
   if (reqPath.startsWith('/tessly/assets/')) {
     reqPath = reqPath.replace('/tessly/assets/', '/assets/');
   }
-  const baseDir = fs.existsSync(path.join(process.cwd(), 'dist/index.html'))
-    ? path.join(process.cwd(), 'dist')
-    : (fs.existsSync(path.join(process.cwd(), 'frontend/dist/index.html'))
-      ? path.join(process.cwd(), 'frontend/dist')
-      : (fs.existsSync(path.join(process.cwd(), 'frontend/index.html'))
-        ? path.join(process.cwd(), 'frontend')
-        : process.cwd()));
+  // Serve the source files (what the Dockerfile ships); frontend/dist is a stale build artifact.
+  const baseDir = fileURLToPath(new URL('..', import.meta.url));
   let cleanPath = reqPath.startsWith('/') ? reqPath.slice(1) : reqPath;
   let filePath = path.join(baseDir, !cleanPath || cleanPath.startsWith('tessly') && !cleanPath.includes('.') ? 'index.html' : cleanPath);
   if (!fs.existsSync(filePath)) filePath = path.join(baseDir, 'index.html');
@@ -59,6 +56,7 @@ server.listen(PORT, async () => {
 
   const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: true });
   await page.setViewport({ width: 1440, height: 900 });
 
   await page.goto(`http://localhost:${PORT}/inbox`, { waitUntil: 'networkidle0' });
@@ -111,7 +109,8 @@ server.listen(PORT, async () => {
   assert(restoredRail === initialRail, `Clicking header menu button again restored sidebar (now ${restoredRail})`);
 
   // 4. Test account dropdown menu: verify 'Keyboard shortcuts' is removed
-  await page.click('header.top .me-btn');
+  // The account menu opens from the profile card at the bottom of the sidebar.
+  await page.evaluate(() => document.querySelector('.mecard').click());
   await new Promise((r) => setTimeout(r, 600));
 
   const menuItems = await page.evaluate(() => {
@@ -120,7 +119,7 @@ server.listen(PORT, async () => {
   });
   console.log('Account dropdown menu items:', menuItems);
   assert(!menuItems.includes('Keyboard shortcuts'), "'Keyboard shortcuts' is completely removed from account dropdown menu");
-  assert(menuItems.includes('Profile & settings'), "'Profile & settings' remains in menu");
+  assert(menuItems.some((i) => i === 'Profile'), "'Profile' entry is in the account menu");
   assert(menuItems.some((i) => i.includes('theme')), "Theme toggle remains in menu");
   assert(menuItems.includes('Help center'), "'Help center' remains in menu");
   assert(menuItems.includes('Sign out'), "'Sign out' remains in menu");

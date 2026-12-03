@@ -16,6 +16,7 @@
  * Run: node test/test-button-theming.mjs
  */
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend } from './helpers/session.mjs';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -69,6 +70,8 @@ const hexToRgb = (hex) => {
 };
 const isTransparent = (c) => !c || c === 'transparent' || /rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(c);
 const sameColor = (a, b) => String(a).replace(/\s+/g, '') === String(b).replace(/\s+/g, '');
+// Primary buttons are painted with a gradient: the fill must contain the theme primary colour.
+const fillHas = (fill, colour) => String(fill).replace(/\s+/g, '').includes(String(colour).replace(/\s+/g, ''));
 
 server.listen(PORT, async () => {
   console.log(`[TEST-BUTTON-THEME] Listening on http://localhost:${PORT}`);
@@ -88,6 +91,7 @@ server.listen(PORT, async () => {
 
   const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: true });
   await page.setViewport({ width: 1440, height: 900 });
 
   const consoleErrors = [];
@@ -116,7 +120,7 @@ server.listen(PORT, async () => {
           card: tok('--card'), card2: tok('--card-2'),
           line2: tok('--line-2'), text: tok('--text'),
         },
-        primaryBg: g('.st-actions .btn--primary', 'backgroundColor'),
+        primaryBg: g('.st-actions .btn--primary', 'backgroundColor') + ' ' + g('.st-actions .btn--primary', 'backgroundImage'),
         primaryColor: g('.st-actions .btn--primary', 'color'),
         primaryShadow: g('.st-actions .btn--primary', 'boxShadow'),
         ghostBg: g('.st-actions .btn--ghost', 'backgroundColor'),
@@ -138,7 +142,7 @@ server.listen(PORT, async () => {
   const lightPrimary = hexToRgb(light.tokens.primary);
   const lightCard = hexToRgb(light.tokens.card);
 
-  assert(sameColor(light.primaryBg, lightPrimary),
+  assert(fillHas(light.primaryBg, lightPrimary),
     `Primary button fill resolves from --primary (${light.primaryBg})`);
   assert(sameColor(light.primaryColor, hexToRgb(light.tokens.onPrimary)),
     `Primary button label resolves from --on-primary (${light.primaryColor})`);
@@ -164,7 +168,7 @@ server.listen(PORT, async () => {
   const darkPrimary = hexToRgb(dark.tokens.primary);
   const darkCard = hexToRgb(dark.tokens.card);
 
-  assert(sameColor(dark.primaryBg, darkPrimary),
+  assert(fillHas(dark.primaryBg, darkPrimary),
     `Primary button fill re-resolves from dark --primary (${dark.primaryBg})`);
   assert(!sameColor(dark.primaryBg, light.primaryBg),
     `Primary button actually changes between themes (${light.primaryBg} -> ${dark.primaryBg})`);

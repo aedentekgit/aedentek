@@ -95,15 +95,23 @@ async function runComprehensiveE2ECrudSuite() {
   });
   assert('Admin can access /api/settings (200 OK)', adminSettings.status === 200);
 
-  const mgrSettings = await fetch(`${API_URL}/settings`, {
-    headers: { 'Authorization': `Bearer ${managerToken}` }
-  });
-  assert('Manager is blocked from /api/settings with 403 Forbidden', mgrSettings.status === 403);
+  // Manager/Staff may READ only the shared sections (theme, invoice issuer, bank, GST) that every page
+  // and printed invoice needs. Credential sections (SMTP, MSG91, Firebase...) and all writes stay Admin-only.
+  const sharedOnly = async (token) => {
+    const r = await fetch(`${API_URL}/settings`, { headers: { 'Authorization': `Bearer ${token}` } });
+    const body = await r.json().catch(() => ({}));
+    const keys = Object.keys(body.data || {});
+    return { status: r.status, keys, leaksSecrets: keys.some((k) => /smtp|msg91|firebase|otp|razorpay|security/i.test(k)) };
+  };
+  const mgrRead = await sharedOnly(managerToken);
+  assert('Manager can read /api/settings but only the shared sections (no credential sections)', mgrRead.status === 200 && !mgrRead.leaksSecrets, JSON.stringify(mgrRead));
+  const staffRead = await sharedOnly(staffToken);
+  assert('Staff can read /api/settings but only the shared sections (no credential sections)', staffRead.status === 200 && !staffRead.leaksSecrets, JSON.stringify(staffRead));
 
-  const staffSettings = await fetch(`${API_URL}/settings`, {
-    headers: { 'Authorization': `Bearer ${staffToken}` }
-  });
-  assert('Staff is blocked from /api/settings with 403 Forbidden', staffSettings.status === 403);
+  const mgrWrite = await fetch(`${API_URL}/settings`, { method: 'PUT', headers: { 'Authorization': `Bearer ${managerToken}`, 'Content-Type': 'application/json' }, body: '{}' });
+  assert('Manager is blocked from writing /api/settings with 403 Forbidden', mgrWrite.status === 403);
+  const staffWrite = await fetch(`${API_URL}/settings`, { method: 'PUT', headers: { 'Authorization': `Bearer ${staffToken}`, 'Content-Type': 'application/json' }, body: '{}' });
+  assert('Staff is blocked from writing /api/settings with 403 Forbidden', staffWrite.status === 403);
 
   // =========================================================================
   // SECTION 2: CLIENTS & CLIENT 360 FULL CRUD

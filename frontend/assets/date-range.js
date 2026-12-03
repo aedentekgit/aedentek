@@ -89,7 +89,7 @@
     listeners.slice().forEach(function (fn) { try { fn(snap); } catch (e) { /* ignore */ } });
     try { window.dispatchEvent(new CustomEvent('tessly:daterange', { detail: snap })); } catch (e) { /* ignore */ }
   }
-  function set(next) {
+  function set(next, opts) {
     var mode = next && next.mode ? next.mode : next && next.preset ? next.preset : 'all';
     var from = next && parse(next.from) ? next.from : '';
     var to = next && parse(next.to) ? next.to : '';
@@ -100,8 +100,19 @@
     if (from > to) { var t = from; from = to; to = t; }
     stored = { mode: mode, from: from, to: to };
     try { localStorage.setItem(KEY, JSON.stringify(stored)); } catch (e) { /* ignore */ }
+    if (!(opts && opts.fromServer) && window.__tlSavePreferences) {
+      window.__tlSavePreferences({ dateRange: stored });
+    }
     emit();
   }
+  window.addEventListener('tessly:preferences-loaded', function (ev) {
+    var dr = ev && ev.detail && ev.detail.dateRange;
+    if (dr && dr.mode) {
+      if (dr.mode !== stored.mode || (dr.from || '') !== stored.from || (dr.to || '') !== stored.to) {
+        set(dr, { fromServer: true });
+      }
+    }
+  });
   function subscribe(fn) {
     listeners.push(fn);
     return function () { listeners = listeners.filter(function (f) { return f !== fn; }); };

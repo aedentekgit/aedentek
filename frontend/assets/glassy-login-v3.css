@@ -1,0 +1,1317 @@
+/* ==========================================================================
+   TESSLY CRM — GLASSY LOGIN V3 (Theme-Driven Palette & Structured Silk Flow)
+   Strictly uses Tessly theme tokens (--primary, --secondary, --on-primary)
+   and isolates styles under html.glv3-active / .glv3-page.
+   ========================================================================== */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.glv3-active,
+html.glv3-active body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  --sky: var(--primary, #7627c4);
+  --sky-secondary: var(--secondary, var(--primary, #4d33b6));
+  --sky-bright: color-mix(in srgb, var(--primary, #7627c4) 62%, #ffffff);
+  --sky-ice: color-mix(in srgb, var(--primary, #7627c4) 24%, #ffffff);
+  --sky-deep: color-mix(in srgb, var(--primary, #7627c4) 84%, #090514);
+  --glv3-on-accent: var(--on-primary, #ffffff);
+  --sky-glow: color-mix(in srgb, var(--primary, #7627c4) 48%, transparent);
+  --sky-glow-soft: color-mix(in srgb, var(--primary, #7627c4) 18%, transparent);
+  --text-white: #ffffff;
+  --text-dim: color-mix(in srgb, var(--sky-ice) 72%, rgba(255, 255, 255, 0.72));
+  --text-muted: rgba(236, 234, 248, 0.45);
+  background-color: color-mix(in srgb, var(--primary, #7627c4) 10%, #07060d) !important;
+  color: #ffffff;
+  color-scheme: dark;
+  font-family: var(--font-paragraph, 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html.glv3-active #root {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Main Full-Screen Auth Viewport */
+main.glv3-page {
+  --sky: var(--primary, #7627c4);
+  --sky-secondary: var(--secondary, var(--primary, #4d33b6));
+  --sky-bright: color-mix(in srgb, var(--primary, #7627c4) 62%, #ffffff);
+  --sky-ice: color-mix(in srgb, var(--primary, #7627c4) 24%, #ffffff);
+  --sky-deep: color-mix(in srgb, var(--primary, #7627c4) 84%, #090514);
+  --glv3-on-accent: var(--on-primary, #ffffff);
+  --sky-glow: color-mix(in srgb, var(--primary, #7627c4) 48%, transparent);
+  --sky-glow-soft: color-mix(in srgb, var(--primary, #7627c4) 18%, transparent);
+  --text-white: #ffffff;
+  --text-dim: rgba(235, 232, 248, 0.72);
+  --text-muted: rgba(235, 232, 248, 0.45);
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  isolation: isolate;
+}
+
+/* Structured Theme-Colored Flowing Silk Backdrop */
+.glv3-bg-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(960px 640px at 14% 16%, color-mix(in srgb, var(--sky) 28%, transparent) 0%, transparent 62%),
+    radial-gradient(880px 580px at 86% 84%, color-mix(in srgb, var(--sky-secondary) 24%, transparent) 0%, transparent 64%),
+    radial-gradient(700px 440px at 50% 48%, color-mix(in srgb, var(--sky-bright) 10%, transparent) 0%, transparent 72%),
+    color-mix(in srgb, var(--sky) 10%, #07060d);
+}
+
+/* Subtle Architectural Grid + Depth Mask for Clear Background Structure */
+.glv3-bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--sky-bright) 11%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--sky-bright) 11%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 78% 72% at 50% 50%, rgba(0, 0, 0, 0.85) 18%, rgba(0, 0, 0, 0.25) 68%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 50%, rgba(0, 0, 0, 0.85) 18%, rgba(0, 0, 0, 0.25) 68%, transparent 100%);
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+/* Smooth Ambient Silk Orbs synced gently */
+.glv3-bg-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(72px);
+  pointer-events: none;
+  opacity: 0.36;
+  will-change: transform;
+}
+
+.glv3-bg-orb--a {
+  width: 520px;
+  height: 520px;
+  top: -120px;
+  left: -80px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--sky-bright) 68%, transparent) 0%, transparent 70%);
+  animation: glv3OrbFloatA 16s ease-in-out infinite alternate;
+}
+
+.glv3-bg-orb--b {
+  width: 560px;
+  height: 560px;
+  bottom: -140px;
+  right: -100px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--sky-secondary) 72%, transparent) 0%, transparent 70%);
+  animation: glv3OrbFloatB 18s ease-in-out infinite alternate;
+}
+
+@keyframes glv3OrbFloatA {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(54px, 36px, 0) scale(1.08); }
+}
+
+@keyframes glv3OrbFloatB {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-48px, -38px, 0) scale(1.06); }
+}
+
+/* Native-DPR Structured Flowing Silk Canvas */
+.glv3-bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.glv3-bg-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(6, 4, 14, 0.04) 0%, rgba(5, 4, 12, 0.56) 100%);
+  pointer-events: none;
+}
+
+/* Stage & 3D Interactive Tilt Container */
+.glv3-stage-shell {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 14px;
+}
+
+.glv3-page .tilt-zone {
+  position: relative;
+  width: 580px;
+  max-width: 96vw;
+  height: 530px;
+  margin: auto;
+  flex-shrink: 0;
+}
+
+.glv3-page .login-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+}
+
+/* Beveled Glass Corner Chips */
+.glv3-page .chip-container {
+  position: absolute;
+  width: 88px;
+  height: 88px;
+  pointer-events: none;
+  z-index: 4;
+  will-change: transform;
+}
+
+.glv3-page .chip-tl {
+  top: -2px;
+  left: -2px;
+}
+
+.glv3-page .chip-br {
+  bottom: -2px;
+  right: -2px;
+}
+
+.glv3-page .chip-inner-floater {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.glv3-page .float-tl {
+  animation: glv3FloatTL 6s ease-in-out infinite alternate;
+}
+
+.glv3-page .float-br {
+  animation: glv3FloatBR 6s ease-in-out infinite alternate 1.2s;
+}
+
+.glv3-page .chip-traveling .chip-inner-floater {
+  animation-play-state: paused;
+}
+
+@keyframes glv3FloatTL {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-3px, -3px, 0); }
+}
+
+@keyframes glv3FloatBR {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(3px, 3px, 0); }
+}
+
+.glv3-page .chip-body {
+  position: absolute;
+  inset: 0;
+}
+
+.glv3-page .chip-body--flipped {
+  transform: rotate(180deg);
+}
+
+.glv3-page .chip-fx {
+  position: absolute;
+  left: -79.545%;
+  top: -79.545%;
+  width: 259.09%;
+  height: 259.09%;
+  pointer-events: none;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.glv3-page .chip-shadow {
+  position: absolute;
+  left: 30.702%;
+  top: 30.702%;
+  width: 38.596%;
+  height: 38.596%;
+  filter: blur(16px);
+}
+
+.glv3-page .chip-shape {
+  position: absolute;
+  inset: 0;
+  clip-path: url(#glv3-chip-clip);
+  background: color-mix(in srgb, var(--sky) 14%, rgba(6, 5, 14, 0.8));
+}
+
+.glv3-page .chip-glow {
+  position: absolute;
+  inset: 0;
+  filter: blur(14px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.55s var(--ease-out);
+}
+
+.glv3-page .chip-glow.is-glowing {
+  opacity: 0.9;
+}
+
+.glv3-page .chip-shape--glow {
+  background: var(--sky);
+}
+
+.glv3-page .chip-blur-panel {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(30px) saturate(180%) brightness(1.06);
+  -webkit-backdrop-filter: blur(30px) saturate(180%) brightness(1.06);
+  clip-path: url(#glv3-chip-clip);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--sky-ice) 24%, transparent) 0%,
+    color-mix(in srgb, var(--sky) 24%, rgba(16, 12, 28, 0.45)) 50%,
+    color-mix(in srgb, var(--sky-deep) 35%, rgba(8, 6, 18, 0.65)) 100%
+  );
+}
+
+.glv3-page .chip-svg-border {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.glv3-page .chip-sheen {
+  position: absolute;
+  inset: 0;
+  clip-path: url(#glv3-chip-clip);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.glv3-page .chip-sheen-band {
+  position: absolute;
+  inset: -50%;
+  background: linear-gradient(
+    135deg,
+    transparent 40%,
+    color-mix(in srgb, var(--sky-bright) 24%, transparent) 46%,
+    rgba(255, 255, 255, 0.72) 50%,
+    color-mix(in srgb, var(--sky-bright) 24%, transparent) 54%,
+    transparent 60%
+  );
+  animation: glv3ChipSheen 0.8s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes glv3ChipSheen {
+  from { transform: translate(55%, 55%); }
+  to { transform: translate(-60%, -60%); }
+}
+
+/* Signature Center Docking Burst */
+.glv3-page .dock-fx {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.glv3-page .dock-bloom {
+  position: absolute;
+  z-index: 45;
+  width: 300px;
+  height: 300px;
+  left: -150px;
+  top: -150px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--sky-ice) 52%, transparent) 0%,
+    color-mix(in srgb, var(--sky) 28%, transparent) 30%,
+    color-mix(in srgb, var(--sky-deep) 10%, transparent) 55%,
+    transparent 70%
+  );
+  animation: glv3DockBloom 0.95s var(--ease-out) both;
+}
+
+@keyframes glv3DockBloom {
+  0% { opacity: 0; transform: scale(0.4); }
+  22% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+
+.glv3-page .dock-ripple {
+  position: absolute;
+  z-index: 45;
+  width: 240px;
+  height: 240px;
+  left: -120px;
+  top: -120px;
+  border-radius: 50%;
+  backdrop-filter: blur(1.5px) brightness(1.35) saturate(1.6);
+  -webkit-backdrop-filter: blur(1.5px) brightness(1.35) saturate(1.6);
+  background: radial-gradient(
+    circle,
+    transparent 56%,
+    color-mix(in srgb, var(--sky-ice) 10%, transparent) 62%,
+    rgba(255, 255, 255, 0.22) 66%,
+    color-mix(in srgb, var(--sky-ice) 8%, transparent) 70%,
+    transparent 75%
+  );
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 61%, #000 71%, transparent 77%);
+  mask: radial-gradient(circle, transparent 54%, #000 61%, #000 71%, transparent 77%);
+  animation: glv3DockRipple 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.glv3-page .dock-ripple--late {
+  animation-delay: 0.1s;
+  animation-duration: 1.1s;
+}
+
+@keyframes glv3DockRipple {
+  0% { opacity: 0; transform: scale(0.3); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: scale(var(--ripple-max, 2.1)); }
+}
+
+.glv3-page .dock-seam {
+  position: absolute;
+  z-index: 55;
+  width: 130px;
+  height: 2px;
+  left: -65px;
+  top: -1px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--sky-bright) 58%, transparent) 22%,
+    #ffffff 50%,
+    color-mix(in srgb, var(--sky-bright) 58%, transparent) 78%,
+    transparent 100%
+  );
+  box-shadow: 0 0 10px var(--sky-bright), 0 0 24px var(--sky-glow);
+  animation: glv3DockSeam 0.42s var(--ease-out) both;
+}
+
+@keyframes glv3DockSeam {
+  0% { opacity: 0; transform: rotate(-45deg) scaleX(0.3); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(-45deg) scaleX(1.2); }
+}
+
+/* Main Beveled Frosted Glass Card */
+.glv3-page .glass-card-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  transition: transform 0.35s var(--ease-out);
+}
+
+.glv3-page .glass-card-wrapper.is-docking {
+  transform: scale(0.985);
+}
+
+.glv3-page .card-shadows {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.glv3-page .card-shadow-drift {
+  position: absolute;
+  inset: 0;
+}
+
+.glv3-page .card-shadow {
+  position: absolute;
+  inset: 160px;
+}
+
+.glv3-page .card-shape {
+  position: absolute;
+  inset: 0;
+  clip-path: url(#glv3-card-clip);
+  background: rgba(6, 4, 16, 0.85);
+}
+
+.glv3-page .card-shadow--far {
+  transform: translateY(34px);
+  filter: blur(34px);
+}
+
+.glv3-page .card-shadow--near {
+  transform: translateY(14px);
+  filter: blur(14px);
+}
+
+.glv3-page .card-shadow--near .card-shape {
+  background: rgba(6, 4, 16, 0.5);
+}
+
+.glv3-page .card-glow {
+  filter: blur(22px);
+  opacity: 0.2;
+  transition: opacity 0.6s var(--ease-out);
+}
+
+.glv3-page .card-glow .card-shape {
+  background: var(--sky);
+}
+
+.glv3-page .glass-card-wrapper:hover .card-glow {
+  opacity: 0.36;
+}
+
+.glv3-page .fade-in-layer {
+  animation: glv3LayerIn 0.9s var(--ease-out) both;
+}
+
+@keyframes glv3LayerIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.glv3-page .glass-blur-panel {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(36px) saturate(185%) brightness(1.05);
+  -webkit-backdrop-filter: blur(36px) saturate(185%) brightness(1.05);
+  clip-path: url(#glv3-card-clip);
+  z-index: 0;
+}
+
+.glv3-page .glass-surface-overlay {
+  position: absolute;
+  inset: 0;
+  clip-path: url(#glv3-card-clip);
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--sky-ice) 16%, transparent) 0%,
+      color-mix(in srgb, var(--sky) 14%, rgba(12, 10, 26, 0.58)) 38%,
+      rgba(8, 6, 18, 0.74) 100%
+    ),
+    radial-gradient(ellipse at 85% 70%, color-mix(in srgb, var(--sky) 22%, transparent) 0%, transparent 60%),
+    radial-gradient(ellipse at 15% 15%, rgba(255, 255, 255, 0.12) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.glv3-page .card-sheen {
+  position: absolute;
+  inset: 0;
+  clip-path: url(#glv3-card-clip);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.glv3-page .card-sheen-band {
+  position: absolute;
+  top: -30%;
+  left: 0;
+  width: 190px;
+  height: 160%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--sky-ice) 7%, transparent) 28%,
+    rgba(255, 255, 255, 0.14) 50%,
+    color-mix(in srgb, var(--sky-ice) 7%, transparent) 72%,
+    transparent 100%
+  );
+  animation: glv3CardSheen 1.5s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+@keyframes glv3CardSheen {
+  from { transform: translateX(-280px) rotate(18deg); }
+  to { transform: translateX(calc(var(--card-w, 580px) + 90px)) rotate(18deg); }
+}
+
+.glv3-page .card-glare {
+  position: absolute;
+  inset: 0;
+  clip-path: url(#glv3-card-clip);
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(
+    circle 300px at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--sky-ice) 16%, transparent),
+    color-mix(in srgb, var(--sky-bright) 6%, transparent) 45%,
+    transparent 72%
+  );
+  opacity: var(--glare-op, 0);
+  transition: opacity 0.25s var(--ease-out);
+}
+
+.glv3-page .card-svg-border {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.glv3-page .rim-light {
+  position: absolute;
+  inset: -8px;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.glv3-page .rim-spot {
+  position: absolute;
+  inset: -8px;
+  pointer-events: none;
+  z-index: 2;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  background: radial-gradient(
+    circle 170px at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.94),
+    color-mix(in srgb, var(--sky-bright) 42%, transparent) 45%,
+    transparent 75%
+  );
+  opacity: var(--glare-op, 0);
+  transition: opacity 0.25s var(--ease-out);
+}
+
+.glv3-page .rim-light-spin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 95deg,
+    color-mix(in srgb, var(--sky-bright) 38%, transparent) 140deg,
+    color-mix(in srgb, var(--sky-ice) 88%, transparent) 170deg,
+    #ffffff 178deg,
+    transparent 184deg,
+    transparent 275deg,
+    color-mix(in srgb, var(--sky-bright) 38%, transparent) 320deg,
+    color-mix(in srgb, var(--sky-ice) 88%, transparent) 350deg,
+    #ffffff 358deg,
+    transparent 360deg
+  );
+  animation: glv3RimSpin 10s linear infinite;
+  will-change: transform;
+}
+
+@keyframes glv3RimSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Card Inner Layout & Typography */
+.glv3-page .card-content {
+  position: relative;
+  z-index: 3;
+  padding: 28px 42px 22px 42px;
+  height: 100%;
+  box-sizing: border-box;
+  will-change: opacity, filter, transform;
+}
+
+.glv3-page .view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.glv3-page .card-header {
+  margin-bottom: 10px;
+  text-align: left;
+  padding-left: 36px;
+}
+
+.glv3-page .brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--sky-bright);
+  margin-bottom: 4px;
+  opacity: 0.94;
+}
+
+.glv3-page .brand-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sky-bright);
+  box-shadow: 0 0 8px var(--sky);
+}
+
+.glv3-page .login-title {
+  font-family: var(--font-heading, 'Space Grotesk', 'Plus Jakarta Sans', sans-serif);
+  font-size: 31px;
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  margin: 0 0 3px 0;
+}
+
+.glv3-page .title-white {
+  color: #ffffff;
+}
+
+.glv3-page .title-accent {
+  background: linear-gradient(120deg, var(--sky-ice) 0%, var(--sky-bright) 42%, var(--sky) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px var(--sky-glow));
+}
+
+.glv3-page .subtitle {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.4;
+  font-weight: 400;
+  margin: 0;
+}
+
+/* Form Controls */
+.glv3-page .login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: auto 0;
+}
+
+.glv3-page .input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+}
+
+.glv3-page .input-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(242, 240, 255, 0.88);
+  letter-spacing: 0.2px;
+}
+
+.glv3-page .input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.glv3-page .input-icon {
+  position: absolute;
+  left: 14px;
+  color: rgba(235, 232, 248, 0.45);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.3s var(--ease-out), transform 0.3s var(--ease-out);
+}
+
+.glv3-page .glass-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 40px 0 40px;
+  background: color-mix(in srgb, var(--sky-ice) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sky-ice) 16%, transparent);
+  border-radius: 12px;
+  font-size: 14px;
+  font-family: inherit;
+  color: #ffffff;
+  caret-color: var(--sky-bright);
+  outline: none;
+  transition: background-color 0.3s var(--ease-out), border-color 0.3s var(--ease-out), box-shadow 0.35s var(--ease-out);
+  box-shadow: 0 0 0 0 transparent, inset 0 2px 4px rgba(0, 0, 0, 0.3);
+  box-sizing: border-box;
+}
+
+.glv3-page .glass-input::placeholder {
+  color: rgba(235, 232, 248, 0.34);
+}
+
+.glv3-page .glass-input:hover {
+  background: color-mix(in srgb, var(--sky-ice) 9%, transparent);
+  border-color: color-mix(in srgb, var(--sky-bright) 34%, transparent);
+}
+
+.glv3-page .glass-input:focus {
+  background: color-mix(in srgb, var(--sky-ice) 11%, transparent);
+  border-color: var(--sky);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sky) 28%, transparent), inset 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.glv3-page .glass-input.is-bad {
+  border-color: rgba(251, 113, 133, 0.85);
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.2), inset 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.glv3-page .input-wrapper:focus-within .input-icon {
+  color: var(--sky-bright);
+  transform: scale(1.06);
+}
+
+.glv3-page .form-row-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.glv3-page .glv3-error-msg {
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(251, 113, 133, 0.32);
+  border-radius: 9px;
+  padding: 5px 10px;
+  margin-top: -2px;
+}
+
+.glv3-page .password-toggle-btn,
+.glv3-page button.password-toggle-btn {
+  position: absolute;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  min-height: 0;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: rgba(235, 232, 248, 0.54) !important;
+  cursor: pointer;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 4px !important;
+  border-radius: 6px !important;
+  transition: color 0.25s var(--ease-out), transform 0.25s var(--ease-out);
+}
+
+.glv3-page .password-toggle-btn:hover {
+  color: var(--sky-bright) !important;
+}
+
+.glv3-page .toggle-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s var(--ease-out);
+}
+
+.glv3-page .password-toggle-btn:active .toggle-icon {
+  transform: scale(0.84) rotate(12deg);
+}
+
+.glv3-page .form-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-top: -1px;
+}
+
+.glv3-page .form-options label.checkbox-label,
+.glv3-page .checkbox-label {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: auto !important;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--text-dim);
+  user-select: none;
+}
+
+.glv3-page .checkbox-custom {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--sky-ice) 28%, transparent);
+  background: color-mix(in srgb, var(--sky-ice) 8%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--glv3-on-accent);
+  transition: background-color 0.25s var(--ease-out), border-color 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out);
+}
+
+.glv3-page .checkbox-custom svg {
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.2s var(--ease-out), transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.glv3-page .checkbox-label input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.glv3-page .checkbox-label input[type="checkbox"]:focus-visible + .checkbox-custom {
+  outline: 2px solid var(--sky-bright);
+  outline-offset: 2px;
+}
+
+.glv3-page .checkbox-label input[type="checkbox"]:checked + .checkbox-custom {
+  background: var(--sky);
+  border-color: var(--sky);
+  box-shadow: 0 0 10px var(--sky-glow);
+}
+
+.glv3-page .checkbox-label input[type="checkbox"]:checked + .checkbox-custom svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.glv3-page .forgot-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--text-dim);
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.25s var(--ease-out);
+}
+
+.glv3-page .forgot-link:hover {
+  color: var(--sky-bright);
+  text-decoration: underline;
+}
+
+/* Primary 3-State Submit Button (uses Tessly --primary & --on-primary theme tokens) */
+.glv3-page .submit-btn {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--sky-bright) 38%, transparent);
+  border-radius: 12px;
+  background-color: var(--primary, #7627c4);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--primary, #7627c4) 76%, #ffffff) 0%,
+    var(--primary, #7627c4) 55%,
+    color-mix(in srgb, var(--primary, #7627c4) 82%, #000000) 100%
+  );
+  color: var(--glv3-on-accent);
+  font-size: 14.5px;
+  font-weight: 700;
+  font-family: inherit;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px var(--sky-glow), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  transition: transform 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out), filter 0.35s var(--ease-out);
+  margin-top: 1px;
+}
+
+.glv3-page .submit-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.75s var(--ease-out);
+  pointer-events: none;
+}
+
+.glv3-page .submit-btn:hover::before {
+  left: 120%;
+}
+
+.glv3-page .submit-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--primary, #7627c4) 60%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+  filter: brightness(1.06);
+}
+
+.glv3-page .submit-btn:active {
+  transform: translateY(0) scale(0.99);
+  transition-duration: 0.12s;
+}
+
+.glv3-page .submit-btn:disabled {
+  opacity: 0.85;
+  cursor: progress;
+  transform: none;
+}
+
+.glv3-page .submit-btn.is-success {
+  background-color: #10b981;
+  background-image: linear-gradient(180deg, #6ee7b7 0%, #10b981 55%, #059669 100%);
+  border-color: rgba(110, 231, 183, 0.5);
+  color: #022c22;
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+.glv3-page .submit-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  animation: glv3LabelSwap 0.22s var(--ease-out) both;
+}
+
+@keyframes glv3LabelSwap {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.glv3-page .submit-arrow {
+  transition: transform 0.35s var(--ease-out);
+}
+
+.glv3-page .submit-btn:hover .submit-arrow {
+  transform: translateX(3px);
+}
+
+.glv3-page .btn-spinner {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  animation: glv3Spin 0.7s linear infinite;
+}
+
+@keyframes glv3Spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Divider & Social Buttons */
+.glv3-page .divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: rgba(235, 232, 248, 0.42);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.glv3-page .divider::before,
+.glv3-page .divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sky-bright) 28%, transparent), transparent);
+}
+
+.glv3-page .social-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 150px));
+  justify-content: center;
+  gap: 12px;
+}
+
+.glv3-page .social-btn {
+  height: 38px;
+  background: color-mix(in srgb, var(--sky-ice) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sky-ice) 15%, transparent);
+  border-radius: 11px;
+  color: rgba(244, 242, 255, 0.92);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.3s var(--ease-out), border-color 0.3s var(--ease-out), transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out);
+}
+
+.glv3-page .social-btn:hover {
+  background: color-mix(in srgb, var(--sky-ice) 10%, transparent);
+  border-color: color-mix(in srgb, var(--sky-bright) 44%, transparent);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--sky) 18%, transparent);
+}
+
+.glv3-page .signup-prompt {
+  font-size: 13px;
+  color: var(--text-dim);
+  text-align: center;
+  margin: 2px 0 0 0;
+}
+
+.glv3-page .signup-link {
+  background: none;
+  border: none;
+  color: var(--sky-bright);
+  text-decoration: none;
+  font-weight: 600;
+  margin-left: 5px;
+  cursor: pointer;
+  font-size: inherit;
+  font-family: inherit;
+  padding: 0;
+  transition: color 0.25s var(--ease-out), text-shadow 0.25s var(--ease-out);
+}
+
+.glv3-page .signup-link:hover {
+  text-decoration: underline;
+  color: var(--sky-ice);
+  text-shadow: 0 0 12px var(--sky-glow);
+}
+
+.glv3-page .signup-link:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* Info Box inside Forgot Password & Request Access Views */
+.glv3-page .glv3-info-box {
+  background: color-mix(in srgb, var(--sky) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sky-bright) 28%, transparent);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(242, 240, 255, 0.88);
+}
+
+/* DEV Mode Quick-Login Glass Dock */
+.glv3-dev-dock {
+  position: relative;
+  z-index: 3;
+  width: 580px;
+  max-width: 96vw;
+  background: color-mix(in srgb, var(--sky) 10%, rgba(10, 8, 22, 0.72));
+  border: 1px solid color-mix(in srgb, var(--sky-bright) 22%, transparent);
+  border-radius: 16px;
+  padding: 10px 14px;
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 14px 36px rgba(6, 4, 16, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  animation: glv3LayerIn 0.8s var(--ease-out) 0.15s both;
+}
+
+.glv3-dev-dock__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.glv3-dev-dock__badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sky) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sky-bright) 40%, transparent);
+  color: var(--sky-bright);
+}
+
+.glv3-dev-dock__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.glv3-dev-dock__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sky-ice) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sky-ice) 12%, transparent);
+  color: #ffffff;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.22s var(--ease-out), border-color 0.22s var(--ease-out), transform 0.22s var(--ease-out);
+  min-width: 0;
+}
+
+.glv3-dev-dock__item:hover {
+  background: color-mix(in srgb, var(--sky) 16%, transparent);
+  border-color: color-mix(in srgb, var(--sky-bright) 44%, transparent);
+  transform: translateY(-1px);
+}
+
+.glv3-dev-dock__item.is-selected {
+  background: color-mix(in srgb, var(--sky) 26%, transparent);
+  border-color: var(--sky);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--sky) 32%, transparent);
+}
+
+.glv3-dev-dock__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.glv3-dev-dock__who b {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.glv3-dev-dock__who small {
+  font-size: 10px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Dark Glass Autofill Normalization */
+.glv3-page input:-webkit-autofill,
+.glv3-page input:-webkit-autofill:hover,
+.glv3-page input:-webkit-autofill:focus,
+.glv3-page input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px rgba(18, 14, 34, 0.95) inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.glv3-page input::-webkit-credentials-auto-fill-button,
+.glv3-page input::-webkit-contacts-auto-fill-button {
+  visibility: hidden !important;
+  display: none !important;
+  pointer-events: none !important;
+  position: absolute !important;
+  right: 0 !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 620px) {
+  .glv3-page .tilt-zone {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 515px;
+  }
+  .glv3-dev-dock {
+    width: 100%;
+    max-width: 100%;
+  }
+  .glv3-page .login-stage {
+    min-height: 515px;
+  }
+  .glv3-page .glass-card-wrapper {
+    min-height: 515px;
+  }
+  .glv3-page .card-content {
+    padding: 28px 20px 22px 20px;
+  }
+  .glv3-page .card-header {
+    padding-left: 44px;
+  }
+  .glv3-page .chip-container {
+    width: 70px;
+    height: 70px;
+  }
+  .glv3-page .login-title {
+    font-size: 26px;
+  }
+  .glv3-page .form-row-2col {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .glv3-page .social-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .glv3-dev-dock__list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+  .glv3-bg-orb,
+  .glv3-page .float-tl,
+  .glv3-page .float-br {
+    animation: none !important;
+  }
+  .glv3-bg-canvas,
+  .glv3-page .rim-light,
+  .glv3-page .card-sheen,
+  .glv3-page .chip-sheen,
+  .glv3-page .dock-ripple {
+    display: none !important;
+  }
+}

@@ -1,3 +1,4 @@
+import './config/env.js'; // must stay first: loads .env before any module reads process.env
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
@@ -21,12 +22,18 @@ import authRoutes from './routes/authRoutes.js';
 import roleRoutes from './routes/roleRoutes.js';
 import hrRoutes from './routes/hrRoutes.js';
 import accountsRoutes from './routes/accountsRoutes.js';
+import workspaceRoutes from './routes/workspaceRoutes.js';
 import { seedFinanceData } from './utils/seedFinance.js';
 import { seedHrData } from './utils/seedHr.js';
 import { seedAccountsData } from './utils/seedAccounts.js';
 import { seedUserData } from './utils/seedUsers.js';
+import { seedWorkspaceData } from './utils/seedWorkspace.js';
 import { seedRoles } from './controllers/roleController.js';
+import { encryptLegacyClientCredentials } from './models/Client.js';
+import { backfillMissingBranches } from './utils/branchHelper.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
+import { sanitizeRequest } from './middleware/sanitize.js';
+import { securityHeaders } from './middleware/securityHeaders.js';
 
 // Load environment variables
 dotenv.config();
@@ -42,25 +49,47 @@ const UPLOAD_DIR = process.env.UPLOAD_DIR || path.resolve(__dirname, '../uploads
 const HAS_SPA = fs.existsSync(PUBLIC_DIR);
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-// Enable CORS for frontend clients
-const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:1234';
+app.disable('x-powered-by');
+// Behind a reverse proxy set TRUST_PROXY (e.g. "1") so req.ip is the real client address.
+if (process.env.TRUST_PROXY) {
+  const tp = process.env.TRUST_PROXY;
+  app.set('trust proxy', /^\d+$/.test(tp) ? Number(tp) : tp === 'true' ? true : tp);
+}
+
+// CORS: explicit allow-list only. CLIENT_ORIGIN may hold several comma-separated origins.
+// Outside production, any http(s)://localhost|127.0.0.1:<port> origin is also allowed for dev tooling.
+// A disallowed origin gets no CORS headers (the browser blocks the read); same-origin SPA calls are unaffected.
+const allowedOrigins = new Set(
+  String(process.env.CLIENT_ORIGIN || 'http://localhost:1234').split(',').map((o) => o.trim()).filter(Boolean)
+);
+const isLocalDevOrigin = (origin) => {
+  if (process.env.NODE_ENV === 'production') return false;
+  try {
+    const { protocol, hostname } = new URL(origin);
+    return (protocol === 'http:' || protocol === 'https:') && (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]');
+  } catch {
+    return false;
+  }
+};
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, postman) or localhost
-      if (!origin || origin.includes('localhost') || origin.includes('127.0.0.1') || origin === clientOrigin) {
-        callback(null, true);
-      } else {
-        callback(null, true); // Permissive in development
-      }
+      // No Origin header: same-origin navigation, curl, server-to-server.
+      if (!origin) return callback(null, true);
+      return callback(null, allowedOrigins.has(origin) || isLocalDevOrigin(origin));
     },
     credentials: true,
   })
 );
 
+app.use(securityHeaders({ publicDir: HAS_SPA ? PUBLIC_DIR : null }));
+
 // Body parsing with 10MB limit for base64 logos, seals, and QR assets
 app.use(express.json({ limit: '40mb' }));
 app.use(express.urlencoded({ extended: true, limit: '40mb' }));
+
+// Strip Mongo operator / prototype-pollution keys from every request body and query string
+app.use(sanitizeRequest);
 
 // Logging
 if (process.env.NODE_ENV !== 'test') {
@@ -153,9 +182,32 @@ app.get('/api/health', (req, res) => {
 // ---------------------------------------------------------------
 // Static assets & uploads (per-environment, isolated via UPLOAD_DIR mount)
 // ---------------------------------------------------------------
+// Uploaded files are user-controlled: only passive document/image types are accepted, and they are
+// always served with nosniff + a locked-down CSP, and non-images as downloads, so an upload can never
+// run script on the CRM origin (stored XSS).
+const UPLOAD_ALLOWED_EXT = new Set([
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico',
+  '.pdf', '.txt', '.csv', '.rtf',
+  '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.odt', '.ods', '.odp',
+  '.zip',
+]);
+const UPLOAD_INLINE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico', '.pdf']);
+const UPLOAD_MAX_BYTES = Number(process.env.UPLOAD_MAX_BYTES) || 15 * 1024 * 1024;
+
 if (HAS_SPA) {
   app.use(express.static(PUBLIC_DIR, { index: false }));
-  app.use('/uploads', express.static(UPLOAD_DIR));
+  app.use('/uploads', express.static(UPLOAD_DIR, {
+    dotfiles: 'deny',
+    setHeaders: (res, filePath) => {
+      const ext = path.extname(filePath).toLowerCase();
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      // (PDFs are exempt: a CSP sandbox stops the browser's built-in PDF viewer from rendering them.)
+      if (ext !== '.pdf') res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+      if (!UPLOAD_INLINE_EXT.has(ext)) {
+        res.setHeader('Content-Disposition', 'attachment');
+      }
+    },
+  }));
 }
 
 // Minimal upload endpoint: store base64 file, return a /uploads/<name> URL
@@ -163,13 +215,20 @@ app.post('/api/uploads', authenticateUser, (req, res) => {
   const { filename, data, contentType } = req.body || {};
   if (!filename || !data) return res.status(400).json({ success: false, message: 'filename and base64 data are required' });
   const safeName = String(filename).replace(/[^a-zA-Z0-9.\-_]/g, '_').slice(-80);
-  const ext = path.extname(safeName) || '.bin';
+  const ext = path.extname(safeName).toLowerCase();
+  if (!UPLOAD_ALLOWED_EXT.has(ext)) {
+    return res.status(415).json({ success: false, message: `File type '${ext || 'none'}' is not allowed` });
+  }
+  if (Buffer.byteLength(String(data), 'base64') > UPLOAD_MAX_BYTES) {
+    return res.status(413).json({ success: false, message: 'File is too large' });
+  }
   const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
   try {
     fs.writeFileSync(path.join(UPLOAD_DIR, name), Buffer.from(String(data), 'base64'));
     res.status(200).json({ success: true, url: `/uploads/${name}`, contentType: contentType || 'application/octet-stream' });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'Upload failed: ' + err.message });
+    console.error('[Upload] write failed:', err.message);
+    res.status(500).json({ success: false, message: 'Upload failed' });
   }
 });
 
@@ -199,6 +258,7 @@ app.use('/api/service-types', serviceTypeRoutes);
 app.use('/api/project-stages', projectStageRoutes);
 app.use('/api', hrRoutes);
 app.use('/api/accounts', accountsRoutes);
+app.use('/api', workspaceRoutes);
 
 // Fallback error and 404 handlers (JSON only)
 app.use(notFound);
@@ -213,6 +273,9 @@ export const startServer = async () => {
     await seedAccountsData();
     await seedRoles();
     await seedUserData();
+    await seedWorkspaceData();
+    await backfillMissingBranches();
+    await encryptLegacyClientCredentials();
     const server = app.listen(PORT, () => {
       console.log(`[Server] Aedentek CRM Backend running on http://localhost:${PORT}`);
       console.log(`[Server] API Health check available at http://localhost:${PORT}/api/health`);

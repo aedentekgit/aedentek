@@ -1,7 +1,26 @@
 import Branch from '../models/Branch.js';
 import Staff from '../models/Staff.js';
 import LeaveType from '../models/LeaveType.js';
+import Client from '../models/Client.js';
+import Invoice from '../models/Invoice.js';
+import Propagation from '../models/Propagation.js';
+import PayrollRun from '../models/PayrollRun.js';
+import {
+  Deal, Touchpoint, WorkspaceProject, InboxThread, CalendarTask,
+  OutreachSequence, OutreachTemplate, SupportTicket, TeamMember,
+  WorkspacePerson, WorkspaceCompany
+} from '../models/Workspace.js';
+import SalesInvoice from '../models/accounts/SalesInvoice.js';
+import Expense from '../models/accounts/Expense.js';
+import Emi from '../models/accounts/Emi.js';
+import Asset from '../models/accounts/Asset.js';
+import CreditNote from '../models/accounts/CreditNote.js';
+import JournalEntry from '../models/accounts/JournalEntry.js';
+import JournalVoucher from '../models/accounts/JournalVoucher.js';
+import BankAccount from '../models/accounts/BankAccount.js';
+import BankTransfer from '../models/accounts/BankTransfer.js';
 import { safeContains } from '../utils/hrCrud.js';
+import { omitFields } from '../middleware/sanitize.js';
 
 const ENTITY = 'Branch';
 const isDuplicate = (error) => error && error.code === 11000;
@@ -31,7 +50,9 @@ export const getAllBranches = async (req, res, next) => {
     const data = docs.map((d) => ({ ...d.toObject(), staffCount: byName.get(d.name) || 0 }));
     const defaultDoc = all.find((d) => d.isDefault && d.status === 'Active') || all.find((d) => d.isDefault) || all[0];
     const defaultBranch = defaultDoc ? defaultDoc.name : '';
-    return res.status(200).json({ success: true, message: 'Branches retrieved successfully', data, kpis: kpis(all), defaultBranch });
+    // Overall head-count across every branch (independent of the search/status filter).
+    const employees = all.reduce((sum, d) => sum + (byName.get(d.name) || 0), 0);
+    return res.status(200).json({ success: true, message: 'Branches retrieved successfully', data, kpis: { ...kpis(all), employees }, defaultBranch });
   } catch (error) {
     return next(error);
   }
@@ -66,7 +87,7 @@ export const getBranchById = async (req, res, next) => {
 
 export const createBranch = async (req, res, next) => {
   try {
-    const payload = { ...req.body };
+    const payload = omitFields(req.body);
     const wantsDefault = payload.isDefault === true || payload.isDefault === 'true';
     if (wantsDefault) {
       await Branch.updateMany({}, { isDefault: false });
@@ -93,12 +114,18 @@ export const updateBranch = async (req, res, next) => {
     } else if (req.body.isDefault === false || req.body.isDefault === 'false') {
       req.body.isDefault = false;
     }
-    Object.assign(doc, req.body);
+    Object.assign(doc, omitFields(req.body));
     await doc.save();
     if (doc.name !== oldName) {
-      // Branch names are stored as strings on dependants — keep them in step.
-      await Staff.updateMany({ branch: oldName }, { branch: doc.name });
-      await LeaveType.updateMany({ branch: oldName }, { branch: doc.name });
+      // Branch names are stored as strings on dependants — cascade across all CRM modules cleanly.
+      const cascadeModels = [
+        Staff, LeaveType, Client, Invoice, Propagation, PayrollRun,
+        Deal, Touchpoint, WorkspaceProject, InboxThread, CalendarTask,
+        OutreachSequence, OutreachTemplate, SupportTicket, TeamMember,
+        WorkspacePerson, WorkspaceCompany, SalesInvoice, Expense, Emi,
+        Asset, CreditNote, JournalEntry, JournalVoucher, BankAccount, BankTransfer
+      ];
+      await Promise.all(cascadeModels.map((M) => M.updateMany({ branch: oldName }, { branch: doc.name })));
     }
     return res.status(200).json({ success: true, message: `${ENTITY} updated successfully`, data: doc });
   } catch (error) {

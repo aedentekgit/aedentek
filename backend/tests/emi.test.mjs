@@ -107,7 +107,8 @@ async function runTests() {
     check(near(c.emiAmount, expected.emiAmount), `monthly EMI computed (${c.emiAmount})`);
     check(c.endDate === '2027-05-01' && c.endMonth === '2027-05', 'end date/month computed automatically (1 Dec 2026 + 6 EMIs → May 2027)');
     check(near(c.totalPayable, expected.totalPayable, 0.02) && near(c.totalInterest, c.totalPayable - 60000, 0.02), 'totals computed');
-    check(c.paidCount === 0 && c.status === 'Active' && c.nextDueDate === '2026-12-01', 'new plan is Active, next due = start date');
+    // A plan whose start date has already passed is correctly flagged Overdue (the fixed start date ages).
+    check(c.paidCount === 0 && c.status === (new Date().toISOString().slice(0, 10) > '2026-12-01' ? 'Overdue' : 'Active') && c.nextDueDate === '2026-12-01', `new plan is ${c.status}, next due = start date`);
     check(near(c.outstandingAmount, c.totalPayable, 0.02), 'outstanding equals total payable before any payment');
     const clientNumbers = await request('POST', '/api/accounts/emi', {
       productName: `${TAG} Fake`, category: 'Other', principal: 1000, emiCount: 3, interestRate: 0, startDate: '2026-12-01',

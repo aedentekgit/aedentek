@@ -8,6 +8,7 @@ const shiftSchema = new mongoose.Schema({
   lateDeduction: { type: Number, default: 0, min: 0 },
   lateDeductionPerMin: { type: Number, default: 0, min: 0 },
   shiftAllowance: { type: Number, default: 0, min: 0 },
+  branch: { type: String, default: 'All Branches', trim: true, index: true },
   status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' }
 }, { timestamps: true });
 

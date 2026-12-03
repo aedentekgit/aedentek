@@ -2,6 +2,8 @@ import Propagation from '../models/Propagation.js';
 import Invoice from '../models/Invoice.js';
 import { livePropagations } from '../utils/seedFinance.js';
 import { syncFinanceInvoiceJournal } from './invoiceController.js';
+import { omitFields } from '../middleware/sanitize.js';
+import { validateBranchSelection, parseBranchQueryFilter } from '../utils/branchHelper.js';
 
 // Helper to generate next sequential invoice number (e.g. INV-2026-0119)
 export const generateNextInvoiceNumber = async () => {
@@ -52,11 +54,13 @@ export const generateNextPropagationNumber = async () => {
 export const getPropagations = async (req, res, next) => {
   try {
     const { q, status } = req.query;
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
     const query = {};
     if (status && status !== 'all' && status !== 'All') query.status = new RegExp(`^${String(status).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    if (branchFilter) query.branch = new RegExp(`^${String(branchFilter).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
     if (q && String(q).trim()) {
       const rx = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      query.$or = [{ propagationNumber: rx }, { clientName: rx }, { title: rx }];
+      query.$or = [{ propagationNumber: rx }, { clientName: rx }, { title: rx }, { branch: rx }];
     }
     const propagations = await Propagation.find(query).sort({ createdAt: -1 });
     res.status(200).json({
@@ -85,7 +89,7 @@ export const getPropagationById = async (req, res, next) => {
 // POST /api/propagations
 export const createPropagation = async (req, res, next) => {
   try {
-    const payload = { ...req.body };
+    const payload = omitFields(req.body);
 
     // Auto-generate propagation number if omitted
     if (!payload.propagationNumber) {
@@ -98,6 +102,10 @@ export const createPropagation = async (req, res, next) => {
         message: 'clientName and title are required fields',
       });
     }
+
+    const branchRes = await validateBranchSelection(payload.branch, { allowAll: false, defaultToPrimary: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    payload.branch = branchRes.branch;
 
     const propagation = new Propagation(payload);
     const saved = await propagation.save();
@@ -130,9 +138,12 @@ export const updatePropagation = async (req, res, next) => {
     if ('status' in body && !['Draft', 'Sent', 'Accepted', 'Declined'].includes(body.status)) {
       return res.status(400).json({ success: false, message: 'status must be Draft, Sent, Accepted or Declined' });
     }
-    delete body._id;
-    delete body.propagationNumber;
-    Object.assign(propagation, body);
+    if (body.branch !== undefined) {
+      const branchRes = await validateBranchSelection(body.branch, { allowAll: false, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      body.branch = branchRes.branch;
+    }
+    Object.assign(propagation, omitFields(body, ['propagationNumber']));
     const saved = await propagation.save();
 
     res.status(200).json({
@@ -213,6 +224,7 @@ export const convertPropagationToInvoice = async (req, res, next) => {
       propagationId: propagation._id,
       propagationNumber: propagation.propagationNumber,
       clientId: propagation.clientId || '',
+      branch: propagation.branch || 'Bandra',
       clientName: propagation.clientName,
       title: propagation.title,
       issueDate: todayStr,

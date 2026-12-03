@@ -1,6 +1,7 @@
 import Emi from '../../models/accounts/Emi.js';
 import { nextEntryNumber, round2 } from '../../utils/accountsEngine.js';
 import { computeEmi, progressOf, validateEmiInput } from '../../utils/emiEngine.js';
+import { validateBranchSelection } from '../../utils/branchHelper.js';
 
 const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
@@ -51,7 +52,8 @@ export const getAllEmis = async (req, res, next) => {
       const rx = escapeRx(q.trim());
       query.$or = [{ emiNumber: rx }, { productName: rx }, { category: rx }];
     }
-    const [docs, all] = await Promise.all([Emi.find(query).sort({ createdAt: -1 }), Emi.find()]);
+    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const [docs, all] = await Promise.all([Emi.find(query).sort({ createdAt: -1 }), Emi.find(kpiFilter)]);
     let data = docs.map(decorate);
     if (status && status !== 'All') data = data.filter((d) => d.status === status);
     const live = all.map(decorate);
@@ -99,7 +101,10 @@ export const getEmiById = async (req, res, next) => {
 
 export const createEmi = async (req, res, next) => {
   try {
-    const body = clean(req.body);
+    const rawBranch = req.body?.branch;
+    const branchRes = await validateBranchSelection(rawBranch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    const body = clean({ ...(req.body || {}), branch: branchRes.branch });
     const errors = validateEmiInput(body);
     if (errors.length) return badRequest(res, errors);
     const emiNumber = await nextEntryNumber(Emi, 'EMI', 'emiNumber');
@@ -114,12 +119,20 @@ export const updateEmi = async (req, res, next) => {
   try {
     const doc = await Emi.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'EMI plan not found' });
+    if (req.body?.branch !== undefined) {
+      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      req.body.branch = branchRes.branch;
+    }
     const merged = clean(req.body, {
       productName: doc.productName, category: doc.category, principal: doc.principal, emiCount: doc.emiCount,
       interestRate: doc.interestRate, startDate: doc.startDate, emiDate: doc.emiDate || doc.startDate, paidCount: doc.paidCount,
       initialPayment: doc.initialPayment || 0, processingCharges: doc.processingCharges || 0, transactionFee: doc.transactionFee || 0,
       branch: doc.branch, notes: doc.notes, attachments: doc.attachments || []
     });
+    if (req.body?.branch !== undefined) {
+      merged.branch = req.body.branch;
+    }
     const errors = validateEmiInput(merged);
     if (errors.length) return badRequest(res, errors);
     Object.assign(doc, merged, derived(merged));

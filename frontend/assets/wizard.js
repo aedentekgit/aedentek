@@ -8,7 +8,7 @@
  */
 import { Ft as ReactHooks, vt as Icon, yt as jsxRuntime } from './ui-D4_WaMI9.js';
 
-const { useState } = ReactHooks();
+const { useState, useLayoutEffect, useEffect } = ReactHooks();
 const runtime = jsxRuntime();
 const jsx = runtime.jsx;
 const jsxs = runtime.jsxs;
@@ -17,11 +17,22 @@ const MODE_KEY = 'tessly:formMode';
 
 export function useFormMode() {
   const [mode, setModeState] = useState(() => {
+    const srv = typeof window !== 'undefined' && window.__tlPreferences && window.__tlPreferences.formMode;
+    if (srv === 'all' || srv === 'wizard') return srv;
     try { return localStorage.getItem(MODE_KEY) === 'all' ? 'all' : 'wizard'; } catch (e) { return 'wizard'; }
   });
+  useEffect(() => {
+    const onPrefs = (ev) => {
+      const m = ev?.detail?.formMode;
+      if (m === 'all' || m === 'wizard') setModeState(m);
+    };
+    window.addEventListener('tessly:preferences-loaded', onPrefs);
+    return () => window.removeEventListener('tessly:preferences-loaded', onPrefs);
+  }, []);
   const setMode = (m) => {
     setModeState(m);
     try { localStorage.setItem(MODE_KEY, m); } catch (e) {}
+    if (window.__tlSavePreferences) window.__tlSavePreferences({ formMode: m });
   };
   return [mode, setMode];
 }
@@ -78,6 +89,18 @@ export function FormWizard({
 }) {
   const last = steps.length - 1;
   const wizard = mode === 'wizard';
+  useLayoutEffect(() => {
+    const v = typeof title === 'string' ? title : '';
+    if (!v) return;
+    window.__pageTitle = v;
+    window.dispatchEvent(new CustomEvent('tessly:pagetitle', { detail: v }));
+    return () => {
+      if (window.__pageTitle === v) {
+        window.__pageTitle = '';
+        window.dispatchEvent(new CustomEvent('tessly:pagetitle', { detail: '' }));
+      }
+    };
+  }, [title]);
   const pct = Math.round(((step + 1) / steps.length) * 100);
   const goto = (i) => {
     if (i === step) return;
@@ -128,6 +151,25 @@ export function FormWizard({
           jsxs('div', {
             className: 'wz-top__r',
             children: [
+wizard ? jsxs('div', {
+            className: 'wz-steps',
+            role: 'tablist',
+            children: [
+              jsxs('span', { className: 'wz-sr', 'aria-live': 'polite', children: [`STEP ${step + 1} OF ${steps.length}: `, jsx('em', { id: 'wz-step-title', children: steps[step].title }), jsx('span', { id: 'wz-pct', children: `${pct}% Completed` })] }),
+              ...steps.map((s, i) =>
+                jsxs('button', {
+                  type: 'button',
+                  className: 'wz-step' + (i === step ? ' is-current' : i < step ? ' is-done' : ''),
+                  'data-wz-step': i + 1,
+                  onClick: () => goto(i),
+                  children: [
+                    jsx('span', { className: 'wz-step__n', children: i < step ? jsx(Icon, { name: 'check' }) : String(i + 1).padStart(2, '0') }),
+                    jsxs('span', { className: 'wz-step__t', children: [jsx('b', { children: s.label })] })
+                  ]
+                }, s.id)
+              )
+            ]
+          }) : null,
           headerExtra || null,
           jsxs('div', {
             className: 'wz-modes',
@@ -142,36 +184,6 @@ export function FormWizard({
           })
         ]
       }),
-      wizard
-        ? jsxs('div', {
-            className: 'wz-progress',
-            children: [
-              jsxs('div', {
-                className: 'wz-progress__head',
-                children: [
-                  jsxs('span', { className: 'wz-progress__title', children: [jsx(Icon, { name: 'sparkle' }), `STEP ${step + 1} OF ${steps.length}: `, jsx('em', { id: 'wz-step-title', children: steps[step].title })] }),
-                  jsx('span', { className: 'wz-progress__pct', id: 'wz-pct', children: `${pct}% Completed` })
-                ]
-              }),
-              jsx('div', { className: 'wz-progress__bar', children: jsx('i', { style: { width: pct + '%' } }) }),
-              jsx('div', {
-                className: 'wz-steps',
-                children: steps.map((s, i) =>
-                  jsxs('button', {
-                    type: 'button',
-                    className: 'wz-step' + (i === step ? ' is-current' : i < step ? ' is-done' : ''),
-                    'data-wz-step': i + 1,
-                    onClick: () => goto(i),
-                    children: [
-                      jsx('span', { className: 'wz-step__n', children: i < step ? jsx(Icon, { name: 'check' }) : String(i + 1).padStart(2, '0') }),
-                      jsxs('span', { className: 'wz-step__t', children: [jsx('small', { children: i === step ? 'CURRENT' : i < step ? 'COMPLETED' : `STEP ${String(i + 1).padStart(2, '0')}` }), jsx('b', { children: s.label })] })
-                    ]
-                  }, s.id)
-                )
-              })
-            ]
-          })
-        : null,
       jsxs('div', {
         className: 'wz-body',
         children: [

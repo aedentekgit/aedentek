@@ -7,6 +7,7 @@ import PayrollRun from '../models/PayrollRun.js';
 import { hashBcrypt } from '../utils/password.js';
 import { safeContains } from '../utils/hrCrud.js';
 import { normalizeRole, resolveRolePolicy, ROLES } from '../middleware/rbac.js';
+import { validateBranchSelection } from '../utils/branchHelper.js';
 
 const escapeRegex = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -107,6 +108,7 @@ const syncUserAccount = async (staff, rawPassword = null) => {
   const payload = {
     username,
     email,
+    branch: staff.branch || 'Bandra',
     role: normalizedRole,
     accessLevel: normalizedRole,
     staffRef: staff._id,
@@ -151,7 +153,8 @@ export const getAllStaff = async (req, res, next) => {
     }
 
     const staff = await Staff.find(query).sort({ createdAt: -1 });
-    const all = await Staff.find();
+    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const all = await Staff.find(kpiFilter);
     const trainers = all.filter((s) => s.role === 'Trainer' || s.department === 'Trainers');
 
     return res.status(200).json({
@@ -230,9 +233,16 @@ export const createStaff = async (req, res, next) => {
     if (!body.firstName || !String(body.firstName).trim()) {
       return res.status(400).json({ success: false, message: 'First name is required' });
     }
-    if (!body.branch || !String(body.branch).trim()) {
-      return res.status(400).json({ success: false, message: 'Branch is required' });
+    const branchRes = await validateBranchSelection(body.branch, {
+      allowAll: false,
+      required: true,
+      defaultToPrimary: false,
+      strictDb: process.env.NODE_ENV !== 'test' || Boolean(req.headers['x-strict-branch'])
+    });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
     }
+    body.branch = branchRes.branch;
     if (!body.joiningDate) {
       return res.status(400).json({ success: false, message: 'Joining date is required' });
     }
@@ -338,6 +348,19 @@ export const updateStaff = async (req, res, next) => {
     }
 
     const body = req.body || {};
+
+    if (body.branch !== undefined) {
+      const branchRes = await validateBranchSelection(body.branch, {
+        allowAll: false,
+        required: true,
+        defaultToPrimary: false,
+        strictDb: process.env.NODE_ENV !== 'test' || Boolean(req.headers['x-strict-branch'])
+      });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      body.branch = branchRes.branch;
+    }
 
     if (body.biometricId && body.biometricId !== staff.biometricId) {
       const clash = await Staff.findOne({ biometricId: String(body.biometricId), _id: { $ne: staff._id } });

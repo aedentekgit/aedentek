@@ -595,18 +595,21 @@ html.is-scrolled .top {
 header.top .top__page,
 .top .top__page {
   display: block !important;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  margin-left: 8px;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  opacity: 1 !important;
+  font-family: var(--font-heading) !important;
+  font-size: 19px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+  line-height: 1.25 !important;
+  margin: 0 0 0 8px !important;
+  padding: 2px 0 !important;
+  color: var(--text) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
   max-width: 46vw;
+  flex: 0 1 auto !important;
 }
-/* Page header container restored on every page (animated title card); the title is shown there, not in the top bar. */
-header.top .top__page, .top .top__page { display: none !important; }
 
 header.top .search,
 .top .search {
@@ -3925,6 +3928,40 @@ td.acct-actions-cell .acct-row-actions, td.hr-actions-cell .hr-row-actions,
   .top__range-main { padding: 0 4px 0 5px; }
 }
 
+.top__branch {
+  display: inline-flex; align-items: center; height: 40px; flex: none; position: relative; gap: 6px; padding: 0 6px 0 5px;
+  border-radius: var(--r-ctl, 12px); border: 1px solid var(--line); background: var(--card); color: var(--text);
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.top__branch:hover { border-color: var(--line-2); }
+.top__branch.is-set {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+.top__branch-ico {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; flex: none;
+  background: color-mix(in srgb, var(--primary) 12%, var(--card-2)); color: var(--primary);
+}
+.top__branch-ico svg { width: 15px; height: 15px; }
+.top__branch-select {
+  border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; padding: 0 4px; outline: none; max-width: 150px;
+}
+.top__branch-x {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+  border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 6px;
+}
+.top__branch-x:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.branch-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.01em; white-space: nowrap;
+  background: color-mix(in srgb, var(--primary) 10%, var(--card-2)); color: var(--primary-ink, var(--primary));
+  border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--line));
+}
+@media (max-width: 640px) {
+  .top__branch-select { max-width: 105px; font-size: 12px; }
+}
+
 .drp {
   position: fixed; z-index: 130; width: 540px; max-width: calc(100vw - 20px); overflow: auto;
   background: var(--raised, var(--card)); color: var(--text); border: 1px solid var(--line); border-radius: 20px;
@@ -5313,7 +5350,7 @@ html body main.lg-login .lg-label{margin:6px 4px 0}
 .wz-body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
 .wz[data-wz-mode="all"] .wz-body { grid-template-columns: minmax(0, 1fr) 340px; }
 .wz-main { display: grid; gap: 16px; min-width: 0; }
-.wz-sec { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--primary); border-radius: var(--r-card, 16px); box-shadow: var(--shadow-card, none); padding: 18px 20px 20px; display: grid; gap: 14px; }
+.wz-sec { background: var(--card); border: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: var(--r-card, 16px); box-shadow: var(--shadow-card, none); padding: 18px 20px 20px; display: grid; gap: 14px; }
 .wz-sec[hidden] { display: none; }
 .wz-sec__head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .wz-sec__title { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; letter-spacing: .06em; color: var(--primary-ink, var(--primary)); }
@@ -5440,83 +5477,118 @@ html body main.lg-login .lg-label{margin:6px 4px 0}
 @media (prefers-reduced-motion: reduce) { .wz-progress__bar i::after, .wz-step.is-current, .wz-progress__title svg, .wz-sec:not([hidden]) { animation: none !important; } .wz-progress__bar i { transition: none; } }
 
 /* ====================================================================
-   GLOBAL KPI CARDS — sleek executive cards, clean uniform borders,
-   crisp typography, tinted icon badge, no awkward colliding sparklines.
+   GLOBAL KPI CARDS — unified counting-animation container UI/UX
+   (matches the Deals pipeline strip: crisp white card, 3px colored top
+    accent strip, tracked uppercase label + right pill badge, bold
+    tabular animated figure, subtle subtitle, smooth elevation hover).
    ==================================================================== */
-.kpi, .kpi[data-tile], .kpi[data-tile][data-tone] {
+html body .kpi:nth-child(4n+1) { --kpi-accent: var(--primary, #7627c4); }
+html body .kpi:nth-child(4n+2) { --kpi-accent: var(--cobalt, #3b6ff5); }
+html body .kpi:nth-child(4n+3) { --kpi-accent: var(--good, #16a34a); }
+html body .kpi:nth-child(4n+4) { --kpi-accent: var(--amber, #d97706); }
+html body .kpi[data-tone="primary"], html body .kpi[data-tone="purple"] { --kpi-accent: var(--primary, #7627c4); }
+html body .kpi[data-tone="cobalt"], html body .kpi[data-tone="indigo"]  { --kpi-accent: var(--cobalt, #3b6ff5); }
+html body .kpi[data-tone="teal"], html body .kpi[data-tone="good"]      { --kpi-accent: var(--good, #16a34a); }
+html body .kpi[data-tone="amber"], html body .kpi[data-tone="citron"], html body .kpi[data-tone="warn"] { --kpi-accent: var(--amber, #d97706); }
+html body .kpi[data-tone="sky"]   { --kpi-accent: var(--sky, #0ea5e9); }
+html body .kpi[data-tone="slate"] { --kpi-accent: var(--slate, #64748b); }
+html body .kpi[data-tone="bad"], html body .kpi:has(.fi-bad) { --kpi-accent: var(--bad, #dc2626); }
+
+html body .kpi, html body .kpi[data-tile], html body .kpi[data-tile][data-tone] {
   background: var(--card) !important;
   color: var(--text) !important;
   border: 1px solid var(--line) !important;
-  border-radius: 16px !important;
-  padding: 18px 20px 16px !important;
+  border-top: 3px solid var(--kpi-accent, var(--primary)) !important;
+  border-radius: var(--r-card, 16px) !important;
+  padding: 14px 16px 13px !important;
   position: relative;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, .04), 0 6px 18px -8px rgba(15, 23, 42, .08) !important;
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: space-between !important;
-  min-height: 124px;
-  transition: transform .2s cubic-bezier(.2,0,0,1), box-shadow .2s cubic-bezier(.2,0,0,1);
+  box-shadow: 0 1px 2px rgba(20, 28, 45, .04) !important;
+  display: grid !important;
+  gap: 4px !important;
+  align-content: space-between;
+  min-height: 0 !important;
+  min-inline-size: 0;
+  transition: transform .18s cubic-bezier(.2,0,0,1), border-color .16s ease, box-shadow .18s ease !important;
 }
-.kpi:hover {
+html body .kpi:hover, html body .kpi[data-tile]:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, .06), 0 14px 28px -12px rgba(15, 23, 42, .12) !important;
+  border-color: var(--line-2) !important;
+  border-top-color: var(--kpi-accent, var(--primary)) !important;
+  box-shadow: 0 6px 18px rgba(20, 28, 45, .07) !important;
 }
-:root[data-theme=dark] .kpi, :root[data-theme=dark] .kpi[data-tile] {
+:root[data-theme=dark] html body .kpi, :root[data-theme=dark] html body .kpi[data-tile] {
   box-shadow: 0 1px 2px #0008, 0 10px 24px -14px #000a !important;
   border-color: rgba(255, 255, 255, .08) !important;
+  border-top-color: var(--kpi-accent, var(--primary)) !important;
 }
-:root[data-theme=dark] .kpi:hover {
-  box-shadow: 0 4px 14px #000c, 0 14px 32px -12px #000e !important;
+:root[data-theme=dark] html body .kpi:hover, :root[data-theme=dark] html body .kpi[data-tile]:hover {
+  border-color: rgba(255, 255, 255, .18) !important;
+  border-top-color: var(--kpi-accent, var(--primary)) !important;
+  box-shadow: 0 6px 20px #000c !important;
 }
 .kpi .kpi__label {
-  display: block !important;
-  font-size: 11.5px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100%;
+  font-size: 11px !important;
   font-weight: 700 !important;
-  letter-spacing: .08em !important;
-  text-transform: uppercase;
+  letter-spacing: .06em !important;
+  text-transform: uppercase !important;
   color: var(--muted) !important;
-  padding-right: 52px;
-  line-height: 1.3;
+  padding-right: 0 !important;
+  line-height: 1.25 !important;
 }
 .kpi .kpi__icon {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  display: grid !important;
+  order: 2;
+  margin-left: auto;
+  position: static !important;
+  width: auto !important;
+  min-width: 26px;
+  height: 22px !important;
+  padding: 0 8px !important;
+  border-radius: 999px !important;
+  display: inline-grid !important;
   place-items: center;
-  background: color-mix(in srgb, var(--tone, var(--primary)) 10%, var(--card)) !important;
-  color: var(--tone, var(--primary)) !important;
-  border: 1px solid color-mix(in srgb, var(--tone, var(--primary)) 16%, transparent);
+  background: color-mix(in srgb, var(--kpi-accent, var(--primary)) 11%, var(--card)) !important;
+  color: var(--kpi-accent, var(--primary)) !important;
+  border: 1px solid color-mix(in srgb, var(--kpi-accent, var(--primary)) 22%, transparent) !important;
+  flex: none;
+}
+.kpi .kpi__icon.fi-bad {
+  background: color-mix(in srgb, var(--bad, #dc2626) 11%, var(--card)) !important;
+  color: var(--bad, #dc2626) !important;
+  border-color: color-mix(in srgb, var(--bad, #dc2626) 22%, transparent) !important;
 }
 .kpi .kpi__icon svg {
-  width: 20px !important;
-  height: 20px !important;
+  width: 13px !important;
+  height: 13px !important;
 }
 .kpi .kpi__value {
-  display: block;
-  font-size: 28px !important;
-  font-weight: 800 !important;
-  letter-spacing: -.025em;
-  line-height: 1.15;
+  display: block !important;
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: -.02em !important;
+  line-height: 1.2 !important;
   color: var(--text) !important;
-  margin: 6px 0 4px !important;
+  font-variant-numeric: tabular-nums !important;
+  margin: 2px 0 0 !important;
 }
 .kpi .kpi__foot {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
   gap: 8px;
-  font-size: 12.5px !important;
-  font-weight: 600 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
   color: var(--muted) !important;
-  margin-top: auto;
+  margin-top: 2px !important;
+  line-height: 1.3;
 }
 .kpi .kpi__foot svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
 }
 /* Hide stray squiggly sparkline to maintain clean, consistent card design */
 .kpi .kpi__spark {
@@ -5524,11 +5596,12 @@ html body main.lg-login .lg-label{margin:6px 4px 0}
 }
 /* Refined quota ring card layout */
 .kpi.td-quota {
+  --kpi-accent: var(--amber, #d97706);
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  gap: 16px !important;
+  gap: 14px !important;
 }
 .kpi.td-quota > span {
   display: flex !important;
@@ -5537,18 +5610,19 @@ html body main.lg-login .lg-label{margin:6px 4px 0}
 }
 .kpi.td-quota .kpi__label {
   padding-right: 0 !important;
+  justify-content: flex-start !important;
 }
 .kpi.td-quota .td-quota__val {
-  font-size: 26px !important;
-  font-weight: 800 !important;
+  font-size: 22px !important;
+  font-weight: 700 !important;
   letter-spacing: -.02em !important;
-  line-height: 1.15 !important;
+  line-height: 1.2 !important;
   color: var(--text) !important;
   margin: 2px 0 0 !important;
 }
 .kpi.td-quota .td-quota__val small {
   font-size: 12px !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
   color: var(--muted) !important;
   letter-spacing: 0 !important;
 }
@@ -5589,12 +5663,13 @@ html body main.lg-login .lg-label{margin:6px 4px 0}
 .palette__hex { display: inline-flex !important; flex-direction: row !important; align-items: center !important; }
 .palette__hex > .palette__input { display: block; flex: 1; min-width: 0; }
 
-/* Secondary stat ribbon (Accounts overview) gets the same card language: coloured left edge, tinted icon tile */
-.acct-telemetry-item { background: var(--card) !important; border: 1px solid var(--line) !important; border-left: 4px solid var(--tone, var(--primary)) !important; border-radius: 16px !important; box-shadow: 0 1px 2px rgba(15,23,42,.05), 0 8px 22px -14px rgba(15,23,42,.2) !important; }
-.acct-telemetry-item:nth-child(1) { --tone: #6366f1; }
-.acct-telemetry-item:nth-child(2) { --tone: #10b981; }
-.acct-telemetry-item:nth-child(3) { --tone: #f59e0b; }
-.acct-telemetry-item:nth-child(4) { --tone: #0ea5e9; }
+/* Secondary stat ribbon (Accounts overview) shares the exact top-accented KPI card design */
+.acct-telemetry-item { background: var(--card) !important; border: 1px solid var(--line) !important; border-top: 3px solid var(--tone, var(--primary)) !important; border-radius: var(--r-card, 16px) !important; box-shadow: 0 1px 2px rgba(20,28,45,.04) !important; transition: transform .18s cubic-bezier(.2,0,0,1), border-color .16s ease, box-shadow .18s ease !important; }
+.acct-telemetry-item:hover { transform: translateY(-2px); border-color: var(--line-2) !important; border-top-color: var(--tone, var(--primary)) !important; box-shadow: 0 6px 18px rgba(20,28,45,.07) !important; }
+.acct-telemetry-item:nth-child(1) { --tone: var(--primary, #7627c4); }
+.acct-telemetry-item:nth-child(2) { --tone: var(--cobalt, #3b6ff5); }
+.acct-telemetry-item:nth-child(3) { --tone: var(--good, #16a34a); }
+.acct-telemetry-item:nth-child(4) { --tone: var(--amber, #d97706); }
 .acct-telemetry-item .acct-telemetry-icon { background: color-mix(in srgb, var(--tone) 13%, var(--card)) !important; color: var(--tone) !important; border-radius: 12px; }
 .acct-telemetry-lbl { text-transform: uppercase; letter-spacing: .08em; font-weight: 800; }
 
@@ -5979,9 +6054,12 @@ html body .ivb .ivb-table th{
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 760px) {
   /* ======================================================================== */
-  /* TRUE NATIVE MOBILE APP DESIGN (PHONE SCREENS <= 768px)                  */
+  /* TRUE NATIVE MOBILE APP DESIGN (PHONE SCREENS <= 760px)                  */
+  /* (was 768px, which clashed with the app's 760px phone breakpoint: between */
+  /*  761–768px — iPad portrait — the tablet icon-rail was forced to a 320px  */
+  /*  phone-drawer width and covered the page, with the phone tab bar shown) */
   /* ======================================================================== */
 
   /* 1. NATIVE MOBILE APP HEADER (.top) */
@@ -6021,16 +6099,23 @@ html body .ivb .ivb-table th{
     flex-shrink: 0 !important;
   }
 
-  .top__page {
+  header.top .top__page,
+  .top .top__page {
+    display: block !important;
+    opacity: 1 !important;
     font-size: 16px !important;
     font-weight: 700 !important;
-    letter-spacing: -0.01em !important;
+    letter-spacing: -0.015em !important;
+    line-height: 1.25 !important;
+    margin: 0 !important;
+    padding: 2px 0 !important;
     color: var(--text) !important;
     max-width: 170px !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     text-align: center !important;
+    flex: 1 1 auto !important;
   }
 
   .top__bell {
@@ -6395,4 +6480,291 @@ html body .ivb .ivb-table th{
   .mobile-only {
     display: none !important;
   }
+}
+
+/* Global: tables inside a card sit flush — no inner rounded corners/borders
+   (the card itself already clips to its own radius). */
+html body .card .table-wrap{border-radius:0!important;border-left:0!important;border-right:0!important}
+html body .card .table-wrap thead th:first-child,
+html body .card .table-wrap thead th:last-child{border-radius:0!important}
+
+/* ===== Wizard stepper redesign — connected timeline (replaces tile cards) ===== */
+html body .wz-progress{padding:22px 28px 20px;display:grid;gap:18px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-card,16px)}
+html body .wz-progress__head{align-items:baseline}
+html body .wz-progress__title{font-size:11px;letter-spacing:.14em;font-weight:700;color:var(--muted)}
+html body .wz-progress__title em{font-size:15px;letter-spacing:-.01em;font-weight:800;color:var(--text,inherit);margin-left:4px}
+html body .wz-progress__title svg{display:none}
+html body .wz-progress__pct{background:none!important;padding:0;border-radius:0;font-size:13px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums}
+html body .wz-progress__bar{display:none}
+html body .wz-steps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;counter-reset:none}
+html body .wz-step{position:relative;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:0 8px;background:none!important;border:0!important;box-shadow:none!important;text-align:center;color:var(--muted);cursor:pointer}
+html body .wz-step::after{content:"";position:absolute;top:19px;left:calc(50% + 30px);width:calc(100% - 60px);height:2px;border-radius:2px;background:var(--line)}
+html body .wz-step:last-child::after{display:none}
+html body .wz-step.is-done::after{background:var(--primary)}
+html body .wz-step__n{width:40px;height:40px;border-radius:50%;background:var(--card);border:2px solid var(--line);color:var(--muted);font-size:13px;font-weight:800;position:relative;z-index:1;transition:all .2s}
+html body .wz-step__t{justify-items:center;text-align:center}
+html body .wz-step__t small{font-size:9.5px;letter-spacing:.12em;color:var(--muted)}
+html body .wz-step__t b{font-size:13px;font-weight:700;color:var(--text,inherit);white-space:normal}
+html body .wz-step:hover .wz-step__n{border-color:var(--primary)}
+html body .wz-step.is-current .wz-step__n{background:var(--primary);border-color:var(--primary);color:var(--on-primary,#fff);box-shadow:0 0 0 6px color-mix(in srgb,var(--primary) 18%,transparent)}
+html body .wz-step.is-current .wz-step__t small{color:var(--primary)}
+html body .wz-step.is-done .wz-step__n{background:color-mix(in srgb,var(--primary) 12%,var(--card));border-color:var(--primary);color:var(--primary)}
+html body .wz-step.is-done .wz-step__t small{color:var(--primary)}
+@media (max-width:640px){html body .wz-step__t b{font-size:11.5px}html body .wz-progress{padding:16px}}
+
+/* Deal board page only: header sits directly on the page (no card container) */
+html body .page:has(> .dl-wrap) > .phead{background:transparent!important;border:0!important;box-shadow:none!important;padding-left:0!important;padding-right:0!important}
+
+/* Add New Client only: hide Auto-Fill Demo Data + Wizard/All-In-One toggle */
+html body .wz:has(#wz-demo) .wz-top__r > .wz-demo,
+html body .wz:has(#wz-demo) .wz-top__r > .wz-modes{display:none!important}
+
+/* Deal board page only: header (breadcrumb, title, New deal) removed */
+html body .page:has(> .dl-wrap) > .phead{display:none!important}
+
+/* Wizard: steps live inside the header card (right side); progress card removed */
+html body .wz-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html body .wz-top__r{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+html body .wz-top .wz-steps{display:flex;align-items:center;gap:0}
+html body .wz-top .wz-step{flex-direction:row;gap:8px;padding:0 4px;align-items:center}
+html body .wz-top .wz-step::after{position:static;display:block;width:34px;height:2px;margin-left:8px;flex:none}
+html body .wz-top .wz-step:last-child::after{display:none}
+html body .wz-top .wz-step__n{width:30px;height:30px;font-size:11.5px;border-width:2px}
+html body .wz-top .wz-step.is-current .wz-step__n{box-shadow:0 0 0 4px color-mix(in srgb,var(--primary) 18%,transparent)}
+html body .wz-top .wz-step__t b{font-size:12.5px;white-space:nowrap}
+@media (max-width:1100px){html body .wz-top .wz-step__t{display:none}html body .wz-top .wz-step.is-current .wz-step__t{display:grid}}
+
+/* Global: icon-only action buttons whose icon sits inside a wrapper <span>
+   (e.g. Export CSV) rendered as an empty circle — show the wrapped icon, hide its text. */
+html body .tl-act > span:has(svg),html body .tl-act > span:has(.ico){display:flex!important;align-items:center;justify-content:center;gap:0!important;font-size:0!important;line-height:0}
+
+/* Page header bar (only shown when action buttons exist): compact horizontal alignment */
+html body .phead:not(:has(.ttl)){align-items:center!important;padding:14px 24px!important}
+html body .phead:not(:has(.ttl)) .crumbs{margin-bottom:0!important}
+
+/* When .phead is omitted (no actions), standalone .tabs gets top border and rounded top corners */
+html body .page > .tabs:first-child{border-top:1px solid var(--line)!important;border-top-left-radius:var(--r-card,20px)!important;border-top-right-radius:var(--r-card,20px)!important;margin-top:16px!important}
+[data-theme="dark"] html body .page > .tabs:first-child{border-top-color:rgba(255,255,255,0.08)!important}
+
+@media (prefers-reduced-motion:reduce){
+  .ttl .ch{transform:none!important;animation:none!important}
+}
+
+/* ==========================================================================
+   Q4 FORECAST — COMMIT TABLE (.dl-table) UI/UX STRUCTURE FIX
+   Overrides global S NO (:first-child 64px clamp) & centered .li__main rules
+   so Deal + Company never overlap Owner, and mobile stacked cards stay crisp.
+   ========================================================================== */
+html body .card:has(.dl-table) > .card__head {
+  display: flex !important;
+  padding: 16px 20px !important;
+  margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--line) !important;
+  align-items: center !important;
+}
+html body .dl-table.dl-table.dl-table.dl-table {
+  width: 100% !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+html body .table.table.table.table.table.table.dl-table th:first-child,
+html body .table.table.table.table.table.table.dl-table td:first-child {
+  width: auto !important;
+  min-width: 240px !important;
+  max-width: none !important;
+  padding-left: 20px !important;
+  padding-right: 16px !important;
+  text-align: left !important;
+}
+html body .dl-table.dl-table.dl-table.dl-table th:last-child,
+html body .dl-table.dl-table.dl-table.dl-table td:last-child {
+  padding-right: 20px !important;
+  text-align: center !important;
+}
+html body .dl-table.dl-table.dl-table.dl-table td:first-child .dl-table__deal {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  text-align: left !important;
+}
+html body .dl-table.dl-table.dl-table.dl-table td:first-child .dl-table__deal .li__main {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  text-align: left !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+html body .dl-table.dl-table.dl-table.dl-table td:first-child .dl-table__deal .li__main b,
+html body .dl-table.dl-table.dl-table.dl-table td:first-child .dl-table__deal .li__main small {
+  display: block !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  text-align: left !important;
+}
+html body .dl-table.dl-table.dl-table.dl-table td .dl-cat {
+  display: block !important;
+  width: 134px !important;
+  min-width: 128px !important;
+  margin: 0 auto !important;
+}
+html body .dl-table.dl-table.dl-table.dl-table tfoot td {
+  padding: 13px 16px !important;
+  background: var(--card-2) !important;
+  border-top: 1px solid var(--line) !important;
+  font-weight: 700 !important;
+}
+html body .table.table.table.table.table.table.dl-table tfoot td:first-child {
+  padding-left: 20px !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 760px) {
+  html body .dl-table.dl-table.dl-table.dl-table tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    gap: 10px 12px !important;
+    padding: 14px 16px !important;
+    align-items: center !important;
+  }
+  html body .dl-table.dl-table.dl-table.dl-table tbody td {
+    padding: 0 !important;
+    border-bottom: 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    white-space: normal !important;
+  }
+  html body .dl-table.dl-table.dl-table.dl-table tbody td.num {
+    text-align: right !important;
+    font-weight: 700 !important;
+    font-size: var(--fs-md) !important;
+    white-space: nowrap !important;
+  }
+  html body .dl-table.dl-table.dl-table.dl-table tbody td:last-child {
+    grid-column: 1 / -1 !important;
+    padding-right: 0 !important;
+  }
+  html body .dl-table.dl-table.dl-table.dl-table td .dl-cat {
+    width: 100% !important;
+    max-width: none !important;
+    height: 40px !important;
+  }
+  html body .dl-table.dl-table.dl-table.dl-table tfoot tr {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 12px !important;
+    padding: 14px 16px !important;
+    background: var(--card-2) !important;
+    border-top: 1px solid var(--line) !important;
+  }
+  html body .dl-table.dl-table.dl-table.dl-table tfoot td {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  html body .dl-table.dl-table.dl-table.dl-table tfoot td.num {
+    text-align: right !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* ==========================================================================
+   SIDEBAR RAIL COLLAPSE ANIMATION (keeps expanded layout during 0.55s clipPath)
+   ========================================================================== */
+html.is-rail-closing .side { width: var(--side-w, 248px) !important; }
+html.is-rail-closing .side__head { flex-direction: row !important; gap: 10px !important; padding: 18px 14px 12px 16px !important; }
+html.is-rail-closing .brand { flex: 1 !important; }
+html.is-rail-closing .brand__name,
+html.is-rail-closing .side__goal,
+html.is-rail-closing .mecard__txt { display: grid !important; }
+html.is-rail-closing .side__label,
+html.is-rail-closing .nav__item > span,
+html.is-rail-closing .nav__chev,
+html.is-rail-closing .nav__subs,
+html.is-rail-closing .mecard > .ico { display: block !important; }
+html.is-rail-closing .side__nav { padding: 2px 12px 12px !important; }
+html.is-rail-closing .side__group { border-top: 0 !important; margin-top: 14px !important; padding-top: 0 !important; }
+html.is-rail-closing .side__group:first-of-type { margin-top: 6px !important; }
+html.is-rail-closing .nav__item { justify-content: flex-start !important; gap: 11px !important; padding: 0 10px 0 12px !important; }
+html.is-rail-closing .side .nav__count { position: static !important; width: auto !important; min-width: 22px !important; height: 20px !important; padding: 0 6px !important; font-size: var(--fs-2xs) !important; box-shadow: none !important; background: #ffffff14 !important; color: var(--side-dim) !important; }
+html.is-rail-closing .side__me { justify-content: flex-start !important; }
+html.is-rail-closing .mecard { flex: 1 !important; justify-content: flex-start !important; padding: 7px 8px !important; }
+
+/* ===== Global: hide horizontal scrolling ===== */
+/* clip (not hidden): hidden would turn <body> into its own scroll box and break the sticky top bar */
+html, body { overflow-x: clip !important; }
+*::-webkit-scrollbar:horizontal { height: 0 !important; display: none !important; }
+.theme-dropdown, .theme-dropdown-item { overflow-x: hidden !important; }
+.theme-dropdown-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== Outreach › Templates: search + category chips live inside the page header card ===== */
+html body .phead:has(.phead__toolbar){flex-wrap:nowrap!important;align-items:center!important}
+html body .phead:has(.phead__toolbar) .phead__txt{flex:none}
+html body .phead:has(.phead__toolbar) .phead__actions{flex:1 1 0;width:auto;min-width:0;justify-content:flex-end;flex-wrap:nowrap;gap:16px}
+html body .phead__toolbar{flex:1 1 auto;min-width:0;margin:0 0 0 24px;justify-content:flex-start;flex-wrap:wrap}
+html body .phead__toolbar .toolbar__search{width:auto!important;flex:1 1 220px!important;min-width:180px;max-width:380px}
+html body .phead__toolbar .chip{flex:none}
+@media (width<=1199px){
+  html body .phead:has(.phead__toolbar){flex-wrap:wrap!important}
+  html body .phead:has(.phead__toolbar) .phead__actions{display:contents}
+  html body .phead__toolbar{margin-left:0;flex-basis:100%;order:2}
+}
+
+/* ===== Sticky top bar: hide content scrolling through the gap above the floating bar ===== */
+html body .main::before{content:"";display:block;position:sticky;top:0;z-index:19;height:14px;margin-bottom:-14px;background:var(--bg);pointer-events:none}
+
+/* Template library cards (Invoice → Templates, Masters → Offer Letter Templates): no drop shade
+   around/between cards. Border stays; the selected card keeps only its purple ring. */
+html body .tmpl-card,
+html body .tmpl-card:hover { box-shadow: none !important; }
+html body .tmpl-card.is-selected {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent) !important;
+}
+
+/* Template pages: page-level actions (Preview / Set as Default / New Template / candidate) sit at the
+   end of the Live Preview bar instead of a separate header card. */
+.tmpl-preview__bar { flex-wrap: wrap; }
+.tmpl-preview__actions { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .tmpl-preview__actions { width: 100%; margin-left: 0; }
+  .tmpl-preview__actions > * { flex: 1 1 0; min-width: 0; justify-content: center; }
+}
+.tmpl-gallery__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.tmpl-gallery__head h3 { margin: 0; }
+@media (max-width: 760px) {
+  .tmpl-preview__actions { flex-direction: column; align-items: stretch; }
+  .tmpl-preview__actions > * { flex: none; width: 100%; }
+  .tmpl-preview__actions > div { display: flex; align-items: center; gap: 8px; }
+  .tmpl-preview__actions > div > select { flex: 1 1 auto; min-width: 0 !important; width: auto; }
+}
+
+/* S NO — serial-number badge across every table, tinted with the brand colour (was a grey box).
+   Tabular digits keep 1…99 aligned; overrides the boxed grey pill (signin-styles / hr css). */
+html body :is(.table, .hr-table, .hr, .page) :is(.sno-pill, .sno-pill--top, .sno-pill--normal),
+html body .sno-pill, html body .ol-sno-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 28px !important;
+  width: auto !important;
+  height: 24px !important;
+  padding: 0 7px !important;
+  border-radius: 7px !important;
+  background: color-mix(in srgb, var(--primary, #7627c4) 10%, var(--card, #fff)) !important;
+  border: 1px solid color-mix(in srgb, var(--primary, #7627c4) 24%, transparent) !important;
+  box-shadow: none !important;
+  color: var(--primary-ink, var(--primary, #5b1d9c)) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0 !important;
 }

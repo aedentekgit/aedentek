@@ -5,6 +5,7 @@ import {
   postJournal, replaceJournalForSource, removeJournalForSource,
   nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2
 } from '../../utils/accountsEngine.js';
+import { validateBranchSelection } from '../../utils/branchHelper.js';
 
 /** Accounts that carry a General Ledger posting. */
 const POSTING_STATUSES = ['Approved', 'Sent', 'Partially Paid', 'Paid', 'Overdue'];
@@ -107,7 +108,8 @@ export const getAllSales = async (req, res, next) => {
     }
 
     const invoices = await SalesInvoice.find(query).sort({ createdAt: -1 });
-    const all = await SalesInvoice.find();
+    const allFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const all = await SalesInvoice.find(allFilter);
     const live = all.filter((i) => i.status !== 'Cancelled' && i.status !== 'Draft');
 
     return res.status(200).json({
@@ -164,6 +166,11 @@ export const createSalesInvoice = async (req, res, next) => {
     if (badItem) {
       return res.status(400).json({ success: false, message: 'Every line item needs a product/service and a quantity of at least 1' });
     }
+    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    body.branch = branchRes.branch;
 
     const invoiceNumber = await nextEntryNumber(SalesInvoice, 'INV', 'invoiceNumber');
     const invoice = await SalesInvoice.create({ ...body, invoiceNumber });
@@ -196,6 +203,13 @@ export const updateSalesInvoice = async (req, res, next) => {
     const body = req.body || {};
     if (body.items && (!Array.isArray(body.items) || !body.items.length)) {
       return res.status(400).json({ success: false, message: 'An invoice needs at least one line item' });
+    }
+    if (body.branch !== undefined) {
+      const branchRes = await validateBranchSelection(body.branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      body.branch = branchRes.branch;
     }
 
     const allowed = [
@@ -334,6 +348,11 @@ export const createCreditNote = async (req, res, next) => {
     if (!Array.isArray(body.items) || !body.items.length) {
       return res.status(400).json({ success: false, message: 'At least one credit item is required' });
     }
+    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    body.branch = branchRes.branch;
 
     const creditNoteNumber = await nextEntryNumber(CreditNote, 'CN', 'creditNoteNumber');
     const note = await CreditNote.create({ ...body, creditNoteNumber });
@@ -439,6 +458,13 @@ export const updateCreditNote = async (req, res, next) => {
     }
     if (note.status === 'Applied' || note.status === 'Cancelled') {
       return res.status(409).json({ success: false, message: `An ${note.status.toLowerCase()} credit note cannot be edited` });
+    }
+    if (req.body?.branch !== undefined) {
+      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      req.body.branch = branchRes.branch;
     }
     const allowed = ['customer', 'referenceInvoice', 'reason', 'items', 'settlementMethod', 'paymentMode', 'status', 'branch', 'notes', 'attachments'];
     for (const field of allowed) {

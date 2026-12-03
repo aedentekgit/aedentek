@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { encryptSecret, decryptSecret, isEncrypted } from '../utils/secretBox.js';
 
 const contactSubSchema = new mongoose.Schema({
   id: { type: String, default: () => `contact-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
@@ -43,9 +44,10 @@ const credentialSubSchema = new mongoose.Schema({
   label: { type: String, default: '' },
   loginUrl: { type: String },
   username: { type: String, required: true },
-  password: { type: String, required: true },
+  // Encrypted at rest (AES-256-GCM); the getter returns plaintext to the API layer.
+  password: { type: String, required: true, set: encryptSecret, get: decryptSecret },
   notes: { type: String }
-}, { _id: false });
+}, { _id: false, toJSON: { getters: true }, toObject: { getters: true } });
 
 const projectStageEntrySchema = new mongoose.Schema({
   id: { type: String },
@@ -174,6 +176,7 @@ const clientSchema = new mongoose.Schema({
   email: { type: String, required: true }, // Official Corporate Email
   phone: { type: String, required: true }, // Primary Contact Phone
   category: { type: String, default: 'Startup' }, // Enterprise | Startup | SMB
+  branch: { type: String, default: 'Bandra', index: true },
   status: { type: String, default: 'Active' }, // Active | Pending | Inactive
   industry: { type: String, default: 'Technology & Enterprise Solutions' },
   accountManager: { type: String, default: 'Rahul Sen' },
@@ -213,8 +216,8 @@ const clientSchema = new mongoose.Schema({
   }
 }, {
   timestamps: true,
-  toJSON: { virtuals: true },
-  toObject: { virtuals: true }
+  toJSON: { virtuals: true, getters: true },
+  toObject: { virtuals: true, getters: true }
 });
 
 // Auto-recalculate financial telemetry before saving
@@ -229,5 +232,25 @@ clientSchema.pre('save', function(next) {
   next();
 });
 
-export default mongoose.model('Client', clientSchema);
+const Client = mongoose.model('Client', clientSchema);
+
+/**
+ * One-time, idempotent migration: encrypt any credential passwords still stored in plaintext.
+ * Works on the raw collection so getters/setters cannot double-process values.
+ */
+export const encryptLegacyClientCredentials = async () => {
+  let updated = 0;
+  const cursor = Client.collection.find({ 'credentials.password': { $exists: true } }, { projection: { credentials: 1 } });
+  for await (const doc of cursor) {
+    const creds = Array.isArray(doc.credentials) ? doc.credentials : [];
+    if (!creds.some((c) => c && c.password && !isEncrypted(c.password))) continue;
+    const next = creds.map((c) => (c && c.password && !isEncrypted(c.password) ? { ...c, password: encryptSecret(c.password) } : c));
+    await Client.collection.updateOne({ _id: doc._id }, { $set: { credentials: next } });
+    updated += 1;
+  }
+  if (updated) console.log(`[Security] Encrypted plaintext credentials on ${updated} client record(s)`);
+  return updated;
+};
+
+export default Client;
 

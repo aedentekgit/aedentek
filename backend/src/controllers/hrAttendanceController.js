@@ -3,6 +3,7 @@ import Staff from '../models/Staff.js';
 import Shift from '../models/Shift.js';
 import { resolvePunch, workingHoursBetween, toDateKey } from '../utils/hrEngine.js';
 import { safeContains as contains } from '../utils/hrCrud.js';
+import { qstr, escapeRegex } from '../middleware/sanitize.js';
 
 /** Split an ISO timestamp into its date key and "HH:MM" time (UTC). */
 const splitTimestamp = (timestamp) => {
@@ -16,9 +17,11 @@ const splitTimestamp = (timestamp) => {
 // ---------------------------------------------------------------------------
 export const getAllAttendance = async (req, res, next) => {
   try {
-    const { month, status, q, staffId, branch } = req.query;
+    const { status, staffId, branch } = req.query;
+    const month = qstr(req.query.month);
+    const q = qstr(req.query.q);
     const query = {};
-    if (month) query.date = new RegExp(`^${month}`);
+    if (month) query.date = new RegExp(`^${escapeRegex(month)}`);
     if (status && status !== 'All') query.status = status;
     if (staffId) query.staffId = staffId;
     if (branch && branch !== 'All Branches') query.branch = branch;

@@ -1,13 +1,14 @@
 // UI E2E: sidebar accordion + scroll + Masters group, 3-column themed Register-client page with a
 // Documents container, Profile fields, Employee add/edit page, Template colour + default marker.
 import puppeteer from 'puppeteer';
+import { authPage, makeApi, requireBackend, E2E_BASE } from './helpers/session.mjs';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
+const BASE = process.env.BASE_URL || E2E_BASE;
 const OUT = path.join(__dirname, '../test-reports/batch3');
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.startsWith('FAIL-')) fs.unlinkSync(path.join(OUT, f));
@@ -17,11 +18,14 @@ const f1 = path.join(tmp, 'agreement.pdf'); fs.writeFileSync(f1, '%PDF-1.4\n' + 
 const f2 = path.join(tmp, 'nda.pdf'); fs.writeFileSync(f2, '%PDF-1.4\n' + 'nda\n'.repeat(60));
 const results = []; const jsErrors = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })).json();
+let api; // set at start: authenticated API caller returning the parsed body
 
 (async () => {
+  await requireBackend();
+  api = await makeApi({ json: true });
   const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: false });
   await page.setViewport({ width: 1500, height: 760 });
   await page.evaluateOnNewDocument(() => { try { localStorage.setItem('tessly:formMode', 'all'); } catch (e) {} });
   page.on('pageerror', (e) => jsErrors.push(e.message));

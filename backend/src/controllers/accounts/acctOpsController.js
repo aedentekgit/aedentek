@@ -5,6 +5,7 @@ import {
   postJournal, replaceJournalForSource, removeJournalForSource,
   nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2
 } from '../../utils/accountsEngine.js';
+import { validateBranchSelection } from '../../utils/branchHelper.js';
 
 const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
@@ -48,7 +49,8 @@ export const getAllExpenses = async (req, res, next) => {
     }
 
     const expenses = await Expense.find(query).sort({ date: -1 });
-    const all = await Expense.find();
+    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const all = await Expense.find(kpiFilter);
     const total = round2(all.reduce((s, e) => s + (Number(e.amount) || 0), 0));
     const byCategory = new Map();
     for (const e of all) {
@@ -90,6 +92,11 @@ export const createExpense = async (req, res, next) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.date)) || Number.isNaN(Date.parse(body.date))) {
       return res.status(400).json({ success: false, message: 'Expense date must be a valid date (YYYY-MM-DD)' });
     }
+    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    body.branch = branchRes.branch;
 
     const category = await ExpenseCategory.findOne({ name: body.category });
     const expense = await Expense.create({
@@ -113,6 +120,13 @@ export const updateExpense = async (req, res, next) => {
     const expense = await Expense.findById(req.params.id);
     if (!expense) {
       return res.status(404).json({ success: false, message: 'Expense not found' });
+    }
+    if (req.body?.branch !== undefined) {
+      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      req.body.branch = branchRes.branch;
     }
     const allowed = ['title', 'description', 'category', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
     for (const field of allowed) {
@@ -166,7 +180,9 @@ export const deleteExpense = async (req, res, next) => {
 
 export const getAllExpenseCategories = async (req, res, next) => {
   try {
-    let categories = await ExpenseCategory.find().sort({ code: 1 });
+    const branch = req.query.branch;
+    const filter = branch && branch !== 'All Branches' ? { branch } : {};
+    let categories = await ExpenseCategory.find(filter).sort({ code: 1 });
     const all = categories;
     const q = String(req.query.q || '').trim().toLowerCase();
     if (q) categories = all.filter((c) => [c.code, c.name, c.branch, c.description].some((v) => String(v || '').toLowerCase().includes(q)));
@@ -198,6 +214,11 @@ export const createExpenseCategory = async (req, res, next) => {
     if (clash) {
       return res.status(400).json({ success: false, message: `Category code ${body.code} already exists` });
     }
+    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    body.branch = branchRes.branch;
     const category = await ExpenseCategory.create(body);
     return res.status(201).json({
       success: true,
@@ -214,6 +235,13 @@ export const updateExpenseCategory = async (req, res, next) => {
     const category = await ExpenseCategory.findById(req.params.id);
     if (!category) {
       return res.status(404).json({ success: false, message: 'Expense category not found' });
+    }
+    if (req.body?.branch !== undefined) {
+      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      req.body.branch = branchRes.branch;
     }
     for (const field of ['code', 'name', 'description', 'accountCode', 'branch', 'status']) {
       if (req.body?.[field] !== undefined) category[field] = req.body[field];
@@ -270,7 +298,8 @@ export const getAllStockInwards = async (req, res, next) => {
     }
 
     const inwards = await StockInward.find(query).sort({ createdAt: -1 });
-    const all = await StockInward.find();
+    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const all = await StockInward.find(kpiFilter);
 
     return res.status(200).json({
       success: true,
@@ -337,6 +366,11 @@ export const createStockInward = async (req, res, next) => {
     if (badItem) {
       return res.status(400).json({ success: false, message: 'Every item needs a description and a quantity of at least 1' });
     }
+    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    body.branch = branchRes.branch;
 
     const inwardNumber = await nextEntryNumber(StockInward, 'SI', 'inwardNumber');
     const inward = await StockInward.create({ ...body, inwardNumber });
@@ -357,6 +391,13 @@ export const updateStockInward = async (req, res, next) => {
     const inward = await StockInward.findById(req.params.id);
     if (!inward) {
       return res.status(404).json({ success: false, message: 'Stock inward not found' });
+    }
+    if (req.body?.branch !== undefined) {
+      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      req.body.branch = branchRes.branch;
     }
     const allowed = ['supplier', 'supplierInvoice', 'date', 'category', 'branch', 'items', 'payments', 'status', 'notes', 'attachments'];
     for (const field of allowed) {

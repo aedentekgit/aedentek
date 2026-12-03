@@ -19,6 +19,7 @@
  * Run: node test/test-client-section-bar.mjs
  */
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend } from './helpers/session.mjs';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -80,6 +81,7 @@ server.listen(PORT, async () => {
 
   const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: true });
   await page.setViewport({ width: 1440, height: 900 });
 
   const consoleErrors = [];
@@ -164,8 +166,16 @@ server.listen(PORT, async () => {
     `Underline width matches the active tab (${m.barWidth}px vs ${m.activeWidth}px)`);
   assert(m.barOpacity === '1',
     `Underline is visible (opacity ${m.barOpacity})`);
-  assert(m.activeColor === 'rgb(44, 82, 207)',
-    `Active tab uses the theme primary colour (${m.activeColor})`);
+  const themePrimary = await page.evaluate(() => {
+    const d = document.createElement('span');
+    d.style.color = 'var(--primary)';
+    document.body.appendChild(d);
+    const c = getComputedStyle(d).color;
+    d.remove();
+    return c;
+  });
+  assert(m.activeColor === themePrimary,
+    `Active tab uses the theme primary colour (${m.activeColor} vs --primary ${themePrimary})`);
 
   console.log('\n=== 3. CLIENT 360° :: CONTENT ORDERING PRESERVED ===');
   assert(m.kpiCount === 4,

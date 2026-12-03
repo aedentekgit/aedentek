@@ -13,7 +13,8 @@ export async function createFixtureClient(tag) {
   const mongoose = (await load('node_modules/mongoose/index.js')).default;
   const { default: Client } = await load('src/models/Client.js');
   if (mongoose.connection.readyState === 0) {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/aedentek_crm');
+    // Same database the e2e backend (port 5002) uses, so the app under test can see the fixture.
+    await mongoose.connect(process.env.E2E_MONGODB_URI || 'mongodb://127.0.0.1:27017/aedentek_crm_e2e');
   }
   const clientId = `client-zz${Date.now()}`;
   const doc = await Client.create({

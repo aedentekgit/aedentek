@@ -200,7 +200,7 @@ server.listen(PORT, async () => {
   console.log('\n=== 5b. DEFAULT BRANCH OPTION, PRE-SELECTION & SWITCHING ===');
   await load('/hr/branches');
   const defaultInfo = await page.evaluate(() => {
-    const badge = document.querySelector('.branch-default-badge');
+    const badge = document.querySelector('.branch-default-pill');
     const toggle = document.querySelector('.toggle-control');
     return {
       hasBadge: !!badge,
@@ -210,7 +210,7 @@ server.listen(PORT, async () => {
       toggleText: toggle?.innerText?.trim()
     };
   });
-  assert(defaultInfo.hasBadge && defaultInfo.badgeText === 'DEFAULT', 'default branch has prominent DEFAULT badge');
+  assert(defaultInfo.hasBadge && (defaultInfo.badgeText || '').toUpperCase() === 'DEFAULT', 'default branch is marked in the Default column');
   assert(defaultInfo.badgeRow && defaultInfo.badgeRow.includes('Bandra'), 'Bandra is the initial default branch');
   assert(defaultInfo.hasToggle, 'Add branch form exposes "Default option" toggle');
 

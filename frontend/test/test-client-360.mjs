@@ -1,9 +1,10 @@
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend, reseedClientsIfSafe, E2E_BASE } from './helpers/session.mjs';
 import path from 'path';
 import fs from 'fs';
 
 const artifactDir = path.resolve("test-reports"); fs.mkdirSync(artifactDir, { recursive: true });
-const BASE_URL = 'http://localhost:3000';
+const BASE_URL = E2E_BASE;
 
 async function runClient360Tests() {
   console.log('========================================================');
@@ -16,6 +17,7 @@ async function runClient360Tests() {
   });
 
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: false });
   await page.setViewport({ width: 1280, height: 900 });
 
   const errors = [];
@@ -38,9 +40,9 @@ async function runClient360Tests() {
     // TEST 1: Reset backend data first to ensure clean baseline
     // -----------------------------------------------------------------
     console.log('Step 1: Resetting database to clean baseline...');
-    const resetRes = await fetch(`${BASE_URL}/api/clients/reset`, { method: 'POST' });
-    const resetJson = await resetRes.json();
-    console.log(`✓ Database baseline seeded with ${resetJson.data?.length || 0} clients`);
+    await requireBackend();
+    const resetJson = await reseedClientsIfSafe();
+    console.log(`✓ Database baseline seeded with ${resetJson?.data?.length ?? 'existing'} clients`);
 
     // -----------------------------------------------------------------
     // TEST 2: Client Directory Master View UI/UX (Dashboard Grade)
@@ -116,26 +118,38 @@ async function runClient360Tests() {
     });
     await new Promise((r) => setTimeout(r, 400));
 
-    // Check modal opened
-    const modalHeader = await page.$eval('.card h2', (el) => el.textContent).catch(() => '');
-    console.log(`✓ Registration Modal opened: "${modalHeader}"`);
-
-    // Fill form
-    await page.type('input[placeholder*="Acme Technologies"]', 'Zenith Cloudworks Ltd');
-    await page.type('input[placeholder*="Rahul Sen"]', 'Aravind Rao');
-    await page.type('input[placeholder*="contact@acme.com"]', 'aravind@zenith.io');
-    await page.type('input[placeholder*="98200 11223"]', '+91 98330 12345');
-    await page.type('input[placeholder*="27AAFCO1234F1Z8"]', '29AAACZ1234F1Z8');
-    await page.type('input[placeholder*="Mumbai"]', 'Bengaluru');
-
-    // Submit
-    await page.evaluate(() => {
-      const submitBtn = Array.from(document.querySelectorAll('button[type="submit"]')).find((b) =>
-        b.textContent.includes('Register Client')
-      );
-      if (submitBtn) submitBtn.click();
-    });
+    // Registration is now a 3-step wizard on /clients/new (the old modal was retired).
     await new Promise((r) => setTimeout(r, 800));
+    if (!page.url().includes('/clients/new')) throw new Error(`Register New Client should open the wizard, got ${page.url()}`);
+    await page.waitForSelector('#wz-next');
+    console.log('✓ Registration wizard opened');
+    const typeInto = async (label, text) => {
+      const found = await page.evaluate((label) => {
+        const lab = [...document.querySelectorAll('label')].find((l) => l.innerText.trim().toLowerCase().startsWith(label.toLowerCase()));
+        const inp = lab && lab.querySelector('input');
+        if (!inp) return false;
+        inp.scrollIntoView({ block: 'center' });
+        inp.focus();
+        return true;
+      }, label);
+      if (!found) throw new Error(`wizard field not found: ${label}`);
+      await page.keyboard.sendCharacter(text);
+    };
+    await typeInto('Company Legal Name', 'Zenith Cloudworks Ltd');
+    await typeInto('Primary Contact Full Name', 'Aravind Rao');
+    await typeInto('Official Corporate Email', 'aravind@zenith.io');
+    await typeInto('Phone', '+91 98330 12345');
+    await typeInto('Statutory GSTIN', '29AAACZ1234F1Z8');
+    await typeInto('City', 'Bengaluru');
+
+    // Step 1 -> 2 -> 3, then submit
+    for (const sel of ['#wz-next', '#wz-next', '#wz-submit']) {
+      await page.evaluate((sel) => document.querySelector(sel).click(), sel);
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    await new Promise((r) => setTimeout(r, 1800));
+    await page.goto(`${BASE_URL}/clients/companies`, { waitUntil: 'networkidle0' });
+    await new Promise((r) => setTimeout(r, 600));
 
     const updatedRows = await page.$$('.cl-table tbody tr');
     console.log(`✓ Client registered successfully! Table now contains ${updatedRows.length} clients`);
@@ -167,11 +181,12 @@ async function runClient360Tests() {
     // -----------------------------------------------------------------
     // TEST 6: Verify and Click All 11 Sub-Module Tabs (.tabs .tab)
     // -----------------------------------------------------------------
-    console.log('\nStep 6: Verifying all 11 Sub-Module Tabs...');
+    console.log('\nStep 6: Verifying all 9 Sub-Module Tabs...');
     const tabPills = await page.$$eval('.tabs .tab', (els) => els.map((e) => e.textContent.trim()));
     console.log(`✓ Found ${tabPills.length} Tabs: ${tabPills.join(' | ')}`);
-    if (tabPills.length !== 11) {
-      throw new Error(`Expected exactly 11 sub-module tabs, found ${tabPills.length}`);
+    const EXPECTED_TABS = ['General', 'Websites', 'Social', 'Login Credentials', 'Projects', 'Invoices', 'Payments', 'Monthly Billing', 'Contracts & Documents'];
+    if (JSON.stringify(tabPills) !== JSON.stringify(EXPECTED_TABS)) {
+      throw new Error(`Expected sub-module tabs ${EXPECTED_TABS.join(' | ')}, found ${tabPills.join(' | ')}`);
     }
 
     // Click Tab 2: Websites
@@ -189,7 +204,7 @@ async function runClient360Tests() {
     console.log('\nTesting Tab 4: Credentials & Encrypted Server Vault...');
     await page.evaluate(() => {
       const tabs = Array.from(document.querySelectorAll('.tabs .tab'));
-      const t = tabs.find((x) => x.textContent.includes('Vault'));
+      const t = tabs.find((x) => x.textContent.includes('Login Credentials'));
       if (t) t.click();
     });
     await new Promise((r) => setTimeout(r, 400));
@@ -245,16 +260,17 @@ async function runClient360Tests() {
     });
     await new Promise((r) => setTimeout(r, 300));
 
-    // Click Tab 11: Compliance & Statutory Tax Verification
-    console.log('\nTesting Tab 11: Compliance & Statutory Tax Verification...');
+    // Click the last tab: Contracts & Documents
+    console.log('\nTesting Tab 9: Contracts & Documents...');
     await page.evaluate(() => {
       const tabs = Array.from(document.querySelectorAll('.tabs .tab'));
-      const t = tabs.find((x) => x.textContent.includes('Compliance'));
+      const t = tabs.find((x) => x.textContent.includes('Contracts & Documents'));
       if (t) t.click();
     });
     await new Promise((r) => setTimeout(r, 400));
-    const complianceText = await page.$eval('.card', (el) => el.textContent);
-    console.log(`✓ Compliance Tab active with GSTIN checksum and tax regime: ${complianceText.includes('Checksum Verified') ? 'VERIFIED' : 'PENDING'}`);
+    const docsText = await page.$eval('.card', (el) => el.textContent);
+    if (!/Upload Document|Contract|Document/i.test(docsText)) throw new Error('Contracts & Documents tab did not render its content');
+    console.log('✓ Contracts & Documents tab renders its upload/list content');
 
     // -----------------------------------------------------------------
     // Final Error Audit

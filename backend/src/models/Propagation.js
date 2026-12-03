@@ -16,6 +16,7 @@ const propagationSchema = new mongoose.Schema(
     propagationNumber: { type: String, required: true, unique: true, trim: true },
     quotationNumber: { type: String, trim: true },
     clientId: { type: String, default: '' },
+    branch: { type: String, default: 'Bandra', index: true },
     clientName: { type: String, required: true, trim: true },
     title: { type: String, required: true, trim: true },
     date: { type: Date, default: Date.now },

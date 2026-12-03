@@ -1,5 +1,7 @@
 import OfferLetter from '../models/OfferLetter.js';
 import OfferLetterTemplate from '../models/OfferLetterTemplate.js';
+import { qstr, escapeRegex } from '../middleware/sanitize.js';
+import { validateBranchSelection } from '../utils/branchHelper.js';
 
 // Helper to compute salary breakdown from annual CTC & percentages
 function computeSalary(annualCtc, salaryStructure = {}) {
@@ -51,8 +53,8 @@ export const getAllOfferLetters = async (req, res, next) => {
     if (department && department !== 'All') {
       filter.department = department;
     }
-    if (q && q.trim()) {
-      const regex = new RegExp(q.trim(), 'i');
+    if (qstr(q).trim()) {
+      const regex = new RegExp(escapeRegex(qstr(q).trim()), 'i');
       filter.$or = [
         { candidateName: regex },
         { candidateEmail: regex },
@@ -68,8 +70,9 @@ export const getAllOfferLetters = async (req, res, next) => {
 
     const total = await OfferLetter.countDocuments(filter);
 
-    // Compute summary KPI counts
-    const allOffers = await OfferLetter.find({}, 'status ctc');
+    // Compute summary KPI counts (scoped to branch when active)
+    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const allOffers = await OfferLetter.find(kpiFilter, 'status ctc');
     const totalOffers = allOffers.length;
     const draftCount = allOffers.filter((o) => o.status === 'Draft').length;
     const sentCount = allOffers.filter((o) => o.status === 'Sent').length;
@@ -137,6 +140,16 @@ export const createOfferLetter = async (req, res, next) => {
         message: 'Candidate Name, Email, Position, Branch, Joining Date, and Annual CTC are required'
       });
     }
+    const branchRes = await validateBranchSelection(branch, {
+      allowAll: false,
+      required: true,
+      defaultToPrimary: false,
+      strictDb: process.env.NODE_ENV !== 'test' || Boolean(req.headers['x-strict-branch'])
+    });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    const resolvedBranch = branchRes.branch;
 
     // Resolve template
     let template = null;
@@ -177,7 +190,7 @@ export const createOfferLetter = async (req, res, next) => {
       candidateName: candidateName.trim(),
       position: position.trim(),
       department: department.trim(),
-      branch: branch.trim(),
+      branch: resolvedBranch,
       companyName: 'Aedentek CRM (Calder & Moss)',
       joiningDate,
       expiryDate: effectiveExpiryDate,
@@ -197,7 +210,7 @@ export const createOfferLetter = async (req, res, next) => {
       candidateAddress: candidateAddress.trim(),
       position: position.trim(),
       department: department.trim(),
-      branch: branch.trim(),
+      branch: resolvedBranch,
       templateRef: template._id || null,
       templateName: template.name,
       joiningDate,
@@ -257,7 +270,18 @@ export const updateOfferLetter = async (req, res, next) => {
     if (candidateAddress !== undefined) offer.candidateAddress = candidateAddress.trim();
     if (position) offer.position = position.trim();
     if (department) offer.department = department.trim();
-    if (branch) offer.branch = branch.trim();
+    if (branch !== undefined) {
+      const branchRes = await validateBranchSelection(branch, {
+        allowAll: false,
+        required: true,
+        defaultToPrimary: false,
+        strictDb: process.env.NODE_ENV !== 'test' || Boolean(req.headers['x-strict-branch'])
+      });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      offer.branch = branchRes.branch;
+    }
     if (joiningDate) offer.joiningDate = joiningDate;
     if (expiryDate !== undefined) offer.expiryDate = expiryDate;
     if (status) offer.status = status;

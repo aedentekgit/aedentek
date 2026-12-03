@@ -15,8 +15,11 @@ const userSchema = new mongoose.Schema({
   staffId: { type: String, default: '' },
   name: { type: String, default: '' },
   email: { type: String, default: '', index: true },
+  phone: { type: String, default: '' },
+  branch: { type: String, default: 'Bandra', trim: true, index: true },
   active: { type: Boolean, default: true },
-  lastLogin: { type: Date, default: null }
+  lastLogin: { type: Date, default: null },
+  passwordChangedAt: { type: Date, default: null }
 }, { timestamps: true });
 
 // Normalize built-in roles while preserving custom role names verbatim

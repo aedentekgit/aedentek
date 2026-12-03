@@ -1,6 +1,7 @@
 // UI E2E for: Login Credentials, Service Type master, Projects CRUD, invoice<->project,
 // Register-client page (logo + agreement + dates), Contracts CRUD.
 import puppeteer from 'puppeteer';
+import { authPage, makeApi, requireBackend, E2E_BASE } from './helpers/session.mjs';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'url';
 import { createFixtureClient } from './helpers/fixture-client.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
+const BASE = process.env.BASE_URL || E2E_BASE;
 const OUT = path.join(__dirname, '../test-reports/client-modules');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -25,14 +26,18 @@ const results = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const jsErrors = [];
 
-const api = async (method, url, body) => {
-  const r = await fetch(BASE + url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  return r.json();
-};
+let api; // set at start: authenticated API caller returning the parsed body
 
 (async () => {
+  await requireBackend();
+  api = await makeApi({ json: true });
   const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: false });
+  // Headless Chrome can drop synthetic mouse/keyboard input on React-controlled fields; script the same
+  // interactions at DOM level (focus + insert text, element.click) so the tests exercise the app, not the tool.
+  page.type = async (sel, text) => { await page.focus(sel); await page.evaluate((s) => document.querySelector(s).select?.(), sel); await page.keyboard.sendCharacter(String(text)); };
+  page.click = async (sel) => { await page.waitForSelector(sel, { timeout: 5000 }); await page.evaluate((s) => { const e = document.querySelector(s); e.scrollIntoView({ block: 'center' }); e.click(); }, sel); };
   await page.setViewport({ width: 1500, height: 1000 });
   await page.evaluateOnNewDocument(() => { try { localStorage.setItem('tessly:formMode', 'all'); } catch (e) {} });
   page.on('pageerror', (e) => jsErrors.push(e.message));
@@ -173,12 +178,12 @@ const api = async (method, url, body) => {
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, a);
         sel.dispatchEvent(new Event('change', { bubbles: true }));
       }, svcA);
-      const fill = async (ph, v) => { const h = await page.$(`.scrim input[placeholder="${ph}"]`); await h.click({ clickCount: 3 }); await h.type(v); };
+      const fill = async (ph, v) => { const h = await page.$(`.scrim input[placeholder="${ph}"]`); await h.evaluate((e) => { e.focus(); e.select(); }); await page.keyboard.sendCharacter(v); };
       await fill('admin', `${TAG}-azure-admin`);
       await page.type('.scrim input[type="password"]', 'S3cret!pw');
       await page.click('.scrim button[type="submit"]'); await sleep(900);
       const t = await bodyText();
-      ok(t.includes(`${TAG}-azure-admin`) && t.includes(svcA), 'new login row missing');
+      ok(t.includes(`${TAG}-azure-admin`) && t.includes(svcA), 'new login row missing: ' + t.replace(/\s+/g, ' ').slice(t.indexOf('Login Credentials'), t.indexOf('Login Credentials') + 500));
     });
     await test('LOG-05', 'Login credentials', 'edit and delete a login', async () => {
       await page.evaluate((u) => [...document.querySelectorAll('tbody tr')].find((r) => r.textContent.includes(u)).querySelector('button[title="Edit Login"]').click(), `${TAG}-azure-admin`);
@@ -369,7 +374,7 @@ const api = async (method, url, body) => {
       ok(await page.$('#doc-add'), 'Add Contract missing');
       await page.click('#doc-add'); await sleep(300);
       await page.click('#doc-save'); await sleep(300);
-      ok(/Contract name is required/.test(await page.$eval('#form-error', (e) => e.textContent)), 'no validation');
+      ok(/(Contract|Document) name is required/.test(await page.$eval('#form-error', (e) => e.textContent)), 'no validation');
     });
     await test('CON-02', 'Contracts CRUD', 'validation: end date before start date', async () => {
       await setVal('#doc-name', 'Master Agreement'); await setVal('#doc-start', '2026-06-01');

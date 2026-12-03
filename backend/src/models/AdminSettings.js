@@ -192,6 +192,28 @@ const securitySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const preferencesSchema = new mongoose.Schema(
+  {
+    country: { type: String, default: "IN" },
+    activeBranch: { type: String, default: "All Branches" },
+    themeMode: { type: String, enum: ["light", "dark", "system", ""], default: "light" },
+    formMode: { type: String, enum: ["wizard", "all", ""], default: "wizard" },
+    dateRange: {
+      mode: { type: String, default: "all" },
+      from: { type: String, default: "" },
+      to: { type: String, default: "" }
+    },
+    templateDefault: {
+      kind: { type: String, default: "invoice" },
+      selected: { type: String, default: "classic" },
+      byKind: { type: mongoose.Schema.Types.Mixed, default: {} }
+    },
+    templateColors: { type: mongoose.Schema.Types.Mixed, default: {} },
+    offerLetterTemplateColors: { type: mongoose.Schema.Types.Mixed, default: {} }
+  },
+  { _id: false }
+);
+
 const adminSettingsSchema = new mongoose.Schema(
   {
     identifier: {
@@ -214,6 +236,7 @@ const adminSettingsSchema = new mongoose.Schema(
     social: { type: socialSchema, default: () => ({ ...cleanNonStaticSettings.social }) },
     razorpay: { type: razorpaySchema, default: () => ({ ...cleanNonStaticSettings.razorpay }) },
     security: { type: securitySchema, default: () => ({ ...cleanNonStaticSettings.security }) },
+    preferences: { type: preferencesSchema, default: () => JSON.parse(JSON.stringify(cleanNonStaticSettings.preferences)) },
   },
   {
     timestamps: true,

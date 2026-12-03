@@ -42,7 +42,7 @@ const ROUTES = [
 
   // Money / Finance
   { path: '/finance/invoices', name: 'Tax Invoices Register', module: 'Finance' },
-  { path: '/finance/propagations', name: 'Commercial Proposals', module: 'Finance' },
+  { path: '/finance/propagations', name: 'Proposals', module: 'Finance' },
   { path: '/finance/settings', name: 'Tax & Banking Settings', module: 'Finance', adminOnly: true },
 
   // Accounts

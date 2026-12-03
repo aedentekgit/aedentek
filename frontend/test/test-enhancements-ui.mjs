@@ -2,13 +2,14 @@
 // server-side pagination (10 / page), Project Stage master CRUD, per-project stage timeline,
 // client registration + Monthly Billing (with / without GST).
 import puppeteer from 'puppeteer';
+import { authPage, makeApi, requireBackend, E2E_BASE } from './helpers/session.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createFixtureClient } from './helpers/fixture-client.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
+const BASE = process.env.BASE_URL || E2E_BASE;
 const OUT = path.join(__dirname, '../test-reports/enhancements');
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.startsWith('FAIL-')) fs.unlinkSync(path.join(OUT, f));
@@ -17,16 +18,16 @@ const TAG = `ZZE${Date.now().toString().slice(-6)}`;
 const results = [];
 const jsErrors = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const api = async (method, url, body) => {
-  const r = await fetch(BASE + url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  return r.json();
-};
+let api; // set at start: authenticated API caller returning the parsed body
 
 (async () => {
+  await requireBackend();
+  api = await makeApi({ json: true });
   const fixture = await createFixtureClient(TAG);
   const FIX = fixture.clientId;
   const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: false });
   await page.setViewport({ width: 1500, height: 1000 });
   await page.evaluateOnNewDocument(() => { try { localStorage.setItem('tessly:formMode', 'all'); } catch (e) {} });
   page.on('pageerror', (e) => jsErrors.push(e.message));

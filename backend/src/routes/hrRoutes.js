@@ -1,3 +1,6 @@
+import mongoose from 'mongoose';
+import User from '../models/User.js';
+import Staff from '../models/Staff.js';
 import express from 'express';
 import {
   getAllStaff, getStaffBranches, getStaffById,
@@ -42,6 +45,60 @@ import { requireRole, ROLES } from '../middleware/rbac.js';
 
 const router = express.Router();
 
+// Staff salary and bank fields are restricted to roles with hr.salary permission (Admin by default).
+// Others (e.g. Manager) can manage staff records but never see or change pay/bank data:
+// the fields are dropped from incoming bodies and removed from every /api/staff response.
+const STAFF_FINANCIAL_FIELDS = [
+  'basic', 'hra', 'transportAllowance', 'telephoneAllowance', 'foodAllowance', 'specialAllowance',
+  'otherEarnings', 'otherDeductions', 'salary', 'netSalary',
+  'bankName', 'accountNumber', 'ifscCode', 'iban'
+];
+const canSeeSalary = (user) => user?.role === ROLES.ADMIN || Boolean(user?.permissions?.hr?.salary);
+const stripFinancial = (node) => {
+  if (Array.isArray(node)) { node.forEach(stripFinancial); return; }
+  if (!node || typeof node !== 'object') return;
+  for (const f of STAFF_FINANCIAL_FIELDS) delete node[f];
+  for (const v of Object.values(node)) if (v && typeof v === 'object') stripFinancial(v);
+};
+router.use('/staff', (req, res, next) => {
+  if (canSeeSalary(req.user)) return next();
+  if (req.body && typeof req.body === 'object') for (const f of STAFF_FINANCIAL_FIELDS) delete req.body[f];
+  const json = res.json.bind(res);
+  res.json = (body) => {
+    if (!body || typeof body !== 'object') return json(body);
+    const plain = JSON.parse(JSON.stringify(body));
+    stripFinancial(plain.data ?? plain);
+    if (plain.items) stripFinancial(plain.items);
+    return json(plain);
+  };
+  next();
+});
+
+// Biometric punches: Admin, Manager and custom roles with the Attendance page may record a punch for
+// anyone (devices/HR); every other user may only punch for the staff record linked to their own login.
+const restrictPunchToSelf = async (req, res, next) => {
+  try {
+    const role = req.user?.role;
+    if (role === ROLES.ADMIN || role === ROLES.MANAGER) return next();
+    if (req.user?.isCustomRole && (req.user.allowedPages || []).includes('/hr/attendance')) return next();
+    const deny = () => res.status(403).json({
+      success: false,
+      error: 'Forbidden',
+      code: 'PUNCH_NOT_ALLOWED',
+      message: 'You can only record attendance for your own staff profile.'
+    });
+    const userId = req.user?.id;
+    if (!userId || !mongoose.Types.ObjectId.isValid(String(userId))) return deny();
+    const user = await User.findById(userId).select('staffRef');
+    if (!user?.staffRef) return deny();
+    const staff = await Staff.findById(user.staffRef).select('biometricId');
+    if (!staff?.biometricId || String(staff.biometricId) !== String(req.body?.biometricId ?? '')) return deny();
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+};
+
 // --- Branches (Masters) — Admin only -------------------------------------
 router.get('/hr/branches', requireRole([ROLES.ADMIN]), getAllBranches);
 router.get('/hr/branches/options', getBranchOptions); // Open for branch dropdown options
@@ -63,7 +120,7 @@ router.delete('/staff/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), deleteSta
 router.get('/hr/staff-attendance', requireRole([ROLES.ADMIN, ROLES.MANAGER]), getAllAttendance);
 router.get('/hr/staff-attendance/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), getAttendanceById);
 router.post('/hr/staff-attendance', requireRole([ROLES.ADMIN, ROLES.MANAGER]), createAttendance);
-router.post('/hr/staff-attendance/punch', punchAttendance);
+router.post('/hr/staff-attendance/punch', restrictPunchToSelf, punchAttendance);
 router.put('/hr/staff-attendance/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), updateAttendance);
 router.delete('/hr/staff-attendance/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), deleteAttendance);
 

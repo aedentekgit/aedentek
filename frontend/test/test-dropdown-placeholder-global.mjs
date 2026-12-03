@@ -1,4 +1,5 @@
 import puppeteer from 'puppeteer';
+import { authPage, makeApi, requireBackend, E2E_BASE } from './helpers/session.mjs';
 import path from 'path';
 
 // Global select-placeholder regression test.
@@ -9,7 +10,7 @@ import path from 'path';
 //   - placeholder can be picked/cleared through the themed dropdown
 //   - list-page filter selects keep their "all"/"All" defaults
 
-const BASE_URL = 'http://localhost:3000';
+const BASE_URL = E2E_BASE;
 const artifactDir = path.resolve('test-reports');
 
 let passed = 0;
@@ -20,9 +21,11 @@ function assert(cond, msg) {
 }
 
 (async () => {
+  await requireBackend();
   console.log('--- GLOBAL SELECT PLACEHOLDER TEST ---');
   const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: false });
   await page.setViewport({ width: 1440, height: 900 });
 
   // === 1. Inward invoice create drawer: empty selects show "Select…" ===

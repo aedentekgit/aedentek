@@ -18,7 +18,7 @@ async function run() {
     { name: 'Client Directory Master', path: '/clients/companies', shot: 'e2e_global_client_directory.png' },
     { name: 'People Directory', path: '/clients/people', shot: 'e2e_global_people_directory.png' },
     { name: 'Tax Invoices', path: '/finance/invoices', shot: 'e2e_global_finance_invoices.png' },
-    { name: 'Commercial Propagations', path: '/finance/propagations', shot: 'e2e_global_finance_propagations.png' }
+    { name: 'Propagations', path: '/finance/propagations', shot: 'e2e_global_finance_propagations.png' }
   ];
 
   for (const r of routes) {

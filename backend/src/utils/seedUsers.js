@@ -98,7 +98,8 @@ export const seedUserData = async () => {
   // Demo accounts have publicly known passwords (this file). Production sets
   // SEED_DEMO_USERS=false so they are never created or modified there.
   const seedFlag = String(process.env.SEED_DEMO_USERS ?? '').toLowerCase();
-  const seedEnabled = seedFlag ? seedFlag !== 'false' && seedFlag !== '0' : process.env.NODE_ENV !== 'production';
+  // Default: only on local development/test databases. Any deployed env must opt in explicitly.
+  const seedEnabled = seedFlag ? seedFlag !== 'false' && seedFlag !== '0' : ['development', 'test'].includes(process.env.NODE_ENV || 'development');
   if (!seedEnabled) {
     console.log('[Seed] Demo user seeding disabled');
     return;

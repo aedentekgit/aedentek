@@ -1,21 +1,25 @@
 // Commercial Propagations: Edit + Delete (UI + API validation) and the Agreement calculator look.
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend, makeApi, E2E_BASE } from './helpers/session.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
+const BASE = process.env.BASE_URL || E2E_BASE;
 const OUT = path.join(__dirname, '../test-reports/propagations');
 fs.mkdirSync(OUT, { recursive: true });
 const TAG = `ZZP${Date.now().toString().slice(-6)}`;
 const results = []; const jsErrors = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const api = async (m, u, b) => { const r = await fetch(BASE + u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, body: await r.json() }; };
+let api; // set in run(): authenticated API caller returning { status, body }
 
 (async () => {
+  await requireBackend();
+  api = await makeApi();
   const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: false });
   await page.setViewport({ width: 1500, height: 1000 });
   await page.evaluateOnNewDocument(() => { try { localStorage.setItem('tessly:formMode', 'wizard'); } catch (e) {} });
   page.on('pageerror', (e) => jsErrors.push(e.message));
@@ -57,12 +61,12 @@ const api = async (m, u, b) => { const r = await fetch(BASE + u, { method: m, he
     await test('PRP-03', 'Propagations UI', 'each row has Preview, Edit and Delete buttons; total and issue date are shown correctly', async () => {
       const row = await page.evaluate((n) => { const r = [...document.querySelectorAll('tbody tr')].find((x) => x.textContent.includes(n)); return r ? { btns: [...r.querySelectorAll('.action-btn')].map((b) => b.getAttribute('title')), text: r.innerText.replace(/\n/g, ' ') } : null; }, pnum);
       ok(row, 'row not found');
-      ok(row.btns.join() === 'Preview Commercial Proposal,Edit Commercial Proposal,Delete Commercial Proposal', row.btns.join());
+      ok(row.btns.join() === 'Preview Proposal,Edit Proposal,Delete Proposal', row.btns.join());
       ok(/7,000/.test(row.text) && !/T00:00/.test(row.text), row.text);
       await shot('01-propagation-row');
     });
     await test('PRP-04', 'Propagations UI', 'Edit opens a prefilled drawer (client, scope, validity, items, status)', async () => {
-      await page.evaluate((n) => [...document.querySelectorAll('tbody tr')].find((x) => x.textContent.includes(n)).querySelector('button[title="Edit Commercial Proposal"]').click(), pnum); await sleep(700);
+      await page.evaluate((n) => [...document.querySelectorAll('tbody tr')].find((x) => x.textContent.includes(n)).querySelector('button[title="Edit Proposal"]').click(), pnum); await sleep(700);
       ok(/Edit PRP-/.test(await bodyText()), 'drawer title');
       const vals = await page.$$eval('.drawer input.input, [role="dialog"] input.input, .modal input.input', (i) => i.map((x) => x.value));
       ok(vals.includes(`${TAG} Client`) && vals.includes(`${TAG} Scope v2`) && vals.includes('2027-01-31') && vals.includes('Discovery') && vals.includes('Build'), vals.join('|'));
@@ -78,14 +82,14 @@ const api = async (m, u, b) => { const r = await fetch(BASE + u, { method: m, he
       ok((await bodyText()).includes('v2 EDITED'), 'table not refreshed');
     });
     await test('PRP-06', 'Propagations UI', 'edit validation: empty client name is rejected with a message', async () => {
-      await page.evaluate((n) => [...document.querySelectorAll('tbody tr')].find((x) => x.textContent.includes(n)).querySelector('button[title="Edit Commercial Proposal"]').click(), pnum); await sleep(700);
+      await page.evaluate((n) => [...document.querySelectorAll('tbody tr')].find((x) => x.textContent.includes(n)).querySelector('button[title="Edit Proposal"]').click(), pnum); await sleep(700);
       await page.evaluate((t) => { const el = [...document.querySelectorAll('input.input')].find((i) => i.value === t); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ''); el.dispatchEvent(new Event('input', { bubbles: true })); }, `${TAG} Client`);
       await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => /Save Changes/.test(x.textContent)).click()); await sleep(500);
       ok(/client entity name/i.test(await bodyText()), 'no validation toast');
       await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Cancel').click()); await sleep(400);
     });
     await test('PRP-07', 'Propagations UI', 'Delete asks for confirmation: Cancel keeps the proposal, Confirm removes it', async () => {
-      const del = () => page.evaluate((n) => [...document.querySelectorAll('tbody tr')].find((x) => x.textContent.includes(n)).querySelector('button[title="Delete Commercial Proposal"]').click(), pnum);
+      const del = () => page.evaluate((n) => [...document.querySelectorAll('tbody tr')].find((x) => x.textContent.includes(n)).querySelector('button[title="Delete Proposal"]').click(), pnum);
       await del(); await sleep(600);
       ok(/Delete PRP-/.test(await bodyText()), 'confirm dialog');
       await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^Cancel$/.test(x.textContent.trim())); b.click(); }); await sleep(600);
@@ -99,7 +103,7 @@ const api = async (m, u, b) => { const r = await fetch(BASE + u, { method: m, he
 
     // ---------------------------------------------------- Agreement calculator look
     await page.goto(BASE + '/clients/new', { waitUntil: 'networkidle0' }); await sleep(1200);
-    await page.click('#wz-demo'); await sleep(400); await page.click('#wz-next'); await sleep(900);
+    await page.evaluate(() => document.querySelector('#wz-demo').click()); await sleep(400); await page.click('#wz-next'); await sleep(900);
     await test('AG-01', 'Agreement calculator', 'five equal stat tiles in one row + a labelled progress card (no stray background band)', async () => {
       const info = await page.evaluate(() => {
         const g = document.querySelector('.ag-calc__grid');

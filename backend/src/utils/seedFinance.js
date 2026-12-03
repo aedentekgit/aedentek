@@ -8,6 +8,7 @@ export const livePropagations = [
     propagationNumber: 'PRP-2026-0042',
     quotationNumber: 'PRP-2026-0042',
     clientId: 'client-1',
+    branch: 'Bandra',
     clientName: 'Omni Retail Solutions Ltd',
     title: 'Vendor Mobile App Extension Phase 2',
     issueDate: '2026-08-10',
@@ -39,6 +40,7 @@ export const livePropagations = [
     propagationNumber: 'PRP-2026-0045',
     quotationNumber: 'PRP-2026-0045',
     clientId: 'client-3',
+    branch: 'Andheri',
     clientName: 'Kavita Edutech',
     title: 'Offline Video Encryption Module',
     issueDate: '2026-08-24',
@@ -65,6 +67,7 @@ export const liveInvoices = [
   {
     invoiceNumber: 'INV-2026-0081',
     clientId: 'client-1',
+    branch: 'Bandra',
     clientName: 'Omni Retail Solutions Ltd',
     title: 'Sprint Milestone 1 & 2 - Architecture',
     hsn: '998314',
@@ -107,6 +110,7 @@ export const liveInvoices = [
   {
     invoiceNumber: 'INV-2026-0094',
     clientId: 'client-1',
+    branch: 'Bandra',
     clientName: 'Omni Retail Solutions Ltd',
     title: 'Sprint Milestone 3 - Vendor Catalog',
     hsn: '998314',
@@ -149,6 +153,7 @@ export const liveInvoices = [
   {
     invoiceNumber: 'INV-2026-0102',
     clientId: 'client-2',
+    branch: 'Bandra',
     clientName: 'Hyperion Media Group',
     title: 'Milestone 2 - Streaming Engine',
     hsn: '998314',
@@ -191,6 +196,7 @@ export const liveInvoices = [
   {
     invoiceNumber: 'INV-2026-0118',
     clientId: 'client-3',
+    branch: 'Andheri',
     clientName: 'Kavita Edutech',
     title: 'Project Kickoff & UI Prototype',
     hsn: '998314',

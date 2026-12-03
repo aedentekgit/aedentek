@@ -47,6 +47,8 @@ services:
       - NODE_ENV=production
       - PUBLIC_DIR=/app/public
       - UPLOAD_DIR=/app/uploads
+      # Behind the host nginx: trust one proxy hop so req.ip (login rate limiting) is the real client
+      - TRUST_PROXY=1
       # Demo accounts are not (re)created in production
       - SEED_DEMO_USERS=false
       # URL the frontend expects for API/asset calls in production
@@ -68,5 +70,8 @@ services:
       - NODE_ENV=staging
       - PUBLIC_DIR=/app/public
       - UPLOAD_DIR=/app/uploads
+      - TRUST_PROXY=1
+      # Staging is internet-facing: never (re)create demo accounts with the public passwords in seedUsers.js
+      - SEED_DEMO_USERS=false
     volumes:
       - ./uploads/staging:/app/uploads

@@ -1,4 +1,5 @@
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend, E2E_BASE } from './helpers/session.mjs';
 
 const PORT = 3000; // Connects to running dev server
 
@@ -10,6 +11,7 @@ async function run() {
   });
 
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: false });
   await page.setViewport({ width: 1440, height: 950 });
 
   const errors = [];
@@ -38,7 +40,7 @@ async function run() {
   try {
     // 1. Visit /settings
     console.log('\n=== 1. VERIFY 13 LIST ON TOP PLACE (/settings) ===');
-    await page.goto(`http://localhost:${PORT}/settings`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${E2E_BASE}/settings`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.phead');
     await new Promise(r => setTimeout(r, 600));
 
@@ -80,7 +82,7 @@ async function run() {
 
     // 2. Web Appearance tab shows nested Platform Identity + Social Media sub-sections
     console.log('\n=== 2. VERIFY NESTED PLATFORM IDENTITY & SOCIAL MEDIA UNDER WEB APPEARANCE ===');
-    await page.goto(`http://localhost:${PORT}/settings/theme`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${E2E_BASE}/settings/theme`, { waitUntil: 'domcontentloaded' });
     await new Promise(r => setTimeout(r, 600));
     const themeText = await page.evaluate(() => document.body.textContent);
     assert(themeText.includes('Platform Identity'), 'Web Appearance tab renders nested Platform Identity group');
@@ -90,7 +92,7 @@ async function run() {
 
     // 3. Verify standalone Profile Page (/profile, linked from the sidebar)
     console.log('\n=== 3. VERIFY PROFILE PAGE (/profile) ===');
-    await page.goto(`http://localhost:${PORT}/profile`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${E2E_BASE}/profile`, { waitUntil: 'domcontentloaded' });
     await new Promise(r => setTimeout(r, 600));
     const profText = await page.evaluate(() => document.body.innerText);
     assert(profText.includes('Your profile') && profText.includes('Full name') && profText.includes('Sign-in'), 'Standalone Profile page renders user details & security settings');

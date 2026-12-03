@@ -1,4 +1,6 @@
 import {
+  useBranch,
+  BranchSelectField,
   D as toast,
   Ft as ReactHooks,
   L as calcRepRate,
@@ -807,14 +809,16 @@ function PrintablePropagationDoc({ propagation, onConvert }) {
 // 3. TAX INVOICES DIRECTORY COMPONENT
 // ==========================================================================
 function TaxInvoicesView({ openId, onNewInvoice }) {
+  const { activeBranch } = useBranch();
+  const branchFilter = activeBranch && activeBranch !== 'All Branches' ? activeBranch : '';
   const [invoices, setInvoices] = useState(DEFAULT_INVOICES);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [loading, setLoading] = useState(false);
   const scopeRef = useScopeRef();
-  // The table is paged ON THE SERVER (10 per page, search + status filtered by the API);
+  // The table is paged ON THE SERVER (10 per page, search + status + branch filtered by the API);
   // the full list above is kept only for the KPI tiles, CSV export and the detail drawer.
-  const paged = usePaged('/api/invoices', { q: search.trim(), status: filterStatus === 'all' ? '' : filterStatus }, { noun: 'invoices' });
+  const paged = usePaged('/api/invoices', { q: search.trim(), status: filterStatus === 'all' ? '' : filterStatus, branch: branchFilter }, { noun: 'invoices' });
   const pageRows = paged.rows;
   const pageOffset = paged.pagination ? paged.pagination.from - 1 : 0;
 
@@ -823,7 +827,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
     paged.reload();
     try {
       setLoading(true);
-      const res = await fetch('/api/invoices');
+      const res = await fetch(`/api/invoices${branchFilter ? `?branch=${encodeURIComponent(branchFilter)}` : ''}`);
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json.data)) {
@@ -840,7 +844,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
 
   useEffect(() => {
     loadInvoices();
-  }, []);
+  }, [branchFilter]);
 
   // Open drawer if openId passed
   useEffect(() => {
@@ -1074,7 +1078,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                   'Total Invoiced'
                 ]
               }),
-              jsx('div', { className: 'kpi__value', style: { fontSize: '24px', fontWeight: '700' }, children: fmtINR(totalInvoiced) }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(totalInvoiced || 0), fmt: fmtINR }),
               jsxs('span', { className: 'kpi__foot', children: [`${invoices.length} statutory tax invoices`] })
             ]
           }),
@@ -1092,7 +1096,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                   'Inward Collections'
                 ]
               }),
-              jsx('div', { className: 'kpi__value', style: { fontSize: '24px', fontWeight: '700', color: '#10b981' }, children: fmtINR(totalPaid) }),
+              jsx(AnimatedNumber, { className: 'kpi__value', style: { color: '#10b981' }, value: Number(totalPaid || 0), fmt: fmtINR }),
               jsxs('span', { className: 'kpi__foot', children: ['Reconciled bank settlements'] })
             ]
           }),
@@ -1109,7 +1113,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                   'Outstanding Balance'
                 ]
               }),
-              jsx('div', { className: 'kpi__value', style: { fontSize: '24px', fontWeight: '700', color: totalOutstanding > 0 ? '#ef4444' : 'inherit' }, children: fmtINR(totalOutstanding) }),
+              jsx(AnimatedNumber, { className: 'kpi__value', style: { color: totalOutstanding > 0 ? '#ef4444' : 'inherit' }, value: Number(totalOutstanding || 0), fmt: fmtINR }),
               jsxs('span', { className: 'kpi__foot', children: [`${countByStatus('Sent') + countByStatus('Partially Paid')} invoices awaiting settlement`] })
             ]
           }),
@@ -1127,7 +1131,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                   'GST Tax Assessed'
                 ]
               }),
-              jsx('div', { className: 'kpi__value', style: { fontSize: '24px', fontWeight: '700' }, children: fmtINR(totalGst) }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(totalGst || 0), fmt: fmtINR }),
               jsxs('span', { className: 'kpi__foot', children: ['CGST, SGST & IGST Slabs'] })
             ]
           })
@@ -1194,6 +1198,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                         jsx('th', { style: { width: 56, textAlign: 'center' }, children: 'S No' }),
                         jsx('th', { style: { textAlign: 'center' }, children: 'Invoice #' }),
                         jsx('th', { style: { textAlign: 'center' }, children: 'Client Name' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Branch' }),
                         jsx('th', { style: { textAlign: 'center' }, children: 'Subtotal' }),
                         jsx('th', { style: { textAlign: 'center' }, children: 'GST Regime' }),
                         jsx('th', { style: { textAlign: 'center' }, children: 'Tax' }),
@@ -1223,6 +1228,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                           }),
                           jsx('td', { style: { textAlign: 'center' }, children: jsx('b', { style: { fontFamily: 'monospace' }, children: inv.invoiceNumber }) }),
                           jsx('td', { style: { textAlign: 'center' }, children: jsx('b', { children: inv.clientName }) }),
+                          jsx('td', { style: { textAlign: 'center' }, children: jsx('span', { className: 'branch-pill', children: inv.branch || 'Bandra' }) }),
                           jsx('td', { style: { textAlign: 'center', color: 'var(--muted)' }, children: fmtINR(inv.subtotal || inv.baseAmount) }),
                           jsx('td', {
                             style: { textAlign: 'center' },
@@ -1278,7 +1284,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                           })
                         ]
                       }, inv._id || inv.invoiceNumber)
-                    ) : [jsx('tr', { key: 'empty', children: jsx('td', { colSpan: 12, children: jsx(EmptyState, { icon: 'finance', title: search ? `No invoices match "${search}"` : 'No invoices in this status', text: 'Try selecting a different filter option or clear your search query.' }) }) })]
+                    ) : [jsx('tr', { key: 'empty', children: jsx('td', { colSpan: 13, children: jsx(EmptyState, { icon: 'finance', title: search ? `No invoices match "${search}"` : 'No invoices in this status', text: 'Try selecting a different filter option or clear your search query.' }) }) })]
                   })
                 ]
               })
@@ -1295,12 +1301,14 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
 // 4. COMMERCIAL PROPAGATIONS DIRECTORY COMPONENT
 // ==========================================================================
 function CommercialPropagationsView({ openId, onNewPropagation }) {
+  const { activeBranch } = useBranch();
+  const branchFilter = activeBranch && activeBranch !== 'All Branches' ? activeBranch : '';
   const [propagations, setPropagations] = useState(DEFAULT_PROPAGATIONS);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [loading, setLoading] = useState(false);
   const scopeRef = useScopeRef();
-  const paged = usePaged('/api/propagations', { q: search.trim(), status: filterStatus === 'all' ? '' : filterStatus }, { noun: 'proposals' });
+  const paged = usePaged('/api/propagations', { q: search.trim(), status: filterStatus === 'all' ? '' : filterStatus, branch: branchFilter }, { noun: 'proposals' });
   const pageRows = paged.rows;
   const pageOffset = paged.pagination ? paged.pagination.from - 1 : 0;
 
@@ -1309,10 +1317,10 @@ function CommercialPropagationsView({ openId, onNewPropagation }) {
     paged.reload();
     try {
       setLoading(true);
-      const res = await fetch('/api/propagations');
+      const res = await fetch(`/api/propagations${branchFilter ? `?branch=${encodeURIComponent(branchFilter)}` : ''}`);
       if (res.ok) {
         const json = await res.json();
-        if (json.data && json.data.length > 0) {
+        if (Array.isArray(json.data)) {
           setPropagations(json.data);
           return;
         }
@@ -1326,7 +1334,7 @@ function CommercialPropagationsView({ openId, onNewPropagation }) {
 
   useEffect(() => {
     loadPropagations();
-  }, []);
+  }, [branchFilter]);
 
   // Open drawer if openId passed
   useEffect(() => {
@@ -1508,7 +1516,7 @@ function CommercialPropagationsView({ openId, onNewPropagation }) {
                   'Total Scope Value'
                 ]
               }),
-              jsx('div', { className: 'kpi__value', style: { fontSize: '24px', fontWeight: '700' }, children: fmtINR(totalScope) }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(totalScope || 0), fmt: fmtINR }),
               jsxs('span', { className: 'kpi__foot', children: [`${propagations.length} commercial quotations`] })
             ]
           }),
@@ -1526,7 +1534,7 @@ function CommercialPropagationsView({ openId, onNewPropagation }) {
                   'Accepted Commitments'
                 ]
               }),
-              jsx('div', { className: 'kpi__value', style: { fontSize: '24px', fontWeight: '700', color: '#10b981' }, children: fmtINR(acceptedScope) }),
+              jsx(AnimatedNumber, { className: 'kpi__value', style: { color: '#10b981' }, value: Number(acceptedScope || 0), fmt: fmtINR }),
               jsxs('span', { className: 'kpi__foot', children: ['Ready for 1-click invoice conversion'] })
             ]
           }),
@@ -1544,7 +1552,7 @@ function CommercialPropagationsView({ openId, onNewPropagation }) {
                   'Under Client Review'
                 ]
               }),
-              jsx('div', { className: 'kpi__value', style: { fontSize: '24px', fontWeight: '700' }, children: fmtINR(sentScope) }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(sentScope || 0), fmt: fmtINR }),
               jsxs('span', { className: 'kpi__foot', children: [`${countByStatus('Sent')} proposals active`] })
             ]
           }),
@@ -1561,7 +1569,7 @@ function CommercialPropagationsView({ openId, onNewPropagation }) {
                   'Win / Acceptance Rate'
                 ]
               }),
-              jsx('div', { className: 'kpi__value', style: { fontSize: '24px', fontWeight: '700' }, children: `${Math.round((countByStatus('Accepted') / (propagations.length || 1)) * 100)}%` }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Math.round((countByStatus('Accepted') / (propagations.length || 1)) * 100), fmt: (v) => `${Math.round(v)}%` }),
               jsxs('span', { className: 'kpi__foot', children: ['Commercial acceptance pipeline'] })
             ]
           })
@@ -1612,7 +1620,7 @@ function CommercialPropagationsView({ openId, onNewPropagation }) {
                   onClick: onNewPropagation,
                   children: jsxs('span', {
                     style: { display: 'flex', alignItems: 'center', gap: 6 },
-                    children: [jsx(Icon, { name: 'plus' }), 'Create Commercial Proposal']
+                    children: [jsx(Icon, { name: 'plus' }), 'Create Proposal']
                   })
                 })
               ]
@@ -1628,6 +1636,7 @@ jsxs('div', {
                         jsx('th', { style: { width: 56, textAlign: 'center' }, children: 'S No' }),
                         jsx('th', { style: { textAlign: 'center' }, children: 'Propagation #' }),
                         jsx('th', { style: { textAlign: 'center' }, children: 'Client Name' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Branch' }),
                         jsx('th', { style: { textAlign: 'center' }, children: 'Scope / Project Title' }),
                         jsx('th', { style: { textAlign: 'center' }, children: 'Scope Amount' }),
                         jsx('th', { style: { textAlign: 'center' }, children: 'Status' }),
@@ -1663,6 +1672,7 @@ jsxs('div', {
                             })
                           }),
                           jsx('td', { style: { textAlign: 'center' }, children: jsx('b', { children: prop.clientName }) }),
+                          jsx('td', { style: { textAlign: 'center' }, children: jsx('span', { className: 'branch-pill', children: prop.branch || 'Bandra' }) }),
                           jsx('td', { style: { maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center' }, children: prop.title }),
                           jsx('td', { style: { textAlign: 'center', fontWeight: '700', color: 'var(--text)' }, children: fmtINR(prop.total ?? prop.totalAmount) }),
                           jsx('td', { style: { textAlign: 'center' }, children: renderStatusBadge(prop.status) }),
@@ -1675,24 +1685,24 @@ jsxs('div', {
                               jsx('button', {
                                 type: 'button',
                                 className: 'action-btn action-btn--view',
-                                title: 'Preview Commercial Proposal',
-                                'aria-label': 'Preview Commercial Proposal',
+                                title: 'Preview Proposal',
+                                'aria-label': 'Preview Proposal',
                                 onClick: (e) => { e.stopPropagation(); openPropagationDetail(prop); },
                                 children: jsx(Icon, { name: 'eye' })
                               }),
                               jsx('button', {
                                 type: 'button',
                                 className: 'action-btn action-btn--edit',
-                                title: 'Edit Commercial Proposal',
-                                'aria-label': 'Edit Commercial Proposal',
+                                title: 'Edit Proposal',
+                                'aria-label': 'Edit Proposal',
                                 onClick: (e) => { e.stopPropagation(); openEditPropagation(prop); },
                                 children: jsx(Icon, { name: 'edit' })
                               }),
                               jsx('button', {
                                 type: 'button',
                                 className: 'action-btn action-btn--delete',
-                                title: 'Delete Commercial Proposal',
-                                'aria-label': 'Delete Commercial Proposal',
+                                title: 'Delete Proposal',
+                                'aria-label': 'Delete Proposal',
                                 onClick: (e) => { e.stopPropagation(); deletePropagationRow(prop); },
                                 children: jsx(Icon, { name: 'trash' })
                               })
@@ -1700,7 +1710,7 @@ jsxs('div', {
                           })
                         ]
                       }, prop._id || prop.propagationNumber)
-                    ) : [jsx('tr', { key: 'empty', children: jsx('td', { colSpan: 10, children: jsx(EmptyState, { icon: 'deals', title: search ? `No proposals match "${search}"` : 'No proposals in this status', text: 'Try selecting a different filter option or clear your search query.' }) }) })]
+                    ) : [jsx('tr', { key: 'empty', children: jsx('td', { colSpan: 11, children: jsx(EmptyState, { icon: 'deals', title: search ? `No proposals match "${search}"` : 'No proposals in this status', text: 'Try selecting a different filter option or clear your search query.' }) }) })]
                   })
                 ]
               })
@@ -1733,6 +1743,9 @@ function CommissionsView() {
 
   const topRep = reps[0];
   const totalEarned = reps.reduce((a, b) => a + b.earned, 0);
+  if (!topRep) {
+    return jsx(EmptyState, { icon: 'finance', title: 'No quota reps', text: 'Commission standings appear once sales reps with quotas are loaded.' });
+  }
 
   return jsxs('div', {
     ref: scopeRef,
@@ -1839,6 +1852,8 @@ const IB_DESIGNATIONS = ['Authorised Signatory', 'Proprietor', 'Managing Directo
 
 function InvoiceBuilderPage({ invoice, onClose }) {
   const editing = Boolean(invoice);
+  const { activeBranch, defaultBranch } = useBranch();
+  const initBr = activeBranch && activeBranch !== 'All Branches' ? activeBranch : (defaultBranch || '');
   const ymd = (d) => d.toISOString().slice(0, 10);
   const [tab, setTab] = useState('form');
   const [clients, setClients] = useState([]);
@@ -1863,6 +1878,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     return {
       clientMode: inv.clientId ? 'registered' : (editing ? 'manual' : (inv.clientMode || 'registered')),
       clientId: inv.clientId || '',
+      crmBranch: inv.branch || initBr,
       clientName: inv.clientName || '', clientEmail: inv.clientEmail || '', clientPhone: inv.clientPhone || '',
       buyerGstin: inv.buyerGstin || '', buyerPan: inv.buyerPan || '', buyerAddress: inv.buyerAddress || '',
       projectName: inv.projectName || '',
@@ -1953,7 +1969,8 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     if (!c) { set({ clientId: '', clientName: '', clientEmail: '', clientPhone: '', buyerGstin: '', buyerPan: '', buyerAddress: '', projectName: '' }); return; }
     set({
       clientId: id, clientName: c.company || c.name || '', clientEmail: c.email || '', clientPhone: c.phone || '',
-      buyerGstin: c.gstNumber || '', buyerPan: c.panNumber || '', buyerAddress: [c.address, c.city].filter(Boolean).join(', '), projectName: ''
+      buyerGstin: c.gstNumber || '', buyerPan: c.panNumber || '', buyerAddress: [c.address, c.city].filter(Boolean).join(', '), projectName: '',
+      ...(c.branch ? { crmBranch: c.branch } : {})
     });
   };
   const selectedClient = clients.find((x) => (x.clientId || x._id) === f.clientId);
@@ -1977,6 +1994,8 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   const save = async () => {
     const err = (m) => { toast(m, { icon: 'alert' }); return false; };
     if (!f.clientName.trim()) return err(f.clientMode === 'registered' ? 'Select a billed client' : 'Enter the client name');
+    const brErr = window.TesslyBranch ? window.TesslyBranch.validate(f.crmBranch, { allowAll: false }) : (String(f.crmBranch || '').trim() ? '' : 'Branch is required');
+    if (brErr) return err(brErr);
     if (!f.issueDate || !f.dueDate) return err('Issue date and due date are required');
     if (f.dueDate < f.issueDate) return err('Due date cannot be earlier than the issue date');
     if (f.gstOption === 'B2B' && !f.buyerGstin.trim()) return err('Buyer GSTIN is required for a B2B invoice');
@@ -2002,6 +2021,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     const gst = Math.round(((sub - discountAmount) * gstRate) / 100);
     const common = {
       clientMode: f.clientMode, clientId: f.clientMode === 'registered' ? f.clientId : '', clientName: f.clientName.trim(), clientEmail: f.clientEmail.trim(), clientPhone: f.clientPhone.trim(),
+      branch: brCheck.branch || f.crmBranch.trim(),
       buyerGstin: f.buyerGstin.trim().toUpperCase(), buyerPan: f.buyerPan.trim().toUpperCase(), buyerAddress: f.buyerAddress.trim(), projectName: f.projectName,
       title: f.title.trim() || (items[0] && items[0].description) || 'Invoice', issueDate: f.issueDate, dueDate: f.dueDate, gstCategory, gstType, hsn: f.hsn, items,
       discountType: f.discountType, discountValue: f.discountType === 'none' ? 0 : Number(f.discountValue) || 0,
@@ -2090,7 +2110,8 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     card('Invoice details', null, 'receipt', null, jsxs('div', { className: 'ivb-grid ivb-grid--3', children: [
       fld('Invoice number', jsxs('div', { className: 'ivb-auto', children: [jsx('input', { className: 'input', value: invoice ? invoice.invoiceNumber : (nextNo || 'Generating...'), disabled: true }), jsx('i', { children: 'Auto' })] }), '', true),
       fld('Invoice issue date', inp('issueDate', '', { type: 'date' }), '', true),
-      fld('Payment due date', inp('dueDate', '', { type: 'date' }), '', true)
+      fld('Payment due date', inp('dueDate', '', { type: 'date' }), '', true),
+      jsx(BranchSelectField, { value: f.crmBranch, onChange: (e) => set({ crmBranch: e.target.value }) })
     ] })),
     ] }),
     // 3. GST option
@@ -2234,6 +2255,8 @@ function InvoicePageLayout({ modalProps, draft, onBack, tb }) {
 
 function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
   const editing = Boolean(invoice);
+  const { activeBranch, defaultBranch } = useBranch();
+  const [branch, setBranch] = useState(() => (invoice && invoice.branch) || (activeBranch && activeBranch !== 'All Branches' ? activeBranch : (defaultBranch || '')));
   const [clientName, setClientName] = useState(invoice ? invoice.clientName || '' : '');
   const [title, setTitle] = useState(invoice ? invoice.title || '' : '');
   const [gstCategory, setGstCategory] = useState(invoice ? invoice.gstCategory || 'B2B' : 'B2B');
@@ -2309,6 +2332,11 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
       toast('Please enter the client / buyer name', { icon: 'alert' });
       return;
     }
+    const brErr = window.TesslyBranch ? window.TesslyBranch.validate(branch, { allowAll: false }) : (String(branch || '').trim() ? '' : 'Branch is required');
+    if (brErr) {
+      toast(brErr, { icon: 'alert' });
+      return;
+    }
     if (!title.trim()) {
       toast('Please enter the invoice title', { icon: 'alert' });
       return;
@@ -2335,6 +2363,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editing ? {
           clientName: clientName.trim(),
+          branch: brCheck.branch || branch.trim(),
           title: title.trim(),
           hsn,
           gstCategory,
@@ -2344,6 +2373,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
           items: formattedItems
         } : {
           clientName: clientName.trim(),
+          branch: brCheck.branch || branch.trim(),
           title: title.trim(),
           hsn,
           gstCategory,
@@ -2408,6 +2438,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
               })
             ]
           }),
+          jsx(BranchSelectField, { value: branch, onChange: (e) => setBranch(e.target.value) }),
           jsxs('label', {
             className: 'field',
             children: [
@@ -2669,6 +2700,8 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
 // ==========================================================================
 function CreatePropagationModal({ onClose, onSuccess, propagation }) {
   const editing = !!propagation;
+  const { activeBranch, defaultBranch } = useBranch();
+  const [branch, setBranch] = useState(() => (editing && propagation.branch) || (activeBranch && activeBranch !== 'All Branches' ? activeBranch : (defaultBranch || '')));
   const [clientName, setClientName] = useState(editing ? propagation.clientName || '' : '');
   const [title, setTitle] = useState(editing ? propagation.title || '' : '');
   const [validUntil, setValidUntil] = useState(() => {
@@ -2711,6 +2744,11 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
       toast('Please enter the client entity name', { icon: 'alert' });
       return;
     }
+    const brErr = window.TesslyBranch ? window.TesslyBranch.validate(branch, { allowAll: false }) : (String(branch || '').trim() ? '' : 'Branch is required');
+    if (brErr) {
+      toast(brErr, { icon: 'alert' });
+      return;
+    }
     if (!title.trim()) {
       toast('Please enter the scope / project title', { icon: 'alert' });
       return;
@@ -2735,6 +2773,7 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           clientName: clientName.trim(),
+          branch: brCheck.branch || branch.trim(),
           title: title.trim(),
           validUntil,
           subtotal,
@@ -2747,7 +2786,7 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
 
       if (res.ok) {
         const json = await res.json();
-        toast(editing ? `Commercial Propagation ${json.data?.propagationNumber || ''} updated` : `Commercial Propagation ${json.data?.propagationNumber || ''} created!`, { icon: 'check' });
+        toast(editing ? `Propagation ${json.data?.propagationNumber || ''} updated` : `Propagation ${json.data?.propagationNumber || ''} created!`, { icon: 'check' });
         onClose();
         if (onSuccess) onSuccess();
       } else {
@@ -2762,7 +2801,7 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
   };
 
   return jsxs(ModalDrawer, {
-    title: editing ? `Edit ${propagation.propagationNumber}` : 'Create Commercial Propagation',
+    title: editing ? `Edit ${propagation.propagationNumber}` : 'Create Propagation',
     sub: editing ? 'Update scope, deliverables, validity and status' : 'Draft formal scope & quotation commitment',
     foot: jsxs(Fragment, {
       children: [
@@ -2792,6 +2831,7 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
               })
             ]
           }),
+          jsx(BranchSelectField, { value: branch, onChange: (e) => setBranch(e.target.value) }),
           jsxs('label', {
             className: 'field',
             children: [
@@ -3213,8 +3253,9 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
           .map((c) => (c && typeof c === 'object') ? '' : String(c == null ? '' : c))
           .join(' ')).toLowerCase().includes(q))
       : all;
+    // Heading + subtitle intentionally not shown: the tab already names the section.
     return jsxs(Card, {
-    title, sub, flush: true,
+    flush: true,
     tools: jsxs('div', {
       style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
       children: [
@@ -3850,8 +3891,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
         // Live GST Tax Slabs Directory Table (its own container)
         jsxs(Card, {
           className: 'gst-list-card',
-          title: 'Active Statutory GST Tax Slabs',
-          sub: `${gstRates.length} slabs configured in MongoDB`,
+          // Heading + subtitle intentionally not shown: the tab already names the section.
           tools: jsx('button', {
             type: 'button',
             className: 'btn btn--sm btn--primary',
@@ -4084,9 +4124,22 @@ const VIS_FALLBACK = {
 // ---- Template colour override (per template, saved in localStorage "tessly:templateColors") ----
 const TPL_BASE_COLOR = { classic: '#4d33b6', retail: '#e5252a', fintech: '#4d33b6' };
 const TPL_PRESETS = ['#4d33b6', '#2563eb', '#0891b2', '#059669', '#d97706', '#e5252a', '#db2777', '#0f172a'];
-const readTplColors = () => { try { return JSON.parse(localStorage.getItem('tessly:templateColors') || '{}') || {}; } catch (e) { return {}; } };
+const readTplColors = () => {
+  try {
+    const srv = typeof window !== 'undefined' && window.__tlPreferences && window.__tlPreferences.templateColors;
+    if (srv && typeof srv === 'object' && Object.keys(srv).length) return srv;
+    return JSON.parse(localStorage.getItem('tessly:templateColors') || '{}') || {};
+  } catch (e) { return {}; }
+};
 const writeTplColor = (id, hex) => {
-  try { const all = readTplColors(); if (hex) all[id] = hex; else delete all[id]; localStorage.setItem('tessly:templateColors', JSON.stringify(all)); } catch (e) {}
+  try {
+    const all = { ...readTplColors() };
+    if (hex) all[id] = hex; else delete all[id];
+    localStorage.setItem('tessly:templateColors', JSON.stringify(all));
+    if (typeof window !== 'undefined' && window.__tlSavePreferences) {
+      window.__tlSavePreferences({ templateColors: all });
+    }
+  } catch (e) {}
 };
 const hexRgb = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); if (!m) return null; const n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 let TPL_ACTIVE = { from: null, to: null, fromRgb: null, toRgb: null };
@@ -4225,7 +4278,7 @@ function SpecHeader({ vis, kind, meta, pillLabel }) {
         border: '1px solid ' + (vis.headerVariant === 'dark' ? 'rgba(217,119,6,0.35)' : vis.pill.border)
       },
       'data-spec-pill': 'true',
-      children: isInv ? 'COMMERCIAL INVOICE (LUT)' : (pillLabel || 'COMMERCIAL QUOTATION (LUT)')
+      children: pillLabel || (isInv ? 'COMMERCIAL INVOICE (LUT)' : 'COMMERCIAL QUOTATION (LUT)')
     }),
     jsxs('div', { style: { marginTop: '8px', fontSize: '11.5px', lineHeight: 1.55, color: '#64748b' }, children: [
       meta.number ? jsxs('div', { children: [isInv ? 'Invoice Number: ' : 'Quotation No: ', jsx('b', { style: { color: '#0f172a', fontWeight: '800' }, children: (isInv && !meta.number.startsWith('#') ? '#' + meta.number : meta.number) })] }) : null,
@@ -5380,7 +5433,7 @@ function SpecInvoiceSheet({ invoice, template }) {
   }
   const vis = resolveVis('classic', 'invoice');
   const buyerPan = specPan(invoice.buyerGstin, invoice.buyerPan);
-  const pillLabel = invoice.gstCategory === 'Export LUT' ? 'COMMERCIAL INVOICE (LUT)' : invoice.gstCategory === 'B2B' ? 'TAX INVOICE (B2B)' : 'COMMERCIAL INVOICE (LUT)';
+  const pillLabel = invoice.gstCategory === 'Export LUT' ? 'COMMERCIAL INVOICE (LUT)' : invoice.gstCategory === 'B2B' ? 'TAX INVOICE (B2B)' : invoice.gstCategory === 'B2C' ? 'TAX INVOICE (B2C)' : 'COMMERCIAL INVOICE (LUT)';
   return jsxs('div', {
     className: 'spec-sheet', 'data-spec-sheet': 'invoice', 'data-template': 'classic',
     children: [
@@ -5581,6 +5634,15 @@ function TemplateSelectionView({ kind, selected, onToggleKind, onSelectTemplate,
           jsxs('div', { className: 'row', style: { gap: '6px' }, children: [
             jsxs('span', { className: 'tmpl-kpi', children: ['Sheet ', jsx('b', { children: '794 \u00d7 1050' })] }),
             jsxs('span', { className: 'tmpl-kpi', children: ['Page', jsx('b', { children: 'A4' })] })
+          ] }),
+          jsxs('div', { className: 'tmpl-preview__actions', children: [
+            jsxs('button', { className: 'btn btn--sm btn--outline', type: 'button', onClick: onToggleKind, children: [
+              jsx(Icon, { name: kind === 'invoice' ? 'finance' : 'check' }),
+              kind === 'invoice' ? 'Preview Quotation' : 'Preview Invoice'
+            ] }),
+            jsxs('button', { className: 'btn btn--sm btn--primary', type: 'button', onClick: onSetDefault, children: [
+              jsx(Icon, { name: 'check' }), saved ? 'Saved as Default' : 'Set as Default'
+            ] })
           ] })
         ] }),
         jsx('div', { className: 'tmpl-preview__stage', children: previewSheet })
@@ -5613,13 +5675,32 @@ function FinancePage({ route }) {
   }, []);
   useEffect(() => { setInvoiceEditor(null); }, [activeSub]);
 
-  // Template selection state (lifted so the action buttons live in the TOP header)
-  const readTplDefault = () => { try { return JSON.parse(localStorage.getItem('tessly:templateDefault') || 'null'); } catch (e) { return null; } };
+  // Template selection state (persisted in MongoDB via /api/settings/preferences)
+  const readTplDefault = () => {
+    try {
+      const srv = typeof window !== 'undefined' && window.__tlPreferences && window.__tlPreferences.templateDefault;
+      if (srv && typeof srv === 'object' && (srv.selected || srv.kind)) return srv;
+      return JSON.parse(localStorage.getItem('tessly:templateDefault') || 'null');
+    } catch (e) { return null; }
+  };
   const savedTpl = readTplDefault();
   const [tplKind, setTplKind] = useState(() => (savedTpl && (savedTpl.kind === 'invoice' || savedTpl.kind === 'quotation')) ? savedTpl.kind : 'invoice');
   const [tplSelected, setTplSelected] = useState(() => (savedTpl && TEMPLATE_META.some((t) => t.id === savedTpl.selected)) ? savedTpl.selected : 'classic');
   const [tplSaved, setTplSaved] = useState(false);
   const [tplDefault, setTplDefault] = useState(() => readTplDefault());
+
+  useEffect(() => {
+    const onPrefs = (ev) => {
+      const td = ev?.detail?.templateDefault;
+      if (td && typeof td === 'object') {
+        setTplDefault(td);
+        if (td.kind === 'invoice' || td.kind === 'quotation') setTplKind(td.kind);
+        if (td.selected && TEMPLATE_META.some((t) => t.id === td.selected)) setTplSelected(td.selected);
+      }
+    };
+    window.addEventListener('tessly:preferences-loaded', onPrefs);
+    return () => window.removeEventListener('tessly:preferences-loaded', onPrefs);
+  }, []);
 
   const handleTplToggleKind = () => {
     const next = tplKind === 'invoice' ? 'quotation' : 'invoice';
@@ -5633,6 +5714,9 @@ function FinancePage({ route }) {
     const prev = readTplDefault() || {};
     const next = { kind: tplKind, selected: tplSelected, byKind: { ...(prev.byKind || {}), [tplKind]: tplSelected } };
     try { localStorage.setItem('tessly:templateDefault', JSON.stringify(next)); } catch (e) {}
+    if (typeof window !== 'undefined' && window.__tlSavePreferences) {
+      window.__tlSavePreferences({ templateDefault: next });
+    }
     setTplDefault(next);
     setTplSaved(true);
     setTimeout(() => setTplSaved(false), 1800);
@@ -5662,7 +5746,7 @@ function FinancePage({ route }) {
 
   const titleText =
     activeSub === 'invoices' ? (invoiceEditor ? (invoiceEditor.invoice ? 'Edit Tax Invoice' : 'Create Tax Invoice') : 'Tax Invoices') :
-    activeSub === 'propagations' ? 'Commercial Propagations' :
+    activeSub === 'propagations' ? 'Propagations' :
     activeSub === 'commissions' ? 'Commissions' :
     activeSub === 'templates' ? 'Document Templates' :
     'Tax, Banking & Invoice Settings';
@@ -5710,7 +5794,8 @@ function FinancePage({ route }) {
         crumbs: [{ label: 'Invoice' }, { label: titleText }],
         title: titleText,
         sub: subText,
-        actions: activeSub === 'settings' ? null : activeSub === 'templates' ? jsxs('div', {
+        // Templates: Preview / Set as Default render in the Live Preview bar (TemplateSelectionView).
+        actions: activeSub === 'settings' ? null : activeSub === 'templates' ? null && jsxs('div', {
           className: 'row',
           style: { gap: '8px' },
           children: [

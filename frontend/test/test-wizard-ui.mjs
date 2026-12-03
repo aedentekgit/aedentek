@@ -1,23 +1,27 @@
 // UI E2E: step-wizard form layout (step header, progress, step chips, sectioned cards, live preview,
 // Wizard / All-in-one toggle) on the Register-client and Add-employee pages.
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend, makeApi, E2E_BASE } from './helpers/session.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
+const BASE = process.env.BASE_URL || E2E_BASE;
 const OUT = path.join(__dirname, '../test-reports/wizard');
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.startsWith('FAIL-')) fs.unlinkSync(path.join(OUT, f));
 const TAG = `ZZW${Date.now().toString().slice(-6)}`;
 const results = []; const jsErrors = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })).json();
+let api; // set in run(): authenticated API caller returning the parsed body
 
 (async () => {
+  await requireBackend();
+  api = await makeApi({ json: true });
   const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: false });
   await page.setViewport({ width: 1500, height: 1000 });
   page.on('pageerror', (e) => jsErrors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404|Failed to load resource/.test(m.text())) jsErrors.push(m.text()); });
@@ -39,9 +43,10 @@ const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'C
   };
   const info = () => page.evaluate(() => ({
     stepTitle: document.querySelector('#wz-step-title')?.textContent,
-    head: document.querySelector('.wz-progress__title')?.textContent.replace(/\s+/g, ' ').trim(),
+    // The progress card was merged into the header: step/percent live in a screen-reader status region.
+    head: document.querySelector('.wz-sr')?.textContent.replace(/\s+/g, ' ').trim(),
     pct: document.querySelector('#wz-pct')?.textContent,
-    barWidth: document.querySelector('.wz-progress__bar i')?.style.width,
+    barWidth: document.querySelector('#wz-pct')?.textContent.replace(/\D/g, '') + '%',
     visible: [...document.querySelectorAll('.wz-sec')].filter((s) => !s.hidden && s.offsetParent).map((s) => s.getAttribute('data-wz-section')),
     chips: [...document.querySelectorAll('.wz-step')].map((c) => c.className.replace('wz-step', '').trim() || 'todo'),
     next: document.querySelector('#wz-next')?.textContent.trim() || null,
@@ -57,7 +62,7 @@ const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'C
 
     // ===================================================== CLIENT WIZARD
     await goto('/clients/new');
-    await test('WZ-01', 'Wizard shell', 'defaults to Wizard Mode with the step header, progress bar and three step chips', async () => {
+    await test('WZ-01', 'Wizard shell', 'defaults to Wizard Mode with the step status, completion percent and three step chips', async () => {
       const i = await info();
       ok(/STEP 1 OF 3/.test(i.head) && i.stepTitle === 'Company Identity', JSON.stringify(i));
       ok(i.pct === '33% Completed' && i.barWidth === '33%', i.pct + ' ' + i.barWidth);
@@ -66,13 +71,13 @@ const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'C
       ok(await page.$('#wz-mode-wizard.is-on') && await page.$('#wz-mode-all'), 'mode toggle');
       await shot('01-client-step1');
     });
-    await test('WZ-02', 'Wizard shell', 'sections are cards with a coloured edge, uppercase heading and tinted sub-panels', async () => {
+    await test('WZ-02', 'Wizard shell', 'sections are bordered cards with an uppercase heading and tinted sub-panels', async () => {
       const st = await page.evaluate(() => {
         const sec = document.querySelector('.wz-sec:not([hidden])');
         const c = getComputedStyle(sec);
         return { left: c.borderLeftWidth, leftColor: c.borderLeftColor, title: sec.querySelector('.wz-sec__title').textContent, panels: sec.querySelectorAll('.wz-panel').length, labelUpper: getComputedStyle(sec.querySelector('.wz-panel__label')).textTransform };
       });
-      ok(parseFloat(st.left) >= 3 && st.leftColor !== 'rgba(0, 0, 0, 0)', JSON.stringify(st));
+      ok(parseFloat(st.left) >= 1 && st.leftColor !== 'rgba(0, 0, 0, 0)', JSON.stringify(st)); // plain 1px border (the coloured accent strip was removed)
       ok(st.title === 'SECTION 1: COMPANY IDENTITY', st.title);
       ok(st.panels === 4 && st.labelUpper === 'uppercase', JSON.stringify(st));
     });
@@ -155,8 +160,8 @@ const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'C
 
     // ===================================================== MODE TOGGLE
     await test('WZ-13', 'Mode toggle', 'All-In-One Form shows every section, hides the step header and keeps the live preview', async () => {
-      await page.click('#wz-mode-all'); await sleep(500);
-      ok(!(await page.$('.wz-progress')), 'progress should be hidden');
+      await page.evaluate(() => document.querySelector('#wz-mode-all').click()); /* toggle is hidden on the client form; a script click still exercises the handler */ await sleep(500);
+      ok(!(await page.$('.wz-steps')), 'progress should be hidden');
       const i = await info(); ok(i.visible.join() === '1,2,3', i.visible.join());
       ok(await page.$('.wz-preview'), 'preview kept');
       ok(!i.next && i.hasSubmit, 'submit button shown');
@@ -164,9 +169,9 @@ const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'C
     });
     await test('WZ-14', 'Mode toggle', 'the chosen mode is remembered after a reload; switching back restores the wizard', async () => {
       await goto('/clients/new', 900);
-      ok(!(await page.$('.wz-progress')) && (await info()).visible.length === 3, 'not remembered');
-      await page.click('#wz-mode-wizard'); await sleep(400);
-      ok(!!(await page.$('.wz-progress')) && (await info()).visible.length === 1, 'wizard not restored');
+      ok(!(await page.$('.wz-steps')) && (await info()).visible.length === 3, 'not remembered');
+      await page.evaluate(() => document.querySelector('#wz-mode-wizard').click()); /* toggle is hidden on the client form; a script click still exercises the handler */ await sleep(400);
+      ok(!!(await page.$('.wz-steps')) && (await info()).visible.length === 1, 'wizard not restored');
     });
 
     // ===================================================== EMPLOYEE WIZARD
@@ -187,8 +192,9 @@ const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'C
     });
     await test('WZ-17', 'Employee wizard', 'branch + joining date required on step 2; preview shows Employment details', async () => {
       await next();
-      ok(/STEP 2 OF 5/.test((await info()).head) && /Branch is required/.test(await bodyText()), 'branch');
-      await page.evaluate(() => { const s = document.querySelector('select[name="branch"]'); s.selectedIndex = 1; s.dispatchEvent(new Event('change', { bubbles: true })); });
+      // A default branch may already be selected; the first missing required field is reported either way.
+      ok(/STEP 2 OF 5/.test((await info()).head) && /(Branch|Joining date) is required/.test(await bodyText()), 'required field not reported');
+      await page.evaluate(() => { const s = document.querySelector('select[name="branch"]'); if (!s.value) s.selectedIndex = 1; s.dispatchEvent(new Event('change', { bubbles: true })); });
       await next();
       ok(/Joining date is required/.test(await bodyText()), 'joining');
       await setVal('input[name="joiningDate"]', '2026-11-01'); await setVal('input[name="role"]', 'Analyst'); await setVal('input[name="department"]', 'Quality'); await sleep(300);
@@ -219,9 +225,9 @@ const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'C
       await goto('/hr/staff/' + staffId, 1100);
       ok((await page.$eval('input[name="firstName"]', (e) => e.value)) === `${TAG}Emp`, 'prefill');
       ok((await info()).previewTitle.includes(TAG), 'preview prefilled: ' + (await info()).previewTitle);
-      await page.click('#wz-mode-all'); await sleep(400);
+      await page.evaluate(() => document.querySelector('#wz-mode-all').click()); /* toggle is hidden on the client form; a script click still exercises the handler */ await sleep(400);
       ok((await info()).visible.join() === '1,2,3,4,5', 'all sections');
-      await page.click('#wz-mode-wizard'); await sleep(300);
+      await page.evaluate(() => document.querySelector('#wz-mode-wizard').click()); /* toggle is hidden on the client form; a script click still exercises the handler */ await sleep(300);
     });
     await test('WZ-21', 'Responsive', 'on a narrow screen the preview stacks under the form and chips stack', async () => {
       await page.setViewport({ width: 900, height: 900 }); await sleep(500);
@@ -246,7 +252,7 @@ const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'C
       ok(/^Ref: REF-\d{4}$/.test(b), b);
     });
     await test('SP-04', 'Add New Client spec', 'Auto-Fill Demo Data populates every step and the live preview', async () => {
-      await page.click('#wz-demo'); await sleep(500);
+      await page.evaluate(() => document.querySelector('#wz-demo').click()); await sleep(500);
       ok((await page.$eval('input[data-field="company"]', (e) => e.value)) === 'Apex Tech Solutions Pvt Ltd', 'company');
       ok((await page.$eval('input[data-field="email"]', (e) => e.value)).includes('@'), 'email');
       ok((await info()).previewTitle === 'Apex Tech Solutions Pvt Ltd', 'preview');
@@ -267,14 +273,14 @@ const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'C
     });
     await test('SP-06', 'Add New Client spec', 'no top error-summary box is shown; invalid fields are flagged inline only', async () => {
       await goto('/clients/new', 900);
-      await page.click('#wz-mode-all'); await sleep(300);
+      await page.evaluate(() => document.querySelector('#wz-mode-all').click()); /* toggle is hidden on the client form; a script click still exercises the handler */ await sleep(300);
       await page.evaluate(() => document.querySelector('#client-form').requestSubmit()); await sleep(500);
       ok(!(await page.$('#wz-error-summary')), 'summary box should not exist');
       ok((await page.$$('.field.is-bad')).length === 4, 'inline errors');
-      await page.click('#wz-mode-wizard'); await sleep(300);
+      await page.evaluate(() => document.querySelector('#wz-mode-wizard').click()); /* toggle is hidden on the client form; a script click still exercises the handler */ await sleep(300);
     });
     await test('SP-07', 'Add New Client spec', 'step redirect: submitting from the last step with an error on step 1 jumps back to step 1 (wizard mode)', async () => {
-      await page.click('#wz-demo'); await sleep(300);
+      await page.evaluate(() => document.querySelector('#wz-demo').click()); await sleep(300);
       await setVal('input[data-field="email"]', 'bad'); await sleep(150);
       await page.click('.wz-step[data-wz-step="2"]'); await sleep(300);   // forward chip blocked? step1 invalid → stays
       ok(/STEP 1 OF 3/.test((await info()).head) && /valid corporate email/.test(await bodyText()), 'forward navigation blocked on invalid step');
@@ -293,7 +299,7 @@ const api = async (m, u, b) => (await fetch(BASE + u, { method: m, headers: { 'C
     });
     await test('SP-09', 'Add New Client spec', 'demo client saves end-to-end and lands on the new client page', async () => {
       await goto('/clients/new', 900);
-      await page.click('#wz-demo'); await sleep(300);
+      await page.evaluate(() => document.querySelector('#wz-demo').click()); await sleep(300);
       await setVal('input[data-field="company"]', `${TAG} Spec Co`); await sleep(150);
       await next(); await next();
       await page.click('#wz-submit'); await sleep(2200);

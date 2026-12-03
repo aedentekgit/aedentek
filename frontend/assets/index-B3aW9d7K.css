@@ -63,7 +63,8 @@ html.is-scrolled .top {
 /* Inner elements refinement inside container header */
 header.top .top__page,
 .top .top__page {
-  display: none !important;
+  display: block !important;
+  opacity: 1 !important;
 }
 
 header.top .search,
@@ -1144,32 +1145,4 @@ select, .select {
 .li.st-note .li__main small{font-size:12.5px;color:var(--muted)}
 .li.st-note .switch{margin-left:auto}
 
-/* Global KPI rows: 3rd and 4th tiles without an explicit tone get a tint instead of plain white */
-.kpi[data-tile]:not([data-tone]):nth-child(3){--tile:var(--tile-sky);--tone:var(--sky)}
-.kpi[data-tile]:not([data-tone]):nth-child(4){--tile:var(--tile-teal);--tone:var(--teal)}
-.kpi[data-tile]:not([data-tone]):nth-child(3),
-.kpi[data-tile]:not([data-tone]):nth-child(4){background:var(--tile);color:var(--on-tile);border-color:transparent}
-.kpi[data-tile]:not([data-tone]):nth-child(3) .kpi__label,
-.kpi[data-tile]:not([data-tone]):nth-child(4) .kpi__label,
-.kpi[data-tile]:not([data-tone]):nth-child(3) .kpi__foot,
-.kpi[data-tile]:not([data-tone]):nth-child(4) .kpi__foot{color:var(--on-tile-dim)}
-
-/* KPI tiles: clearly separated containers (border + depth + gap) */
-.kpi[data-tile]{border:1px solid color-mix(in srgb,var(--tone,var(--line-2)) 38%,transparent)!important;box-shadow:0 1px 2px #141c2d12,0 8px 20px -10px #141c2d3d!important}
-.kpi[data-tile]:not([data-tone]):not(:nth-child(3)):not(:nth-child(4)){border-color:var(--line-2)!important}
-:root[data-theme=dark] .kpi[data-tile]{box-shadow:0 1px 2px #0008,0 8px 20px -10px #000a!important}
-.kpi[data-tile]:nth-child(3):not([data-tone]){--tile:#d3e8f7}
-.kpi[data-tile]:nth-child(4):not([data-tone]){--tile:#cbeadf}
-
-/* ===== GLOBAL summary-tile system: every .kpi row looks like the Client Directory tiles ===== */
-.kpi:not([data-tone]):nth-child(1){--tile:var(--tile-cobalt);--tone:var(--cobalt)}
-.kpi:not([data-tone]):nth-child(2){--tile:var(--tile-citron);--tone:var(--citron-t)}
-.kpi:not([data-tone]):nth-child(3){--tile:#d3e8f7;--tone:var(--sky)}
-.kpi:not([data-tone]):nth-child(4){--tile:#cbeadf;--tone:var(--teal)}
-.kpi:not([data-tone]):nth-child(5){--tile:var(--tile-amber);--tone:var(--amber)}
-.kpi:not([data-tone]):nth-child(n+6){--tile:var(--tile-slate);--tone:var(--slate)}
-.kpi{background:var(--tile,var(--card))!important;color:var(--on-tile,var(--text));border:1px solid color-mix(in srgb,var(--tone,var(--line-2)) 38%,transparent)!important;box-shadow:0 1px 2px #141c2d12,0 8px 20px -10px #141c2d3d!important}
-.kpi .kpi__label,.kpi .kpi__foot{color:var(--on-tile-dim,var(--muted))}
-.kpi .kpi__value{color:var(--on-tile,var(--text))}
-:root[data-theme=dark] .kpi{box-shadow:0 1px 2px #0008,0 8px 20px -10px #000a!important}
 .kpis,.hr-kpis-5{gap:16px}

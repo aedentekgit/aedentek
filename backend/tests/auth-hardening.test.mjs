@@ -42,9 +42,17 @@ await new Promise((r) => server.listen(PORT, r));
 process.env.NODE_ENV = 'production';
 delete process.env.ALLOW_INSECURE_DEV_AUTH;
 
-const staff = generateToken({ _id: 'sec-staff', name: 'Sec Staff', email: 'sec-staff@test.local', role: 'Staff' });
-const manager = generateToken({ _id: 'sec-mgr', name: 'Sec Manager', email: 'sec-mgr@test.local', role: 'Manager' });
-const admin = generateToken({ _id: 'sec-admin', name: 'Sec Admin', email: 'sec-admin@test.local', role: 'Admin' });
+// Outside test mode a token must belong to a real persisted user (forged ids are rejected), so the
+// tokens are minted for the seeded demo accounts — exactly what /api/auth/login would issue.
+const { default: User } = await import('../src/models/User.js');
+const tokenFor = async (username) => {
+  const u = await User.findOne({ username });
+  if (!u) throw new Error(`seed user '${username}' missing`);
+  return generateToken(u);
+};
+const staff = await tokenFor('staff');
+const manager = await tokenFor('manager');
+const admin = await tokenFor('admin');
 
 try {
   await test('No credentials -> 401 on protected endpoint', async () => assert.equal(await call('/api/salary-structures'), 401));
@@ -81,6 +89,61 @@ try {
     const body = await res.json();
     assert.notEqual(body.code, 'AUTH_REQUIRED');
   });
+
+  // ---- Security review 2026-12-01 regressions ----
+  const { default: jwt } = await import('jsonwebtoken');
+  const { JWT_SECRET } = await import('../src/middleware/rbac.js');
+  const post = (p, token, body) => fetch(BASE + p, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body || {})
+  });
+  await test('Validly signed token for a non-existent user is rejected (401)', async () =>
+    assert.equal(await call('/api/salary-structures', bearer(jwt.sign({ id: 'attacker', role: 'Admin' }, JWT_SECRET))), 401));
+  await test('Staff cannot wipe the client directory (403)', async () =>
+    assert.equal((await post('/api/clients/reset', staff)).status, 403));
+  await test('Logout revokes that token; a second session stays valid', async () => {
+    const t1 = await tokenFor('staff');
+    const t2 = await tokenFor('staff');
+    assert.equal((await post('/api/auth/logout', t1)).status, 200);
+    assert.equal(await call('/api/auth/me', bearer(t1)), 401);
+    assert.equal((await post('/api/auth/refresh', t1)).status, 401);
+    assert.equal(await call('/api/auth/me', bearer(t2)), 200);
+  });
+  await test('Stale tab logout (Bearer) does not revoke the newer session in the shared cookie', async () => {
+    const stale = await tokenFor('staff');
+    const fresh = await tokenFor('staff');
+    const res = await fetch(BASE + '/api/auth/logout', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${stale}`, Cookie: `tessly_jwt=${encodeURIComponent(fresh)}` }
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('set-cookie'), null); // cookie (fresh session) left alone
+    assert.equal(await call('/api/auth/me', bearer(stale)), 401);
+    assert.equal(await call('/api/auth/me', bearer(fresh)), 200);
+  });
+  await test('Refresh past the absolute session lifetime is refused (SESSION_EXPIRED)', async () => {
+    const u = await User.findOne({ username: 'staff' });
+    const old = generateToken(u, { sessionStart: Math.floor(Date.now() / 1000) - 8 * 24 * 60 * 60 });
+    const res = await post('/api/auth/refresh', old);
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).code, 'SESSION_EXPIRED');
+  });
+  await test('Repeated failed logins are throttled (429)', async () => {
+    const { resetLoginLimiter } = await import('../src/middleware/loginLimiter.js');
+    const codes = [];
+    for (let i = 0; i < 6; i++) codes.push((await post('/api/auth/login', null, { identifier: 'manager', password: 'wrong-' + i })).status);
+    resetLoginLimiter();
+    assert.deepEqual(codes, [401, 401, 401, 401, 401, 429]);
+  });
+  await test('Uploads of active content are refused (415)', async () =>
+    assert.equal((await post('/api/uploads', staff, { filename: 'x.html', data: 'PHNjcmlwdD4=' })).status, 415));
+  await test('Untrusted CORS origin is not reflected', async () => {
+    const res = await fetch(BASE + '/api/health', { headers: { Origin: 'https://evil.example' } });
+    assert.equal(res.headers.get('access-control-allow-origin'), null);
+  });
+  await test('Regex metacharacters in search do not error (200)', async () =>
+    assert.equal(await call('/api/clients?q=' + encodeURIComponent('(a+)+$['), bearer(staff)), 200));
 } finally {
   process.env.NODE_ENV = 'test';
   await new Promise((r) => server.close(r));

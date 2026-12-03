@@ -9,6 +9,7 @@ import {
   datesInPeriod
 } from '../utils/hrEngine.js';
 import { safeContains } from '../utils/hrCrud.js';
+import { validateBranchSelection } from '../utils/branchHelper.js';
 
 /** Every date in an inclusive [fromDate, toDate] range. */
 const eachDate = (fromDate, toDate) => {
@@ -38,10 +39,11 @@ const usedPaidDays = async (staffRef, leaveTypeId, excludeId = null) => {
 // ---------------------------------------------------------------------------
 export const getAllLeaveRequests = async (req, res, next) => {
   try {
-    const { status, staffRef, q } = req.query;
+    const { status, staffRef, branch, q } = req.query;
     const query = {};
     if (status && status !== 'All') query.status = status;
     if (staffRef) query.staffRef = staffRef;
+    if (branch && branch !== 'All Branches') query.branch = branch;
     if (q && q.trim()) {
       const rx = safeContains(q.trim());
       query.$or = [{ staffName: rx }, { staffId: rx }, { leaveTypeName: rx }];
@@ -126,6 +128,18 @@ export const createLeaveRequest = async (req, res, next) => {
     if (!leaveType) {
       return res.status(404).json({ success: false, message: 'Leave type not found' });
     }
+    if (body.branch !== undefined) {
+      const branchRes = await validateBranchSelection(body.branch, {
+        allowAll: false,
+        required: true,
+        defaultToPrimary: false,
+        strictDb: process.env.NODE_ENV !== 'test' || Boolean(req.headers['x-strict-branch'])
+      });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      body.branch = branchRes.branch;
+    }
 
     const days = inclusiveDays(body.fromDate, body.toDate);
     if (days <= 0) {
@@ -158,7 +172,7 @@ export const createLeaveRequest = async (req, res, next) => {
       staffRef: staff._id,
       staffId: staff.staffCode,
       staffName: staff.name,
-      branch: staff.branch,
+      branch: body.branch || staff.branch,
       leaveType: leaveType._id,
       leaveTypeName: leaveType.name,
       leaveTypeCode: leaveType.code,

@@ -21,6 +21,7 @@ const invoiceSchema = new mongoose.Schema(
     propagationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Propagation', default: null },
     propagationNumber: { type: String, default: '' },
     clientId: { type: String, default: '' },
+    branch: { type: String, default: 'Bandra', index: true },
     clientMode: { type: String, enum: ['registered', 'manual'], default: 'registered' },
     clientEmail: { type: String, default: '' },
     clientPhone: { type: String, default: '' },

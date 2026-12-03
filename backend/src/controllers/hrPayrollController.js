@@ -18,6 +18,7 @@ import {
   datesInPeriod,
   toPeriodKey
 } from '../utils/hrEngine.js';
+import { validateBranchSelection } from '../utils/branchHelper.js';
 
 /** Sync Payroll run with the General Ledger in Accounts */
 export const syncPayrollJournal = async (run) => {
@@ -84,11 +85,13 @@ export const getAllPayrollRuns = async (req, res, next) => {
     let pendingLeaves = 0;
     const periodDates = period ? datesInPeriod(period) : [];
     if (periodDates.length) {
-      pendingLeaves = await LeaveRequest.countDocuments({
+      const leaveQ = {
         status: 'Pending',
         fromDate: { $lte: periodDates[periodDates.length - 1] },
         toDate: { $gte: periodDates[0] }
-      });
+      };
+      if (branch && branch !== 'All Branches') leaveQ.branch = branch;
+      pendingLeaves = await LeaveRequest.countDocuments(leaveQ);
     }
 
     const count = (s) => runs.filter((r) => r.status === s).length;
@@ -136,7 +139,16 @@ export const runPayroll = async (req, res, next) => {
   try {
     const body = req.body || {};
     const period = body.period || toPeriodKey(new Date());
-    const branch = body.branch || 'All Branches';
+    const branchRes = await validateBranchSelection(body.branch, {
+      allowAll: true,
+      defaultToPrimary: true,
+      fallbackAll: true,
+      strictDb: process.env.NODE_ENV !== 'test' || Boolean(req.headers['x-strict-branch'])
+    });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    const branch = branchRes.branch;
     const autoReconcile = body.autoReconcile !== false;
 
     if (!/^\d{4}-\d{2}$/.test(period)) {

@@ -1,5 +1,6 @@
 import { AdminSettings } from '../models/AdminSettings.js';
 import { cleanNonStaticSettings, SETTING_SECTIONS } from '../utils/defaultSettings.js';
+import { validateBranchSelection } from '../utils/branchHelper.js';
 
 const MASTER_IDENTIFIER = 'master_admin_settings';
 
@@ -43,6 +44,15 @@ export const updateSettings = async (req, res, next) => {
     let settings = await getOrInitSettings();
 
     const incomingData = req.body || {};
+
+    // Validate preferences.activeBranch when provided
+    if (incomingData.preferences && incomingData.preferences.activeBranch !== undefined) {
+      const check = await validateBranchSelection(incomingData.preferences.activeBranch, { allowAll: true, fallbackAll: true });
+      if (!check.ok) {
+        return res.status(400).json({ success: false, message: check.message });
+      }
+      incomingData.preferences = { ...incomingData.preferences, activeBranch: check.branch };
+    }
 
     // Update each provided section
     for (const section of SETTING_SECTIONS) {
@@ -109,13 +119,22 @@ export const updateSection = async (req, res, next) => {
     }
 
     const settings = await getOrInitSettings();
-    const sectionUpdates = req.body || {};
+    const sectionUpdates = { ...(req.body || {}) };
+
+    if (section === 'preferences' && sectionUpdates.activeBranch !== undefined) {
+      const check = await validateBranchSelection(sectionUpdates.activeBranch, { allowAll: true, fallbackAll: true });
+      if (!check.ok) {
+        return res.status(400).json({ success: false, message: check.message });
+      }
+      sectionUpdates.activeBranch = check.branch;
+    }
 
     // Merge or replace updates in section
     settings[section] = {
       ...(settings[section] ? settings[section].toObject() : {}),
       ...sectionUpdates,
     };
+    settings.markModified(section);
 
     await settings.save();
 

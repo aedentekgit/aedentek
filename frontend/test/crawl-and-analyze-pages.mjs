@@ -23,7 +23,7 @@ const ROUTES_TO_AUDIT = [
   { path: '/outreach/templates', name: 'Outreach Templates', group: 'Reach' },
   // Money
   { path: '/finance/invoices', name: 'Tax Invoices', group: 'Money' },
-  { path: '/finance/propagations', name: 'Commercial Propagations', group: 'Money' },
+  { path: '/finance/propagations', name: 'Propagations', group: 'Money' },
   { path: '/finance/commissions', name: 'Sales Commissions', group: 'Money' },
   { path: '/finance/settings', name: 'Finance Settings', group: 'Money' },
   { path: '/finance/templates', name: 'Invoice Templates', group: 'Money' },

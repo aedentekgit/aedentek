@@ -558,9 +558,50 @@ function useDateRange() {
   return range;
 }
 
+function useGlobalBranch() {
+  const store = typeof window !== 'undefined' ? window.TesslyBranch : null;
+  const [st, setSt] = useState(() => (store ? store.get() : { activeBranch: 'All Branches', defaultBranch: '' }));
+  useEffect(() => (store ? store.subscribe(setSt) : undefined), [store]);
+  const branchParam = st.activeBranch && st.activeBranch !== 'All Branches' ? st.activeBranch : '';
+  return { activeBranch: st.activeBranch || 'All Branches', branchParam, defaultBranch: st.defaultBranch || '' };
+}
+
 /* ------------------------------------------------------------------ *
  * Shared presentational primitives
  * ------------------------------------------------------------------ */
+
+function renderAcctKpiValue(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return jsx(NumberMorph, { className: 'kpi__value', value: val, fmt: (v) => formatNumber(Math.round(v)) });
+  }
+  if (typeof val === 'string') {
+    const t = val.trim();
+    const inrM = t.match(/^(-?)₹\s*([0-9,]+(?:\.[0-9]+)?)$/);
+    if (inrM) {
+      const sign = inrM[1] === '-' ? -1 : 1;
+      const num = sign * Number(inrM[2].replace(/,/g, ''));
+      const dec = inrM[2].includes('.') ? 2 : 0;
+      if (Number.isFinite(num)) {
+        return jsx(NumberMorph, {
+          className: 'kpi__value',
+          value: num,
+          fmt: (v) => `${v < 0 ? '-' : ''}₹${new Intl.NumberFormat('en-IN', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(dec ? Math.abs(v) : Math.round(Math.abs(v)))}`
+        });
+      }
+    }
+    const pctM = t.match(/^(-?[0-9]+(?:\.[0-9]+)?)\s*%$/);
+    if (pctM) {
+      const num = Number(pctM[1]);
+      if (Number.isFinite(num)) return jsx(NumberMorph, { className: 'kpi__value', value: num, fmt: (v) => `${Math.round(v)}%` });
+    }
+    const intM = t.match(/^-?[0-9,]+$/);
+    if (intM) {
+      const num = Number(t.replace(/,/g, ''));
+      if (Number.isFinite(num)) return jsx(NumberMorph, { className: 'kpi__value', value: num, fmt: (v) => formatNumber(Math.round(v)) });
+    }
+  }
+  return jsx('span', { className: 'kpi__value', children: val });
+}
 
 function KpiRow({ items, className }) {
   return jsxs('div', {
@@ -579,7 +620,7 @@ function KpiRow({ items, className }) {
               item.label
             ]
           }),
-          jsx('span', { className: 'kpi__value', children: item.value }),
+          renderAcctKpiValue(item.value),
           item.foot ? jsx('span', { className: 'kpi__foot', children: item.foot }) : null
         ]
       })
@@ -780,26 +821,35 @@ const selectField = (name, label, options, extra) =>
   Object.assign({ name, label, type: 'select', options }, extra || {});
 const areaField = (name, label, extra) => Object.assign({ name, label, type: 'textarea' }, extra || {});
 
+/** Validate branch selection against active TesslyBranch directory. */
+function validateAcctBranch(branch) {
+  const store = typeof window !== 'undefined' ? window.TesslyBranch : null;
+  if (!store || !store.validate) return '';
+  return store.validate(branch || 'All Branches', { allowAll: true });
+}
+
 /** Theme-styled branch dropdown fed by the HR branch master. */
 function BranchSelect({ value, onChange }) {
   const [list, setList] = useState([]);
   const [defaultBranch, setDefaultBranch] = useState('');
+  const { branchParam: gBranch } = useGlobalBranch();
   useEffect(() => {
     let alive = true;
     apiFetch('/api/hr/branches/options').then((res) => {
       const payload = res.data || {};
       if (alive && res.ok && payload.success && Array.isArray(payload.data)) {
         setList(payload.data);
-        if (payload.defaultBranch) {
-          setDefaultBranch(payload.defaultBranch);
-          if (!value && onChange) onChange(payload.defaultBranch);
+        const preferred = gBranch || payload.defaultBranch;
+        if (preferred) {
+          setDefaultBranch(preferred);
+          if (!value && onChange) onChange(preferred);
         }
       }
     });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [gBranch]);
   const current = value || defaultBranch || 'All Branches';
   const options = ['All Branches', ...list];
   if (options.indexOf(current) < 0) options.push(current);
@@ -937,6 +987,10 @@ function MasterDrawerBody({ config, record, onDone }) {
       toast(`${missing.label} is required`, { icon: 'x' });
       return;
     }
+    if (config.fields.some((f) => f.type === 'branch')) {
+      const brErr = validateAcctBranch(values.branch);
+      if (brErr) { toast(brErr, { icon: 'x' }); return; }
+    }
     setSaving(true);
     const url = record ? `${config.endpoint}/${record._id}` : config.endpoint;
     const res = await apiFetch(url, {
@@ -983,11 +1037,13 @@ function MasterDrawerBody({ config, record, onDone }) {
 }
 
 function GenericMasterModule({ config }) {
+  const { branchParam: gBranch } = useGlobalBranch();
+  const hasBranchField = config.fields.some((f) => f.type === 'branch');
   const [values, setValues] = useState(config.initial);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
-  const paged = usePaged(config.endpoint, { q: query.trim() });
+  const paged = usePaged(config.endpoint, { q: query.trim(), ...(hasBranchField && gBranch ? { branch: gBranch } : {}) });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -1021,6 +1077,10 @@ function GenericMasterModule({ config }) {
     if (missing) {
       toast(`${missing.label} is required`, { icon: 'x' });
       return;
+    }
+    if (hasBranchField) {
+      const brErr = validateAcctBranch(values.branch);
+      if (brErr) { toast(brErr, { icon: 'x' }); return; }
     }
     setSaving(true);
     const url = editingId ? `${config.endpoint}/${editingId}` : config.endpoint;
@@ -1300,7 +1360,12 @@ const PENDING_ACTIONS = [
 
 function DashboardPage() {
   const globalRange = useDateRange();
-  const rangeQuery = [globalRange.from ? `from=${globalRange.from}` : '', globalRange.to ? `to=${globalRange.to}` : ''].filter(Boolean).join('&');
+  const { branchParam: gBranch } = useGlobalBranch();
+  const rangeQuery = [
+    globalRange.from ? `from=${globalRange.from}` : '',
+    globalRange.to ? `to=${globalRange.to}` : '',
+    gBranch ? `branch=${encodeURIComponent(gBranch)}` : ''
+  ].filter(Boolean).join('&');
   const { data, loading, error } = useApi(`/api/accounts/dashboard${rangeQuery ? `?${rangeQuery}` : ''}`);
   const d = data || {};
   const k = d.kpis || {};
@@ -1486,7 +1551,7 @@ function DashboardPage() {
                 className: 'acct-telemetry-meta',
                 children: [
                   jsx('span', { className: 'acct-telemetry-lbl', children: 'Receivables' }),
-                  jsx('b', { className: 'acct-telemetry-val', children: fmtINR(k.totalReceivables) })
+                  jsx(NumberMorph, { className: 'acct-telemetry-val', value: Number(k.totalReceivables || 0), fmt: fmtINR })
                 ]
               }),
               jsx('span', { className: 'acct-telemetry-tag', children: 'Outstanding' })
@@ -1505,7 +1570,7 @@ function DashboardPage() {
                 className: 'acct-telemetry-meta',
                 children: [
                   jsx('span', { className: 'acct-telemetry-lbl', children: 'Fixed Assets' }),
-                  jsx('b', { className: 'acct-telemetry-val', children: fmtINR(k.totalAssets) })
+                  jsx(NumberMorph, { className: 'acct-telemetry-val', value: Number(k.totalAssets || 0), fmt: fmtINR })
                 ]
               }),
               jsx('span', { className: 'acct-telemetry-tag', children: 'Book Value' })
@@ -1524,7 +1589,7 @@ function DashboardPage() {
                 className: 'acct-telemetry-meta',
                 children: [
                   jsx('span', { className: 'acct-telemetry-lbl', children: 'Credit Notes' }),
-                  jsx('b', { className: 'acct-telemetry-val', children: fmtINR(k.totalCredits) })
+                  jsx(NumberMorph, { className: 'acct-telemetry-val', value: Number(k.totalCredits || 0), fmt: fmtINR })
                 ]
               }),
               jsx('span', { className: 'acct-telemetry-tag', children: 'Settled' })
@@ -1542,7 +1607,7 @@ function DashboardPage() {
                 className: 'acct-telemetry-meta',
                 children: [
                   jsx('span', { className: 'acct-telemetry-lbl', children: 'Primary Bank' }),
-                  jsx('b', { className: 'acct-telemetry-val', children: fmtINR(k.bankBalance) })
+                  jsx(NumberMorph, { className: 'acct-telemetry-val', value: Number(k.bankBalance || 0), fmt: fmtINR })
                 ]
               }),
               jsx('span', { className: 'acct-telemetry-tag', children: 'Reconciled' })
@@ -1853,6 +1918,8 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
       toast('At least one line item is required', { icon: 'x' });
       return;
     }
+    const brErr = validateAcctBranch(values.branch);
+    if (brErr) { toast(brErr, { icon: 'x' }); return; }
     const payload = {
       customer: values.customer.trim(),
       invoiceDate: values.invoiceDate,
@@ -2243,9 +2310,10 @@ function InvoicePrintDoc({ invoice }) {
 }
 
 function SalesPage() {
+  const { branchParam: gBranch } = useGlobalBranch();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
-  const paged = usePaged('/api/accounts/sales', { q: query.trim(), status: status === 'All' ? '' : status });
+  const paged = usePaged('/api/accounts/sales', { q: query.trim(), status: status === 'All' ? '' : status, branch: gBranch });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -2443,6 +2511,8 @@ function ExpenseDrawer({ expense, categories, onDone }) {
       toast('Expense date is required', { icon: 'x' });
       return;
     }
+    const brErr = validateAcctBranch(values.branch);
+    if (brErr) { toast(brErr, { icon: 'x' }); return; }
     setSaving(true);
     const url = editing ? `/api/accounts/expenses/${expense._id}` : '/api/accounts/expenses';
     const res = await apiFetch(url, {
@@ -2588,6 +2658,7 @@ function ExpenseViewDrawer({ expense, onEdit }) {
 
 function ExpensesPage() {
   const categories = useApi('/api/accounts/expense-categories');
+  const { branchParam: gBranch } = useGlobalBranch();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [from, setFrom] = useState('');
@@ -2597,7 +2668,7 @@ function ExpensesPage() {
     setFrom(globalRange.from);
     setTo(globalRange.to);
   }, [globalRange.from, globalRange.to]);
-  const paged = usePaged('/api/accounts/expenses', { q: query.trim(), category: category === 'All' ? '' : category, from, to });
+  const paged = usePaged('/api/accounts/expenses', { q: query.trim(), category: category === 'All' ? '' : category, from, to, branch: gBranch });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -2937,7 +3008,8 @@ function InexGroupDrawer({ kind, label, rows }) {
 }
 
 function InwardExpensesPage() {
-  const { rows, loading, error } = useApi('/api/accounts/inward-expenses');
+  const { branchParam: gBranch } = useGlobalBranch();
+  const { rows, loading, error } = useApi(`/api/accounts/inward-expenses${gBranch ? `?branch=${encodeURIComponent(gBranch)}` : ''}`);
   // No filter bar on this page: the date range comes from the header date filter.
   const globalRange = useDateRange();
   const from = globalRange.from;
@@ -3260,6 +3332,8 @@ function EmiDrawer({ emi, onDone }) {
       toast(problem, { icon: 'x' });
       return;
     }
+    const brErr = validateAcctBranch(values.branch);
+    if (brErr) { toast(brErr, { icon: 'x' }); return; }
     setSaving(true);
     const url = editing ? `/api/accounts/emi/${emi._id}` : '/api/accounts/emi';
     const res = await apiFetch(url, {
@@ -3413,10 +3487,11 @@ function EmiDrawer({ emi, onDone }) {
 }
 
 function EmiPage() {
+  const { branchParam: gBranch } = useGlobalBranch();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [status, setStatus] = useState('All');
-  const paged = usePaged('/api/accounts/emi', { q: query.trim(), category: category === 'All' ? '' : category, status: status === 'All' ? '' : status });
+  const paged = usePaged('/api/accounts/emi', { q: query.trim(), category: category === 'All' ? '' : category, status: status === 'All' ? '' : status, branch: gBranch });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -3610,6 +3685,8 @@ function CreditNoteDrawer({ note, onDone }) {
       toast('At least one credit item is required', { icon: 'x' });
       return;
     }
+    const brErr = validateAcctBranch(values.branch);
+    if (brErr) { toast(brErr, { icon: 'x' }); return; }
     setSaving(true);
     const url = editing ? `/api/accounts/credit-notes/${note._id}` : '/api/accounts/credit-notes';
     const res = await apiFetch(url, {
@@ -3881,9 +3958,10 @@ function ApplyCreditDrawer({ note, onDone }) {
 }
 
 function CreditNotesPage() {
+  const { branchParam: gBranch } = useGlobalBranch();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
-  const paged = usePaged('/api/accounts/credit-notes', { q: query.trim(), status: status === 'All' ? '' : status });
+  const paged = usePaged('/api/accounts/credit-notes', { q: query.trim(), status: status === 'All' ? '' : status, branch: gBranch });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -4059,6 +4137,8 @@ function AssetDrawer({ asset, categories, onDone }) {
       toast('Purchase date is required', { icon: 'x' });
       return;
     }
+    const brErr = validateAcctBranch(values.branch);
+    if (brErr) { toast(brErr, { icon: 'x' }); return; }
     const payload = {
       assetName: values.assetName.trim(),
       category: values.category,
@@ -4330,10 +4410,11 @@ function DepreciationDrawer({ asset, onDone }) {
 
 function AssetsPage() {
   const categories = useApi('/api/accounts/asset-categories');
+  const { branchParam: gBranch } = useGlobalBranch();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [status, setStatus] = useState('All');
-  const paged = usePaged('/api/accounts/assets', { q: query.trim(), category: category === 'All' ? '' : category, status: status === 'All' ? '' : status });
+  const paged = usePaged('/api/accounts/assets', { q: query.trim(), category: category === 'All' ? '' : category, status: status === 'All' ? '' : status, branch: gBranch });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -4479,6 +4560,7 @@ function AssetsPage() {
 
 function AdjustmentEntryPage() {
   const accounts = useApi('/api/accounts/chart-of-accounts');
+  const { branchParam: gBranch } = useGlobalBranch();
   const [values, setValues] = useState({
     date: '',
     entryType: '',
@@ -4494,7 +4576,7 @@ function AdjustmentEntryPage() {
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
-  const paged = usePaged('/api/accounts/adjustment-entry', { q: query.trim() });
+  const paged = usePaged('/api/accounts/adjustment-entry', { q: query.trim(), branch: gBranch });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -4567,6 +4649,8 @@ function AdjustmentEntryPage() {
       toast('The debit and credit accounts must be different', { icon: 'x' });
       return;
     }
+    const brErr = validateAcctBranch(values.branch);
+    if (brErr) { toast(brErr, { icon: 'x' }); return; }
     if (amountInvalid) {
       toast('Amount must be greater than zero', { icon: 'x' });
       return;
@@ -4869,7 +4953,8 @@ function ReportRow({ label, value, tone, strong }) {
 }
 
 function BalanceSheetReport() {
-  const { data, loading, error } = useApi('/api/accounts/reports/balance-sheet');
+  const { branchParam: gBranch } = useGlobalBranch();
+  const { data, loading, error } = useApi(`/api/accounts/reports/balance-sheet${gBranch ? `?branch=${encodeURIComponent(gBranch)}` : ''}`);
   const r = data || {};
   const assets = r.assets || {};
   const current = assets.current || {};
@@ -4940,7 +5025,8 @@ function BalanceSheetReport() {
 }
 
 function ProfitLossReport() {
-  const { data, loading, error } = useApi('/api/accounts/reports/profit-loss');
+  const { branchParam: gBranch } = useGlobalBranch();
+  const { data, loading, error } = useApi(`/api/accounts/reports/profit-loss${gBranch ? `?branch=${encodeURIComponent(gBranch)}` : ''}`);
   const r = data || {};
   const revenue = r.revenue || {};
   const opex = r.opex || {};
@@ -5013,7 +5099,8 @@ function ProfitLossReport() {
 }
 
 function TrialBalanceReport() {
-  const { data, loading, error } = useApi('/api/accounts/reports/trial-balance');
+  const { branchParam: gBranch } = useGlobalBranch();
+  const { data, loading, error } = useApi(`/api/accounts/reports/trial-balance${gBranch ? `?branch=${encodeURIComponent(gBranch)}` : ''}`);
   const rows = (data && data.rows) || [];
   const totals = (data && data.totals) || {};
 
@@ -5077,6 +5164,7 @@ function TrialBalanceReport() {
 
 function GeneralLedgerReport() {
   const accounts = useApi('/api/accounts/chart-of-accounts');
+  const { branchParam: gBranch } = useGlobalBranch();
   const [account, setAccount] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -5092,8 +5180,9 @@ function GeneralLedgerReport() {
     if (account) params.push(`account=${encodeURIComponent(account)}`);
     if (from) params.push(`from=${encodeURIComponent(from)}`);
     if (to) params.push(`to=${encodeURIComponent(to)}`);
+    if (gBranch) params.push(`branch=${encodeURIComponent(gBranch)}`);
     return `/api/accounts/reports/general-ledger${params.length ? `?${params.join('&')}` : ''}`;
-  }, [account, from, to]);
+  }, [account, from, to, gBranch]);
 
   const { data, loading, error } = useApi(url);
   const rows = (data && data.rows) || [];

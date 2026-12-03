@@ -3,16 +3,43 @@
  * Aedentek CRM — Platform Security Layer
  */
 
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Role from '../models/Role.js';
+import RevokedToken from '../models/RevokedToken.js';
 
+// Deployed environments must provide their own secret: the fallback below is public (it is in this file).
+if (!process.env.JWT_SECRET && ['production', 'staging'].includes(process.env.NODE_ENV)) {
+  throw new Error('[Security] JWT_SECRET must be set when NODE_ENV is production or staging. Refusing to start.');
+}
 export const JWT_SECRET = process.env.JWT_SECRET || 'aedentek-crm-secure-jwt-secret-key-2026';
 
 if (!process.env.JWT_SECRET && process.env.NODE_ENV !== 'test') {
   console.warn('[Security] JWT_SECRET is not set — tokens are signed with the built-in development secret. Set JWT_SECRET in the environment before deploying.');
 }
+
+// Absolute session lifetime: a session can be refreshed until this long after the original sign-in.
+export const SESSION_MAX_AGE_SECONDS = Number(process.env.SESSION_MAX_AGE_SECONDS) || 7 * 24 * 60 * 60;
+
+/** True when this token id was signed out. DB errors fail open only for availability of reads. */
+export const isTokenRevoked = async (jti) => {
+  if (!jti || mongoose.connection.readyState !== 1) return false;
+  return Boolean(await RevokedToken.exists({ jti }));
+};
+
+/** Records a signed-out token until its natural expiry. */
+export const revokeToken = async (decoded) => {
+  if (!decoded?.jti) return false;
+  const expiresAt = new Date((decoded.exp ? decoded.exp * 1000 : Date.now() + 24 * 60 * 60 * 1000));
+  await RevokedToken.updateOne(
+    { jti: decoded.jti },
+    { $setOnInsert: { jti: decoded.jti, userId: String(decoded.id || ''), expiresAt } },
+    { upsert: true }
+  );
+  return true;
+};
 
 export const ROLES = {
   ADMIN: 'Admin',
@@ -123,9 +150,12 @@ export const resolveRolePolicy = async (roleName) => {
 /**
  * Generates a signed JWT auth key for an authenticated user
  */
-export const generateToken = (user) => {
+export const generateToken = (user, { sessionStart } = {}) => {
   const role = normalizeRole(user.role || user.accessLevel);
   const payload = {
+    jti: crypto.randomUUID(),
+    // Original sign-in time; carried through refreshes to cap the total session lifetime.
+    sat: Number(sessionStart) || Math.floor(Date.now() / 1000),
     id: user._id ? String(user._id) : (user.id || 'u1'),
     username: user.username || user.email || 'user',
     name: user.name || 'User',
@@ -164,6 +194,9 @@ export const authenticateUser = async (req, res, next) => {
   let userName = allowInsecureAuth ? (req.headers['x-user-name'] || 'Authenticated User') : 'Authenticated User';
   let userUsername = '';
   let userEmail = '';
+  let userPhone = '';
+  let passwordChangedAt = null;
+  let lastLogin = null;
 
   let detectedRole = null;
   let tokenValidated = false;
@@ -196,6 +229,25 @@ export const authenticateUser = async (req, res, next) => {
       // client-supplied X-User-Role / X-Access-Level headers can never raise it.
       try {
         const decoded = jwt.verify(rawToken, JWT_SECRET);
+        if (await isTokenRevoked(decoded.jti)) {
+          res.clearCookie('tessly_jwt');
+          return res.status(401).json({
+            success: false,
+            error: 'Unauthorized',
+            code: 'TOKEN_REVOKED',
+            message: 'This session has been signed out. Please sign in again.'
+          });
+        }
+        // Outside the test harness every token must belong to a real, persisted user.
+        if (!allowInsecureAuth && mongoose.connection.readyState === 1 &&
+            !(decoded.id && mongoose.Types.ObjectId.isValid(String(decoded.id)))) {
+          return res.status(401).json({
+            success: false,
+            error: 'Unauthorized',
+            code: 'INVALID_TOKEN',
+            message: 'Authentication key is invalid or expired.'
+          });
+        }
         detectedRole = normalizeRole(
           allowInsecureAuth ? (roleHeader || decoded.role || decoded.accessLevel) : (decoded.role || decoded.accessLevel)
         );
@@ -207,9 +259,9 @@ export const authenticateUser = async (req, res, next) => {
 
         // Live database verification for real persisted users (checks active status, authKey revocation, and role sync)
         if (userId && mongoose.Types.ObjectId.isValid(String(userId)) && mongoose.connection.readyState === 1) {
-          const dbUser = await User.findById(userId).select('username name email role accessLevel active authKey');
+          const dbUser = await User.findById(userId).select('username name email phone branch role accessLevel active authKey passwordChangedAt lastLogin');
           if (!dbUser) {
-            if (decoded.ak) {
+            if (decoded.ak || !allowInsecureAuth) {
               res.clearCookie('tessly_jwt');
               return res.status(401).json({
                 success: false,
@@ -243,6 +295,10 @@ export const authenticateUser = async (req, res, next) => {
             userUsername = dbUser.username || userUsername;
             userName = dbUser.name || dbUser.username || userName;
             userEmail = dbUser.email || userEmail;
+            userPhone = dbUser.phone || '';
+            var userBranch = dbUser.branch || '';
+            passwordChangedAt = dbUser.passwordChangedAt || null;
+            lastLogin = dbUser.lastLogin || null;
           }
         }
       } catch (err) {
@@ -283,6 +339,10 @@ export const authenticateUser = async (req, res, next) => {
     username: userUsername,
     name: userName,
     email: userEmail,
+    phone: typeof userPhone === 'string' ? userPhone : '',
+    branch: typeof userBranch === 'string' ? userBranch : '',
+    passwordChangedAt: typeof passwordChangedAt !== 'undefined' ? passwordChangedAt : null,
+    lastLogin: typeof lastLogin !== 'undefined' ? lastLogin : null,
     role: policy.role,
     accessLevel: policy.role,
     isCustomRole: Boolean(policy.isCustom),
@@ -305,6 +365,7 @@ function customRoleAllowsEndpoint(req, user) {
 
   if (path.startsWith('/api/roles/options')) return pages.has('/hr/staff') || pages.has('/hr/roles');
   if (path.startsWith('/api/roles')) return pages.has('/hr/roles');
+  if (path.startsWith('/api/settings/preferences')) return pages.size > 0;
   if (path.startsWith('/api/settings')) return Boolean(perms.settings?.write || pages.has('/settings'));
   if (path.startsWith('/api/gst-rates')) return pages.has('/finance/settings');
   if (path.startsWith('/api/invoices') || path.startsWith('/api/propagations')) return pages.has('/finance') || Boolean(perms.finance?.read);
@@ -325,6 +386,17 @@ function customRoleAllowsEndpoint(req, user) {
   if (path.startsWith('/api/hr/advances')) return pages.has('/hr/advances');
   if (path.startsWith('/api/hr/adjustments')) return pages.has('/hr/adjustments');
   if (path.startsWith('/api/hr/payroll')) return pages.has('/hr/payroll');
+  if (path.startsWith('/api/workspace/reset')) return false;
+  if (path.startsWith('/api/workspace/bootstrap') || path.startsWith('/api/notices')) return pages.size > 0;
+  if (path.startsWith('/api/workspace/')) return pages.has('/clients') || pages.has('/today') || pages.has('/deals');
+  if (path.startsWith('/api/deals')) return pages.has('/deals') || pages.has('/today');
+  if (path.startsWith('/api/projects')) return pages.has('/projects');
+  if (path.startsWith('/api/inbox')) return pages.has('/inbox');
+  if (path.startsWith('/api/calendar/tasks')) return pages.has('/calendar') || pages.has('/today');
+  if (path.startsWith('/api/outreach')) return pages.has('/outreach');
+  if (path.startsWith('/api/playbooks')) return pages.has('/library');
+  if (path.startsWith('/api/support')) return pages.has('/support');
+  if (path.startsWith('/api/team')) return pages.has('/team') && (req.method === 'GET' || Boolean(perms.team?.write));
   return false;
 }
 

@@ -5,6 +5,7 @@ import {
   postJournal, replaceJournalForSource, removeJournalForSource, reverseJournalEntry,
   nextEntryNumber, CASH_ACCOUNT_FOR_MODE, annualDepreciation, bookValue, round2
 } from '../../utils/accountsEngine.js';
+import { validateBranchSelection } from '../../utils/branchHelper.js';
 
 const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
@@ -41,7 +42,8 @@ export const getAllAssets = async (req, res, next) => {
     }
 
     const assets = await Asset.find(query).sort({ createdAt: -1 });
-    const all = await Asset.find();
+    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const all = await Asset.find(kpiFilter);
 
     return res.status(200).json({
       success: true,
@@ -80,6 +82,11 @@ export const createAsset = async (req, res, next) => {
         return res.status(400).json({ success: false, message: `Asset ID ${body.assetId} already exists` });
       }
     }
+    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    body.branch = branchRes.branch;
 
     const assetId = body.assetId || (await nextEntryNumber(Asset, 'AST', 'assetId'));
     const asset = await Asset.create({ ...body, assetId });
@@ -102,6 +109,13 @@ export const updateAsset = async (req, res, next) => {
     const asset = await Asset.findById(req.params.id);
     if (!asset) {
       return res.status(404).json({ success: false, message: 'Asset not found' });
+    }
+    if (req.body?.branch !== undefined) {
+      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      req.body.branch = branchRes.branch;
     }
     const allowed = [
       'assetName', 'category', 'quantity', 'purchaseDate', 'purchaseCost',
@@ -202,7 +216,9 @@ export const depreciateAsset = async (req, res, next) => {
 
 export const getAllAssetCategories = async (req, res, next) => {
   try {
-    let categories = await AssetCategory.find().sort({ code: 1 });
+    const branch = req.query.branch;
+    const filter = branch && branch !== 'All Branches' ? { branch } : {};
+    let categories = await AssetCategory.find(filter).sort({ code: 1 });
     const all = categories;
     const q = String(req.query.q || '').trim().toLowerCase();
     if (q) categories = all.filter((c) => [c.code, c.name, c.branch, c.description].some((v) => String(v || '').toLowerCase().includes(q)));
@@ -234,6 +250,11 @@ export const createAssetCategory = async (req, res, next) => {
     if (clash) {
       return res.status(400).json({ success: false, message: `Category code ${body.code} already exists` });
     }
+    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    body.branch = branchRes.branch;
     const category = await AssetCategory.create(body);
     return res.status(201).json({
       success: true,
@@ -250,6 +271,13 @@ export const updateAssetCategory = async (req, res, next) => {
     const category = await AssetCategory.findById(req.params.id);
     if (!category) {
       return res.status(404).json({ success: false, message: 'Asset category not found' });
+    }
+    if (req.body?.branch !== undefined) {
+      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      req.body.branch = branchRes.branch;
     }
     for (const field of ['code', 'name', 'description', 'branch', 'status']) {
       if (req.body?.[field] !== undefined) category[field] = req.body[field];
@@ -305,7 +333,8 @@ export const getAllJournalVouchers = async (req, res, next) => {
     }
 
     const vouchers = await JournalVoucher.find(query).sort({ createdAt: -1 });
-    const all = await JournalVoucher.find();
+    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const all = await JournalVoucher.find(kpiFilter);
 
     return res.status(200).json({
       success: true,
@@ -341,6 +370,11 @@ export const createJournalVoucher = async (req, res, next) => {
     if (!body.date) {
       return res.status(400).json({ success: false, message: 'Entry date is required' });
     }
+    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    body.branch = branchRes.branch;
 
     const entryNumber = await nextEntryNumber(JournalVoucher, 'JV', 'entryNumber');
     const voucher = await JournalVoucher.create({ ...body, entryNumber });
@@ -365,6 +399,13 @@ export const updateJournalVoucher = async (req, res, next) => {
         success: false,
         message: 'This journal voucher is posted and locked. Reverse it to make changes.'
       });
+    }
+    if (req.body?.branch !== undefined) {
+      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      req.body.branch = branchRes.branch;
     }
     const allowed = ['date', 'entryType', 'referenceNumber', 'narration', 'debitAccount', 'creditAccount', 'amount', 'status', 'branch', 'attachments'];
     for (const field of allowed) {

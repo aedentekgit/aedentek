@@ -40,6 +40,22 @@ const readSection = (req, res, next) => {
 
 router.get('/', readSettings);
 
+// UI preferences (country, themeMode, formMode, dateRange, template customization)
+// can be persisted by any authenticated CRM user in their workspace session.
+router.route('/preferences')
+  .get((req, res, next) => {
+    req.params.section = 'preferences';
+    return getSection(req, res, next);
+  })
+  .put((req, res, next) => {
+    req.params.section = 'preferences';
+    return requireRole([ROLES.ADMIN, ROLES.MANAGER, ROLES.STAFF])(req, res, () => updateSection(req, res, next));
+  })
+  .patch((req, res, next) => {
+    req.params.section = 'preferences';
+    return requireRole([ROLES.ADMIN, ROLES.MANAGER, ROLES.STAFF])(req, res, () => updateSection(req, res, next));
+  });
+
 // Everything else (writes, reset, credential sections) is restricted to Administrator
 router.get('/:section', readSection);
 router.use(requireRole([ROLES.ADMIN]));

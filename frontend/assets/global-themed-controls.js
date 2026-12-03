@@ -83,7 +83,11 @@
 
     // Position strictly below the value
     const top = rect.bottom + 4;
-    const minWidth = rect.width; // dropdown matches the select's own width
+    // Dropdown matches the select's own width — except icon-only selects (e.g. the mobile branch
+    // switcher), which get a readable width so option names aren't squeezed out.
+    const minWidth = rect.width < 160
+      ? Math.min(Math.max(rect.width, 200), window.innerWidth - 24)
+      : rect.width;
     let left = rect.left;
     if (left + minWidth > window.innerWidth - 12) {
       left = Math.max(12, window.innerWidth - minWidth - 12);
@@ -138,15 +142,17 @@
     (function place() {
       const GAP = 4, MARGIN = 12, MIN_H = 120;
       dropdown.style.maxHeight = 'none';
-      const natural = dropdown.scrollHeight;
+      // scrollHeight excludes borders; include them so max-height never clips the list by a few px.
+      const natural = dropdown.scrollHeight + (dropdown.offsetHeight - dropdown.clientHeight);
       const below = window.innerHeight - rect.bottom - GAP - MARGIN;
       const above = rect.top - GAP - MARGIN;
       let h, topPx;
       if (natural <= below) { h = natural; topPx = rect.bottom + GAP; }
       else if (above > below) { h = Math.max(MIN_H, Math.min(natural, above)); topPx = rect.top - GAP - h; }
       else { h = Math.max(MIN_H, below); topPx = rect.bottom + GAP; }
-      dropdown.style.maxHeight = `${Math.floor(h)}px`;
-      dropdown.style.overflowY = 'auto';
+      dropdown.style.maxHeight = `${Math.ceil(h)}px`;
+      dropdown.style.overflowY = natural > Math.ceil(h) ? 'auto' : 'hidden';
+      dropdown.style.overflowX = 'hidden';
       dropdown.style.top = `${Math.max(MARGIN, Math.floor(topPx))}px`;
     })();
 
@@ -792,7 +798,7 @@
         return;
       }
       if (el.dataset.tlAct) return;                                  // already a table chip
-      if (el.closest('.tl-dialog, .menu, .finder, .tl-stage, .ca-wrap, .ca-grid, .ca-cell, .ca-month, .ca-day, .ca-ag, [class*="ca-"]')) return;
+      if (el.closest('.glv3-page, .tl-dialog, .menu, .finder, .tl-stage, .vault-input-group, .ca-wrap, .ca-grid, .ca-cell, .ca-month, .ca-day, .ca-ag, [class*="ca-"]')) return;
       if (CHIP_SKIP.test(' ' + (el.className || '') + ' ')) return;
       if (el.closest('.side__foot, .tabbar')) return;
       if (el.getAttribute('role') === 'switch') return;
@@ -900,6 +906,7 @@
     try { localStorage.setItem('tl:country', code); } catch (e) {}
     applyCurrency(document.body);
     window.dispatchEvent(new CustomEvent('tl:country', { detail: code }));
+    if (window.__tlSavePreferences) window.__tlSavePreferences({ country: code });
   };
   // Runs synchronously in the mutation microtask (before the browser paints), so the
   // old symbol is never visible - no flash of static values on load or navigation.
@@ -1023,8 +1030,8 @@
   }
   function scan(root) {
     if (!root || root.nodeType !== 1) return;
-    if (root.matches && root.matches('.phead .ttl')) run(root);
-    var found = root.querySelectorAll ? root.querySelectorAll('.phead .ttl') : [];
+    if (root.matches && root.matches('.top .ttl, .phead .ttl')) run(root);
+    var found = root.querySelectorAll ? root.querySelectorAll('.top .ttl, .phead .ttl') : [];
     for (var i = 0; i < found.length; i++) run(found[i]);
   }
   new MutationObserver(function (list) {
@@ -1162,13 +1169,12 @@
 
   // ---------------------------------------------------------------------
   // GLOBAL CARD LEFT-ACCENT BORDER (theme colour)
-  // Every card gets a 4px left accent strip in the live theme PRIMARY
-  // colour. It reads var(--primary), so it follows the theme engine
-  // across light/dark mode and any custom primary set in Settings.
+  // Cards use a plain 1px border on the left (the purple accent strip
+  // was removed globally).
   // ---------------------------------------------------------------------
   var CARD_CSS =
     R5 + '.card:not(.lb-card):not(.lb-continue){' +
-    'border-left:4px solid var(--primary) !important;' +
+    'border-left:1px solid var(--line) !important;' +
     '}' +
     R5 + '.lb-card, ' + R5 + '.lb-continue{' +
     'border-left:1px solid var(--line) !important;' +
@@ -1362,7 +1368,39 @@
     applyGlobalTheme({});
   }
 
-// Synchronize live with backend /api/settings
+// Synchronize live with backend /api/settings (theme + UI preferences persisted in MongoDB)
+  window.__tlPreferences = window.__tlPreferences || {};
+  window.__tlSavePreferences = async function savePreferences(patch) {
+    if (!patch || typeof patch !== 'object') return null;
+    window.__tlPreferences = Object.assign({}, window.__tlPreferences, patch);
+    try {
+      if (patch.country) localStorage.setItem('tl:country', patch.country);
+      if (patch.activeBranch) localStorage.setItem('tessly:activeBranch', patch.activeBranch);
+      if (patch.themeMode) localStorage.setItem('tessly:theme', JSON.stringify(patch.themeMode));
+      if (patch.formMode) localStorage.setItem('tessly:formMode', patch.formMode);
+      if (patch.dateRange) localStorage.setItem('tessly.dateRange', JSON.stringify(patch.dateRange));
+      if (patch.templateDefault) localStorage.setItem('tessly:templateDefault', JSON.stringify(patch.templateDefault));
+      if (patch.templateColors) localStorage.setItem('tessly:templateColors', JSON.stringify(patch.templateColors));
+      if (patch.offerLetterTemplateColors) localStorage.setItem('tessly:offerLetterTemplateColors', JSON.stringify(patch.offerLetterTemplateColors));
+    } catch (e) {}
+    try {
+      var tok = sessionStorage.getItem('tessly:jwt') || localStorage.getItem('tessly:jwt');
+      if (!tok) return null;
+      var res = await fetch('/api/settings/preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch)
+      });
+      if (!res.ok) return null;
+      var json = await res.json();
+      if (json && json.data) {
+        window.__tlPreferences = json.data;
+        return json.data;
+      }
+    } catch (e) {}
+    return null;
+  };
+
   async function syncTheme() {
     try {
       // Settings require a signed-in session; skip on the login screen (avoids a 401).
@@ -1370,10 +1408,32 @@
       try { tok = sessionStorage.getItem('tessly:jwt') || localStorage.getItem('tessly:jwt'); } catch (e) {}
       if (!tok) return;
       var res = await fetch('/api/settings');
-      if (!res.ok) return;
-      var data = await res.json();
-      if (data && data.data && data.data.theme) {
-        applyGlobalTheme(data.data.theme);
+      if (res.ok) {
+        var data = await res.json();
+        if (data && data.data && data.data.theme) {
+          applyGlobalTheme(data.data.theme);
+        }
+      }
+      var pRes = await fetch('/api/settings/preferences');
+      var prefs = null;
+      if (pRes.ok) {
+        var pJson = await pRes.json();
+        prefs = pJson && pJson.data;
+      }
+      if (prefs && typeof prefs === 'object') {
+        window.__tlPreferences = prefs;
+        try {
+          if (prefs.country) localStorage.setItem('tl:country', prefs.country);
+          if (prefs.activeBranch) localStorage.setItem('tessly:activeBranch', prefs.activeBranch);
+          if (prefs.themeMode) localStorage.setItem('tessly:theme', JSON.stringify(prefs.themeMode));
+          if (prefs.formMode) localStorage.setItem('tessly:formMode', prefs.formMode);
+          if (prefs.dateRange) localStorage.setItem('tessly.dateRange', JSON.stringify(prefs.dateRange));
+          if (prefs.templateDefault) localStorage.setItem('tessly:templateDefault', JSON.stringify(prefs.templateDefault));
+          if (prefs.templateColors) localStorage.setItem('tessly:templateColors', JSON.stringify(prefs.templateColors));
+          if (prefs.offerLetterTemplateColors) localStorage.setItem('tessly:offerLetterTemplateColors', JSON.stringify(prefs.offerLetterTemplateColors));
+        } catch (e) {}
+        try { applyCurrency(document.body); } catch (e) {}
+        window.dispatchEvent(new CustomEvent('tessly:preferences-loaded', { detail: prefs }));
       }
     } catch (err) {
       // offline fallback

@@ -117,7 +117,7 @@ server.listen(PORT, async () => {
 
   const browser = await puppeteer.launch({
     headless: 'new',
-    args: ['--no-sandbox', '--disable-setuid-sandbox']
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--no-proxy-server']
   });
 
   const page = await browser.newPage();
@@ -132,14 +132,15 @@ server.listen(PORT, async () => {
     await page.goto(`http://localhost:${PORT}/today`, { waitUntil: 'domcontentloaded' });
     await sleep(600);
 
-    const submitBtn = await page.$('.lg-submit');
+    const submitBtn = (await page.$('.submit-btn')) || (await page.$('.lg-submit'));
     if (submitBtn) {
       console.log('Signing in with ines@caldermoss.co...');
-      await page.type('input[type="email"]', 'ines@caldermoss.co');
-      const pwInput = (await page.$('input[type="password"]')) || (await page.$('input[autocomplete="current-password"]'));
+      const idInput = (await page.$('#glv3_ident')) || (await page.$('input[name="email"]')) || (await page.$('input[type="email"]'));
+      if (idInput) await idInput.type('ines@caldermoss.co');
+      const pwInput = (await page.$('#glv3_pass')) || (await page.$('input[type="password"]')) || (await page.$('input[autocomplete="current-password"]'));
       if (pwInput) await pwInput.type('marble88');
-      await page.click('.lg-submit');
-      await sleep(1500);
+      await submitBtn.click();
+      await sleep(1800);
     }
 
     await page.waitForSelector('.side, .tabbar', { timeout: 15000 });

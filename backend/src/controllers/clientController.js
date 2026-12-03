@@ -1,6 +1,8 @@
 import Client from '../models/Client.js';
 import ServiceType from '../models/ServiceType.js';
 import { regenerateSchedule, validateBillingSettings, validateDocumentRows, syncDocumentRows } from './clientSubController.js';
+import { qstr, escapeRegex } from '../middleware/sanitize.js';
+import { validateBranchSelection, parseBranchQueryFilter } from '../utils/branchHelper.js';
 
 // Default Seed Clients matching clean specification data
 export const SEED_CLIENTS = [
@@ -13,6 +15,7 @@ export const SEED_CLIENTS = [
     email: 'r.kothari@omniretail.com',
     phone: '+91 98200 44332',
     category: 'Enterprise',
+    branch: 'Bandra',
     status: 'Active',
     industry: 'E-Commerce Logistics & Retail Systems',
     accountManager: 'Rahul Sen',
@@ -305,6 +308,7 @@ export const SEED_CLIENTS = [
     email: 'kavita@edutech.io',
     phone: '+91 99880 11223',
     category: 'Startup',
+    branch: 'Andheri',
     status: 'Active',
     industry: 'Digital Learning & Video Streaming Platforms',
     accountManager: 'Ines Okafor',
@@ -490,6 +494,7 @@ export const SEED_CLIENTS = [
     email: 'sterling@hyperionmedia.co.uk',
     phone: '+44 20 7946 0912',
     category: 'Enterprise',
+    branch: 'Bandra',
     status: 'Active',
     industry: 'Broadcasting & Cross-Border Content Distribution',
     accountManager: 'Rahul Sen',
@@ -666,38 +671,47 @@ export const SEED_CLIENTS = [
 // GET /api/clients
 export const getAllClients = async (req, res, next) => {
   try {
-    const { category, q } = req.query;
+    const category = qstr(req.query.category);
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    const q = qstr(req.query.q);
     let query = {};
 
     if (category && category !== 'All' && category !== 'all') {
-      query.category = new RegExp(`^${category}$`, 'i');
+      query.category = new RegExp(`^${escapeRegex(category)}$`, 'i');
+    }
+
+    if (branchFilter) {
+      query.branch = new RegExp(`^${escapeRegex(branchFilter)}$`, 'i');
     }
 
     if (q && q.trim()) {
-      const regex = new RegExp(q.trim(), 'i');
+      const regex = new RegExp(escapeRegex(q.trim()), 'i');
       query.$or = [
         { company: regex },
         { name: regex },
         { email: regex },
         { gstNumber: regex },
-        { city: regex }
+        { city: regex },
+        { branch: regex }
       ];
     }
 
     let clients = await Client.find(query).select('-documents.data -agreementDocument.data').sort({ createdAt: -1 });
 
     // Auto-seed if empty
-    if (clients.length === 0 && !category && !q) {
+    if (clients.length === 0 && !category && !q && !branchFilter) {
       await Client.insertMany(SEED_CLIENTS);
       clients = await Client.find().select('-documents.data -agreementDocument.data').sort({ createdAt: -1 });
     }
 
-    // Portfolio KPI Telemetry
-    const all = await Client.find();
-    const totalCount = all.length;
-    const activeCount = all.filter(c => c.status === 'Active').length;
-    const enterpriseCount = all.filter(c => c.category === 'Enterprise').length;
-    const smbCount = all.filter(c => c.category === 'SMB' || c.category === 'Startup').length;
+    // Portfolio KPI Telemetry (scoped by active branch filter when selected)
+    const kpiScope = branchFilter
+      ? await Client.find({ branch: new RegExp(`^${escapeRegex(branchFilter)}$`, 'i') })
+      : await Client.find();
+    const totalCount = kpiScope.length;
+    const activeCount = kpiScope.filter(c => c.status === 'Active').length;
+    const enterpriseCount = kpiScope.filter(c => c.category === 'Enterprise').length;
+    const smbCount = kpiScope.filter(c => c.category === 'SMB' || c.category === 'Startup').length;
 
     res.status(200).json({
       success: true,
@@ -709,8 +723,8 @@ export const getAllClients = async (req, res, next) => {
         retentionRate: totalCount > 0 ? Math.round((activeCount / totalCount) * 100) : 100,
         enterpriseAccounts: enterpriseCount,
         smbAccounts: smbCount,
-        totalBilled: all.reduce((sum, c) => sum + ((c.financialSummary && c.financialSummary.totalBilled) || 0), 0),
-        totalPaid: all.reduce((sum, c) => sum + ((c.financialSummary && c.financialSummary.totalPaid) || 0), 0)
+        totalBilled: kpiScope.reduce((sum, c) => sum + ((c.financialSummary && c.financialSummary.totalBilled) || 0), 0),
+        totalPaid: kpiScope.reduce((sum, c) => sum + ((c.financialSummary && c.financialSummary.totalPaid) || 0), 0)
       }
     });
   } catch (error) {
@@ -754,6 +768,24 @@ export const getClientById = async (req, res, next) => {
   }
 };
 
+const EMAIL_RE = /^\S+@\S+\.\S+$/;
+const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+// Format checks shared by create + update. Returns an error message or null.
+// Empty values are skipped here (required-ness is enforced separately).
+// GSTIN may also be a non-registered marker such as "EXEMPT-EXPORT-LUT" / "URD".
+const validateClientContact = ({ email, phone, gstNumber }) => {
+  if (email !== undefined && email !== '' && !EMAIL_RE.test(String(email).trim())) return 'Email address is not valid';
+  if (phone !== undefined && phone !== '') {
+    const digits = String(phone).replace(/\D/g, '');
+    if (digits.length < 7 || digits.length > 15) return 'Phone number must contain 7 to 15 digits';
+  }
+  if (gstNumber !== undefined && gstNumber !== '') {
+    const g = String(gstNumber).trim().toUpperCase();
+    if (!GSTIN_RE.test(g) && !/^(EXEMPT|URD|UNREGISTERED|NA|N\/A)/.test(g)) return 'GSTIN must be a valid 15-character GST number (or marked exempt/unregistered)';
+  }
+  return null;
+};
+
 // POST /api/clients
 export const createClient = async (req, res, next) => {
   try {
@@ -763,6 +795,7 @@ export const createClient = async (req, res, next) => {
       email,
       phone,
       category = 'Startup',
+      branch,
       status = 'Active',
       gstNumber = '',
       panNumber = '',
@@ -801,6 +834,12 @@ export const createClient = async (req, res, next) => {
       });
     }
 
+    const contactErr = validateClientContact({ email, phone, gstNumber });
+    if (contactErr) return res.status(400).json({ success: false, message: contactErr });
+
+    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+
     const clientId = `client-${Date.now()}`;
     const primaryContact = {
       id: `contact-${Date.now()}`,
@@ -830,6 +869,7 @@ export const createClient = async (req, res, next) => {
       email,
       phone: phone || '+91 98200 00000',
       category,
+      branch: branchRes.branch,
       status,
       gstNumber,
       panNumber,
@@ -901,17 +941,26 @@ export const updateClient = async (req, res, next) => {
     }
 
     const allowedUpdates = [
-      'company', 'name', 'email', 'phone', 'category', 'status',
+      'company', 'name', 'email', 'phone', 'category', 'branch', 'status',
       'industry', 'accountManager', 'gstNumber', 'panNumber',
       'address', 'city', 'website', 'logo', 'notes',
       'agreementFrom', 'agreementTo', 'agreementDocument'
     ];
+
+    if (req.body.branch !== undefined) {
+      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: false, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      req.body.branch = branchRes.branch;
+    }
 
     const nf = req.body.agreementFrom !== undefined ? req.body.agreementFrom : client.agreementFrom;
     const nt = req.body.agreementTo !== undefined ? req.body.agreementTo : client.agreementTo;
     if (nf && nt && nt < nf) {
       return res.status(400).json({ success: false, message: 'Agreement end date cannot be before the start date' });
     }
+
+    const contactErr = validateClientContact(req.body);
+    if (contactErr) return res.status(400).json({ success: false, message: contactErr });
 
     allowedUpdates.forEach(field => {
       if (req.body[field] !== undefined) {

@@ -30,7 +30,9 @@ const check = (id, label, ok, detail = '') => { results.push({ id, label, ok: !!
 const base = '/api/invoices';
 const ghost = new mongoose.Types.ObjectId().toString();
 const items = (...rows) => rows.map(([description, price, qty], i) => ({ sNo: i + 1, description, price, qty, total: price * qty }));
-const mk = (extra = {}) => ({ clientName: `${TAG} Client`, title: `${TAG} Title`, gstCategory: 'B2B', gstType: 'CGST+SGST', dueDate: '2026-12-01', items: items(['Design', 1000, 2]), subtotal: 2000, gstRate: 18, gstAmount: 360, totalAmount: 2360, paidAmount: 0, balance: 2360, status: 'Sent', ...extra });
+const plusDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); // dates relative to today so the test never ages
+const DUE1 = plusDays(30), DUE2 = plusDays(60);
+const mk = (extra = {}) => ({ clientName: `${TAG} Client`, title: `${TAG} Title`, gstCategory: 'B2B', gstType: 'CGST+SGST', dueDate: DUE1, items: items(['Design', 1000, 2]), subtotal: 2000, gstRate: 18, gstAmount: 360, totalAmount: 2360, paidAmount: 0, balance: 2360, status: 'Sent', ...extra });
 const get = async (id) => (await req('GET', `${base}/${id}`)).body.data;
 const ids = [];
 
@@ -60,8 +62,8 @@ try {
   check('U-01', 'update client name', r.status === 200 && r.body.data.clientName === `${TAG} Client 2`);
   r = await put(inv._id, { title: `${TAG} Title 2` });
   check('U-02', 'update title', r.status === 200 && r.body.data.title === `${TAG} Title 2`);
-  r = await put(inv._id, { dueDate: '2026-12-31' });
-  check('U-03', 'update due date', r.status === 200 && r.body.data.dueDate === '2026-12-31');
+  r = await put(inv._id, { dueDate: DUE2 });
+  check('U-03', 'update due date', r.status === 200 && r.body.data.dueDate === DUE2);
   r = await put(inv._id, { buyerGstin: '27AAFCO1234F1Z8', notes: 'edited' });
   check('U-04', 'update buyer GSTIN and notes', r.status === 200 && r.body.data.buyerGstin === '27AAFCO1234F1Z8' && r.body.data.notes === 'edited');
   r = await put(inv._id, { items: items(['Design', 1000, 2], ['Build', 500, 3]) });

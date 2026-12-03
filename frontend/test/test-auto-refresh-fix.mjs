@@ -3,6 +3,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import puppeteer from 'puppeteer';
+import { authPage, startStaticServer } from './helpers/session.mjs';
 
 const PORT = 8097;
 
@@ -21,36 +22,8 @@ function getContentType(filePath) {
   return map[ext] || 'application/octet-stream';
 }
 
-function startServer() {
-  return new Promise((resolve) => {
-    const server = http.createServer((req, res) => {
-      let rawUrl = req.url.split('?')[0];
-      if (rawUrl.startsWith('/tessly/assets/')) rawUrl = rawUrl.replace('/tessly/assets/', '/assets/');
-      else if (rawUrl.startsWith('/tessly')) rawUrl = rawUrl.replace('/tessly', '') || '/';
-
-      let filePath = path.join(process.cwd(), 'frontend', rawUrl);
-      if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
-        filePath = path.join(filePath, 'index.html');
-      }
-
-      if (!fs.existsSync(filePath) || (!rawUrl.startsWith('/assets/') && !rawUrl.includes('.'))) {
-        filePath = path.join(process.cwd(), 'frontend', 'index.html');
-      }
-
-      if (fs.existsSync(filePath)) {
-        res.writeHead(200, { 'Content-Type': getContentType(filePath) });
-        fs.createReadStream(filePath).pipe(res);
-      } else {
-        res.writeHead(404);
-        res.end('Not found');
-      }
-    });
-
-    server.listen(PORT, () => {
-      resolve(server);
-    });
-  });
-}
+// Serve the SPA source files (independent of the working directory).
+const startServer = () => startStaticServer(PORT);
 
 async function runTests() {
   console.log(`\n=== AUTOMATIC REFRESH FIX VERIFICATION SUITE ===`);
@@ -59,6 +32,7 @@ async function runTests() {
 
   const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: true });
   await page.setViewport({ width: 1440, height: 900 });
 
   let fullReloads = 0;
@@ -78,18 +52,18 @@ async function runTests() {
 
   // TEST 1: Static code audit across asset bundles
   console.log('\n--- 1. STATIC CODE AUDIT FOR UNCONTROLLED RELOADS ---');
-  const financeCode = fs.readFileSync('frontend/assets/finance-DfxZzuIj.js', 'utf8');
+  const financeCode = fs.readFileSync(new URL('../assets/finance-DfxZzuIj.js', import.meta.url), 'utf8');
   assert(!financeCode.includes('window.location.reload()'), 'finance-DfxZzuIj.js must not contain window.location.reload()');
   console.log('  ✓ [PASS] finance-DfxZzuIj.js has 0 occurrences of window.location.reload()');
 
   assert(!financeCode.includes('window.location.href = `/finance/invoices`'), 'finance-DfxZzuIj.js propagation convert must use SPA navigate');
   console.log('  ✓ [PASS] finance-DfxZzuIj.js propagation convert uses SPA navigate');
 
-  const clientsCode = fs.readFileSync('frontend/assets/clients-BBlHr9Zo.js', 'utf8');
+  const clientsCode = fs.readFileSync(new URL('../assets/clients-BBlHr9Zo.js', import.meta.url), 'utf8');
   assert(!clientsCode.includes("route.sub === 'people') { go('/clients/companies');"), 'clients-BBlHr9Zo.js must not call go() during render for /clients/people');
   console.log('  ✓ [PASS] clients-BBlHr9Zo.js does not trigger redirect loop during render phase');
 
-  const viteConfig = fs.readFileSync('frontend/vite.config.js', 'utf8');
+  const viteConfig = fs.readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
   assert(viteConfig.includes('ignored:'), 'vite.config.js must configure watch.ignored');
   assert(viteConfig.includes('test-reports'), 'vite.config.js watch.ignored must include test-reports');
   console.log('  ✓ [PASS] vite.config.js watch.ignored excludes test-reports, dist, and temporary artifacts');
@@ -128,8 +102,10 @@ async function runTests() {
     // Dwell on page to detect any delayed reload timers
     await new Promise((res) => setTimeout(res, 800));
 
+    // /clients/people is an alias that rewrites itself once the (lazy-loaded) clients chunk mounts.
+    if (r === '/clients/people') await page.waitForFunction(() => location.pathname === '/clients/companies', { timeout: 5000 }).catch(() => {});
     const currentUrl = page.url();
-    assert(currentUrl.includes(r.replace('/clients/people', '/clients/companies')), `URL should match target route ${r}`);
+    assert(currentUrl.includes(r.replace('/clients/people', '/clients/companies')), `URL should match target route ${r} (got ${currentUrl})`);
     console.log(`  ✓ [PASS] Route ${r} remained stable without automatic reload (Dwell: 800ms)`);
   }
 

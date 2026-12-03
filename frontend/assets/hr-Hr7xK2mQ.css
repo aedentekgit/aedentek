@@ -2028,6 +2028,40 @@ html body .card:has(.ol-offer-no-pill) .table td:last-child {
   }
 }
 
+/* Branches — overall employee total beside the search; Default column pill. */
+.hr-toolbar__extra { margin-left: auto; display: inline-flex; }
+.branch-emp-total {
+  display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 11px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--primary) 20%, transparent);
+  color: var(--muted); font-size: 12.5px; white-space: nowrap;
+}
+.branch-emp-total svg { width: 15px; height: 15px; color: var(--primary); }
+.branch-emp-total b { color: var(--primary-ink, var(--primary)); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.branch-default-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; color: var(--primary-ink, var(--primary));
+  background: color-mix(in srgb, var(--primary) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--primary) 26%, transparent);
+}
+.branch-default-pill svg { width: 12px; height: 12px; }
+@media (max-width: 760px) {
+  .hr-toolbar__extra { margin-left: 0; width: 100%; }
+  .branch-emp-total { width: 100%; justify-content: center; }
+}
 
-
-
+/* Form toggle fields (Branch default, Paid leave): left-aligned setting row. */
+.toggle-control.toggle-row {
+  display: flex !important; align-items: center; justify-content: flex-start; gap: 12px; width: 100%;
+  padding: 12px 14px; margin-top: 4px; border-radius: 12px; cursor: pointer; text-align: left;
+  border: 1px solid var(--line); background: var(--card-2, #f2f4f7);
+  transition: border-color .15s ease, background .15s ease;
+}
+.toggle-control.toggle-row.is-on {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
+  background: color-mix(in srgb, var(--primary) 7%, var(--card));
+}
+.toggle-row > :first-child { flex: none; }
+.toggle-row__txt { display: grid; gap: 2px; min-width: 0; }
+.toggle-row__txt b { font-size: 13.5px; font-weight: 700; color: var(--text); }
+.toggle-row__txt small { font-size: 12px; color: var(--muted); line-height: 1.4; }
+html body .toggle-control.toggle-row { flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; text-align: left !important; }
+html body .toggle-control.toggle-row .toggle-row__txt { text-align: left !important; justify-items: start; }

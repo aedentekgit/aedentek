@@ -9,6 +9,8 @@ import {
   round2,
   CASH_ACCOUNT_FOR_MODE
 } from '../utils/accountsEngine.js';
+import { omitFields } from '../middleware/sanitize.js';
+import { validateBranchSelection, parseBranchQueryFilter } from '../utils/branchHelper.js';
 
 /** Sync Finance Invoice with the General Ledger in Accounts */
 export const syncFinanceInvoiceJournal = async (invoice) => {
@@ -56,11 +58,13 @@ export const syncFinanceInvoiceJournal = async (invoice) => {
 export const getInvoices = async (req, res, next) => {
   try {
     const { q, status } = req.query;
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
     const query = {};
     if (status && status !== 'all' && status !== 'All') query.status = new RegExp(`^${String(status).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    if (branchFilter) query.branch = new RegExp(`^${String(branchFilter).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
     if (q && String(q).trim()) {
       const rx = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      query.$or = [{ invoiceNumber: rx }, { clientName: rx }, { title: rx }];
+      query.$or = [{ invoiceNumber: rx }, { clientName: rx }, { title: rx }, { branch: rx }];
     }
     const invoices = await Invoice.find(query).sort({ createdAt: -1 });
     res.status(200).json({
@@ -99,7 +103,14 @@ export const getInvoiceById = async (req, res, next) => {
 // POST /api/invoices
 export const createInvoice = async (req, res, next) => {
   try {
-    const payload = { ...req.body };
+    // Payments are only recorded through POST /:id/payment (which also posts the journal);
+    // a new invoice can never arrive pre-paid, and totals/balance are recomputed on save.
+    const payload = omitFields(req.body, ['paidAmount', 'balance', 'paymentRef', 'paymentMode', 'payments']);
+
+    // The issue date defaults to today (same as the model default). Fill it in BEFORE validating so the
+    // "due date cannot be earlier than the issue date" rule also applies when the caller omits it —
+    // otherwise an invoice could be created that every later edit rejects.
+    if (!payload.issueDate) payload.issueDate = new Date().toISOString().split('T')[0];
 
     // Validate what the CALLER supplied (settings-derived defaults are filled in afterwards).
     const formatError = validateInvoiceFields(payload);
@@ -123,6 +134,10 @@ export const createInvoice = async (req, res, next) => {
         message: 'clientName is required',
       });
     }
+
+    const branchRes = await validateBranchSelection(payload.branch, { allowAll: false, defaultToPrimary: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    payload.branch = branchRes.branch;
 
     // New invoices snapshot the DEFAULT invoice-sender and bank profile (Settings) unless the caller
     // supplied its own values, so every new document carries the current defaults.
@@ -187,9 +202,14 @@ export const updateInvoice = async (req, res, next) => {
     // Only these fields are editable; invoice number, payments and company defaults are not.
     const editable = ['clientName', 'title', 'issueDate', 'dueDate', 'gstCategory', 'gstType', 'buyerGstin', 'buyerPan',
       'buyerAddress', 'hsn', 'notes', 'lutNumber', 'exemptionReason', 'status',
-      'clientId', 'clientMode', 'clientEmail', 'clientPhone', 'projectName',
+      'clientId', 'branch', 'clientMode', 'clientEmail', 'clientPhone', 'projectName',
       'companyName', 'companyTagline', 'companyContactPerson', 'companyEmail', 'companyPhone', 'companyGst', 'companyPan',
       'companyAddress', 'companyLogo', 'signatoryName', 'signatoryDesignation', 'signatorySeal', 'discountType', 'discountValue'];
+    if (body.branch !== undefined) {
+      const branchRes = await validateBranchSelection(body.branch, { allowAll: false, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return bad(branchRes.message);
+      body.branch = branchRes.branch;
+    }
     for (const key of editable) {
       if (body[key] !== undefined) invoice[key] = typeof body[key] === 'string' ? body[key].trim() : body[key];
     }

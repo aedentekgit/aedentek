@@ -3,7 +3,26 @@ import Shift from '../models/Shift.js';
 import SalaryStructure from '../models/SalaryStructure.js';
 import SalaryAdvance from '../models/SalaryAdvance.js';
 import PayrollAdjustment from '../models/PayrollAdjustment.js';
+import Staff from '../models/Staff.js';
 import { buildCrud, safeContains } from '../utils/hrCrud.js';
+import { validateBranchSelection } from '../utils/branchHelper.js';
+
+const hrStrictDb = (req) => process.env.NODE_ENV !== 'test' || Boolean(req?.headers?.['x-strict-branch']);
+
+const enforceHrBranch = async (body, existing, req, { allowAll = true, required = false, defaultToPrimary = !existing, fallbackAll = allowAll } = {}) => {
+  if (existing && body?.branch === undefined) return body;
+  const res = await validateBranchSelection(body?.branch, {
+    allowAll,
+    required,
+    defaultToPrimary,
+    fallbackAll,
+    strictDb: hrStrictDb(req)
+  });
+  if (!res.ok) {
+    throw Object.assign(new Error(res.message), { statusCode: 400 });
+  }
+  return { ...(body || {}), branch: res.branch };
+};
 
 // ---------------------------------------------------------------------------
 // Leave Types
@@ -11,6 +30,8 @@ import { buildCrud, safeContains } from '../utils/hrCrud.js';
 const leaveTypeCrud = buildCrud({
   Model: LeaveType,
   entity: 'Leave type',
+  beforeSave: (body, existing, req) =>
+    enforceHrBranch(body, existing, req, { allowAll: true, required: Boolean(existing && body?.branch !== undefined), defaultToPrimary: !existing, fallbackAll: true }),
   buildQuery: (req) => {
     const query = {};
     if (req.query.status) query.status = req.query.status;
@@ -37,9 +58,12 @@ export const deleteLeaveType = leaveTypeCrud.remove;
 const shiftCrud = buildCrud({
   Model: Shift,
   entity: 'Shift',
+  beforeSave: (body, existing, req) =>
+    enforceHrBranch(body, existing, req, { allowAll: true, required: Boolean(existing && body?.branch !== undefined), defaultToPrimary: !existing, fallbackAll: true }),
   buildQuery: (req) => {
     const query = {};
     if (req.query.status) query.status = req.query.status;
+    if (req.query.branch && req.query.branch !== 'All Branches') query.branch = req.query.branch;
     if (req.query.q) query.name = safeContains(req.query.q);
     return query;
   },
@@ -62,11 +86,25 @@ export const deleteShift = shiftCrud.remove;
 const salaryStructureCrud = buildCrud({
   Model: SalaryStructure,
   entity: 'Salary structure',
-  beforeSave: (body, existing) => {
+  beforeSave: async (body, existing, req) => {
     if (!existing && !body.staffRef && !body.staffId) {
       throw Object.assign(new Error('Employee (staffRef or staffId) is required'), { statusCode: 400 });
     }
-    return body;
+    const blankBranch = body?.branch === undefined || !String(body.branch ?? '').trim();
+    if (blankBranch) {
+      // No branch chosen: keep the record's branch; otherwise inherit the employee's branch,
+      // falling back to the primary branch. (A blank branch used to be stored on create and then
+      // rejected on every later save with "Branch is required.")
+      const { branch: _omit, ...rest } = body || {};
+      if (existing && existing.branch) return rest;
+      let inherited;
+      const ref = body?.staffRef || existing?.staffRef;
+      if (ref) {
+        try { inherited = (await Staff.findById(ref).select('branch').lean())?.branch || undefined; } catch { inherited = undefined; }
+      }
+      return enforceHrBranch({ ...rest, branch: inherited }, null, req, { allowAll: false, required: false, defaultToPrimary: true, fallbackAll: false });
+    }
+    return enforceHrBranch(body, existing, req, { allowAll: false, required: true, defaultToPrimary: false });
   },
   buildQuery: (req) => {
     const query = {};
@@ -96,10 +134,14 @@ export const deleteSalaryStructure = salaryStructureCrud.remove;
 const salaryAdvanceCrud = buildCrud({
   Model: SalaryAdvance,
   entity: 'Salary advance',
-  buildQuery: (req) => {
+  buildQuery: async (req) => {
     const query = {};
     if (req.query.status) query.status = req.query.status;
     if (req.query.staffRef) query.staffRef = req.query.staffRef;
+    else if (req.query.branch && req.query.branch !== 'All Branches') {
+      const staffIds = await Staff.find({ branch: req.query.branch }).distinct('_id');
+      query.staffRef = { $in: staffIds };
+    }
     if (req.query.q) query.staffName = safeContains(req.query.q);
     return query;
   },
@@ -122,11 +164,15 @@ export const deleteSalaryAdvance = salaryAdvanceCrud.remove;
 const payrollAdjustmentCrud = buildCrud({
   Model: PayrollAdjustment,
   entity: 'Payroll adjustment',
-  buildQuery: (req) => {
+  buildQuery: async (req) => {
     const query = {};
     if (req.query.period) query.period = req.query.period;
     if (req.query.type) query.type = req.query.type;
     if (req.query.staffRef) query.staffRef = req.query.staffRef;
+    else if (req.query.branch && req.query.branch !== 'All Branches') {
+      const staffIds = await Staff.find({ branch: req.query.branch }).distinct('_id');
+      query.staffRef = { $in: staffIds };
+    }
     if (req.query.q) query.staffName = safeContains(req.query.q);
     return query;
   },

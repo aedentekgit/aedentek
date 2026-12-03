@@ -41,8 +41,13 @@ export const errorHandler = (err, req, res, next) => {
     response.message = 'Duplicate field value entered';
   }
 
-  if (process.env.NODE_ENV !== 'production') {
+  // Stack traces only on a developer's machine — never on staging/production (or any unset env).
+  if (process.env.NODE_ENV === 'development') {
     response.stack = err.stack;
+  }
+  // Never echo internal error text for unexpected server errors outside development.
+  if (statusCode >= 500 && process.env.NODE_ENV !== 'development') {
+    response.message = 'Internal Server Error';
   }
 
   res.status(statusCode).json(response);

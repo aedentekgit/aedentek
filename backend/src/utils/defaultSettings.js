@@ -124,6 +124,24 @@ export const cleanNonStaticSettings = {
     recaptchaEnabled: false,
     recaptchaSiteKey: "",
     recaptchaSecretKey: ""
+  },
+  preferences: {
+    country: "IN",
+    activeBranch: "All Branches",
+    themeMode: "light",
+    formMode: "wizard",
+    dateRange: {
+      mode: "all",
+      from: "",
+      to: ""
+    },
+    templateDefault: {
+      kind: "invoice",
+      selected: "classic",
+      byKind: {}
+    },
+    templateColors: {},
+    offerLetterTemplateColors: {}
   }
 };
 

@@ -1,4 +1,5 @@
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend } from './helpers/session.mjs';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -55,6 +56,7 @@ server.listen(PORT, async () => {
 
   const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: true });
   await page.setViewport({ width: 1440, height: 900 });
 
   // 1. Audit /finance/invoices (Header Container with Tabs Removed Globally)

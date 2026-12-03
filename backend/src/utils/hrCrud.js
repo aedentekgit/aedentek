@@ -17,7 +17,7 @@
 export const buildCrud = ({ Model, entity, buildQuery, buildKpis, beforeSave }) => {
   const list = async (req, res, next) => {
     try {
-      const query = buildQuery ? buildQuery(req) : {};
+      const query = buildQuery ? await buildQuery(req) : {};
       const docs = await Model.find(query).sort({ createdAt: -1 });
       const payload = { success: true, message: `${entity}s retrieved successfully`, data: docs };
       if (buildKpis) payload.kpis = buildKpis(docs);
@@ -41,7 +41,7 @@ export const buildCrud = ({ Model, entity, buildQuery, buildKpis, beforeSave }) 
 
   const create = async (req, res, next) => {
     try {
-      const payload = beforeSave ? beforeSave(req.body, null) : req.body;
+      const payload = beforeSave ? await beforeSave(req.body, null, req) : req.body;
       const doc = await Model.create(payload);
       return res.status(201).json({ success: true, message: `${entity} created successfully`, data: doc });
     } catch (error) {
@@ -55,7 +55,7 @@ export const buildCrud = ({ Model, entity, buildQuery, buildKpis, beforeSave }) 
       if (!doc) {
         return res.status(404).json({ success: false, message: `${entity} not found` });
       }
-      const payload = beforeSave ? beforeSave(req.body, doc) : req.body;
+      const payload = beforeSave ? await beforeSave(req.body, doc, req) : req.body;
       Object.assign(doc, payload);
       await doc.save();
       return res.status(200).json({ success: true, message: `${entity} updated successfully`, data: doc });

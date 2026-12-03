@@ -1,8 +1,9 @@
 import puppeteer from 'puppeteer';
 import path from 'node:path';
 import fs from 'node:fs';
+import { E2E_BASE, SEED_USERS, requireBackend } from './helpers/session.mjs';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:1234';
+const BASE_URL = process.env.BASE_URL || E2E_BASE;
 const OUT_DIR = path.resolve('test-reports/rbac');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -25,6 +26,7 @@ function assert(name, condition, details = '') {
 }
 
 async function run() {
+  await requireBackend();
   console.log('===============================================================');
   console.log('ROLE-BASED ACCESS CONTROL (RBAC) FRONTEND TEST SUITE');
   console.log(`Target: ${BASE_URL}`);
@@ -51,9 +53,13 @@ async function run() {
     await sleep(800);
 
     // Login as Admin
-    await page.type('input[type="email"]', 'ines@caldermoss.co');
-    await page.type('input[autocomplete="current-password"]', 'marble88');
-    await page.click('.lg-submit');
+    // The email field is a plain text input (username or email); insert text for React-controlled inputs.
+    await page.focus('input[name="email"]');
+    await page.keyboard.sendCharacter(SEED_USERS.Admin.email);
+    await page.focus('input[autocomplete="current-password"]');
+    await page.keyboard.sendCharacter(SEED_USERS.Admin.password);
+    await page.evaluate(() => document.querySelector('.lg-submit').click());
+    await page.waitForFunction(() => !location.pathname.startsWith('/login'), { timeout: 15000 }).catch(() => {});
     await sleep(1200);
 
     const afterLoginUrl = page.url();
@@ -378,8 +384,10 @@ async function run() {
       }
     });
 
-    assert('Fetch interceptor forwards active role to /api/auth/me',
-      fetchAuthMeResult.status === 200 && (fetchAuthMeResult.data?.user?.role === 'Staff' || fetchAuthMeResult.data?.data?.role === 'Staff'),
+    // The server derives the role from the signed JWT only. Switching the role in the browser changes
+    // what the UI shows, but must never change the identity the API reports (no client-side elevation).
+    assert('Server ignores a client-side role switch: /api/auth/me still reports the token role (Admin)',
+      fetchAuthMeResult.status === 200 && fetchAuthMeResult.data?.user?.role === 'Admin',
       JSON.stringify(fetchAuthMeResult)
     );
 
@@ -397,7 +405,7 @@ async function run() {
       }
     });
 
-    assert('Switching role dynamically updates fetch interceptor headers to Admin',
+    assert('After switching the UI back to Admin, /api/auth/me still reports Admin',
       fetchAuthMeAdminResult.status === 200 && (fetchAuthMeAdminResult.data?.user?.role === 'Admin' || fetchAuthMeAdminResult.data?.data?.role === 'Admin'),
       JSON.stringify(fetchAuthMeAdminResult)
     );

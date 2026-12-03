@@ -1,4 +1,5 @@
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend, E2E_BASE } from './helpers/session.mjs';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -82,6 +83,7 @@ async function runTests() {
   });
 
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: true });
   await page.setViewport({ width: 1440, height: 900 });
 
   const consoleLogs = [];

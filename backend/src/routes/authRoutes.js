@@ -1,10 +1,36 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 import User, { generateAuthKey } from '../models/User.js';
-import { ROLES, RBAC_PERMISSIONS, ROLE_ALLOWED_PAGES, generateToken, normalizeRole, resolveRolePolicy, JWT_SECRET } from '../middleware/rbac.js';
+import { TeamMember } from '../models/Workspace.js';
+import { validateBranchSelection } from '../utils/branchHelper.js';
+import { loginBlockedFor, recordLoginFailure, recordLoginSuccess } from '../middleware/loginLimiter.js';
+import { ROLES, RBAC_PERMISSIONS, ROLE_ALLOWED_PAGES, generateToken, normalizeRole, resolveRolePolicy, JWT_SECRET, isTokenRevoked, revokeToken, SESSION_MAX_AGE_SECONDS } from '../middleware/rbac.js';
 
 const router = express.Router();
+
+// Secure cookies on every deployed (HTTPS) environment, not only production.
+const SESSION_COOKIE = () => ({
+  httpOnly: true,
+  secure: ['production', 'staging'].includes(process.env.NODE_ENV),
+  sameSite: 'lax',
+  maxAge: 24 * 60 * 60 * 1000
+});
+
+/** Token from Authorization: Bearer, X-Auth-Key, the session cookie, or the body (in that order). */
+const extractToken = (req) => {
+  const authHeader = req.headers['authorization'];
+  const authKeyHeader = req.headers['x-auth-key'];
+  if (authHeader && authHeader.startsWith('Bearer ')) return authHeader.slice(7).trim();
+  if (authKeyHeader && String(authKeyHeader).trim()) return String(authKeyHeader).trim();
+  if (req.headers?.cookie) {
+    const match = req.headers.cookie.match(/(?:^|;\s*)tessly_jwt=([^;]+)/);
+    if (match) return decodeURIComponent(match[1]);
+  }
+  if (req.body?.token || req.body?.authKey) return String(req.body.token || req.body.authKey);
+  return null;
+};
 
 /**
  * POST /api/auth/login
@@ -23,6 +49,18 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    // Brute-force protection: too many recent failures for this account/IP -> 429
+    const retryAfter = loginBlockedFor(req, identifier);
+    if (retryAfter > 0) {
+      res.set('Retry-After', String(retryAfter));
+      return res.status(429).json({
+        success: false,
+        error: 'Too Many Requests',
+        code: 'LOGIN_RATE_LIMITED',
+        message: `Too many failed sign-in attempts. Try again in ${Math.ceil(retryAfter / 60)} minute(s).`
+      });
+    }
+
     // Lookup user by email or username (case-insensitive)
     const escaped = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const rx = new RegExp(`^${escaped}$`, 'i');
@@ -31,6 +69,7 @@ router.post('/login', async (req, res) => {
     });
 
     if (!user) {
+      recordLoginFailure(req, identifier);
       return res.status(401).json({
         success: false,
         error: 'Unauthorized',
@@ -49,12 +88,15 @@ router.post('/login', async (req, res) => {
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
+      recordLoginFailure(req, identifier);
       return res.status(401).json({
         success: false,
         error: 'Unauthorized',
         message: 'Invalid username/email or password.'
       });
     }
+
+    recordLoginSuccess(req, identifier);
 
     // Ensure authKey exists and update last login timestamp
     if (!user.authKey) {
@@ -68,12 +110,7 @@ router.post('/login', async (req, res) => {
     const token = generateToken(user);
 
     // Set HTTP-only session cookie
-    res.cookie('tessly_jwt', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000
-    });
+    res.cookie('tessly_jwt', token, SESSION_COOKIE());
 
     return res.status(200).json({
       success: true,
@@ -85,6 +122,10 @@ router.post('/login', async (req, res) => {
         username: user.username,
         email: user.email,
         name: user.name || user.username,
+        phone: user.phone || '',
+        branch: user.branch || 'Bandra',
+        passwordChangedAt: user.passwordChangedAt || null,
+        lastLogin: user.lastLogin || null,
         role: policy.role,
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
@@ -97,7 +138,7 @@ router.post('/login', async (req, res) => {
     return res.status(500).json({
       success: false,
       error: 'Internal Server Error',
-      message: error.message
+      message: 'Sign-in failed due to a server error.'
     });
   }
 });
@@ -106,8 +147,29 @@ router.post('/login', async (req, res) => {
  * POST /api/auth/logout
  * Clears authentication session cookie
  */
-router.post('/logout', (req, res) => {
-  res.clearCookie('tessly_jwt');
+router.post('/logout', async (req, res) => {
+  // Revoke the presented token server-side so a copied/stolen token stops working immediately.
+  // Signature is still verified (expiry ignored) so nobody can revoke arbitrary ids.
+  // Prefer the token the tab itself holds (Authorization / X-Auth-Key): the session cookie is shared by
+  // every tab, so a stale tab signing out must not revoke a newer session that now owns the cookie.
+  const rawToken = extractToken(req);
+  const cookieMatch = req.headers?.cookie?.match(/(?:^|;\s*)tessly_jwt=([^;]+)/);
+  const cookieToken = cookieMatch ? decodeURIComponent(cookieMatch[1]) : null;
+  if (rawToken) {
+    try {
+      const decoded = jwt.verify(rawToken, JWT_SECRET, { ignoreExpiration: true });
+      if (decoded.jti) {
+        await revokeToken(decoded);
+      } else if (decoded.id && mongoose.Types.ObjectId.isValid(String(decoded.id))) {
+        // Legacy token without a jti: rotate the user's auth key (signs out that user's older sessions).
+        await User.updateOne({ _id: decoded.id }, { $set: { authKey: generateAuthKey() } });
+      }
+    } catch (err) {
+      // Invalid token: nothing to revoke. Logout still succeeds and clears the cookie.
+    }
+  }
+  // Clear the cookie only when it belongs to the session being signed out (or nothing else was sent).
+  if (!cookieToken || cookieToken === rawToken) res.clearCookie('tessly_jwt');
   return res.status(200).json({
     success: true,
     message: 'Logged out successfully.'
@@ -121,19 +183,7 @@ router.post('/logout', (req, res) => {
  */
 router.post('/refresh', async (req, res) => {
   try {
-    const authHeader = req.headers['authorization'];
-    const authKeyHeader = req.headers['x-auth-key'];
-    let rawToken = null;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      rawToken = authHeader.slice(7).trim();
-    } else if (authKeyHeader && String(authKeyHeader).trim()) {
-      rawToken = String(authKeyHeader).trim();
-    } else if (req.headers?.cookie) {
-      const match = req.headers.cookie.match(/(?:^|;\s*)tessly_jwt=([^;]+)/);
-      if (match) rawToken = decodeURIComponent(match[1]);
-    } else if (req.body?.token || req.body?.authKey) {
-      rawToken = req.body.token || req.body.authKey;
-    }
+    const rawToken = extractToken(req);
 
     if (!rawToken) {
       return res.status(401).json({
@@ -157,12 +207,43 @@ router.post('/refresh', async (req, res) => {
       });
     }
 
+    const insecure = process.env.NODE_ENV === 'test' || process.env.ALLOW_INSECURE_DEV_AUTH === 'true';
+    if (await isTokenRevoked(decoded.jti)) {
+      res.clearCookie('tessly_jwt');
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized',
+        code: 'TOKEN_REVOKED',
+        message: 'This session has been signed out. Please sign in again.'
+      });
+    }
+    // Absolute session cap: refreshing cannot extend a session beyond SESSION_MAX_AGE from sign-in.
+    const sessionStart = Number(decoded.sat || decoded.iat || 0);
+    if (sessionStart && Math.floor(Date.now() / 1000) - sessionStart > SESSION_MAX_AGE_SECONDS) {
+      res.clearCookie('tessly_jwt');
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized',
+        code: 'SESSION_EXPIRED',
+        message: 'Your session has expired. Please sign in again.'
+      });
+    }
+    if (!insecure && !(decoded.id && mongoose.Types.ObjectId.isValid(String(decoded.id)))) {
+      res.clearCookie('tessly_jwt');
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized',
+        code: 'REFRESH_TOKEN_EXPIRED',
+        message: 'Refresh token expired or invalid. Please sign in again.'
+      });
+    }
+
     // Verify user is active and authKey has not been revoked in database
     let dbUser = null;
     if (decoded.id && mongoose.Types.ObjectId.isValid(String(decoded.id))) {
       try {
         dbUser = await User.findById(decoded.id);
-        if (!dbUser && decoded.ak) {
+        if (!dbUser && (decoded.ak || !insecure)) {
           res.clearCookie('tessly_jwt');
           return res.status(401).json({
             success: false,
@@ -199,19 +280,16 @@ router.post('/refresh', async (req, res) => {
       username: (dbUser && dbUser.username) || decoded.username || 'user',
       name: (dbUser && dbUser.name) || decoded.name || 'User',
       email: (dbUser && dbUser.email) || decoded.email || '',
+      phone: (dbUser && dbUser.phone) || decoded.phone || '',
+      branch: (dbUser && dbUser.branch) || decoded.branch || 'Bandra',
       role: policy.role,
       accessLevel: policy.role,
       authKey: (dbUser && dbUser.authKey) || decoded.ak
     };
 
-    const newToken = generateToken(renewedUser);
+    const newToken = generateToken(renewedUser, { sessionStart: decoded.sat || decoded.iat });
 
-    res.cookie('tessly_jwt', newToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000
-    });
+    res.cookie('tessly_jwt', newToken, SESSION_COOKIE());
 
     return res.status(200).json({
       success: true,
@@ -224,6 +302,8 @@ router.post('/refresh', async (req, res) => {
         username: renewedUser.username,
         email: renewedUser.email,
         name: renewedUser.name,
+        phone: renewedUser.phone || '',
+        branch: renewedUser.branch || 'Bandra',
         role: policy.role,
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
@@ -236,7 +316,7 @@ router.post('/refresh', async (req, res) => {
     return res.status(500).json({
       success: false,
       error: 'Internal Server Error',
-      message: error.message
+      message: 'Session refresh failed due to a server error.'
     });
   }
 });
@@ -267,6 +347,10 @@ const handleSessionInfo = (req, res) => {
       username: user.username || '',
       name: user.name,
       email: user.email || '',
+      phone: user.phone || '',
+      branch: user.branch || 'Bandra',
+      passwordChangedAt: user.passwordChangedAt || null,
+      lastLogin: user.lastLogin || null,
       role: role,
       accessLevel: role,
       tokenValidated: !!user.tokenValidated,
@@ -279,6 +363,148 @@ const handleSessionInfo = (req, res) => {
 
 router.get('/me', handleSessionInfo);
 router.get('/verify', handleSessionInfo);
+
+/**
+ * PUT/PATCH /api/auth/profile
+ * Persists authenticated user profile fields (name, username, email, phone, password) in MongoDB
+ * and synchronizes corresponding workspace TeamMember details.
+ */
+const handleProfileUpdate = async (req, res) => {
+  try {
+    const authUser = req.user || {};
+    const { name, username, email, phone, branch, password } = req.body || {};
+
+    const cleanName = String(name || '').trim();
+    const cleanUsername = String(username || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPhone = String(phone || '').trim();
+
+    let resolvedBranch = undefined;
+    if (branch !== undefined) {
+      const branchRes = await validateBranchSelection(branch, {
+        allowAll: false,
+        required: true,
+        defaultToPrimary: false
+      });
+      if (!branchRes.ok) {
+        return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      resolvedBranch = branchRes.branch;
+    }
+
+    if (!cleanName) {
+      return res.status(400).json({ success: false, message: 'Full name is required.' });
+    }
+    if (!cleanUsername) {
+      return res.status(400).json({ success: false, message: 'Username is required.' });
+    }
+    if (!cleanEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      return res.status(400).json({ success: false, message: 'A valid email is required.' });
+    }
+    if (cleanPhone && !/^[+()\-\s\d]{7,18}$/.test(cleanPhone)) {
+      return res.status(400).json({ success: false, message: 'Enter a valid phone number.' });
+    }
+    if (password !== undefined && password !== '' && String(password).length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+    }
+
+    let dbUser = null;
+    if (authUser.id && mongoose.Types.ObjectId.isValid(String(authUser.id))) {
+      dbUser = await User.findById(authUser.id);
+    }
+    if (!dbUser && authUser.username) {
+      const escU = String(authUser.username).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      dbUser = await User.findOne({ username: new RegExp(`^${escU}$`, 'i') });
+    }
+    if (!dbUser && authUser.email) {
+      const escE = String(authUser.email).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      dbUser = await User.findOne({ email: new RegExp(`^${escE}$`, 'i') });
+    }
+
+    if (!dbUser) {
+      return res.status(404).json({ success: false, message: 'Authenticated user record not found in database.' });
+    }
+
+    const escNextUsername = cleanUsername.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const clashUsername = await User.findOne({
+      _id: { $ne: dbUser._id },
+      username: new RegExp(`^${escNextUsername}$`, 'i')
+    }).lean();
+    if (clashUsername) {
+      return res.status(409).json({ success: false, message: 'That username is already in use by another account.' });
+    }
+
+    const escNextEmail = cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const clashEmail = await User.findOne({
+      _id: { $ne: dbUser._id },
+      email: new RegExp(`^${escNextEmail}$`, 'i')
+    }).lean();
+    if (clashEmail) {
+      return res.status(409).json({ success: false, message: 'That email is already linked to another account.' });
+    }
+
+    const prevEmail = String(dbUser.email || '').trim().toLowerCase();
+    const prevName = String(dbUser.name || '').trim();
+
+    dbUser.name = cleanName;
+    dbUser.username = cleanUsername;
+    dbUser.email = cleanEmail;
+    dbUser.phone = cleanPhone;
+    if (resolvedBranch !== undefined) dbUser.branch = resolvedBranch;
+    if (password && String(password).length >= 6) {
+      dbUser.password = bcrypt.hashSync(String(password), 10);
+      dbUser.passwordChangedAt = new Date();
+    }
+    await dbUser.save();
+
+    // Sync workspace TeamMember directory record if matched by prior email or name
+    const tmFilter = prevEmail
+      ? { email: new RegExp(`^${prevEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+      : (prevName ? { name: prevName } : null);
+    if (tmFilter) {
+      const tmUpdate = { name: cleanName, email: cleanEmail };
+      if (resolvedBranch !== undefined) tmUpdate.branch = resolvedBranch;
+      await TeamMember.updateOne(tmFilter, { $set: tmUpdate });
+    }
+
+    const role = normalizeRole(dbUser.role || dbUser.accessLevel);
+    const policy = await resolveRolePolicy(role);
+    const newToken = generateToken(dbUser);
+    res.cookie('tessly_jwt', newToken, SESSION_COOKIE());
+
+    return res.status(200).json({
+      success: true,
+      message: password ? 'Profile saved and password updated.' : 'Profile saved to MongoDB.',
+      token: newToken,
+      authKey: newToken,
+      user: {
+        id: dbUser._id,
+        username: dbUser.username,
+        name: dbUser.name,
+        email: dbUser.email,
+        phone: dbUser.phone || '',
+        branch: dbUser.branch || 'Bandra',
+        passwordChangedAt: dbUser.passwordChangedAt || null,
+        lastLogin: dbUser.lastLogin || null,
+        role: policy.role,
+        accessLevel: policy.role,
+        isCustomRole: Boolean(policy.isCustom),
+        allowedPages: policy.allowedPages,
+        permissions: policy.permissions
+      }
+    });
+  } catch (error) {
+    console.error('[Auth Error] PUT /api/auth/profile:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Internal Server Error',
+      message: 'Failed to update profile.'
+    });
+  }
+};
+
+router.put('/profile', handleProfileUpdate);
+router.patch('/profile', handleProfileUpdate);
 
 /**
  * GET /api/auth/roles

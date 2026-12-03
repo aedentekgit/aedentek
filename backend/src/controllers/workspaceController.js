@@ -1,0 +1,1304 @@
+import crypto from 'node:crypto';
+import Client from '../models/Client.js';
+import Invoice from '../models/Invoice.js';
+import User from '../models/User.js';
+import {
+  Deal,
+  Touchpoint,
+  WorkspaceProject,
+  InboxThread,
+  CalendarTask,
+  OutreachSequence,
+  OutreachTemplate,
+  Playbook,
+  SupportTicket,
+  Notice,
+  TeamMember,
+  WorkspacePerson,
+  WorkspaceCompany,
+  CommissionPayout,
+  DashboardMonthlyMetric
+} from '../models/Workspace.js';
+import { seedWorkspaceData, SEED_DASHBOARD_METRICS } from '../utils/seedWorkspace.js';
+import { validateBranchSelection, parseBranchQueryFilter, matchesBranch } from '../utils/branchHelper.js';
+
+const TONES = ['cobalt', 'slate', 'amber', 'teal', 'citron', 'sky'];
+const STAGE_LABELS = {
+  qualify: 'Qualify',
+  sample: 'Samples sent',
+  proposal: 'Proposal',
+  negotiate: 'Negotiation',
+  won: 'Won',
+  lost: 'Lost'
+};
+const PROJECT_STAGES = ['spec', 'samples', 'ordered', 'delivery', 'installed'];
+const DEAL_STAGES = ['qualify', 'sample', 'proposal', 'negotiate', 'won', 'lost'];
+const FORECAST_CATS = ['', 'commit', 'best', 'pipe', 'omit'];
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const nowTimeStr = () => new Date().toTimeString().slice(0, 5);
+const genId = (prefix) => `${prefix}_${crypto.randomBytes(4).toString('hex')}`;
+// Workspace amounts are in Indian rupees (the UI shows ₹ everywhere); name kept for existing callers.
+const fmtUsd = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Math.round(Number(n) || 0));
+
+const buildCleanList = (docs) => docs.map((d) => {
+  const obj = { ...d };
+  delete obj._id;
+  delete obj.__v;
+  delete obj.createdAt;
+  delete obj.updatedAt;
+  return obj;
+});
+
+async function resolveCurrentMemberId(req, users) {
+  const email = String(req.user?.email || '').toLowerCase().trim();
+  const username = String(req.user?.username || '').toLowerCase().trim();
+  const name = String(req.user?.name || '').toLowerCase().trim();
+  if (email) {
+    const byEmail = users.find((u) => String(u.email || '').toLowerCase() === email);
+    if (byEmail) return byEmail.id;
+  }
+  if (username) {
+    const byUsername = users.find((u) => String(u.email || '').toLowerCase().startsWith(username + '@') || u.id === username);
+    if (byUsername) return byUsername.id;
+  }
+  if (name) {
+    const byName = users.find((u) => String(u.name || '').toLowerCase() === name);
+    if (byName) return byName.id;
+  }
+  return req.user?.id || users[0]?.id || 'u1';
+}
+
+const STAGE_PROBS = {
+  qualify: 10,
+  sample: 30,
+  proposal: 55,
+  negotiate: 80,
+  won: 100,
+  lost: 0
+};
+
+async function computeDashboardAnalytics({ deals, users, meId, metricDocs }) {
+  let rows = Array.isArray(metricDocs) ? metricDocs : [];
+  if (!rows.length) {
+    await DashboardMonthlyMetric.insertMany(SEED_DASHBOARD_METRICS, { ordered: false }).catch(() => {});
+    rows = await DashboardMonthlyMetric.find().sort({ order: 1 }).lean();
+  }
+  const cleanMetrics = buildCleanList(rows).sort((a, b) => (a.order || 0) - (b.order || 0));
+  // "Month to date" is the real current month (the seeded metric series only runs to its last seeded month).
+  const currentMonthKey = todayStr().slice(0, 7);
+
+  const openDeals = deals.filter((d) => d.stage !== 'won' && d.stage !== 'lost');
+  const wonDeals = deals.filter((d) => d.stage === 'won');
+  const lostDeals = deals.filter((d) => d.stage === 'lost');
+
+  const wonMtdDeals = wonDeals.filter((d) => String(d.close || '').startsWith(currentMonthKey));
+  const wonMtd = wonMtdDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+  const openPipeline = openDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+  const weightedPipeline = openDeals.reduce(
+    (sum, d) => sum + (Number(d.value) || 0) * ((STAGE_PROBS[d.stage] || 0) / 100),
+    0
+  );
+
+  const labels = cleanMetrics.map((m) => m.label);
+  const wonSeries = cleanMetrics.map((m, idx) =>
+    idx === cleanMetrics.length - 1 ? wonMtd : (Number(m.wonHistorical) || 0)
+  );
+  const pipelineSeries = cleanMetrics.map((m, idx) =>
+    idx === cleanMetrics.length - 1 ? openPipeline : (Number(m.pipelineHistorical) || 0)
+  );
+  const targetSeries = cleanMetrics.map((m) => Number(m.targetRevenue) || 0);
+
+  const ytdPriorWon = cleanMetrics.reduce((sum, m) => sum + (Number(m.ytdPriorWon) || 0), 0);
+  const meUser = users.find((u) => u.id === meId) || users[0] || { id: 'u1', quota: 0 };
+  const myYtdDealsWon = wonDeals
+    .filter((d) => d.owner === meUser.id && String(d.close || '') >= '2026-01-01')
+    .reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+  const quotaWon = myYtdDealsWon + (meUser.quota ? ytdPriorWon : 0);
+  const quotaTarget = Number(meUser.quota) || 0;
+  const quotaPct = quotaTarget > 0 ? Math.round((quotaWon / quotaTarget) * 1000) / 10 : 0;
+
+  const decidedCount = wonDeals.length + lostDeals.length;
+  const winRatePct = decidedCount > 0 ? Math.round((wonDeals.length / decidedCount) * 100) : 0;
+
+  const closedWithDates = [...wonDeals, ...lostDeals].filter((d) => d.created && d.close);
+  let avgCycleDays = 47;
+  if (closedWithDates.length > 0) {
+    const totalDays = closedWithDates.reduce((sum, d) => {
+      const a = Date.parse(d.created);
+      const b = Date.parse(d.close);
+      if (Number.isFinite(a) && Number.isFinite(b) && b >= a) {
+        return sum + Math.round((b - a) / 86400000);
+      }
+      return sum + 47;
+    }, 0);
+    avgCycleDays = Math.max(1, Math.round(totalDays / closedWithDates.length));
+  }
+
+  return {
+    currentMonthKey,
+    labels,
+    wonSeries,
+    pipelineSeries,
+    targetSeries,
+    ytdPriorWon,
+    wonMtd,
+    wonCountMtd: wonMtdDeals.length,
+    openPipeline,
+    weightedPipeline,
+    openCount: openDeals.length,
+    winRatePct,
+    avgCycleDays,
+    quotaWon,
+    quotaTarget,
+    quotaPct
+  };
+}
+
+export async function getMergedWorkspaceState(req) {
+  const [
+    teamDocs,
+    companyDocs,
+    personDocs,
+    dealDocs,
+    touchDocs,
+    taskDocs,
+    projectDocs,
+    payoutDocs,
+    sequenceDocs,
+    templateDocs,
+    threadDocs,
+    playbookDocs,
+    noticeDocs,
+    ticketDocs,
+    metricDocs,
+    clientDocs,
+    dbUsers,
+    dbInvoices
+  ] = await Promise.all([
+    TeamMember.find().lean(),
+    WorkspaceCompany.find().lean(),
+    WorkspacePerson.find().lean(),
+    Deal.find().sort({ createdAt: -1 }).lean(),
+    Touchpoint.find().sort({ at: -1, time: -1 }).lean(),
+    CalendarTask.find().lean(),
+    WorkspaceProject.find().lean(),
+    CommissionPayout.find().lean(),
+    OutreachSequence.find().lean(),
+    OutreachTemplate.find().lean(),
+    InboxThread.find().lean(),
+    Playbook.find().lean(),
+    Notice.find().sort({ createdAt: -1 }).lean(),
+    SupportTicket.find().sort({ createdAt: -1 }).lean(),
+    DashboardMonthlyMetric.find().sort({ order: 1 }).lean(),
+    Client.find().lean(),
+    User.find({ active: true }).select('-password -authKey').lean(),
+    Invoice.find().lean()
+  ]);
+
+  const users = buildCleanList(teamDocs);
+  for (const u of dbUsers) {
+    const email = String(u.email || '').toLowerCase().trim();
+    const matched = users.find((m) => (email && String(m.email || '').toLowerCase() === email) || m.id === String(u._id));
+    if (matched) {
+      if (u.username) matched.username = u.username;
+      if (u.phone) matched.phone = u.phone;
+      if (u.passwordChangedAt) matched.passwordChangedAt = u.passwordChangedAt;
+      if (u.lastLogin) matched.lastLogin = u.lastLogin;
+      if (u.name) matched.name = u.name;
+      if (u.branch) matched.branch = u.branch;
+    } else {
+      users.push({
+        id: String(u._id),
+        username: u.username || '',
+        name: u.name || u.username || 'User',
+        role: `Team member (${u.accessLevel || u.role || 'Staff'})`,
+        accessLevel: u.accessLevel || u.role || 'Staff',
+        email: u.email || '',
+        phone: u.phone || '',
+        passwordChangedAt: u.passwordChangedAt || null,
+        lastLogin: u.lastLogin || null,
+        region: 'National',
+        branch: u.branch || 'Bandra',
+        quota: 0,
+        tone: TONES[users.length % TONES.length],
+        status: 'online'
+      });
+    }
+  }
+
+  const companies = buildCleanList(companyDocs);
+  for (const c of clientDocs) {
+    const cid = c.clientId || String(c._id);
+    const cname = c.company || c.name;
+    if (!cname) continue;
+    const idx = companies.findIndex((x) => x.id === cid || x.name.toLowerCase() === cname.toLowerCase());
+    const mapped = {
+      id: cid,
+      name: cname,
+      kind: c.category || 'Enterprise',
+      city: c.city || 'Headquarters',
+      branch: c.branch || 'Bandra',
+      size: c.status || 'Active',
+      site: c.website || '',
+      tone: 'cobalt'
+    };
+    if (idx !== -1) companies[idx] = { ...companies[idx], ...mapped };
+    else companies.push(mapped);
+  }
+
+  const invoices = dbInvoices.map((inv) => ({
+    id: String(inv._id),
+    no: inv.invoiceNumber || `INV-${String(inv._id).slice(-4)}`,
+    companyId: inv.clientId || '',
+    companyName: inv.clientName || '',
+    branch: inv.branch || 'Bandra',
+    issued: inv.issueDate || '',
+    due: inv.dueDate || '',
+    status: String(inv.status || 'draft').toLowerCase(),
+    paidOn: inv.paidDate || '',
+    total: Number(inv.totalAmount) || 0,
+    lines: Array.isArray(inv.items)
+      ? inv.items.map((it) => ({
+          item: it.description || 'Service',
+          qty: Number(it.qty) || 1,
+          unit: 'unit',
+          price: Number(it.price) || 0
+        }))
+      : []
+  }));
+
+  const branchFilter = parseBranchQueryFilter(req?.query?.branch);
+  const byBr = (arr) => (branchFilter ? arr.filter((x) => matchesBranch(x.branch, branchFilter)) : arr);
+
+  const meId = await resolveCurrentMemberId(req, users);
+  const allDeals = buildCleanList(dealDocs);
+  const filteredDeals = byBr(allDeals);
+  const filteredUsers = byBr(users);
+  const dashboard = await computeDashboardAnalytics({
+    deals: filteredDeals,
+    users: filteredUsers.length ? filteredUsers : users,
+    meId,
+    metricDocs
+  });
+
+  return {
+    users: filteredUsers,
+    companies: byBr(companies),
+    people: byBr(buildCleanList(personDocs)),
+    deals: filteredDeals,
+    touches: byBr(buildCleanList(touchDocs)),
+    tasks: byBr(buildCleanList(taskDocs)),
+    projects: byBr(buildCleanList(projectDocs)),
+    payouts: buildCleanList(payoutDocs),
+    sequences: byBr(buildCleanList(sequenceDocs)),
+    templates: byBr(buildCleanList(templateDocs)),
+    threads: byBr(buildCleanList(threadDocs)),
+    playbooks: byBr(buildCleanList(playbookDocs)),
+    notices: buildCleanList(noticeDocs),
+    tickets: byBr(buildCleanList(ticketDocs)),
+    invoices: byBr(invoices),
+    dashboard,
+    meId
+  };
+}
+
+// ---------- BOOTSTRAP, DASHBOARD & RESET ----------
+export const getWorkspaceBootstrap = async (req, res, next) => {
+  try {
+    const data = await getMergedWorkspaceState(req);
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getWorkspaceDashboard = async (req, res, next) => {
+  try {
+    const [teamDocs, dealDocs, metricDocs, dbUsers] = await Promise.all([
+      TeamMember.find().lean(),
+      Deal.find().lean(),
+      DashboardMonthlyMetric.find().sort({ order: 1 }).lean(),
+      User.find({ active: true }).select('-password -authKey').lean()
+    ]);
+    const users = buildCleanList(teamDocs);
+    for (const u of dbUsers) {
+      const email = String(u.email || '').toLowerCase().trim();
+      if (!users.some((m) => (email && String(m.email || '').toLowerCase() === email) || m.id === String(u._id))) {
+        users.push({ id: String(u._id), name: u.name || u.username || 'User', email: u.email || '', quota: 0 });
+      }
+    }
+    const meId = await resolveCurrentMemberId(req, users);
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    let deals = buildCleanList(dealDocs);
+    if (branchFilter) deals = deals.filter((d) => matchesBranch(d.branch, branchFilter));
+    const dashboard = await computeDashboardAnalytics({ deals, users, meId, metricDocs });
+    res.json({ success: true, data: { ...dashboard, activeBranch: branchFilter || 'All Branches' } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const resetWorkspace = async (req, res, next) => {
+  try {
+    await seedWorkspaceData({ force: true });
+    const data = await getMergedWorkspaceState(req);
+    res.json({ success: true, message: 'Workspace reset to seeded data', data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- PEOPLE & COMPANIES ----------
+export const createWorkspacePerson = async (req, res, next) => {
+  try {
+    const {
+      name,
+      title = '',
+      companyId,
+      newCompany,
+      email,
+      phone = '—',
+      owner = 'u1',
+      stage = 'lead',
+      branch
+    } = req.body || {};
+
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ success: false, message: 'Client full name is required' });
+    }
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email).trim())) {
+      return res.status(400).json({ success: false, message: 'Valid email is required' });
+    }
+    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+
+    let resolvedCompanyId = String(companyId || '').trim();
+    let createdCompany = null;
+
+    if (resolvedCompanyId === 'new' || !resolvedCompanyId) {
+      if (!newCompany || !String(newCompany).trim()) {
+        return res.status(400).json({ success: false, message: 'Company name is required' });
+      }
+      const existingCount = await WorkspaceCompany.countDocuments();
+      resolvedCompanyId = genId('co');
+      createdCompany = await WorkspaceCompany.create({
+        id: resolvedCompanyId,
+        name: String(newCompany).trim(),
+        kind: 'Studio',
+        city: 'New York, NY',
+        size: '—',
+        site: '',
+        branch: branchRes.branch,
+        tone: TONES[existingCount % TONES.length]
+      });
+    }
+
+    const coDoc = createdCompany || await WorkspaceCompany.findOne({ id: resolvedCompanyId }).lean();
+    const resolvedBranch = branch ? branchRes.branch : (coDoc?.branch || branchRes.branch);
+    const peopleCount = await WorkspacePerson.countDocuments();
+    const personId = req.body.id ? String(req.body.id) : genId('p');
+
+    const person = await WorkspacePerson.create({
+      id: personId,
+      name: String(name).trim(),
+      title: String(title || '').trim(),
+      companyId: resolvedCompanyId,
+      email: String(email).trim(),
+      phone: String(phone || '—').trim() || '—',
+      city: coDoc?.city || 'Headquarters',
+      branch: resolvedBranch,
+      owner: String(owner || 'u1'),
+      stage,
+      health: 40,
+      lastContact: todayStr(),
+      lastTime: nowTimeStr(),
+      tags: ['New'],
+      starred: false,
+      tone: TONES[peopleCount % TONES.length],
+      since: todayStr()
+    });
+
+    res.status(201).json({
+      success: true,
+      data: {
+        person: person.toJSON(),
+        company: createdCompany ? createdCompany.toJSON() : null
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteWorkspacePerson = async (req, res, next) => {
+  try {
+    const deleted = await WorkspacePerson.findOneAndDelete({ id: req.params.id });
+    if (!deleted) return res.status(404).json({ success: false, message: 'Person not found' });
+    res.json({ success: true, data: deleted.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- TOUCHPOINTS ----------
+export const listTouches = async (req, res, next) => {
+  try {
+    const filter = {};
+    if (req.query.contactId) filter.contactId = String(req.query.contactId);
+    if (req.query.dealId) filter.dealId = String(req.query.dealId);
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    const list = await Touchpoint.find(filter).sort({ at: -1, time: -1 });
+    res.json({ success: true, data: list.map((d) => d.toJSON()) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createTouch = async (req, res, next) => {
+  try {
+    const { contactId, kind = 'call', title, dealId = '', by, branch } = req.body || {};
+    if (!contactId || !title || !String(title).trim()) {
+      return res.status(400).json({ success: false, message: 'contactId and title are required' });
+    }
+    const person = await WorkspacePerson.findOne({ id: String(contactId) });
+    const branchRes = await validateBranchSelection(branch || person?.branch, { allowAll: false, defaultToPrimary: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    const at = todayStr();
+    const time = nowTimeStr();
+    const touch = await Touchpoint.create({
+      id: genId('t'),
+      contactId: String(contactId),
+      kind,
+      at,
+      time,
+      title: String(title).trim(),
+      by: String(by || req.user?.id || 'u1'),
+      dealId: String(dealId || ''),
+      branch: branchRes.branch
+    });
+
+    if (person) {
+      person.lastContact = at;
+      person.lastTime = time;
+      person.health = Math.min(100, (Number(person.health) || 50) + 3);
+      await person.save();
+    }
+
+    res.status(201).json({
+      success: true,
+      data: touch.toJSON(),
+      person: person ? person.toJSON() : null
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- DEALS ----------
+export const listDeals = async (req, res, next) => {
+  try {
+    const filter = {};
+    if (req.query.stage) filter.stage = String(req.query.stage);
+    if (req.query.owner) filter.owner = String(req.query.owner);
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    const deals = await Deal.find(filter).sort({ createdAt: -1 });
+    res.json({ success: true, data: deals.map((d) => d.toJSON()) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getDeal = async (req, res, next) => {
+  try {
+    const deal = await Deal.findOne({ id: req.params.id });
+    if (!deal) return res.status(404).json({ success: false, message: 'Deal not found' });
+    res.json({ success: true, data: deal.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createDeal = async (req, res, next) => {
+  try {
+    const { title, contactId, value, stage = 'qualify', line = 'Terrazzo', sqm = 0, close, owner, note = '', branch } = req.body || {};
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ success: false, message: 'Deal title is required' });
+    }
+    const numVal = Number(value);
+    if (!Number.isFinite(numVal) || numVal <= 0) {
+      return res.status(400).json({ success: false, message: 'Deal value must be greater than 0' });
+    }
+    if (!DEAL_STAGES.includes(stage)) {
+      return res.status(400).json({ success: false, message: 'Invalid deal stage' });
+    }
+
+    let companyId = req.body.companyId || '';
+    let tone = req.body.tone || 'cobalt';
+    let resolvedOwner = owner || 'u1';
+    let person = null;
+    if (contactId) {
+      person = await WorkspacePerson.findOne({ id: String(contactId) }).lean();
+      if (person) {
+        companyId = companyId || person.companyId || '';
+        tone = req.body.tone || person.tone || 'cobalt';
+      }
+    }
+    const branchRes = await validateBranchSelection(branch || person?.branch, { allowAll: false, defaultToPrimary: true });
+    if (!branchRes.ok) {
+      return res.status(400).json({ success: false, message: branchRes.message });
+    }
+
+    const deal = await Deal.create({
+      id: req.body.id ? String(req.body.id) : genId('d'),
+      title: String(title).trim(),
+      contactId: String(contactId || ''),
+      companyId,
+      value: numVal,
+      stage,
+      forecastCategory: req.body.forecastCategory || '',
+      close: close || todayStr(),
+      owner: resolvedOwner,
+      line,
+      sqm: Number(sqm) || 0,
+      created: req.body.created || todayStr(),
+      branch: branchRes.branch,
+      tone,
+      team: Array.isArray(req.body.team) && req.body.team.length ? req.body.team : [resolvedOwner],
+      note: String(note || '')
+    });
+
+    res.status(201).json({ success: true, data: deal.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateDeal = async (req, res, next) => {
+  try {
+    const deal = await Deal.findOne({ id: req.params.id });
+    if (!deal) return res.status(404).json({ success: false, message: 'Deal not found' });
+
+    const prevStage = deal.stage;
+    const {
+      title,
+      stage,
+      value,
+      close,
+      line,
+      sqm,
+      owner,
+      note,
+      forecastCategory,
+      team,
+      branch,
+      createNotice = true
+    } = req.body || {};
+
+    if (branch !== undefined) {
+      const branchRes = await validateBranchSelection(branch, { allowAll: false, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      deal.branch = branchRes.branch;
+    }
+
+    if (stage !== undefined) {
+      if (!DEAL_STAGES.includes(stage)) {
+        return res.status(400).json({ success: false, message: 'Invalid deal stage' });
+      }
+      deal.stage = stage;
+      if ((stage === 'won' || stage === 'lost') && close === undefined) {
+        deal.close = todayStr();
+      }
+    }
+    if (forecastCategory !== undefined) {
+      if (!FORECAST_CATS.includes(forecastCategory)) {
+        return res.status(400).json({ success: false, message: 'Invalid forecast category' });
+      }
+      deal.forecastCategory = forecastCategory;
+    }
+    if (req.body && req.body.contactId !== undefined && String(req.body.contactId) !== String(deal.contactId || '')) {
+      const person = await WorkspacePerson.findOne({ id: String(req.body.contactId) }).lean();
+      if (!person) return res.status(400).json({ success: false, message: 'Client not found' });
+      deal.contactId = person.id;
+      deal.companyId = person.companyId || deal.companyId;
+    }
+    if (title !== undefined && String(title).trim()) deal.title = String(title).trim();
+    if (value !== undefined && Number.isFinite(Number(value))) deal.value = Number(value);
+    if (close !== undefined) deal.close = String(close);
+    if (line !== undefined) deal.line = String(line);
+    if (sqm !== undefined && Number.isFinite(Number(sqm))) deal.sqm = Number(sqm);
+    if (owner !== undefined) deal.owner = String(owner);
+    if (note !== undefined) deal.note = String(note);
+    if (Array.isArray(team)) deal.team = team.map(String);
+
+    await deal.save();
+
+    let notice = null;
+    if (createNotice && prevStage !== 'won' && deal.stage === 'won') {
+      const createdNotice = await Notice.create({
+        id: genId('n'),
+        text: `${deal.title} moved to Won — ${fmtUsd(deal.value)}`,
+        at: todayStr(),
+        time: nowTimeStr(),
+        read: false,
+        route: `/deals/board/${deal.id}`,
+        kind: 'deal'
+      });
+      notice = createdNotice.toJSON();
+    }
+
+    res.json({
+      success: true,
+      data: deal.toJSON(),
+      notice,
+      stageLabel: STAGE_LABELS[deal.stage] || deal.stage
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteDeal = async (req, res, next) => {
+  try {
+    const deal = await Deal.findOneAndDelete({ id: req.params.id });
+    if (!deal) return res.status(404).json({ success: false, message: 'Deal not found' });
+    res.json({ success: true, data: deal.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- PROJECTS ----------
+export const listProjects = async (req, res, next) => {
+  try {
+    const filter = {};
+    if (req.query.stage) filter.stage = String(req.query.stage);
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    const list = await WorkspaceProject.find(filter).sort({ start: 1 });
+    res.json({ success: true, data: list.map((p) => p.toJSON()) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getProject = async (req, res, next) => {
+  try {
+    const project = await WorkspaceProject.findOne({ id: req.params.id });
+    if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
+    res.json({ success: true, data: project.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createProject = async (req, res, next) => {
+  try {
+    const { name, companyId = '', dealId = '', contactId = '', stage = 'spec', start = todayStr(), end = todayStr(), sqm = 0, value = 0, lines = ['Terrazzo'], site = '', owner = 'u7', progress = 5, tone = 'cobalt', branch } = req.body || {};
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ success: false, message: 'Project name is required' });
+    }
+    if (!PROJECT_STAGES.includes(stage)) {
+      return res.status(400).json({ success: false, message: 'Invalid project stage' });
+    }
+    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    const proj = await WorkspaceProject.create({
+      id: req.body.id ? String(req.body.id) : genId('j'),
+      name: String(name).trim(),
+      companyId,
+      dealId,
+      contactId,
+      stage,
+      start,
+      end,
+      sqm: Number(sqm) || 0,
+      value: Number(value) || 0,
+      lines: Array.isArray(lines) ? lines : [String(lines || 'Terrazzo')],
+      site,
+      owner,
+      progress: Number(progress) || 0,
+      branch: branchRes.branch,
+      tone
+    });
+    res.status(201).json({ success: true, data: proj.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateProject = async (req, res, next) => {
+  try {
+    const proj = await WorkspaceProject.findOne({ id: req.params.id });
+    if (!proj) return res.status(404).json({ success: false, message: 'Project not found' });
+
+    const { stage, progress, name, site, end, branch } = req.body || {};
+    if (branch !== undefined) {
+      const branchRes = await validateBranchSelection(branch, { allowAll: false, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      proj.branch = branchRes.branch;
+    }
+    if (stage !== undefined) {
+      if (!PROJECT_STAGES.includes(stage)) {
+        return res.status(400).json({ success: false, message: 'Invalid project stage' });
+      }
+      proj.stage = stage;
+      if (progress === undefined) {
+        const idx = PROJECT_STAGES.indexOf(stage);
+        proj.progress = stage === 'installed' ? 100 : Math.max(5, Math.round((idx / 4) * 90));
+      }
+    }
+    if (progress !== undefined && Number.isFinite(Number(progress))) {
+      proj.progress = Math.max(0, Math.min(100, Number(progress)));
+    }
+    if (name !== undefined && String(name).trim()) proj.name = String(name).trim();
+    if (site !== undefined) proj.site = String(site);
+    if (end !== undefined) proj.end = String(end);
+
+    await proj.save();
+    res.json({ success: true, data: proj.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- INBOX ----------
+export const listThreads = async (req, res, next) => {
+  try {
+    const filter = {};
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    const threads = await InboxThread.find(filter);
+    res.json({ success: true, data: threads.map((t) => t.toJSON()) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getThread = async (req, res, next) => {
+  try {
+    const thread = await InboxThread.findOne({ id: req.params.id });
+    if (!thread) return res.status(404).json({ success: false, message: 'Conversation not found' });
+    res.json({ success: true, data: thread.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateThread = async (req, res, next) => {
+  try {
+    const thread = await InboxThread.findOne({ id: req.params.id });
+    if (!thread) return res.status(404).json({ success: false, message: 'Conversation not found' });
+
+    const { unread, starred, archived } = req.body || {};
+    if (typeof unread === 'number' && unread >= 0) {
+      thread.unread = unread;
+      if (unread === 0) {
+        await Notice.updateMany({ route: `/inbox/${thread.id}` }, { $set: { read: true } });
+      }
+    }
+    if (typeof starred === 'boolean') thread.starred = starred;
+    if (typeof archived === 'boolean') thread.archived = archived;
+
+    await thread.save();
+    res.json({ success: true, data: thread.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const appendThreadMessage = async (req, res, next) => {
+  try {
+    const { from = 'me', text, at, time } = req.body || {};
+    if (!text || !String(text).trim()) {
+      return res.status(400).json({ success: false, message: 'Message text is required' });
+    }
+    const sender = from === 'them' ? 'them' : 'me';
+    const msg = {
+      from: sender,
+      text: String(text).trim(),
+      at: String(at || todayStr()),
+      time: String(time || nowTimeStr())
+    };
+    const thread = await InboxThread.findOneAndUpdate(
+      { id: req.params.id },
+      { $push: { messages: msg } },
+      { new: true }
+    );
+    if (!thread) return res.status(404).json({ success: false, message: 'Conversation not found' });
+    res.status(201).json({ success: true, data: thread.toJSON(), message: msg });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- CALENDAR TASKS ----------
+export const listTasks = async (req, res, next) => {
+  try {
+    const filter = {};
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    const tasks = await CalendarTask.find(filter).sort({ due: 1 });
+    res.json({ success: true, data: tasks.map((t) => t.toJSON()) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createTask = async (req, res, next) => {
+  try {
+    const { title, due, kind = 'call', time = '', contactId = '', dealId = '', owner, done = false, branch } = req.body || {};
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ success: false, message: 'Task title is required' });
+    }
+    if (!due || !String(due).trim()) {
+      return res.status(400).json({ success: false, message: 'Due date is required' });
+    }
+    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    const task = await CalendarTask.create({
+      id: req.body.id ? String(req.body.id) : genId('k'),
+      title: String(title).trim(),
+      due: String(due),
+      time: kind === 'todo' ? '' : String(time || ''),
+      kind,
+      owner: String(owner || req.user?.id || 'u1'),
+      done: Boolean(done),
+      contactId: String(contactId || ''),
+      dealId: String(dealId || ''),
+      branch: branchRes.branch
+    });
+    res.status(201).json({ success: true, data: task.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateTask = async (req, res, next) => {
+  try {
+    const task = await CalendarTask.findOne({ id: req.params.id });
+    if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
+
+    const { done, due, time, title, kind, branch } = req.body || {};
+    if (branch !== undefined) {
+      const branchRes = await validateBranchSelection(branch, { allowAll: false, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      task.branch = branchRes.branch;
+    }
+    if (typeof done === 'boolean') task.done = done;
+    if (due !== undefined) task.due = String(due);
+    if (time !== undefined) task.time = String(time || '');
+    if (title !== undefined && String(title).trim()) task.title = String(title).trim();
+    if (kind !== undefined) task.kind = String(kind);
+    if (req.body && req.body.contactId !== undefined) task.contactId = String(req.body.contactId || '');
+
+    await task.save();
+    res.json({ success: true, data: task.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteTask = async (req, res, next) => {
+  try {
+    const task = await CalendarTask.findOneAndDelete({ id: req.params.id });
+    if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
+    res.json({ success: true, data: task.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- OUTREACH: SEQUENCES & TEMPLATES ----------
+export const listSequences = async (req, res, next) => {
+  try {
+    const filter = {};
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    const seqs = await OutreachSequence.find(filter);
+    res.json({ success: true, data: seqs.map((s) => s.toJSON()) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createSequence = async (req, res, next) => {
+  try {
+    const { name, audience, owner = 'u1', active = false, enrolled = 0, replied = 0, booked = 0, tone, steps, branch } = req.body || {};
+    if (!name || !String(name).trim() || !audience || !String(audience).trim()) {
+      return res.status(400).json({ success: false, message: 'Sequence name and audience are required' });
+    }
+    const branchRes = await validateBranchSelection(branch, { allowAll: true, defaultToPrimary: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    const count = await OutreachSequence.countDocuments();
+    const seq = await OutreachSequence.create({
+      id: req.body.id ? String(req.body.id) : genId('s'),
+      name: String(name).trim(),
+      audience: String(audience).trim(),
+      owner: String(owner || 'u1'),
+      active: Boolean(active),
+      enrolled: Number(enrolled) || 0,
+      replied: Number(replied) || 0,
+      booked: Number(booked) || 0,
+      branch: branchRes.branch,
+      tone: tone || TONES[count % TONES.length],
+      steps: Array.isArray(steps) ? steps : []
+    });
+    res.status(201).json({ success: true, data: seq.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateSequence = async (req, res, next) => {
+  try {
+    const seq = await OutreachSequence.findOne({ id: req.params.id });
+    if (!seq) return res.status(404).json({ success: false, message: 'Sequence not found' });
+
+    const { name, audience, active, steps, owner, branch } = req.body || {};
+    if (branch !== undefined) {
+      const branchRes = await validateBranchSelection(branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      seq.branch = branchRes.branch;
+    }
+    if (name !== undefined && String(name).trim()) seq.name = String(name).trim();
+    if (audience !== undefined && String(audience).trim()) seq.audience = String(audience).trim();
+    if (typeof active === 'boolean') seq.active = active;
+    if (owner !== undefined) seq.owner = String(owner);
+    if (Array.isArray(steps)) {
+      seq.steps = steps.map((s) => ({
+        day: Number(s.day) || 0,
+        kind: ['email', 'call', 'sample', 'linkedin'].includes(s.kind) ? s.kind : 'email',
+        subject: String(s.subject || '').trim()
+      }));
+    }
+
+    await seq.save();
+    res.json({ success: true, data: seq.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteSequence = async (req, res, next) => {
+  try {
+    const seq = await OutreachSequence.findOneAndDelete({ id: req.params.id });
+    if (!seq) return res.status(404).json({ success: false, message: 'Sequence not found' });
+    res.json({ success: true, data: seq.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const listTemplates = async (req, res, next) => {
+  try {
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    let list = await OutreachTemplate.find();
+    let out = list.map((t) => t.toJSON());
+    if (branchFilter) out = out.filter((t) => matchesBranch(t.branch, branchFilter));
+    res.json({ success: true, data: out });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createTemplate = async (req, res, next) => {
+  try {
+    const { name, category = 'Intro', subject, body, uses = 0, replyRate = 0, updated = todayStr(), branch } = req.body || {};
+    if (!name || !String(name).trim() || !subject || !String(subject).trim() || !body || !String(body).trim()) {
+      return res.status(400).json({ success: false, message: 'Template name, subject, and body are required' });
+    }
+    const branchRes = await validateBranchSelection(branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    const tpl = await OutreachTemplate.create({
+      id: req.body.id ? String(req.body.id) : genId('tp'),
+      name: String(name).trim(),
+      category: String(category || 'Intro'),
+      subject: String(subject).trim(),
+      body: String(body),
+      uses: Number(uses) || 0,
+      replyRate: Number(replyRate) || 0,
+      updated: String(updated || todayStr()),
+      branch: branchRes.branch
+    });
+    res.status(201).json({ success: true, data: tpl.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateTemplate = async (req, res, next) => {
+  try {
+    const tpl = await OutreachTemplate.findOne({ id: req.params.id });
+    if (!tpl) return res.status(404).json({ success: false, message: 'Template not found' });
+
+    const { name, category, subject, body, uses, replyRate, branch } = req.body || {};
+    if (branch !== undefined) {
+      const branchRes = await validateBranchSelection(branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      tpl.branch = branchRes.branch;
+    }
+    if (name !== undefined && String(name).trim()) tpl.name = String(name).trim();
+    if (category !== undefined) tpl.category = String(category);
+    if (subject !== undefined && String(subject).trim()) tpl.subject = String(subject).trim();
+    if (body !== undefined) tpl.body = String(body);
+    if (uses !== undefined) tpl.uses = Number(uses) || 0;
+    if (replyRate !== undefined) tpl.replyRate = Number(replyRate) || 0;
+    tpl.updated = todayStr();
+
+    await tpl.save();
+    res.json({ success: true, data: tpl.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteTemplate = async (req, res, next) => {
+  try {
+    const tpl = await OutreachTemplate.findOneAndDelete({ id: req.params.id });
+    if (!tpl) return res.status(404).json({ success: false, message: 'Template not found' });
+    res.json({ success: true, data: tpl.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- PLAYBOOKS ----------
+export const listPlaybooks = async (req, res, next) => {
+  try {
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    const list = await Playbook.find();
+    let out = list.map((b) => b.toJSON());
+    if (branchFilter) out = out.filter((b) => matchesBranch(b.branch, branchFilter));
+    res.json({ success: true, data: out });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updatePlaybook = async (req, res, next) => {
+  try {
+    const book = await Playbook.findOne({ id: req.params.id });
+    if (!book) return res.status(404).json({ success: false, message: 'Playbook not found' });
+
+    const { saved, progress, branch } = req.body || {};
+    if (branch !== undefined) {
+      const branchRes = await validateBranchSelection(branch, { allowAll: true, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      book.branch = branchRes.branch;
+    }
+    if (typeof saved === 'boolean') book.saved = saved;
+    if (progress !== undefined && Number.isFinite(Number(progress))) {
+      book.progress = Math.max(0, Math.min(100, Math.round(Number(progress))));
+    }
+
+    await book.save();
+    res.json({ success: true, data: book.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- SUPPORT TICKETS ----------
+export const listTickets = async (req, res, next) => {
+  try {
+    const filter = {};
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    const list = await SupportTicket.find(filter).sort({ createdAt: -1 });
+    res.json({ success: true, data: list.map((t) => t.toJSON()) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createTicket = async (req, res, next) => {
+  try {
+    const { topic = 'Getting started', subject, body, branch } = req.body || {};
+    if (!subject || !String(subject).trim() || !body || !String(body).trim()) {
+      return res.status(400).json({ success: false, message: 'Ticket subject and message are required' });
+    }
+    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    const ticket = await SupportTicket.create({
+      id: genId('tk'),
+      topic: String(topic || 'Getting started'),
+      subject: String(subject).trim(),
+      body: String(body).trim(),
+      at: todayStr(),
+      status: 'open',
+      createdBy: req.user?.email || req.user?.username || 'user',
+      branch: branchRes.branch
+    });
+    res.status(201).json({ success: true, data: ticket.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateTicket = async (req, res, next) => {
+  try {
+    const ticket = await SupportTicket.findOne({ id: req.params.id });
+    if (!ticket) return res.status(404).json({ success: false, message: 'Ticket not found' });
+    const { status, branch } = req.body || {};
+    if (branch !== undefined) {
+      const branchRes = await validateBranchSelection(branch, { allowAll: false, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      ticket.branch = branchRes.branch;
+    }
+    if (status !== undefined) {
+      if (!['open', 'answered', 'closed'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Status must be open, answered or closed' });
+      }
+      ticket.status = status;
+    }
+    await ticket.save();
+    res.json({ success: true, data: ticket.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- TEAM ----------
+const BASELINE_WON = { u1: 812400, u2: 640200, u3: 518900, u4: 377300, u5: 96400, u6: 71800 };
+
+export const listTeam = async (req, res, next) => {
+  try {
+    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    const memberFilter = branchFilter ? { branch: new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } : {};
+    const [members, deals, touches] = await Promise.all([
+      TeamMember.find(memberFilter).lean(),
+      Deal.find(memberFilter).lean(),
+      Touchpoint.find(memberFilter).lean()
+    ]);
+
+    const data = buildCleanList(members).map((u) => {
+      const wonDeals = deals.filter((d) => d.owner === u.id && d.stage === 'won' && d.close >= '2026-01-01');
+      const won = (BASELINE_WON[u.id] || 0) + wonDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+      const open = deals.filter((d) => d.owner === u.id && d.stage !== 'won' && d.stage !== 'lost');
+      const pipe = open.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+      const touchCount = touches.filter((t) => t.by === u.id && String(t.at || '').startsWith('2026-10')).length;
+      return {
+        ...u,
+        metrics: {
+          won,
+          pipe,
+          openDeals: open.length,
+          touches: touchCount,
+          quotaPct: u.quota ? (won / u.quota) * 100 : -1
+        }
+      };
+    });
+
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const inviteTeamMember = async (req, res, next) => {
+  try {
+    const { name, email, role = 'Account executive', region = 'National', branch, quota = 0 } = req.body || {};
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ success: false, message: 'Name is required' });
+    }
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      return res.status(400).json({ success: false, message: 'Valid work email is required' });
+    }
+    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+
+    const exists = await TeamMember.findOne({ email: cleanEmail });
+    if (exists) {
+      return res.status(409).json({ success: false, message: 'That email is already on the team' });
+    }
+
+    const count = await TeamMember.countDocuments();
+    const roleLabel = String(role).includes('invited') ? String(role).trim() : `${String(role).trim()} · invited`;
+    const member = await TeamMember.create({
+      id: req.body.id ? String(req.body.id) : genId('u'),
+      name: String(name).trim(),
+      email: cleanEmail,
+      role: roleLabel,
+      accessLevel: roleLabel.toLowerCase().includes('coordinator') ? 'Manager' : 'Staff',
+      region: String(region || 'National'),
+      branch: branchRes.branch,
+      quota: Number(quota) || 0,
+      tone: TONES[count % TONES.length],
+      status: 'off'
+    });
+
+    res.status(201).json({ success: true, data: member.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateTeamMember = async (req, res, next) => {
+  try {
+    const member = await TeamMember.findOne({ id: req.params.id });
+    if (!member) return res.status(404).json({ success: false, message: 'Team member not found' });
+    const { role, region, branch, quota, status } = req.body || {};
+    if (branch !== undefined) {
+      const branchRes = await validateBranchSelection(branch, { allowAll: false, required: true, defaultToPrimary: false });
+      if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      member.branch = branchRes.branch;
+    }
+    if (role !== undefined) member.role = String(role);
+    if (region !== undefined) member.region = String(region);
+    if (quota !== undefined && Number.isFinite(Number(quota))) member.quota = Number(quota);
+    if (['online', 'away', 'off'].includes(status)) member.status = status;
+    await member.save();
+    res.json({ success: true, data: member.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteTeamMember = async (req, res, next) => {
+  try {
+    const deleted = await TeamMember.findOneAndDelete({ id: req.params.id });
+    if (!deleted) return res.status(404).json({ success: false, message: 'Team member not found' });
+    res.json({ success: true, data: deleted.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------- NOTICES ----------
+export const listNotices = async (req, res, next) => {
+  try {
+    const list = await Notice.find().sort({ createdAt: -1 });
+    res.json({ success: true, data: list.map((n) => n.toJSON()) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const markNoticeRead = async (req, res, next) => {
+  try {
+    const notice = await Notice.findOneAndUpdate(
+      { id: req.params.id },
+      { $set: { read: true } },
+      { new: true }
+    );
+    if (!notice) return res.status(404).json({ success: false, message: 'Notice not found' });
+    res.json({ success: true, data: notice.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const markAllNoticesRead = async (req, res, next) => {
+  try {
+    await Notice.updateMany({ read: false }, { $set: { read: true } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+};

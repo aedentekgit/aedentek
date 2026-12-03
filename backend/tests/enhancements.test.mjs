@@ -155,7 +155,7 @@ async function run() {
     });
 
     // ============================================================ 7. PER-PROJECT STAGE TIMELINE
-    const created = await request('POST', '/api/clients', { company: `${TAG} Co`, name: 'T', email: 't@zz.io', phone: '1', agreementFrom: '2026-04-12', agreementTo: '2027-04-11' });
+    const created = await request('POST', '/api/clients', { company: `${TAG} Co`, name: 'T', email: 't@zz.io', phone: '9876543210', agreementFrom: '2026-04-12', agreementTo: '2027-04-11' });
     clientId = created.body.data.clientId;
     let proj1, proj2;
     await test('TL-01', 'Project timeline', 'project created with a chosen set of stages (each project differs)', async () => {

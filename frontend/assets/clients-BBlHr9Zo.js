@@ -1,4 +1,6 @@
 import {
+  useBranch,
+  BranchSelectField,
   D as toast,
   Dt as formatDate,
   F as navigateLink,
@@ -79,6 +81,8 @@ const fmtINR = (val) => {
 
 // Safe API caller
 const API_BASE = '/api/clients';
+// Client deletion is Admin-only (the API enforces it too); hide the controls for other roles.
+const isAdminUser = () => { try { return (sessionStorage.getItem('tessly:role') || localStorage.getItem('tessly:role')) === 'Admin'; } catch (e) { return false; } };
 
 async function apiFetch(url, options = {}) {
   try {
@@ -307,11 +311,13 @@ function getInitials(name) {
 // -------------------------------------------------------------------------
 function ClientDirectoryMaster({ openId }) {
   const scopeRef = useScopeRef();
+  const { activeBranch, defaultBranch } = useBranch();
+  const branchFilter = activeBranch && activeBranch !== 'All Branches' ? activeBranch : '';
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const [showAddModal, setShowAddModal] = useState(false);
   // Server-side pagination: the API filters, slices (10 / page) and returns the KPI totals
-  const paged = usePaged(API_BASE, { category: activeCategory === 'All' ? '' : activeCategory, q: searchQuery.trim() }, { noun: 'clients' });
+  const paged = usePaged(API_BASE, { category: activeCategory === 'All' ? '' : activeCategory, q: searchQuery.trim(), branch: branchFilter }, { noun: 'clients' });
   const clients = paged.rows;
   const loading = paged.loading;
   const kpiData = paged.kpis || {};
@@ -323,6 +329,7 @@ function ClientDirectoryMaster({ openId }) {
   const [formEmail, setFormEmail] = useState('');
   const [formPhone, setFormPhone] = useState('');
   const [formCategory, setFormCategory] = useState('');
+  const [formBranch, setFormBranch] = useState(branchFilter || defaultBranch || '');
   const [formGstin, setFormGstin] = useState('');
   const [formAddress, setFormAddress] = useState('');
   const [formCity, setFormCity] = useState('');
@@ -330,12 +337,16 @@ function ClientDirectoryMaster({ openId }) {
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setFormBranch((prev) => prev || branchFilter || defaultBranch || '');
+  }, [branchFilter, defaultBranch]);
+
   const loadClients = () => paged.reload();
 
   // Client Portfolio CSV Export Engine
   const handleExportCSV = async () => {
     // the export always covers EVERY matching client, not just the visible page
-    const all = await apiFetch(`${API_BASE}?category=${activeCategory === 'All' ? '' : activeCategory}&q=${encodeURIComponent(searchQuery.trim())}`);
+    const all = await apiFetch(`${API_BASE}?category=${activeCategory === 'All' ? '' : activeCategory}&q=${encodeURIComponent(searchQuery.trim())}${branchFilter ? `&branch=${encodeURIComponent(branchFilter)}` : ''}`);
     const exportList = (all.ok && all.data?.data) || clients;
     const headers = [
       'Client ID',
@@ -344,6 +355,7 @@ function ClientDirectoryMaster({ openId }) {
       'Corporate Email',
       'Phone / Hotline',
       'Category Tier',
+      'Branch',
       'Statutory GSTIN',
       'City / Region',
       'Total Billed (INR)',
@@ -361,6 +373,7 @@ function ClientDirectoryMaster({ openId }) {
         `"${(c.email || '').replace(/"/g, '""')}"`,
         `"${(c.phone || '').replace(/"/g, '""')}"`,
         `"${c.category || 'Enterprise'}"`,
+        `"${(c.branch || 'Bandra').replace(/"/g, '""')}"`,
         `"${c.gstNumber || 'EXEMPT'}"`,
         `"${(c.city || '').replace(/"/g, '""')}"`,
         summary.totalBilled || 0,
@@ -390,6 +403,11 @@ function ClientDirectoryMaster({ openId }) {
       alert('Company Legal Name is required');
       return;
     }
+    const brErr = window.TesslyBranch ? window.TesslyBranch.validate(formBranch, { allowAll: false }) : (String(formBranch || '').trim() ? '' : 'Branch is required');
+    if (brErr) {
+      toast(brErr, { icon: 'warn' });
+      return;
+    }
     setSaving(true);
     const payload = {
       company: formCompany.trim(),
@@ -397,6 +415,7 @@ function ClientDirectoryMaster({ openId }) {
       email: formEmail.trim(),
       phone: formPhone.trim(),
       category: formCategory,
+      branch: formBranch.trim(),
       gstNumber: formGstin.trim(),
       address: formAddress.trim(),
       city: formCity.trim(),
@@ -476,7 +495,7 @@ function ClientDirectoryMaster({ openId }) {
                   'Total Portfolio'
                 ]
               }),
-              jsx('b', { className: 'kpi__value', children: totalCount }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(totalCount || 0), fmt: formatNumber }),
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
@@ -498,7 +517,7 @@ function ClientDirectoryMaster({ openId }) {
                   'Enterprise Tier'
                 ]
               }),
-              jsx('b', { className: 'kpi__value', children: enterpriseCount }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(enterpriseCount || 0), fmt: formatNumber }),
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
@@ -519,7 +538,7 @@ function ClientDirectoryMaster({ openId }) {
                   'SMB & Startup Tier'
                 ]
               }),
-              jsx('b', { className: 'kpi__value', children: smbCount }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(smbCount || 0), fmt: formatNumber }),
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
@@ -540,7 +559,7 @@ function ClientDirectoryMaster({ openId }) {
                   'Portfolio Gross Billed'
                 ]
               }),
-              jsx('b', { className: 'kpi__value', children: fmtINR(kpiData.totalBilled || 0) }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(kpiData.totalBilled || 0), fmt: fmtINR }),
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
@@ -707,7 +726,7 @@ function ClientDirectoryMaster({ openId }) {
                                 }),
                                 jsx('td', {
                                   style: { textAlign: 'center', fontSize: 'var(--fs-sm)', verticalAlign: 'middle' },
-                                  children: c.address?.city || c.city || 'Bengaluru'
+                                  children: jsx('span', { className: 'branch-pill', children: c.branch || 'Bandra' })
                                 }),
                                 jsx('td', {
                                   style: { textAlign: 'center', fontSize: 'var(--fs-sm)', fontWeight: 500, verticalAlign: 'middle' },
@@ -781,14 +800,14 @@ function ClientDirectoryMaster({ openId }) {
                                     onClick: (e) => { e.stopPropagation(); navigateToClient(id + '?edit=1'); },
                                     children: jsx(Icon, { name: 'edit' })
                                   }),
-                                  jsx('button', {
+                                  isAdminUser() ? jsx('button', {
                                     type: 'button',
                                     className: 'action-btn action-btn--delete',
                                     title: 'Delete Client',
                                     'aria-label': 'Delete Client',
                                     onClick: (e) => { e.stopPropagation(); deleteClientFromList(id, c.company || c.name); },
                                     children: jsx(Icon, { name: 'trash' })
-                                  })
+                                  }) : null
                                   ] })
                                 })
                               ]
@@ -927,6 +946,7 @@ function ClientDirectoryMaster({ openId }) {
                           })
                         ]
                       }),
+                      jsx(BranchSelectField, { value: formBranch, onChange: (e) => setFormBranch(e.target.value) }),
                       jsxs('label', {
                         className: 'field',
                         children: [
@@ -1673,7 +1693,7 @@ function Client360CommandCenter({ id }) {
                   'Total Invoiced'
                 ]
               }),
-              jsx('b', { className: 'kpi__value', children: fmtINR(summary.totalBilled) }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(summary.totalBilled || 0), fmt: fmtINR }),
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
@@ -1694,7 +1714,7 @@ function Client360CommandCenter({ id }) {
                   'Total Paid'
                 ]
               }),
-              jsx('b', { className: 'kpi__value', children: fmtINR(summary.totalPaid) }),
+              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(summary.totalPaid || 0), fmt: fmtINR }),
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
@@ -1715,10 +1735,11 @@ function Client360CommandCenter({ id }) {
                   'Balance Due'
                 ]
               }),
-              jsx('b', {
+              jsx(AnimatedNumber, {
                 className: 'kpi__value',
                 style: { color: hasDebt ? 'var(--amber, #f59e0b)' : 'var(--text)' },
-                children: fmtINR(summary.totalOutstanding)
+                value: Number(summary.totalOutstanding || 0),
+                fmt: fmtINR
               }),
               jsxs('span', {
                 className: 'kpi__foot',
@@ -1774,14 +1795,14 @@ function Client360CommandCenter({ id }) {
                     onClick: () => go('/clients/edit/' + (client.clientId || id)),
                     children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'edit' }), 'Edit Profile'] })
                   }),
-                  jsx('button', {
+                  isAdminUser() ? jsx('button', {
                     type: 'button',
                     className: 'btn btn--sm btn--ghost',
                     style: { color: 'var(--red, #ef4444)' },
                     title: 'Delete Client Record',
                     onClick: () => setShowDeleteModal(true),
                     children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'trash' }), 'Delete'] })
-                  })
+                  }) : null
                 ]
               }),
               children: jsxs('div', {
@@ -2286,6 +2307,8 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                                       type: 'button',
                                       className: 'ibtn ibtn--sm ibtn--bare',
                                       title: isRevealed ? 'Mask Password' : 'Show Password',
+                                      'aria-label': isRevealed ? 'Mask Password' : 'Show Password',
+                                      'aria-pressed': !!isRevealed,
                                       onClick: () => toggleReveal(c.id),
                                       children: jsx(Icon, { name: isRevealed ? 'eye-off' : 'eye' })
                                     }),
@@ -3505,7 +3528,7 @@ const rowActions = (onEdit, onDelete, what) =>
 // PAGE: Register / Edit Client (full page — replaces the old popup)
 // -------------------------------------------------------------------------
 const EMPTY_CLIENT_FORM = {
-  company: '', name: '', email: '', phone: '', category: 'Startup', gstNumber: '', panNumber: '',
+  company: '', name: '', email: '', phone: '', category: 'Startup', branch: '', gstNumber: '', panNumber: '',
   city: '', website: '', address: '', notes: '', logo: '', agreementFrom: '', agreementTo: '', agreementDocument: null,
   billAmount: '', billGstMode: 'Without GST', billGstRate: 18,
   docs: []
@@ -3534,7 +3557,9 @@ function countAgreementMonths(from, to) {
 
 function ClientFormPage({ editId }) {
   const scopeRef = useScopeRef();
-  const [f, setF] = useState(EMPTY_CLIENT_FORM);
+  const { activeBranch, defaultBranch } = useBranch();
+  const initBranch = activeBranch && activeBranch !== 'All Branches' ? activeBranch : (defaultBranch || '');
+  const [f, setF] = useState(() => ({ ...EMPTY_CLIENT_FORM, branch: initBranch }));
   const [errs, setErrs] = useState({});
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(!editId);
@@ -3545,12 +3570,16 @@ function ClientFormPage({ editId }) {
   const [refCode] = useState(() => 'REF-' + Math.floor(1000 + Math.random() * 9000));
 
   useEffect(() => {
+    if (!editId && !f.branch && initBranch) setF((p) => ({ ...p, branch: initBranch }));
+  }, [editId, initBranch]);
+
+  useEffect(() => {
     if (!editId) return;
     apiFetch(`${API_BASE}/${editId}`).then((res) => {
       const c = res.data?.data;
       if (res.ok && c) {
         setF({
-          company: c.company || '', name: c.name || '', email: c.email || '', phone: c.phone || '', category: c.category || 'Startup',
+          company: c.company || '', name: c.name || '', email: c.email || '', phone: c.phone || '', category: c.category || 'Startup', branch: c.branch || defaultBranch || 'Bandra',
           gstNumber: c.gstNumber || '', panNumber: c.panNumber || '', city: c.city || '', website: c.website || '', address: c.address || '',
           notes: c.notes || '', logo: c.logo || '', agreementFrom: c.agreementFrom || '', agreementTo: c.agreementTo || '',
           agreementDocument: c.agreementDocument && c.agreementDocument.name ? c.agreementDocument : null,
@@ -3591,10 +3620,12 @@ function ClientFormPage({ editId }) {
     }));
   };
 
-  const STEP_KEYS = [['company', 'name', 'email', 'phone'], ['agreementFrom', 'agreementTo', 'billAmount', 'billGstRate'], ['docs']];
+  const STEP_KEYS = [['company', 'branch', 'name', 'email', 'phone'], ['agreementFrom', 'agreementTo', 'billAmount', 'billGstRate'], ['docs']];
   const validateAll = () => {
     const er = {};
     if (!f.company.trim()) er.company = 'Company legal name is required';
+    const brErr = window.TesslyBranch ? window.TesslyBranch.validate(f.branch, { allowAll: false }) : (String(f.branch || '').trim() ? '' : 'Branch is required');
+    if (brErr) er.branch = brErr;
     if (!f.name.trim()) er.name = 'Primary contact name is required';
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) er.email = 'A valid corporate email is required';
     if (!f.phone.trim()) er.phone = 'Phone / hotline is required';
@@ -3607,7 +3638,7 @@ function ClientFormPage({ editId }) {
     if (badDoc) er.docs = 'Each document needs both a name and an uploaded file';
     return er;
   };
-  const ERR_LABELS = { company: 'Company legal name', name: 'Primary contact', email: 'Corporate email', phone: 'Phone / hotline', agreementFrom: 'Agreement from', agreementTo: 'Agreement to', billAmount: 'Monthly amount', billGstRate: 'GST rate', docs: 'Documents' };
+  const ERR_LABELS = { company: 'Company legal name', branch: 'Branch', name: 'Primary contact', email: 'Corporate email', phone: 'Phone / hotline', agreementFrom: 'Agreement from', agreementTo: 'Agreement to', billAmount: 'Monthly amount', billGstRate: 'GST rate', docs: 'Documents' };
   const toSummary = (er) => Object.keys(er).map((k) => ({ key: k, label: ERR_LABELS[k] || k, message: er[k], step: Math.max(0, STEP_KEYS.findIndex((ks) => ks.includes(k))) }));
   const jumpToError = (er) => {
     if (mode === 'wizard') setStep(er.step);
@@ -3623,7 +3654,7 @@ function ClientFormPage({ editId }) {
     const end = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate() - 1);
     setErrs({}); setSummary([]);
     setF((prev) => ({
-      ...prev, company: 'Apex Tech Solutions Pvt Ltd', name: 'Sarah Jenkins', email: 'sarah.jenkins@apextech.co', phone: '9820011223', category: 'Enterprise',
+      ...prev, company: 'Apex Tech Solutions Pvt Ltd', branch: prev.branch || initBranch || 'Bandra', name: 'Sarah Jenkins', email: 'sarah.jenkins@apextech.co', phone: '9820011223', category: 'Enterprise',
       gstNumber: '27AAACA1234F1Z5', panNumber: 'AAACA1234F', city: 'Mumbai', website: 'https://apextech.co', address: 'Suite 402, Trade Centre, BKC, Mumbai 400051',
       notes: 'Demo client created with Auto-Fill', agreementFrom: iso(d), agreementTo: iso(end), billAmount: '25000', billGstMode: 'With GST', billGstRate: 18
     }));
@@ -3655,7 +3686,7 @@ function ClientFormPage({ editId }) {
     }
     setSaving(true);
     const payload = {
-      company: f.company.trim(), name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), category: f.category,
+      company: f.company.trim(), name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), category: f.category, branch: f.branch.trim(),
       gstNumber: f.gstNumber.trim(), panNumber: f.panNumber.trim(), city: f.city.trim(), website: f.website.trim(),
       address: f.address.trim(), notes: f.notes.trim(), logo: f.logo, agreementFrom: f.agreementFrom, agreementTo: f.agreementTo,
       documents: f.docs.filter((d) => d.name.trim() && d.hasFile).map((d) => ({ ...(d.id ? { id: d.id } : {}), name: d.name.trim(), ...(d.data ? { data: d.data, size: d.size, type: d.type } : {}) })),
@@ -3713,8 +3744,9 @@ function ClientFormPage({ editId }) {
         children: jsxs('div', {
           className: 'form-grid form-grid--3', id: 'cf-corporate',
           children: [
-            fld('Company Legal Name *', 'company', { placeholder: 'e.g. Acme Technologies Private Limited' }, 'span-2'),
-            fieldS('Category Tier', jsxs('select', { className: 'select', value: f.category, onChange: set('category'), children: ['Enterprise', 'SMB', 'Startup'].map((c) => jsx('option', { value: c, children: c }, c)) }))
+            fld('Company Legal Name *', 'company', { placeholder: 'e.g. Acme Technologies Private Limited' }, ''),
+            fieldS('Category Tier', jsxs('select', { className: 'select', value: f.category, onChange: set('category'), children: ['Enterprise', 'SMB', 'Startup'].map((c) => jsx('option', { value: c, children: c }, c)) })),
+            jsx(BranchSelectField, { value: f.branch, onChange: set('branch'), err: errs.branch })
           ]
         })
       }),

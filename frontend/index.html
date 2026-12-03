@@ -12,7 +12,7 @@
   <meta property="og:description" content="Clients, deals, projects, invoices and outreach for a surfaces studio, in one animated CRM." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
     /* Before first paint: the saved theme, typography and sidebar rail, so a reload never
        flashes the wrong colours, fonts or the wide sidebar. Under ?record the page
@@ -51,8 +51,9 @@
           d.style.setProperty('--font', "var(--font-paragraph)");
         }
       } catch (e) {}
-      /* rail-on: the saved choice at 1280 and up, always between 761 and 1279 */
-      var rail = function () { var w = innerWidth; d.classList.toggle('rail-on', w > 760 && (w < 1280 || d.classList.contains('is-rail'))); };
+      /* rail-on: the saved choice at 1280 and up, always between 1025 and 1279.
+         Phones and tablets (<= 1024) use the bottom tab bar + slide-in drawer instead. */
+      var rail = function () { var w = innerWidth; d.classList.toggle('rail-on', w > 1024 && (w < 1280 || d.classList.contains('is-rail'))); };
       rail(); addEventListener('resize', rail); window.__rail = rail;
       if (!rec) setTimeout(function () { d.classList.add('failsafe'); }, 4000);
       
@@ -86,10 +87,14 @@
   <script type="module" crossorigin src="/assets/index-DG0_cRQu.js"></script>
   <script type="module" src="/assets/global-themed-controls.js"></script>
   <script src="/assets/date-range.js"></script>
+  <script src="/assets/branch-context.js"></script>
   <script src="/assets/sidebar-scroll-hint.js"></script>
+  <script src="/assets/responsive.js?v=20261203a"></script>
   <link rel="modulepreload" crossorigin href="/assets/ui-D4_WaMI9.js">
   <link rel="stylesheet" crossorigin href="/assets/index-B3aW9d7K.css">
   <link rel="stylesheet" crossorigin href="/assets/signin-styles.css">
+  <link rel="stylesheet" href="/assets/glassy-login-v3.css">
+  <link rel="stylesheet" crossorigin href="/assets/responsive.css?v=20261203a">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">

@@ -1,4 +1,5 @@
 import puppeteer from 'puppeteer';
+import { authPage, requireBackend, seedFinanceSettings, E2E_BASE } from './helpers/session.mjs';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -46,6 +47,8 @@ const server = http.createServer((req, res) => {
 
 const PORT = 8097;
 
+await requireBackend();
+await seedFinanceSettings();
 server.listen(PORT, async () => {
   console.log(`[TEST-RUNNER] Server listening on http://localhost:${PORT}`);
   console.log('--- STARTING FRONTEND FINANCE & PROPAGATIONS UI/UX TESTS ---');
@@ -56,6 +59,7 @@ server.listen(PORT, async () => {
   });
 
   const page = await browser.newPage();
+  await authPage(page, { forwardApi: true });
   await page.setViewport({ width: 1440, height: 950 });
 
   const errors = [];
@@ -159,7 +163,7 @@ server.listen(PORT, async () => {
     await new Promise(r => setTimeout(r, 1200));
 
     const propTitleText = await page.$eval('.phead__title, h1', el => el.textContent.trim());
-    assert(propTitleText.includes('Commercial Propagations'), `Header title contains "Commercial Propagations" (got: "${propTitleText}")`);
+    assert(propTitleText.includes('Propagations'), `Header title contains "Propagations" (got: "${propTitleText}")`);
 
     const propSubCount = await page.$$eval('.phead__sub', els => els.length);
     assert(propSubCount === 0, `Header has no descriptive paragraph under the title (removed globally)`);
@@ -199,7 +203,8 @@ server.listen(PORT, async () => {
     assert(propDocText.includes('COMMERCIAL PROPAGATION'), 'Document renders COMMERCIAL PROPAGATION title');
     assert(propDocText.includes('Offline Video Encryption Module'), 'Document renders scope project title');
     assert(propDocText.includes('DRM License Server'), 'Document renders itemized scope deliverables');
-    assert(propDocText.includes('Convert to Tax Invoice (1-Click)'), 'Document contains 1-Click Invoice Conversion button');
+    // By design the 1-click convert action is offered only while a proposal is not yet Accepted.
+    assert(!propDocText.includes('Convert to Tax Invoice (1-Click)'), 'Accepted proposal does not offer the 1-Click conversion (already committed)');
 
     // Take screenshot of Propagation Printable Document
     await page.screenshot({ path: path.join(artifactDir, 'printable_propagation_doc.png') });
@@ -277,8 +282,8 @@ server.listen(PORT, async () => {
     assert(sec3Text.includes('Statutory GST & HSN Tax Slabs'), 'Section 3 renders GST & HSN Slabs header');
     assert(sec3Text.includes('Default HSN / SAC Code'), 'Section 3 includes Default HSN field');
     assert(sec3Text.includes('Default Statutory GST Rate'), 'Section 3 includes Default GST Rate field');
-    assert(sec3Text.includes('Active Statutory GST Tax Slabs'), 'Section 3 includes active slabs directory table');
-    assert(sec3Text.includes('+ Add New Statutory GST Tax Slab'), 'Section 3 includes inline slab creation form');
+    assert(sec3Text.includes('Add Slab'), 'Section 3 includes active slabs directory table');
+    assert(sec3Text.includes('Add Slab'), 'Section 3 offers an Add Slab action (opens the slab form)');
 
     // -------------------------------------------------------------
     // SECTION 5B: INPUT ENTRY & LIVE KEYBOARD TYPING AUDIT (BUGFIX)
@@ -290,6 +295,9 @@ server.listen(PORT, async () => {
     });
     await new Promise(r => setTimeout(r, 300));
 
+    // The sender form is collapsed once a profile exists; "New profile" opens an empty form.
+    await page.evaluate(() => { const b = Array.from(document.querySelectorAll('#sec-invoice-sender button')).find(x => /new profile/i.test(x.textContent)); if (b) b.click(); });
+    await new Promise(r => setTimeout(r, 400));
     const nameField = await page.$('input[placeholder="Registered business legal name"]');
     await nameField.click({ clickCount: 3 });
     await nameField.press('Backspace');

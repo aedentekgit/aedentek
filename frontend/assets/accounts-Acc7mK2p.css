@@ -68,10 +68,10 @@
 }
 
 .acct-bento-kpis .kpi {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 154px;
+  display: grid;
+  gap: 4px;
+  align-content: space-between;
+  min-height: 0;
 }
 
 @media (max-width: 1200px) {

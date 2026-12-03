@@ -1,0 +1,1044 @@
+/* =============================================================================
+   RESPONSIVE LAYER — loaded last (after index + signin-styles + page chunks).
+   One place for every screen-size rule added by the responsive audit
+   (frontend/test/responsive-audit.js). Theme, colours and components are
+   untouched; this only adapts sizing, wrapping and layout per breakpoint.
+
+   Breakpoints (match the app's existing ones):
+     ≤ 430   small phones          ≤ 760  phones (bottom tab bar + drawer)
+     ≤ 999   tablets               ≤ 1279 small laptops
+     ≥ 1600  large desktops        ≥ 1920 wide / 4K
+   ============================================================================= */
+
+/* -----------------------------------------------------------------------------
+   1. GLOBAL SAFETY NETS (all widths)
+   ----------------------------------------------------------------------------- */
+/* Media never forces a layout wider than its column. */
+html body .main img,
+html body .main video,
+html body .main canvas,
+html body .main iframe { max-width: 100%; }
+/* Grid/flex children default to min-width:auto, which lets long words or wide
+   children push a column past the screen; let page-level blocks shrink. */
+html body .page,
+html body .page > *,
+html body .card,
+html body .kpi { min-width: 0; }
+
+/* KPI tiles & summary figures: a figure never breaks across lines ("₹48,225.5 | 8").
+   responsive.js steps the size down until it fits its tile instead. */
+html body :is(.inex-sum__value, .cf-tile__value, .dd-hero__value, .dl-col__total, .dl-fc__big, .fi-leader__fig, .ou-sum__fig, .td-rev__fig) {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  overflow: hidden;
+  text-overflow: clip;
+}
+html body .kpi__value {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  overflow: hidden;
+  text-overflow: clip;
+}
+/* inline figures (<b class="kpi__value">) become inline-block so they can be measured/fitted */
+html body b.kpi__value, html body strong.kpi__value { display: inline-block; vertical-align: bottom; }
+html body .kpi__label {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+
+/* Sidebar "N more" pill: fully fade the menu items underneath it instead of
+   showing a half-visible label colliding with the pill ("Mas | 6 more"). */
+html body .side__nav[data-more-below] {
+  -webkit-mask-image: linear-gradient(#0000 0, #000 10px calc(100% - 62px), #0000 calc(100% - 34px));
+          mask-image: linear-gradient(#0000 0, #000 10px calc(100% - 62px), #0000 calc(100% - 34px));
+}
+html body .side__nav[data-more-above][data-more-below] {
+  -webkit-mask-image: linear-gradient(#0000 0, #000 34px calc(100% - 62px), #0000 calc(100% - 34px));
+          mask-image: linear-gradient(#0000 0, #000 34px calc(100% - 62px), #0000 calc(100% - 34px));
+}
+
+/* Accounts overview telemetry strip: as many columns as fit (≥ 250px each); on a narrow
+   tile the status tag drops under the label instead of squeezing it to 40px
+   ("RECEIV|ABLES" broken over 3 lines at 1024px). */
+html body .acct-telemetry-ribbon { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)) !important; }
+html body .acct-telemetry-item { flex-wrap: wrap; row-gap: 8px; }
+html body .acct-telemetry-meta { min-width: 110px; }
+html body .acct-telemetry-lbl { overflow-wrap: normal; word-break: normal; }
+
+/* HR pages render <div class="page hr">, which collides with the core divider utility
+   .hr { height: 1px; background: var(--line); margin: 14px 0 }. That squashed every HR page to
+   1px, so nothing reserved space for the phone/tablet footer bar (last record + pagination
+   hidden behind it). Restore normal page box for .page.hr. */
+html body .page.hr { height: auto; min-height: 0; background: none; margin: 0; border: 0; }
+
+/* Readability floor for small meta text (was 10px). */
+html body .ca-chip em,
+html body .dl-card__line,
+html body .tmpl-badge { font-size: 11px; }
+
+/* Wide data tables that scroll sideways (tablet / laptop): soft edge fades show
+   there are more columns, since horizontal scrollbars are hidden app-wide. */
+html body .table-wrap[data-scroll-x] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), #0000);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 28px), #0000);
+}
+html body .table-wrap[data-scroll-x][data-scroll-start] {
+  -webkit-mask-image: linear-gradient(90deg, #0000, #000 28px calc(100% - 28px), #0000);
+          mask-image: linear-gradient(90deg, #0000, #000 28px calc(100% - 28px), #0000);
+}
+html body .table-wrap[data-scroll-x][data-scroll-start]:not([data-scroll-end]) {
+  -webkit-mask-image: linear-gradient(90deg, #0000, #000 28px);
+          mask-image: linear-gradient(90deg, #0000, #000 28px);
+}
+html body .table-wrap[data-scroll-x]:not([data-scroll-end]):not([data-scroll-start]) { -webkit-mask-image: none; mask-image: none; }
+
+/* Card headers: title + tools wrap when crowded instead of squeezing the subtitle
+   ("Won + commit" broken over 8 lines at 820px). */
+html body .card__head { flex-wrap: wrap; row-gap: 10px; }
+html body .card__head > :first-child { min-width: min(180px, 100%); }
+
+/* Short labels / reference codes never split ("RA|NK", "OL-2026-|0001"). */
+html body .tm-head > span { white-space: nowrap; }
+html body :is(.ol-doc__meta, .ol-doc__footer) :is(strong, b) { white-space: nowrap; }
+
+/* -----------------------------------------------------------------------------
+   1b. TABLETS & SMALL LAPTOPS (≤ 1024px)
+   ----------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  /* Editor top bars (invoice builder): [Back] [title] [actions] squeezed the title to
+     0px (one letter per line). Wrap: Back + actions on top, title on its own line. */
+  html body .inv-editor__bar { flex-wrap: wrap !important; row-gap: 12px !important; }
+  html body .inv-editor__bar > .inv-editor__title { order: 3; flex: 1 1 100% !important; min-width: 0; }
+  html body .inv-editor__bar > .inv-editor__actions { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+}
+
+/* -----------------------------------------------------------------------------
+   1b-2. TABLETS (761–1024px) use the phone navigation model:
+   no sidebar / rail, bottom tab bar, "More" opens the full slide-in drawer.
+   (index.html only turns the icon rail on above 1024px.)
+   ----------------------------------------------------------------------------- */
+@media (min-width: 761px) and (max-width: 1024px) {
+  html body .side { display: none; }
+  html.has-drawer body .side {
+    display: flex;
+    position: fixed;
+    z-index: 97;
+    top: 10px;
+    bottom: 10px;
+    left: 10px;
+    width: min(320px, 100vw - 56px);
+    touch-action: pan-y;
+  }
+  html.has-drawer, html.has-drawer body { overflow: hidden; }
+  html body .side .side__close { display: grid; border-radius: 12px; width: 40px; height: 40px; }
+  html body .side-scrim { z-index: 96; }
+  html body .main { padding: 0 var(--gutter) calc(104px + env(safe-area-inset-bottom)) !important; }
+}
+
+/* -----------------------------------------------------------------------------
+   1b-3. PHONE + TABLET HEADER & LIST PAGES (≤ 1024px)
+   ----------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  /* Navigation lives in the bottom tab bar ("More" opens the drawer) — no hamburger. */
+  html body .top .top__sidebar-toggle { display: none !important; }
+
+  /* Header: one clean sticky bar — title left, actions right, no wasted space. */
+  html body header.top,
+  html body .top {
+    position: sticky !important;
+    top: max(8px, env(safe-area-inset-top)) !important;
+    z-index: 30 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    height: 58px !important;
+    min-height: 58px !important;
+    margin: 8px 0 14px !important;
+    padding: 0 10px 0 18px !important;
+    border-radius: 18px !important;
+    border: 1px solid var(--line) !important;
+    background: color-mix(in srgb, var(--card) 92%, transparent) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+            backdrop-filter: blur(16px) saturate(1.4);
+    box-shadow: 0 1px 2px #141c2d0d, 0 10px 24px -18px #141c2d40 !important;
+  }
+  html body .top .top__page {
+    display: block !important;
+    opacity: 1 !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    letter-spacing: -.015em !important;
+    text-align: left !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+  }
+  html body .top .top__spacer { display: none !important; }
+  html body .top > :is(.ibtn, .me-btn, button, .drp-trigger, [class*="date"]) { flex: none !important; }
+  html body .top .ibtn,
+  html body .top .me-btn { width: 40px !important; height: 40px !important; min-width: 40px !important; border-radius: 12px !important; }
+  html body .top .top__clock,
+  html body .top .top__theme { display: none !important; }
+
+  /* List pages: drop the big white container so the toolbar and every row card
+     stand on their own as separate boxes. */
+  html body .card:has(.table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt]) {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+  }
+  html body .card:has(.table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt]) .toolbar {
+    background: var(--card) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 1px 2px #141c2d0d !important;
+    padding: 14px !important;
+    margin: 0 !important;
+  }
+  html body .card:has(.table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt]) :is(.card__head, .pager) { padding-left: 4px !important; padding-right: 4px !important; border: 0 !important; background: transparent !important; }
+  html body .card:has(.table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt]) .table-wrap { padding: 12px 0 0 !important; }
+  html body .card:has(.table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt]) > :not(.toolbar):not(.table-wrap):not(.pager) { background: transparent; }
+}
+
+/* -----------------------------------------------------------------------------
+   1c. DATA TABLES → LABELLED CARDS on phones AND tablets (≤ 1024px)
+   Every list table (.table-wrap > table) becomes one card per row with a label per
+   value; tablets show two cards per row, phones one.
+   ----------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  /* --- Data tables → labelled cards (labels set by responsive.js) ---
+     The repeated [data-rt] only raises specificity: existing table rules use selectors
+     like table.table.table.table td.x.x with !important, which a plain selector can't beat. */
+  html body .table-wrap:has(> table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt]) {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    -webkit-mask-image: none !important; mask-image: none !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 10px 0 0 !important;
+  }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > thead { display: none !important; }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tfoot { display: block !important; }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr {
+    display: block !important;
+    width: 100% !important;
+    padding: 4px 14px !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 16px !important;
+    background: var(--card) !important;
+    box-shadow: 0 1px 2px #141c2d0d !important;
+    grid-template-columns: none !important;
+    height: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    padding: 9px 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent) !important;
+    background: transparent !important;
+    text-align: right !important;
+    white-space: normal !important;
+    position: static !important;
+    box-shadow: none !important;
+  }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td:last-child { border-bottom: 0 !important; }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    max-width: 46%;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    text-align: left;
+    line-height: 1.3;
+  }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td[data-label=""]::before { content: none; }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td > * {
+    min-width: 0;
+    max-width: 100%;
+    margin-left: auto;
+    text-align: right !important;
+    overflow-wrap: anywhere;
+  }
+  /* long single-line tags/pills inside a card value may wrap instead of widening the card */
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td:not([data-rt-actions]) [style*="nowrap"] { white-space: normal !important; }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td:not([data-rt-actions]) > * { white-space: normal; }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] .rl-desc { overflow-wrap: anywhere; overflow: visible; }
+  /* actions: a right-aligned row of buttons at the foot of the card */
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td[data-rt-actions] {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 12px !important;
+  }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td[data-rt-actions]::before { content: none; }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td[data-rt-actions] > * {
+    margin-left: 0;
+    width: auto !important;
+    justify-content: flex-end !important;
+    gap: 10px !important;
+  }
+  /* multi-line values (e.g. "Apr 2028 / Apr 15") align with the rest of the column */
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td:not([data-rt-actions]):not([data-rt-full]) > *,
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td:not([data-rt-actions]):not([data-rt-full]) > * > * { text-align: right !important; }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td:not([data-rt-actions]):not([data-rt-full]) > * { align-items: flex-end !important; justify-content: flex-end; }
+  /* empty-state / full-width rows */
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr:has(> td[data-rt-full]) { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td[data-rt-full] { display: block !important; text-align: center !important; border: 0 !important; }
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr > td[data-rt-full]::before { content: none; }
+  /* the table's own card loses its side padding gap */
+  html body .card:has(> .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt]),
+  html body .card--flush:has(> .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt]) { overflow: visible; }
+  /* Split views with fixed-height panels (Inward & Expenses): the tables scrolled inside a
+     fixed panel on desktop; as cards they must let the panel grow with its content. */
+  html body .inex-split,
+  html body .inex-split > *,
+  html body .inex-split .card,
+  html body .inex-split .card > * { height: auto !important; max-height: none !important; min-height: 0 !important; overflow: visible !important; }
+
+  /* full-width rows (empty states) span the whole grid */
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody > tr:has(> td[data-rt-full]) { grid-column: 1 / -1; }
+}
+
+/* Tablets: two cards side by side */
+@media (min-width: 761px) and (max-width: 1024px) {
+  html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt] > tbody {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    align-items: start;
+  }
+  html body .table-wrap:has(> table[data-rt="cards"][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt][data-rt]) { padding: 14px 0 0 !important; }
+
+  /* List toolbars wrap instead of pushing the "New …" button off the card edge */
+  html body .page .toolbar.toolbar:not(.dl-toolbar):not(.pj-toolbar) { flex-wrap: wrap !important; row-gap: 10px !important; }
+  html body .page .toolbar.toolbar:not(.dl-toolbar):not(.pj-toolbar) > .toolbar__search { flex: 1 1 240px !important; min-width: 0 !important; max-width: none !important; width: auto !important; }
+  html body .page .toolbar.toolbar:not(.dl-toolbar):not(.pj-toolbar) > :is(select, input, .select) { flex: 0 1 auto; min-width: 0; }
+  html body .page .toolbar.toolbar:not(.dl-toolbar):not(.pj-toolbar) > .btn { flex: 0 0 auto !important; white-space: nowrap; }
+}
+
+/* -----------------------------------------------------------------------------
+   2. PHONES (≤ 760px) — bottom tab bar + drawer layout
+   ----------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  /* Tab bar labels: 10.5px → 11px */
+  html body .tabbar .tabbar__item.tabbar__item { font-size: 11px !important; }
+
+  /* --- List toolbars: search on its own row, filters share a row and stretch,
+     icon/secondary buttons keep their natural size, primary action spans the row. --- */
+  html body .page .toolbar.toolbar:not(:has(> .chip)):not(.dl-toolbar):not(.pj-toolbar):has(> select, > input, > .btn) {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+  }
+  html body .page .toolbar.toolbar:not(:has(> .chip)):not(.dl-toolbar):not(.pj-toolbar) > :is(select, input, .select) {
+    flex: 1 1 130px !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  html body .page .toolbar.toolbar:not(:has(> .chip)):not(.dl-toolbar):not(.pj-toolbar) > .btn:not(.btn--primary) {
+    flex: 0 0 auto !important;
+    min-width: 46px !important;
+    margin: 0 !important;
+  }
+  html body .page .toolbar.toolbar:not(:has(> .chip)):not(.dl-toolbar):not(.pj-toolbar) > :is(.toolbar__search, .btn--primary, div:not(:empty)) {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+  html body .page .toolbar.toolbar:not(:has(> .chip)):not(.dl-toolbar):not(.pj-toolbar) > .btn--primary { justify-content: center !important; }
+  html body .page .toolbar.toolbar:not(:has(> .chip)):not(.dl-toolbar):not(.pj-toolbar) > :is(span, div):empty { display: none !important; }
+
+  /* Chip filter rows: one swipeable line instead of a tall wrapped block. */
+  /* Chip filters (Outreach templates, etc.): search on its own row, chips wrap left-to-right.
+     Must beat signin-styles' phone rule `.toolbar { flex-direction: column !important }`. */
+  html body .page .toolbar:has(> .chip) {
+    flex-direction: row !important; flex-wrap: wrap !important;
+    align-items: center !important; justify-content: flex-start !important; gap: 8px !important;
+  }
+  html body .page .toolbar:has(> .chip) > .chip { flex: none; }
+  html body .page .toolbar:has(> .chip) > .toolbar__search { flex: 1 1 100% !important; max-width: none !important; }
+
+  /* Bottom sheets (drawers / modals) span the full width on phones. An Accounts rule
+     (.drawer:has(#acct-…) { width: calc(100vw - 24px) !important }) carries ID weight via
+     :has(#id); :is(#rt-x, .drawer) matches any drawer while carrying the same ID weight. */
+  html body .drawer:is(#rt-x, .drawer):is(#rt-y, .drawer),
+  html body .modal:not(.modal--center):is(#rt-x, .modal):is(#rt-y, .modal) {
+    width: 100% !important;
+    max-width: 100% !important;
+    left: 0 !important;
+    right: 0 !important;
+  }
+  /* one grab handle, not two: the header already draws one with ::before */
+  html body :is(.drawer__head, .modal__head, .tl-dialog-head) > .mobile-sheet-handle { display: none !important; }
+
+  /* Top bar page title: use the free space, fade (not hard-cut) a title that is too long */
+  html body .top .top__page {
+    max-width: none !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    text-align: left !important;
+  }
+  html body .top .top__page[data-overflowing] {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), #0000);
+            mask-image: linear-gradient(90deg, #000 calc(100% - 22px), #0000);
+  }
+
+  /* KPI footers (counts, status pills) wrap instead of clipping ("Institutiona…") */
+  html body .kpi :is(div, p, span):not(.kpi__value):not(.kpi__label) { flex-wrap: wrap; }
+  html body .kpi :is([class*="pill"], [class*="badge"], [class*="tag"]) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  html body .kpi :is([class*="__foot"], [class*="__sub"], [class*="__meta"]) { white-space: normal !important; overflow-wrap: normal; }
+
+  /* Deals: KPI captions may wrap so the 2-up grid can shrink to the column */
+  html body .dl-wrap > * { min-width: 0; max-width: 100%; }
+  html body .dl-kpi__sub { white-space: normal !important; }
+
+  /* Invoice builder section headers: [icon][title][toggle] squeezed the title to 22px;
+     the control drops to its own line instead. */
+  html body .ivb-card__head { flex-wrap: wrap !important; row-gap: 10px; }
+  html body .ivb-card__head > :last-child:not(:first-child) { margin-left: auto; }
+  /* the title block had flex-basis 0, which never triggers a wrap — give it a real basis */
+  html body .ivb-card__head > .ivb-card__txt { flex: 1 1 160px !important; min-width: 0; }
+
+  /* Pagination wraps neatly under the cards */
+  html body .pager { flex-wrap: wrap; justify-content: center; gap: 8px; row-gap: 10px; }
+}
+
+/* -----------------------------------------------------------------------------
+   3. SMALL PHONES (≤ 430px)
+   ----------------------------------------------------------------------------- */
+@media (max-width: 430px) {
+  /* KPI tiles in a 2-up grid are ~150px wide: smaller icon and tighter label
+     tracking so labels like "OUTSTANDING BALANCE" wrap by word, not mid-word. */
+  html body .kpi { padding: 12px !important; }
+  html body .kpi__label { font-size: 10.5px; letter-spacing: .03em; gap: 6px; }
+  html body .kpi__icon { width: auto !important; min-width: 24px !important; height: 20px !important; padding: 0 6px !important; border-radius: 999px !important; flex: none; }
+  html body .kpi__icon .ico, html body .kpi__icon svg { width: 12px !important; height: 12px !important; }
+  html body .kpi__value { margin-top: 4px; font-size: 20px !important; }
+}
+
+/* Accounts overview cash-flow summary: three amounts in 81px columns broke mid-number;
+   stack them on small phones. */
+@media (max-width: 430px) {
+  html body .acct-flow-summary { grid-template-columns: minmax(0, 1fr) !important; }
+  html body .acct-flow-summary-cell :is(b, strong) { white-space: nowrap; }
+}
+
+/* ≤ 360px: very small phones get a single KPI column so figures stay large. */
+@media (max-width: 360px) {
+  html body .kpis { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* -----------------------------------------------------------------------------
+   4. PHONE / TABLET "MORE" SHEET (≤ 1024px) — built by responsive.js
+   Rises from the footer tab bar in the same dark sidebar palette, instead of
+   sliding in the desktop sidebar. Tab bar stays on top so "More" toggles it.
+   ----------------------------------------------------------------------------- */
+.msheet, .msheet-scrim { display: none; }
+@media (max-width: 1024px) {
+  html body .tabbar { z-index: 42 !important; }
+  .msheet-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: #0b1020;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s ease;
+  }
+  html.msheet-open .msheet-scrim { opacity: .42; pointer-events: auto; }
+  html.msheet-open, html.msheet-open body { overflow: hidden; }
+
+  .msheet {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    z-index: 41;
+    left: 10px;
+    right: 10px;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px);
+    max-height: calc(100dvh - max(10px, env(safe-area-inset-bottom)) - 74px - 72px);
+    padding: 6px 0 8px;
+    border-radius: 24px;
+    background: var(--side);
+    color: var(--side-text);
+    box-shadow: inset 0 0 0 1px var(--side-line), 0 24px 60px -20px #080e1ecc;
+    transform: translateY(16px) scale(.98);
+    transform-origin: 50% 100%;
+    opacity: 0;
+    visibility: hidden;
+    transition: transform .26s cubic-bezier(.2, .9, .3, 1.1), opacity .18s ease, visibility 0s linear .26s;
+  }
+  html.msheet-open .msheet {
+    transform: none;
+    opacity: 1;
+    visibility: visible;
+    transition: transform .26s cubic-bezier(.2, .9, .3, 1.1), opacity .18s ease;
+  }
+  .msheet__grip { width: 38px; height: 4px; border-radius: 99px; margin: 4px auto 2px; background: var(--side-line-2, var(--side-line)); opacity: .9; }
+  .msheet__head { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px 8px 20px; }
+  .msheet__head b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  .msheet__head:has(.msheet__brand) { padding: 8px 12px 14px 16px; margin-bottom: 4px; border-bottom: 1px solid var(--side-line); }
+  .msheet__head .msheet__brand { flex: 1; min-width: 0; color: var(--side-text); text-decoration: none; }
+  html .msheet__head .msheet__brand .brand__name { display: grid; }
+  .msheet__head .msheet__brand .brand__name b { font-size: 20px; }
+  .msheet__close {
+    width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+    background: transparent; color: var(--side-text); border: 1px solid var(--side-line); cursor: pointer;
+  }
+  .msheet__close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .msheet__body { overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 6px; scrollbar-width: none; }
+  .msheet__body::-webkit-scrollbar { display: none; }
+  .msheet__group + .msheet__group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--side-line); }
+  .msheet__label {
+    margin: 2px 8px 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--side-faint, var(--side-dim));
+  }
+  .msheet__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .msheet__item.is-open { grid-column: 1 / -1; }
+  .msheet__link {
+    width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px;
+    padding: 0 12px; border: 0; border-radius: 14px; background: transparent;
+    color: var(--side-text); font: 600 14px/1.2 inherit; text-align: left; text-decoration: none; cursor: pointer;
+  }
+  .msheet__link:hover, .msheet__item.is-open > .msheet__link { background: var(--side-hover, #ffffff12); }
+  .msheet__item.is-active > .msheet__link { background: var(--side-hover, #ffffff14); box-shadow: inset 3px 0 0 var(--side-accent); }
+  .msheet__ico {
+    flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--side-text) 8%, transparent); color: var(--side-dim);
+  }
+  .msheet__item.is-active .msheet__ico { color: var(--side-accent); background: color-mix(in srgb, var(--side-accent) 16%, transparent); }
+  .msheet__ico svg { width: 18px; height: 18px; }
+  .msheet__txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msheet__chev { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--side-dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+  .msheet__item.is-open .msheet__chev { transform: rotate(90deg); }
+  .msheet__subs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 6px 4px 8px 46px; }
+  .msheet__subs[hidden] { display: none; }
+  .msheet__sub {
+    min-height: 40px; display: flex; align-items: center; padding: 0 10px; border-radius: 10px;
+    color: var(--side-dim); font: 600 13.5px/1.25 inherit; text-decoration: none;
+  }
+  .msheet__sub { gap: 9px; padding: 0 8px; }
+  .msheet__sub > span { min-width: 0; }
+  .msheet__sub-ico {
+    flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; opacity: .85;
+  }
+  .msheet__sub.is-active .msheet__sub-ico { color: var(--side-accent); opacity: 1; }
+  .msheet__sub:hover { background: var(--side-hover, #ffffff10); color: var(--side-text); }
+  .msheet__sub.is-active { color: var(--side-text); background: color-mix(in srgb, var(--side-accent) 14%, transparent); }
+  .msheet a:focus-visible, .msheet button:focus-visible { outline: 2px solid var(--side-accent); outline-offset: 2px; }
+}
+/* Narrow phones: one column so labels like "Human Resources" are never cut */
+@media (max-width: 480px) {
+  .msheet__grid { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .msheet__subs { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 40px; }
+}
+@media (max-width: 360px) {
+  .msheet__subs { grid-template-columns: minmax(0, 1fr); }
+}
+/* Tablets: sheet matches the centred, 560px tab bar */
+@media (min-width: 761px) and (max-width: 1024px) {
+  .msheet {
+    left: 50%; right: auto; width: min(560px, 100vw - 32px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px);
+    transform: translate(-50%, 16px) scale(.98);
+  }
+  html.msheet-open .msheet { transform: translateX(-50%); }
+  .msheet__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .msheet, .msheet-scrim { transition: none !important; } }
+
+/* Branch switcher → icon-only on mobile/tablet. The native <select> is stretched invisibly over
+   the icon, so a tap opens the OS picker that lists the branch names. */
+@media (max-width: 1024px) {
+  html body .top__branch { width: 40px; height: 40px; padding: 0; gap: 0; justify-content: center; }
+  html body .top__branch-ico { width: 30px; height: 30px; pointer-events: none; }
+  html body .top__branch-select {
+    position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; padding: 0;
+    opacity: 0; font-size: 16px; /* 16px stops iOS from zooming in on focus */ cursor: pointer; appearance: none;
+  }
+  html body .top__branch .top__branch-x { display: none !important; }
+  html body .top__branch:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+  html body .top__branch.is-set::after {
+    content: ""; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--primary); box-shadow: 0 0 0 2px var(--card); pointer-events: none;
+  }
+}
+
+/* Popover menus (notifications, account) on phones/tablets: long lines wrap inside the panel
+   instead of running past its edge (desktop keeps the single-line nowrap look). */
+@media (max-width: 1024px) {
+  html body .menu { max-width: calc(100vw - 20px); overflow-x: hidden; }
+  html body .menu .menu__item { white-space: normal; align-items: flex-start; text-align: left; height: auto; min-height: 40px; padding-top: 9px; padding-bottom: 9px; line-height: 1.35; }
+  html body .menu .menu__item > span { min-width: 0; overflow-wrap: anywhere; }
+  html body .menu .menu__item > svg { flex: none; margin-top: 1px; }
+}
+
+/* Page header card (.phead): breadcrumbs are removed app-wide — the top bar already names the page.
+   A header card that holds nothing else disappears; one with actions/filters keeps only those,
+   aligned right (as on Sequences, where the actions moved into the summary card). */
+html body .page > .phead .phead__txt { display: none !important; }
+html body .page > .phead { justify-content: flex-end; }
+html body .page > .phead:not(:has(.phead__actions > :not([hidden]))) { display: none !important; }
+
+/* A4 template preview thumbnail (see responsive.js "Template previews"): true-width sheet, zoomed. */
+html body .tmpl-preview__stage[data-sheet-fit] { overflow-x: hidden !important; }
+html body .tmpl-preview__stage[data-sheet-fit] > .spec-sheet {
+  width: 794px !important; min-width: 794px !important; max-width: none !important;
+  zoom: var(--sheet-scale, 1); margin-left: 0 !important; margin-right: 0 !important;
+}
+
+/* =============================================================================
+   6. CONTROL SIZES — one compact scale for buttons, inputs, selects, search
+   bars, icon buttons, chips and tabs on every page. Several older rules made
+   them 42–52px (phone inputs 46, drawer footers 46, touch devices 44, the
+   client wizard 52, settings 44). Desktop 36px / small 30px; tablet, phone and
+   touch screens 40px / small 34px. `#rt-ctl` (never present) lifts the
+   specificity above the older !important rules. Login, sidebar, phone tab bar
+   and the More sheet keep their own sizes.
+   ============================================================================= */
+:root { --ctl-h: 36px; --ctl-h-sm: 30px; }
+@media (max-width: 1024px), (pointer: coarse) {
+  :root { --ctl-h: 40px; --ctl-h-sm: 34px; }
+}
+
+html body :is(.btn, .input, .select, .search, .ibtn, button.chip, .tabs .tab, #rt-ctl):not(textarea):not(.textarea):not(.btn--sm):not(.ibtn--sm):not(.lg-input):not(.side *):not(.tabbar *):not(.msheet *):not(.lg-login *):not(.signin *) {
+  height: var(--ctl-h) !important;
+  min-height: var(--ctl-h) !important;
+}
+html body :is(.btn--sm, .ibtn--sm, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *) {
+  height: var(--ctl-h-sm) !important;
+  min-height: var(--ctl-h-sm) !important;
+}
+/* square icon buttons stay square */
+html body :is(.ibtn, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *) { width: var(--ctl-h) !important; min-width: var(--ctl-h) !important; }
+html body :is(.ibtn--sm, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *) { width: var(--ctl-h-sm) !important; min-width: var(--ctl-h-sm) !important; }
+/* the input inside a search wrapper fills it instead of setting its own height */
+html body :is(.search, #rt-ctl) :is(input, #rt-ctl) { height: 100% !important; min-height: 0 !important; }
+
+/* =============================================================================
+   7. DEAL BOARD — cleaner pipeline layout (styling only)
+   - KPI cards and stage columns: the 3px coloured top border on a rounded box
+     tapered into uneven "arcs" at the corners. The accent is now a short inset
+     cap under the top edge.
+   - Toolbar: search + owner/type/lost filters sit in one card bar; the search
+     shows its placeholder again (a global script hides toolbar placeholders).
+   - Stage columns: no visible scrollbar gutter; cards keep scrolling.
+   - Deal cards: the floating tone stripe becomes a flush left accent edge.
+   ============================================================================= */
+html body .dl-wrap .dl-kpi,
+html body .dl-board .dl-col {
+  position: relative;
+  border: 1px solid var(--line) !important;
+}
+html body .dl-wrap .dl-kpi:hover { border-color: var(--line-2) !important; }
+html body .dl-wrap .dl-kpi::before,
+html body .dl-board .dl-col::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 18px;
+  width: 36px; height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--kpi-accent, var(--col-accent, var(--primary)));
+  pointer-events: none;
+}
+html body .dl-board .dl-col::before { background: var(--col-accent); left: 16px; }
+html body .dl-board .dl-col.is-over { border-color: var(--primary) !important; }
+
+/* toolbar as one bar */
+html body .page .toolbar.toolbar.dl-toolbar {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-card, 16px) !important;
+  box-shadow: 0 1px 2px rgba(20, 28, 45, .04) !important;
+  padding: 8px !important;
+  gap: 8px 12px !important;
+  margin: 0 0 14px !important;
+}
+html body .page .toolbar.toolbar.dl-toolbar > .toolbar__search {
+  flex: 1 1 260px !important;
+  max-width: 420px !important;
+  min-width: 0 !important;
+}
+html body .page .toolbar.toolbar.dl-toolbar > .toolbar__search .input {
+  background: var(--card-2) !important;
+  border: 1px solid transparent !important;
+  font-size: 13px !important;
+}
+html body .page .toolbar.toolbar.dl-toolbar > .toolbar__search .input:focus {
+  background: var(--card) !important;
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--line-2)) !important;
+}
+:root:root:root:root:root:root .page .toolbar.dl-toolbar .toolbar__search input::placeholder {
+  color: var(--faint) !important;
+  opacity: 1 !important;
+  font-size: 13px !important;
+}
+html body .page .toolbar.toolbar.dl-toolbar .dl-toolbar__filters {
+  margin-left: auto !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+}
+html body .page .toolbar.dl-toolbar .dl-owners {
+  height: var(--ctl-h, 36px);
+  padding: 0 4px !important;
+  gap: 0 !important;
+  background: var(--card-2) !important;
+}
+html body .page .toolbar.dl-toolbar .dl-owner { padding: 0 !important; margin-left: -4px; }
+html body .page .toolbar.dl-toolbar .dl-owner:first-child { margin-left: 0; }
+html body .page .toolbar.dl-toolbar .dl-owner .av { width: 26px !important; height: 26px !important; font-size: 9.5px !important; box-shadow: 0 0 0 2px var(--card-2); }
+html body .page .toolbar.dl-toolbar .dl-owner.is-on { box-shadow: 0 0 0 2px var(--primary) !important; position: relative; z-index: 1; }
+html body .page .toolbar.dl-toolbar :is(.select, .chip) {
+  background-color: var(--card) !important;
+  border: 1px solid var(--line-2) !important;
+  font-size: 13px !important;
+}
+
+/* columns: hide the scrollbar gutter, keep scrolling */
+html body .dl-board .dl-col__body {
+  scrollbar-width: none !important;
+  scrollbar-gutter: auto !important;
+  padding-inline-end: 0 !important;
+}
+html body .dl-board .dl-col__body::-webkit-scrollbar { display: none !important; }
+html body .dl-board .dl-col__head { padding: 2px 4px 10px !important; }
+
+/* deal cards: flush accent edge */
+html body .dl-board .dl-card::before {
+  top: 0 !important; bottom: 0 !important;
+  width: 3px !important;
+  border-radius: 0 !important;
+}
+html body .dl-board .dl-card { padding: 11px 12px 10px 14px !important; }
+
+@media (max-width: 1024px) {
+  html body .page .toolbar.toolbar.dl-toolbar { flex-wrap: wrap !important; }
+  html body .page .toolbar.toolbar.dl-toolbar > .toolbar__search { flex: 1 1 100% !important; max-width: none !important; }
+  html body .page .toolbar.toolbar.dl-toolbar .dl-toolbar__filters { margin-left: 0 !important; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  html body .page .toolbar.toolbar.dl-toolbar .dl-toolbar__filters > .select { flex: 1 1 auto !important; min-width: 0 !important; }
+}
+
+/* 7b. Deal board columns — fixed equal height + own surface colour.
+   Every stage column is the same fixed height whatever its card count; the
+   cards scroll inside and "Add deal" stays pinned at the bottom. Columns get a
+   light tint of their stage colour so they no longer blend into the page
+   background, while the white deal cards still stand out on them. */
+html body .dl-board { align-items: stretch !important; }
+html body .dl-board .dl-col {
+  --col-h: clamp(440px, calc(100dvh - 120px), 860px);
+  height: var(--col-h) !important;
+  min-height: var(--col-h) !important;
+  max-height: var(--col-h) !important;
+  background: color-mix(in srgb, var(--col-accent) 7%, var(--card)) !important;
+  border-color: color-mix(in srgb, var(--col-accent) 22%, var(--line)) !important;
+  box-shadow: 0 1px 2px rgba(20, 28, 45, .05), 0 10px 24px -18px rgba(20, 28, 45, .25) !important;
+}
+html body .dl-board .dl-col.is-over {
+  background: color-mix(in srgb, var(--primary) 9%, var(--card)) !important;
+}
+html body .dl-board .dl-col__head { border-bottom-color: color-mix(in srgb, var(--col-accent) 20%, var(--line)) !important; }
+html body .dl-board .dl-col__body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  max-block-size: none !important;
+  overflow-y: auto !important;
+}
+html body .dl-board .dl-col__add { flex: none !important; margin-top: auto; background: var(--card) !important; }
+html body .dl-board .dl-card { border-color: color-mix(in srgb, var(--col-accent) 14%, var(--line)) !important; }
+@media (max-width: 760px) {
+  html body .dl-board .dl-col { --col-h: clamp(380px, calc(100dvh - 200px), 720px); }
+}
+/* 7c. Deal board: keep the column scrolling while a dropped card lands, so it
+   never spills below a fixed-height column (and the page doesn't jump). */
+html body .dl-board.is-flipping .dl-col:has(.is-animating) .dl-col__body {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+/* 8. Outreach › Templates — category filter is a dropdown in the header toolbar */
+html body .phead__toolbar > select.phead__cat {
+  flex: 0 0 auto !important;
+  width: 180px !important;
+  min-width: 150px !important;
+  max-width: 220px !important;
+}
+@media (max-width: 760px) {
+  html body .phead__toolbar > select.phead__cat { flex: 1 1 100% !important; width: 100% !important; max-width: none !important; }
+}
+
+/* 9. Deal board — the pipeline KPI cards are removed from the board view */
+html body .dl-wrap > .dl-kpis { display: none !important; }
+
+/* 7d. Deal board fills the screen — responsive.js measures the space left below
+   the header + toolbar (--dl-avail) so no page scroll is needed. */
+html body .dl-board .dl-col { --col-h: var(--dl-avail, clamp(440px, calc(100dvh - 120px), 860px)); }
+@media (max-width: 760px) {
+  html body .dl-board .dl-col { --col-h: var(--dl-avail, clamp(380px, calc(100dvh - 200px), 720px)); }
+}
+@media (min-width: 1025px) {
+  html body .main:has(.dl-board) { padding-bottom: 16px !important; }
+}
+
+/* 7e. Deal board: the copy of a moved card that glides between columns */
+html body .dl-card.dl-card--flying {
+  border-color: var(--primary) !important;
+  box-shadow: 0 22px 46px -14px color-mix(in srgb, var(--primary) 38%, rgba(15, 23, 42, .3)), 0 0 0 2px var(--primary) !important;
+  transition: none !important;
+}
+
+/* =============================================================================
+   10. PHONE / TABLET TAB BAR (≤ 1024px) — Navigation Tabs V5 (Footer #3)
+   Floating pill container with sliding curved SVG wave, radial ambient glow,
+   animated active indicator dot & theme-driven (--primary / --side) colors.
+   ============================================================================= */
+@media (max-width: 1024px) {
+  html body .main {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom)) !important;
+  }
+
+  html body nav.tabbar.tabbar--v5 {
+    --nt5-accent: color-mix(in srgb, var(--primary, #7627c4) 68%, #ffffff);
+    --nt5-wave: var(--primary, #7627c4);
+    --nt5-glow: color-mix(in srgb, var(--primary, #7627c4) 36%, transparent);
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    align-items: center !important;
+    position: fixed !important;
+    z-index: 42 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    margin: 0 auto !important;
+    width: min(500px, calc(100vw - 24px)) !important;
+    height: 68px !important;
+    padding: 6px 18px !important;
+    border: 0 !important;
+    border-top: 0 !important;
+    border-radius: 50px !important;
+    background: var(--side, #141619) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.08), inset 0 0 0 1px var(--side-line, rgba(255, 255, 255, 0.08)) !important;
+    overflow: hidden !important;
+    isolation: isolate;
+    -webkit-mask-image: -webkit-radial-gradient(white, black);
+    mask-image: radial-gradient(white, black);
+  }
+
+  :root[data-theme="dark"] body nav.tabbar.tabbar--v5 {
+    --nt5-accent: var(--primary, #b88bf8);
+    --nt5-wave: var(--primary, #b88bf8);
+    --nt5-glow: color-mix(in srgb, var(--primary, #b88bf8) 38%, transparent);
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    will-change: transform;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__wave-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__wave-path {
+    stroke: var(--nt5-accent);
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__ambient-glow {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 46px;
+    height: 32px;
+    background: radial-gradient(ellipse at center, var(--nt5-glow) 0%, transparent 75%);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__item {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    padding: 6px 4px !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    border-radius: 20px !important;
+    background: transparent !important;
+    border: none !important;
+    color: var(--side-text, #f1f3ee) !important;
+    font-family: inherit !important;
+    text-decoration: none !important;
+    cursor: pointer !important;
+    position: relative !important;
+    z-index: 1 !important;
+    box-sizing: border-box !important;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__item:hover {
+    color: #ffffff !important;
+    transform: translateY(-1px);
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__item.is-active {
+    color: var(--nt5-accent) !important;
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__item:not(.is-active):active .tabbar__icon-wrap {
+    transform: scale(0.92);
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__icon-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+    margin-bottom: 1px;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__icon-wrap > .ico,
+  html body nav.tabbar.tabbar--v5 .tabbar__icon-wrap > svg {
+    width: 21px !important;
+    height: 21px !important;
+    margin: 0 !important;
+    stroke-width: 1.9px !important;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), stroke-width 0.25s ease, color 0.35s ease;
+    color: currentColor !important;
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__item.is-active .tabbar__icon-wrap > .ico,
+  html body nav.tabbar.tabbar--v5 .tabbar__item.is-active .tabbar__icon-wrap > svg {
+    stroke-width: 2.35px !important;
+    transform: scale(1.04) !important;
+    color: var(--nt5-accent) !important;
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__active-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    margin-top: 2px;
+    margin-bottom: 2px;
+    background-color: var(--nt5-accent);
+    box-shadow: 0 0 6px var(--nt5-accent), 0 0 8px var(--nt5-glow);
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__active-dot.is-visible {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__label {
+    font-size: 10.5px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.25px !important;
+    line-height: 1 !important;
+    white-space: nowrap;
+    transition: color 0.35s ease;
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__item.is-active .tabbar__label {
+    font-weight: 600 !important;
+    color: var(--nt5-accent) !important;
+  }
+
+  html body nav.tabbar.tabbar--v5 .tabbar__dot {
+    position: absolute;
+    top: -2px;
+    right: -5px;
+    left: auto;
+    width: 7.5px;
+    height: 7.5px;
+    border-radius: 50%;
+    background-color: var(--nt5-accent);
+    border: 2px solid var(--side, #141619);
+    box-shadow: 0 0 5px var(--nt5-glow);
+  }
+}
+
+@media (max-width: 430px) {
+  html body nav.tabbar.tabbar--v5 {
+    width: calc(100vw - 20px) !important;
+    padding: 6px 10px !important;
+  }
+  html body nav.tabbar.tabbar--v5 .tabbar__label {
+    font-size: 10px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body nav.tabbar.tabbar--v5 .tabbar__indicator,
+  html body nav.tabbar.tabbar--v5 .tabbar__item,
+  html body nav.tabbar.tabbar--v5 .tabbar__active-dot,
+  html body nav.tabbar.tabbar--v5 .tabbar__icon-wrap {
+    transition: none !important;
+  }
+}
