@@ -798,7 +798,7 @@
         return;
       }
       if (el.dataset.tlAct) return;                                  // already a table chip
-      if (el.closest('.glv3-page, .tl-dialog, .menu, .finder, .tl-stage, .vault-input-group, .ca-wrap, .ca-grid, .ca-cell, .ca-month, .ca-day, .ca-ag, [class*="ca-"]')) return;
+      if (el.closest('.glv3-page, .tl-dialog, .menu, .finder, .tl-stage, .vault-input-group, .ib-conv__head, .ca-wrap, .ca-grid, .ca-cell, .ca-month, .ca-day, .ca-ag, [class*="ca-"]')) return;
       if (CHIP_SKIP.test(' ' + (el.className || '') + ' ')) return;
       if (el.closest('.side__foot, .tabbar')) return;
       if (el.getAttribute('role') === 'switch') return;
