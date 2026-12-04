@@ -647,17 +647,17 @@ html body .tmpl-preview__stage[data-sheet-fit] > .spec-sheet {
   :root { --ctl-h: 40px; --ctl-h-sm: 34px; }
 }
 
-html body :is(.btn, .input, .select, .search, .ibtn, button.chip, .tabs .tab, #rt-ctl):not(textarea):not(.textarea):not(.btn--sm):not(.ibtn--sm):not(.lg-input):not(.side *):not(.tabbar *):not(.msheet *):not(.lg-login *):not(.signin *) {
+html body :is(.btn, .input, .select, .search, .ibtn, button.chip, .tabs .tab, #rt-ctl):not(textarea):not(.textarea):not(.btn--sm):not(.ibtn--sm):not(.lg-input):not(.side *):not(.tabbar *):not(.msheet *):not(.lg-login *):not(.signin *):not(.ib-conv *):not(.ib-filters *) {
   height: var(--ctl-h) !important;
   min-height: var(--ctl-h) !important;
 }
-html body :is(.btn--sm, .ibtn--sm, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *) {
+html body :is(.btn--sm, .ibtn--sm, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *):not(.ib-conv *) {
   height: var(--ctl-h-sm) !important;
   min-height: var(--ctl-h-sm) !important;
 }
 /* square icon buttons stay square */
-html body :is(.ibtn, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *) { width: var(--ctl-h) !important; min-width: var(--ctl-h) !important; }
-html body :is(.ibtn--sm, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *) { width: var(--ctl-h-sm) !important; min-width: var(--ctl-h-sm) !important; }
+html body :is(.ibtn, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *):not(.ib-conv *) { width: var(--ctl-h) !important; min-width: var(--ctl-h) !important; }
+html body :is(.ibtn--sm, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *):not(.ib-conv *) { width: var(--ctl-h-sm) !important; min-width: var(--ctl-h-sm) !important; }
 /* the input inside a search wrapper fills it instead of setting its own height */
 html body :is(.search, #rt-ctl) :is(input, #rt-ctl) { height: 100% !important; min-height: 0 !important; }
 
@@ -1206,5 +1206,232 @@ html body main.glv3-page {
   }
   html body .fi-prop-grid > :last-child > span:first-child {
     margin-bottom: 0 !important;
+  }
+}
+
+/* 16. Mobile & Tablet (<= 1024px) Message Screen (/inbox/:id -> .page.ib.ib--open):
+   - Hide global site header (.top) and bottom tabbar footer (.tabbar) so the chat fills full height cleanly
+   - Keep back button (.ib-back) visible across both mobile & tablet so user can exit back to /inbox
+   - Reduce oversized avatar, header icon buttons, subject strip, message bubbles, quick-reply chips & composer */
+@media (max-width: 1024px) {
+  html:has(.page.ib.ib--open),
+  body:has(.page.ib.ib--open) {
+    overflow: hidden !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overscroll-behavior: none !important;
+  }
+  html body .app:has(.page.ib.ib--open) {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  html body .app:has(.page.ib.ib--open) header.top,
+  html body .app:has(.page.ib.ib--open) .top,
+  html body .app:has(.page.ib.ib--open) nav.tabbar {
+    display: none !important;
+  }
+  html body .app:has(.page.ib.ib--open) .main {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    min-height: 0 !important;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  html body .app:has(.page.ib.ib--open) .main > main {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  html body .page.ib.ib--open {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  html body .page.ib.ib--open .ib-grid {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+  }
+  html body .page.ib.ib--open .ib-conv,
+  html body .page.ib.ib--open .ib-list {
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+  }
+  html body .page.ib.ib--open .ib-conv__head .ib-back {
+    display: inline-grid !important;
+  }
+
+  /* Compact, refined sizing inside the conversation message view on mobile & tablet
+     (uses double-:is(#ib-x, #ib-y) ID specificity to cleanly override the global #rt-ctl block) */
+  html body .page.ib .ib-grid {
+    gap: 10px !important;
+  }
+  @media (min-width: 761px) {
+    html body .page.ib .ib-grid {
+      grid-template-columns: minmax(0, 260px) minmax(0, 1fr) !important;
+    }
+    html body .page.ib .ib-list__tools {
+      padding: 10px !important;
+      gap: 8px !important;
+    }
+    html body .page.ib .ib-filters button.chip:is(#ib-x, .chip):is(#ib-y, .chip) {
+      height: 28px !important;
+      min-height: 28px !important;
+      padding: 0 10px !important;
+      font-size: 11.5px !important;
+    }
+  }
+  html body .page.ib .ib-conv {
+    border-radius: 16px !important;
+  }
+  html body .page.ib .ib-conv__head {
+    padding: 11px 12px !important;
+    gap: 8px !important;
+    min-height: 50px !important;
+    align-items: center !important;
+  }
+  html body .page.ib .ib-conv__head .av {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 11px !important;
+    flex: none !important;
+  }
+  html body .page.ib .ib-conv__head .li__main {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    gap: 1px !important;
+  }
+  html body .page.ib .ib-conv__head .li__main b {
+    font-size: 13.5px !important;
+    line-height: 1.25 !important;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html body .page.ib .ib-conv__head .li__main small {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html body .page.ib .ib-conv__head .row {
+    flex: none !important;
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+  }
+  html body .page.ib .ib-conv__head .ibtn:is(#ib-x, .ibtn):is(#ib-y, .ibtn),
+  html body .page.ib .ib-conv__head .ibtn--sm:is(#ib-x, .ibtn--sm):is(#ib-y, .ibtn--sm),
+  html body .page.ib .ib-conv__head a.ibtn:is(#ib-x, .ibtn):is(#ib-y, .ibtn) {
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    border-radius: 8px !important;
+    padding: 0 !important;
+    flex: none !important;
+  }
+  html body .page.ib .ib-conv__head .ibtn .ico,
+  html body .page.ib .ib-conv__head .ibtn svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  html body .page.ib .ib-subject {
+    padding: 5px 12px !important;
+    font-size: 11.5px !important;
+    gap: 6px !important;
+  }
+  html body .page.ib .ib-subject .ico {
+    width: 13px !important;
+    height: 13px !important;
+  }
+
+  html body .page.ib .ib-msgs {
+    padding: 10px 12px 6px !important;
+    gap: 6px !important;
+  }
+  html body .page.ib .ib-day {
+    margin: 4px 0 !important;
+    font-size: 10.5px !important;
+    gap: 8px !important;
+  }
+  html body .page.ib .ib-msg {
+    gap: 2px !important;
+  }
+  html body .page.ib .ib-msg p {
+    padding: 7px 11px !important;
+    font-size: 12.5px !important;
+    line-height: 1.38 !important;
+    border-radius: 14px 14px 14px 5px !important;
+  }
+  html body .page.ib .ib-msg.is-me p {
+    border-radius: 14px 14px 5px 14px !important;
+  }
+  html body .page.ib .ib-msg small {
+    font-size: 10px !important;
+    padding: 0 4px !important;
+  }
+
+  html body .page.ib .ib-compose {
+    padding: 7px 10px 9px !important;
+    gap: 6px !important;
+  }
+  html body .page.ib .ib-quick {
+    gap: 5px !important;
+  }
+  html body .page.ib .ib-quick button.chip:is(#ib-x, .chip):is(#ib-y, .chip) {
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 10px !important;
+    font-size: 11px !important;
+    line-height: 1 !important;
+    border-radius: 999px !important;
+    white-space: nowrap !important;
+    flex: none !important;
+  }
+  html body .page.ib .ib-compose__row {
+    gap: 6px !important;
+    align-items: center !important;
+  }
+  html body .page.ib .ib-compose .textarea:is(#ib-x, .textarea):is(#ib-y, .textarea) {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 72px !important;
+    padding: 7px 10px !important;
+    font-size: 12.5px !important;
+    line-height: 1.35 !important;
+    border-radius: 10px !important;
+  }
+  html body .page.ib .ib-compose .ib-send:is(#ib-x, .ib-send):is(#ib-y, .ib-send) {
+    height: 34px !important;
+    min-height: 34px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+  }
+  html body .page.ib .ib-compose .ib-send span {
+    display: none !important;
+  }
+  html body .page.ib .ib-compose .ib-send .ico {
+    width: 15px !important;
+    height: 15px !important;
   }
 }
