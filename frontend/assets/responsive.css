@@ -1242,6 +1242,12 @@ html body main.glv3-page {
     flex-direction: column !important;
     overflow: hidden !important;
   }
+  html body .app:has(.page.ib.ib--open) .main::before {
+    content: none !important;
+    display: none !important;
+    height: 0 !important;
+    margin: 0 !important;
+  }
   html body .app:has(.page.ib.ib--open) .main > main {
     flex: 1 1 0 !important;
     min-height: 0 !important;
@@ -1267,16 +1273,17 @@ html body main.glv3-page {
     max-height: 100% !important;
     gap: 0 !important;
   }
-  html body .page.ib.ib--open .ib-conv,
-  html body .page.ib.ib--open .ib-list {
+  :root:root:root:root:root:root body .page.ib.ib--open .ib-conv,
+  :root:root:root:root:root:root body .page.ib.ib--open .ib-list {
     height: 100% !important;
     max-height: 100% !important;
     min-height: 0 !important;
     border-radius: 0 !important;
     border: 0 !important;
+    border-left: 0 !important;
     box-shadow: none !important;
   }
-  html body .page.ib.ib--open .ib-list {
+  :root:root:root:root:root:root body .page.ib.ib--open .ib-list {
     border-right: 1px solid var(--line) !important;
   }
   html body .page.ib.ib--open .ib-conv__head .ib-back {
