@@ -3393,7 +3393,6 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
         style: { display: activeSection === 'invoiceSender' ? 'block' : 'none' },
         children: [jsxs(Card, {
           title: 'Invoice Sender & Corporate Coordinates',
-          sub: 'Legal entity, registered address, corporate tax identifiers, and authorized signatory.',
           tools: jsx('button', {
             type: 'button',
             className: 'btn btn--sm tl-chev' + (openSec.invoiceSender ? ' is-open' : ''),
@@ -3610,7 +3609,6 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
         style: { display: activeSection === 'bankDetails' ? 'block' : 'none' },
         children: [jsxs(Card, {
           title: 'Banking & Wire Remittance Details',
-          sub: 'Settlement bank accounts, RTGS/NEFT/IFSC clearing, international SWIFT routing, and UPI QR codes.',
           tools: jsx('button', {
             type: 'button',
             className: 'btn btn--sm tl-chev' + (openSec.bankDetails ? ' is-open' : ''),
@@ -3805,7 +3803,6 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
         style: { display: activeSection === 'gstSettings' ? 'block' : 'none' },
         children: [jsxs(Card, {
           title: 'Statutory GST & HSN Tax Slabs',
-          sub: 'Statutory GST slabs, default SAC codes, CGST/SGST/IGST rates, and Export LUT reference.',
           tools: jsx('button', {
             type: 'button',
             className: 'btn btn--sm tl-chev' + (openSec.gstSettings ? ' is-open' : ''),

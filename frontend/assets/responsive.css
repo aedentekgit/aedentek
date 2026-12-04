@@ -856,7 +856,8 @@ html body .dl-card.dl-card--flying {
     right: 0 !important;
     bottom: max(12px, env(safe-area-inset-bottom)) !important;
     margin: 0 auto !important;
-    width: min(500px, calc(100vw - 24px)) !important;
+    width: calc(100vw - 2 * var(--gutter, 16px)) !important;
+    max-width: none !important;
     height: 68px !important;
     padding: 6px 18px !important;
     border: 0 !important;
@@ -1026,7 +1027,7 @@ html body .dl-card.dl-card--flying {
 
 @media (max-width: 430px) {
   html body nav.tabbar.tabbar--v5 {
-    width: calc(100vw - 20px) !important;
+    width: calc(100vw - 2 * var(--gutter, 16px)) !important;
     padding: 6px 10px !important;
   }
   html body nav.tabbar.tabbar--v5 .tabbar__label {
@@ -1143,16 +1144,20 @@ html body main.glv3-page {
       0 10px 25px rgba(0, 0, 0, 0.55) !important;
   }
 }
-/* 12b. iOS 26 Safari treats a fixed bar that spans (almost) the full screen width at the
-   bottom as a toolbar and paints its own address bar in that bar's colour — the dark tab bar
-   turned Safari's bar into a solid black band. Keeping the floating tab bar at 80% of the
-   width (it's a centred pill anyway) stops that: Safari keeps its transparent glass bar.
-   Verified in iOS Safari (iPhone 17 Pro simulator) across refreshes. */
+/* 12b. Match mobile & tablet footer pill width to header width (calc(100vw - 2 * var(--gutter)))
+   so left/right edges align directly beneath header.top across phones and tablets.
+   Still inset from viewport edges with transparent background + inset box-shadow. */
 @media (max-width: 1024px) {
-  html body nav.tabbar.tabbar--v5 { width: min(500px, 80vw) !important; }
+  html body nav.tabbar.tabbar--v5 {
+    width: calc(100vw - 2 * var(--gutter, 16px)) !important;
+    max-width: none !important;
+  }
 }
 @media (max-width: 360px) {
-  html body nav.tabbar.tabbar--v5 { width: min(500px, 86vw) !important; padding: 6px 4px !important; }
+  html body nav.tabbar.tabbar--v5 {
+    width: calc(100vw - 2 * var(--gutter, 16px)) !important;
+    padding: 6px 6px !important;
+  }
   html body nav.tabbar.tabbar--v5 .tabbar__label { font-size: 9.5px !important; letter-spacing: -0.01em; }
 }
 
