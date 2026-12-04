@@ -2452,6 +2452,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
             ]
           }),
           jsxs('div', {
+            className: 'fi-form-2col',
             style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' },
             children: [
               jsxs('label', {
@@ -2490,6 +2491,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
             ]
           }),
           jsxs('div', {
+            className: 'fi-form-2col',
             style: { display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '14px' },
             children: [
               jsxs('label', {
@@ -2571,6 +2573,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
                       ]
                     }),
                     jsxs('div', {
+                      className: 'fi-item-grid',
                       style: { display: 'grid', gridTemplateColumns: '1.2fr 1.5fr 1fr 1.5fr', gap: '8px', alignItems: 'center' },
                       children: [
                         jsxs('label', {
@@ -2916,6 +2919,7 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
                       ]
                     }),
                     jsxs('div', {
+                      className: 'fi-prop-grid',
                       style: { display: 'grid', gridTemplateColumns: '2fr 1fr 1.5fr', gap: '10px', alignItems: 'center' },
                       children: [
                         jsxs('label', {

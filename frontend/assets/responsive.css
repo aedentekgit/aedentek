@@ -1170,3 +1170,36 @@ html body main.glv3-page {
     min-width: 0 !important;
   }
 }
+
+/* 14. Phones <= 480px: Calendar header controls wrap cleanly so "Agenda" segment button never overlaps "New task". */
+@media (max-width: 480px) {
+  html body .ca-ctl { flex-wrap: wrap !important; }
+  html body .ca-ctl > .seg,
+  html body .ca-ctl > .btn { flex: 1 1 auto !important; min-width: max-content !important; }
+  html body .ca-ctl > .seg { justify-content: center; }
+  html body .ca-ctl > .seg > .seg__btn { flex: 1 1 auto; }
+}
+
+/* 15. Phones <= 560px: Invoice / Proposal editor item grids avoid squeezing Qty/Rate/HSN inputs below touch-usable widths. */
+@media (max-width: 560px) {
+  html body .fi-form-2col {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html body .fi-item-grid,
+  html body .fi-prop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  html body .fi-prop-grid > :last-child {
+    grid-column: 1 / -1 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    text-align: left !important;
+    padding-top: 4px;
+    border-top: 1px dashed var(--line);
+  }
+  html body .fi-prop-grid > :last-child > span:first-child {
+    margin-bottom: 0 !important;
+  }
+}
