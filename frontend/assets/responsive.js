@@ -164,12 +164,14 @@
     if (!n) return [];
     return n.groups.map(function (g) {
       var items = (g.items || []).filter(function (x) {
-        return !x.hidden && !FOOTER_IDS[x.id] && allowed(x.id, null);
+        if (x.hidden || FOOTER_IDS[x.id]) return false;
+        if (x.id === 'clients') return allowed('clients', null) || allowed('projects', null);
+        return allowed(x.id, null);
       }).map(function (item) {
         if (!item.subs) return item;
         var subs = item.subs.filter(function (sub) {
           var sp = item.id, sa = sub.id;
-          if (item.id === 'masters' && sub.href) { var pts = sub.href.replace(/^\//, '').split('/'); sp = pts[0]; sa = pts[1]; }
+          if (sub.href) { var pts = sub.href.replace(/^\//, '').split('/'); sp = pts[0]; sa = pts[1] || ''; }
           return allowed(sp, sa);
         });
         return Object.assign({}, item, { subs: subs });
