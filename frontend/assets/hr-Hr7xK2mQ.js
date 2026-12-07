@@ -5051,7 +5051,7 @@ function RolesPage() {
       slug: '',
       key: '',
       name: seed ? `${seed.name} Copy` : '',
-      status: seed ? (seed.status || 'Active') : '',
+      status: seed ? (seed.status || 'Active') : 'Active',
       color: seed ? (seed.color || 'primary') : 'primary',
       accessScope: seedScope,
       branches: new Set(defaultBranches),
@@ -5173,7 +5173,11 @@ function RolesPage() {
           nextEntry.own = action === 'own' ? nextVal : Boolean(cur.own);
         }
       }
-      return { ...prev, access: { ...prev.access, [path]: nextEntry } };
+      let nextClientSections = prev.allowedClientSections;
+      if (path === '/clients' && nextEntry.view && (!nextClientSections || nextClientSections.size === 0)) {
+        nextClientSections = new Set(allClientSectionIds);
+      }
+      return { ...prev, allowedClientSections: nextClientSections, access: { ...prev.access, [path]: nextEntry } };
     });
   };
 
@@ -5229,7 +5233,11 @@ function RolesPage() {
           }
         });
       }
-      return { ...prev, access: nextAccess };
+      let nextClientSections = prev.allowedClientSections;
+      if (nextAccess['/clients']?.view && (!nextClientSections || nextClientSections.size === 0)) {
+        nextClientSections = new Set(allClientSectionIds);
+      }
+      return { ...prev, allowedClientSections: nextClientSections, access: nextAccess };
     });
   };
 
@@ -5272,16 +5280,23 @@ function RolesPage() {
         ['/library', '/profile', '/support'].forEach((p) => {
           if (staffAccess[p]) staffAccess[p] = { view: true, edit: p === '/profile' || p === '/support', delete: false };
         });
-        return { ...prev, hasFullAccess: false, access: staffAccess };
+        return {
+          ...prev,
+          hasFullAccess: false,
+          allowedClientSections: staffAccess['/clients']?.view ? new Set(allClientSectionIds) : prev.allowedClientSections,
+          access: staffAccess
+        };
       }
+      const presetAccess = buildInitialAccessMatrix(catalog, {
+        allowedPages: ROLE_PRESETS[presetKey] || [],
+        readOnlySet,
+        ownSet
+      });
       return {
         ...prev,
         hasFullAccess: false,
-        access: buildInitialAccessMatrix(catalog, {
-          allowedPages: ROLE_PRESETS[presetKey] || [],
-          readOnlySet,
-          ownSet
-        })
+        allowedClientSections: presetAccess['/clients']?.view ? new Set(allClientSectionIds) : new Set(),
+        access: presetAccess
       };
     });
   };

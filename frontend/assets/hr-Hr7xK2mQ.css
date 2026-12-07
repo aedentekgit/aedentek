@@ -1928,6 +1928,10 @@ html body .card:has(.ol-offer-no-pill) .table td:last-child {
 }
 
 /* Role Create / Edit Modal */
+.toasts {
+  z-index: 2500 !important;
+}
+
 .rl-scrim {
   position: fixed;
   inset: 0;
