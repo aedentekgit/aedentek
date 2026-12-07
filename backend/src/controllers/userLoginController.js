@@ -246,6 +246,8 @@ export const createLogin = async (req, res, next) => {
       accessLevel: finalRoleName,
       branch: branchRes.branch,
       active,
+      ...(body.staffRef ? { staffRef: body.staffRef } : {}),
+      ...(body.staffId ? { staffId: String(body.staffId).trim() } : {}),
       passwordChangedAt: new Date()
     });
 

@@ -6266,6 +6266,7 @@ function UserLoginsPage() {
   const { branchParam: gBranch } = useGlobalBranch();
   const branchList = useBranches();
   const [logins, setLogins] = useState([]);
+  const [staffList, setStaffList] = useState([]);
   const [branchCatalog, setBranchCatalog] = useState([]);
   const [rolesCatalog, setRolesCatalog] = useState([]);
   const [kpis, setKpis] = useState({ total: 0, active: 0, inactive: 0, admins: 0 });
@@ -6310,9 +6311,20 @@ function UserLoginsPage() {
     setLoading(false);
   };
 
+  const loadStaffList = async () => {
+    const res = await apiFetch('/api/staff?limit=500');
+    if (res.ok && res.data && Array.isArray(res.data.data)) {
+      setStaffList(res.data.data);
+    }
+  };
+
   useEffect(() => {
     loadLogins();
   }, [query, branchFilter, roleFilter, statusFilter]);
+
+  useEffect(() => {
+    loadStaffList();
+  }, []);
 
   const activeBranches = useMemo(() => {
     if (branchCatalog.length) return branchCatalog;
@@ -6329,17 +6341,32 @@ function UserLoginsPage() {
     return map;
   }, [rolesCatalog]);
 
+  const staffDisplayName = (s) =>
+    [s && s.firstName, s && s.middleName, s && s.lastName].filter(Boolean).join(' ').trim() ||
+    (s && (s.name || s.staffId)) ||
+    '';
+
+  const resolveStaffRole = (s) => {
+    const raw = (s && (s.role || s.accessLevel)) || '';
+    if (!raw) return '';
+    const exact = rolesCatalog.find((r) => String(r.name || '').toLowerCase() === String(raw).trim().toLowerCase());
+    return exact ? exact.name : displayRoleName(raw, rolesCatalog);
+  };
+
   const openCreate = () => {
     setShowPwd(false);
+    loadStaffList();
     setModal({
       id: null,
+      staffRef: '',
+      staffId: '',
       name: '',
       username: '',
       email: '',
       phone: '',
       accessLevel: '',
       branch: '',
-      active: null,
+      active: true,
       password: ''
     });
   };
@@ -6348,6 +6375,8 @@ function UserLoginsPage() {
     setShowPwd(false);
     setModal({
       id: row._id,
+      staffRef: row.staffRef || '',
+      staffId: row.staffId || '',
       name: row.name || '',
       username: row.username || '',
       email: row.email || '',
@@ -6440,6 +6469,8 @@ function UserLoginsPage() {
         branch: modal.branch,
         active: modal.active
       };
+      if (modal.staffRef) payload.staffRef = modal.staffRef;
+      if (modal.staffId) payload.staffId = modal.staffId;
       if (modal.password) payload.password = modal.password;
       const res = await apiFetch(url, {
         method: modal.id ? 'PUT' : 'POST',
@@ -6699,14 +6730,66 @@ function UserLoginsPage() {
                               className: 'field',
                               children: [
                                 jsx('span', { children: 'Full Name *' }),
-                                jsx('input', {
-                                  className: 'input',
-                                  name: 'loginName',
-                                  required: true,
-                                  value: modal.name,
-                                  placeholder: 'e.g. Priya Raman',
-                                  onChange: (ev) => setModal((p) => ({ ...p, name: ev.target.value }))
-                                })
+                                modal.id
+                                  ? jsx('input', {
+                                      className: 'input',
+                                      name: 'loginName',
+                                      readOnly: true,
+                                      disabled: true,
+                                      value: modal.name
+                                    })
+                                  : jsx('select', {
+                                      className: 'select',
+                                      name: 'loginName',
+                                      'data-testid': 'login-staff-select',
+                                      required: true,
+                                      value: modal.staffRef || '',
+                                      onChange: (ev) => {
+                                        const sid = ev.target.value;
+                                        const chosen = staffList.find((s) => String(s._id) === String(sid));
+                                        if (!chosen) {
+                                          setModal((p) => ({
+                                            ...p,
+                                            staffRef: '',
+                                            staffId: '',
+                                            name: '',
+                                            email: '',
+                                            phone: '',
+                                            branch: '',
+                                            accessLevel: ''
+                                          }));
+                                          return;
+                                        }
+                                        const fullName = staffDisplayName(chosen);
+                                        const staffRole = resolveStaffRole(chosen);
+                                        const suggestedUser =
+                                          chosen.username ||
+                                          fullName.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
+                                        setModal((p) => ({
+                                          ...p,
+                                          staffRef: String(chosen._id),
+                                          staffId: chosen.staffId || '',
+                                          name: fullName,
+                                          email: chosen.email || '',
+                                          phone: chosen.phone || p.phone || '',
+                                          branch: chosen.branch || p.branch || '',
+                                          accessLevel: staffRole,
+                                          username: p.username || suggestedUser
+                                        }));
+                                      },
+                                      children: [
+                                        jsx('option', { value: '', key: '__none', children: 'Select staff…' }),
+                                        ...staffList.map((s) => {
+                                          const label = staffDisplayName(s);
+                                          const meta = [s.role || s.accessLevel, s.branch].filter(Boolean).join(' · ');
+                                          return jsx('option', {
+                                            value: String(s._id),
+                                            key: String(s._id),
+                                            children: meta ? `${label} (${meta})` : label
+                                          });
+                                        })
+                                      ]
+                                    })
                               ]
                             }),
                             jsxs('label', {
@@ -6731,9 +6814,10 @@ function UserLoginsPage() {
                                   className: 'input',
                                   name: 'loginEmail',
                                   type: 'email',
+                                  readOnly: true,
+                                  disabled: true,
                                   value: modal.email,
-                                  placeholder: 'name@company.com',
-                                  onChange: (ev) => setModal((p) => ({ ...p, email: ev.target.value }))
+                                  placeholder: 'Auto-filled from staff'
                                 })
                               ]
                             }),
@@ -6761,11 +6845,7 @@ function UserLoginsPage() {
                                   value: modal.branch,
                                   onChange: (ev) => {
                                     const nextBranch = ev.target.value;
-                                    setModal((p) => {
-                                      const avail = rolesCatalog.filter((r) => isRoleAvailableForBranch(r, nextBranch)).map((r) => r.name);
-                                      const nextRole = p.accessLevel && avail.includes(p.accessLevel) ? p.accessLevel : '';
-                                      return { ...p, branch: nextBranch, accessLevel: nextRole };
-                                    });
+                                    setModal((p) => ({ ...p, branch: nextBranch }));
                                   },
                                   children: [
                                     jsx('option', { value: '', key: '__none', children: 'Select branch…' }),
@@ -6780,27 +6860,15 @@ function UserLoginsPage() {
                               className: 'field',
                               children: [
                                 jsx('span', { children: 'Assigned Role *' }),
-                                (() => {
-                                  const availRoles = modal.branch
-                                    ? rolesCatalog.filter((r) => isRoleAvailableForBranch(r, modal.branch)).map((r) => r.name)
-                                    : [];
-                                  const safeVal = modal.accessLevel && availRoles.includes(modal.accessLevel) ? modal.accessLevel : '';
-                                  return jsx('select', {
-                                    className: 'select',
-                                    name: 'loginRole',
-                                    disabled: isOwnOnly,
-                                    value: safeVal,
-                                    onChange: (ev) => setModal((p) => ({ ...p, accessLevel: ev.target.value })),
-                                    children: [
-                                      jsx('option', {
-                                        value: '',
-                                        key: '__none',
-                                        children: modal.branch ? 'Select role…' : 'Select branch first…'
-                                      }),
-                                      ...availRoles.map((rn) => jsx('option', { value: rn, key: rn, children: rn }))
-                                    ]
-                                  });
-                                })()
+                                jsx('input', {
+                                  className: 'input',
+                                  name: 'loginRole',
+                                  'data-testid': 'login-role-readonly',
+                                  readOnly: true,
+                                  disabled: true,
+                                  value: modal.accessLevel || '',
+                                  placeholder: 'Auto-filled from staff'
+                                })
                               ]
                             }),
                             jsxs('label', {
