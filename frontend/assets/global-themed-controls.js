@@ -746,7 +746,7 @@
     return false;
   }
 
-  const CHIP_SKIP = /(^|\s)(side__close|side__theme|side__collapse|top__bell|top__sidebar-toggle|me-btn|nav__chev|nav__item|ibtn--close|switch|tabbar__|side-goal|form-save-row|tl-cancel|lb-card__open|lb-cont|lb-mark|dl-owner|dl-chip|dl-clear|dl-col__add|ol-print-btn|ca-\S*)(\s|$)/;
+  const CHIP_SKIP = /(^|\s)(side__close|side__theme|side__collapse|top__bell|top__sidebar-toggle|me-btn|nav__chev|nav__item|ibtn--close|switch|tabbar__|side-goal|form-save-row|tl-cancel|lb-card__open|lb-cont|lb-mark|dl-owner|dl-chip|dl-clear|dl-col__add|ol-print-btn|rl-perm-bulk-btn|rl-branch-pill|rl-status-toggle|rl-branch-dd__trigger|rl-branch-dd__opt|ca-\S*)(\s|$)/;
   function globalActKind(el) {
     if (el.classList.contains('lb-card__open') || el.classList.contains('lb-cont') || el.classList.contains('dl-owner')) return null;
     if (isCalendarElement(el)) return null;
@@ -972,6 +972,20 @@
       e.preventDefault();
       return;
     }
+    // Keep sidebar scroll anchored to the clicked link before any SPA navigation runs,
+    // and let React's own click handler toggle already-active sidebar dropdowns without navigating.
+    const sideNav = link.closest('.side__nav');
+    if (sideNav) {
+      window.__sideAnchor = {
+        el: link,
+        top: link.getBoundingClientRect().top - sideNav.getBoundingClientRect().top,
+        at: Date.now()
+      };
+      if (link.matches('.nav__item.is-active[aria-expanded]')) {
+        e.preventDefault();
+        return;
+      }
+    }
     let target = href;
     if (target.startsWith(window.location.origin)) {
       target = target.slice(window.location.origin.length);
@@ -990,15 +1004,26 @@
     }
   }, true);
 
-  // 3. Vite development full-reload suppression for non-code files
+  // 3. Vite development full-reload diagnostics for non-code files
   if (typeof window !== 'undefined') {
+    const isIgnoredReloadPath = (p) => /test-reports|\/test\/|dist|\.png|\.jpg|\.json|\.md|\.svg/i.test(String(p || ''));
     window.addEventListener('vite:beforeFullReload', (e) => {
       const p = e.detail?.path || '';
-      if (/test-reports|test|dist|\.png|\.jpg|\.json|\.md/i.test(p)) {
+      if (isIgnoredReloadPath(p)) {
         e.preventDefault();
         console.log('[Tessly Shield] Suppressed unwanted full-reload for background file:', p);
       }
     });
+    try {
+      if (import.meta && import.meta.hot) {
+        import.meta.hot.on('vite:beforeFullReload', (payload) => {
+          const p = payload?.path || '';
+          if (isIgnoredReloadPath(p)) {
+            console.log('[Tessly Shield] Background file triggered Vite reload:', p);
+          }
+        });
+      }
+    } catch {}
   }
 
   console.log('[Tessly] Global Themed Controls & Auto-Refresh Shield initialized.');

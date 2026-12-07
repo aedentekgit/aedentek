@@ -1,8 +1,65 @@
 import Client from '../models/Client.js';
 import ServiceType from '../models/ServiceType.js';
-import { regenerateSchedule, validateBillingSettings, validateDocumentRows, syncDocumentRows } from './clientSubController.js';
+import { regenerateSchedule, validateBillingSettings, validateDocumentRows, syncDocumentRows, mergeFinanceInvoicesForClient } from './clientSubController.js';
 import { qstr, escapeRegex } from '../middleware/sanitize.js';
-import { validateBranchSelection, parseBranchQueryFilter } from '../utils/branchHelper.js';
+import { validateBranchSelection, parseBranchQueryFilter, resolveUserBranchScope, canUserAccessBranch } from '../utils/branchHelper.js';
+import { isPageOwnOnly, clientSectionAllowed } from '../middleware/rbac.js';
+import { CLIENT_SECTION_IDS } from '../config/pages.js';
+import { demoSeedEnabled } from '../utils/demoSeed.js';
+
+function scopeClientObjectByRole(obj, user) {
+  if (!obj) return obj;
+  const allowed = CLIENT_SECTION_IDS.filter((sec) => clientSectionAllowed(user, sec));
+  const allowSet = new Set(allowed);
+  obj.allowedClientSections = allowed;
+  if (!allowSet.has('Websites')) obj.websites = [];
+  if (!allowSet.has('Social')) obj.social = [];
+  if (!allowSet.has('Credentials')) obj.credentials = [];
+  if (!allowSet.has('Projects')) obj.projects = [];
+  if (!allowSet.has('Invoices')) {
+    obj.invoices = [];
+    if (obj.financialSummary && typeof obj.financialSummary === 'object') {
+      obj.financialSummary.totalBilled = null;
+      obj.financialSummary.totalOutstanding = null;
+    }
+  }
+  if (!allowSet.has('Payments')) {
+    obj.payments = [];
+    if (obj.financialSummary && typeof obj.financialSummary === 'object') {
+      obj.financialSummary.totalPaid = null;
+      obj.financialSummary.totalOutstanding = null;
+    }
+  }
+  if (!allowSet.has('Billing')) {
+    obj.monthlySchedule = [];
+    obj.monthlyBilling = null;
+  }
+  if (!allowSet.has('Documents')) {
+    obj.documents = [];
+    obj.agreementDocument = {};
+  }
+  if (!allowSet.has('General')) {
+    obj.contacts = [];
+    obj.timeline = [];
+    obj.email = '';
+    obj.phone = '';
+    obj.gstNumber = '';
+    obj.panNumber = '';
+    obj.address = '';
+    obj.notes = '';
+  }
+  return obj;
+}
+
+const isOwnClient = (client, user) => {
+  if (!client || !user) return false;
+  if (client.createdBy && user.id && String(client.createdBy).toLowerCase() === String(user.id).toLowerCase()) {
+    return true;
+  }
+  const mgr = String(client.accountManager || '').trim().toLowerCase();
+  const candidates = [user.name, user.username, user.email].filter(Boolean).map((v) => String(v).trim().toLowerCase());
+  return Boolean(mgr && candidates.includes(mgr));
+};
 
 // Default Seed Clients matching clean specification data
 export const SEED_CLIENTS = [
@@ -672,7 +729,16 @@ export const SEED_CLIENTS = [
 export const getAllClients = async (req, res, next) => {
   try {
     const category = qstr(req.query.category);
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    const brScope = resolveUserBranchScope(req.user, req.query.branch);
+    if (brScope.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Clients retrieved successfully',
+        data: [],
+        kpis: { totalClients: 0, activeClients: 0, retentionRate: 100, enterpriseAccounts: 0, smbAccounts: 0, totalBilled: 0, totalPaid: 0 }
+      });
+    }
+    const branchFilter = brScope.filterBranch;
     const q = qstr(req.query.q);
     let query = {};
 
@@ -698,10 +764,15 @@ export const getAllClients = async (req, res, next) => {
 
     let clients = await Client.find(query).select('-documents.data -agreementDocument.data').sort({ createdAt: -1 });
 
-    // Auto-seed if empty
-    if (clients.length === 0 && !category && !q && !branchFilter) {
+    // Auto-seed only when demo seeding is explicitly enabled
+    if (clients.length === 0 && !category && !q && !branchFilter && demoSeedEnabled()) {
       await Client.insertMany(SEED_CLIENTS);
       clients = await Client.find().select('-documents.data -agreementDocument.data').sort({ createdAt: -1 });
+    }
+
+    clients = clients.filter((c) => canUserAccessBranch(req.user, c.branch));
+    if (isPageOwnOnly(req.user, '/clients')) {
+      clients = clients.filter((c) => isOwnClient(c, req.user));
     }
 
     // Portfolio KPI Telemetry (scoped by active branch filter when selected)
@@ -713,18 +784,22 @@ export const getAllClients = async (req, res, next) => {
     const enterpriseCount = kpiScope.filter(c => c.category === 'Enterprise').length;
     const smbCount = kpiScope.filter(c => c.category === 'SMB' || c.category === 'Startup').length;
 
+    const canInv = clientSectionAllowed(req.user, 'Invoices');
+    const canPay = clientSectionAllowed(req.user, 'Payments');
+    const scopedClients = clients.map((c) => scopeClientObjectByRole(c.toObject ? c.toObject() : { ...c }, req.user));
+
     res.status(200).json({
       success: true,
       message: 'Clients retrieved successfully',
-      data: clients,
+      data: scopedClients,
       kpis: {
         totalClients: totalCount,
         activeClients: activeCount,
         retentionRate: totalCount > 0 ? Math.round((activeCount / totalCount) * 100) : 100,
         enterpriseAccounts: enterpriseCount,
         smbAccounts: smbCount,
-        totalBilled: kpiScope.reduce((sum, c) => sum + ((c.financialSummary && c.financialSummary.totalBilled) || 0), 0),
-        totalPaid: kpiScope.reduce((sum, c) => sum + ((c.financialSummary && c.financialSummary.totalPaid) || 0), 0)
+        totalBilled: canInv ? kpiScope.reduce((sum, c) => sum + ((c.financialSummary && c.financialSummary.totalBilled) || 0), 0) : null,
+        totalPaid: canPay ? kpiScope.reduce((sum, c) => sum + ((c.financialSummary && c.financialSummary.totalPaid) || 0), 0) : null
       }
     });
   } catch (error) {
@@ -749,6 +824,12 @@ export const getClientById = async (req, res, next) => {
         message: `Client '${id}' not found`
       });
     }
+    if (!canUserAccessBranch(req.user, client.branch)) {
+      return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: 'Access restricted: client belongs to another branch.' });
+    }
+    if (isPageOwnOnly(req.user, '/clients') && !isOwnClient(client, req.user)) {
+      return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only view your own clients.' });
+    }
 
     const clientData = client.toObject();
     [
@@ -757,6 +838,14 @@ export const getClientById = async (req, res, next) => {
     ].forEach((sec) => {
       if (!Array.isArray(clientData[sec])) clientData[sec] = [];
     });
+
+    try {
+      const merged = await mergeFinanceInvoicesForClient(clientData);
+      clientData.invoices = merged.invoices;
+      clientData.financialSummary = merged.financialSummary;
+    } catch {}
+
+    scopeClientObjectByRole(clientData, req.user);
 
     res.status(200).json({
       success: true,
@@ -794,14 +883,14 @@ export const createClient = async (req, res, next) => {
       name,
       email,
       phone,
-      category = 'Startup',
+      category = '',
       branch,
       status = 'Active',
       gstNumber = '',
       panNumber = '',
       address = '',
-      city = 'Mumbai',
-      accountManager = 'Rahul Sen',
+      city = '',
+      accountManager = req.user?.name || '',
       website = '',
       logo = '',
       notes = '',
@@ -839,6 +928,9 @@ export const createClient = async (req, res, next) => {
 
     const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    if (!canUserAccessBranch(req.user, branchRes.branch)) {
+      return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: `Access restricted: cannot register client in branch '${branchRes.branch}'.` });
+    }
 
     const clientId = `client-${Date.now()}`;
     const primaryContact = {
@@ -867,7 +959,7 @@ export const createClient = async (req, res, next) => {
       company,
       name,
       email,
-      phone: phone || '+91 98200 00000',
+      phone: phone || '',
       category,
       branch: branchRes.branch,
       status,
@@ -876,6 +968,7 @@ export const createClient = async (req, res, next) => {
       address,
       city,
       accountManager,
+      createdBy: req.user?.id ? String(req.user.id) : '',
       website,
       logo,
       notes,
@@ -889,8 +982,8 @@ export const createClient = async (req, res, next) => {
         clientId,
         domain: website.replace(/^https?:\/\//, ''),
         status: 'Live',
-        hostingProvider: 'AWS Cloud',
-        sslExpiry: '2027-12-31'
+        hostingProvider: '',
+        sslExpiry: ''
       }] : [],
       social: [],
       credentials: [],
@@ -938,6 +1031,12 @@ export const updateClient = async (req, res, next) => {
         success: false,
         message: `Client '${id}' not found`
       });
+    }
+    if (!canUserAccessBranch(req.user, client.branch)) {
+      return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: 'Access restricted: client belongs to another branch.' });
+    }
+    if (isPageOwnOnly(req.user, '/clients') && !isOwnClient(client, req.user)) {
+      return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only modify your own clients.' });
     }
 
     const allowedUpdates = [
@@ -1011,12 +1110,25 @@ export const updateClient = async (req, res, next) => {
 export const deleteClient = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const deleted = await Client.findOneAndDelete({
+    const target = await Client.findOne({
       $or: [
         { clientId: id },
         ...(id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
       ]
     });
+    if (!target) {
+      return res.status(404).json({
+        success: false,
+        message: `Client '${id}' not found`
+      });
+    }
+    if (!canUserAccessBranch(req.user, target.branch)) {
+      return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: 'Access restricted: client belongs to another branch.' });
+    }
+    if (isPageOwnOnly(req.user, '/clients') && !isOwnClient(target, req.user)) {
+      return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only delete your own clients.' });
+    }
+    const deleted = await Client.findByIdAndDelete(target._id);
 
     if (!deleted) {
       return res.status(404).json({
@@ -1039,7 +1151,7 @@ export const deleteClient = async (req, res, next) => {
 export const addWebsite = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { domain, status = 'Live', hostingProvider = 'AWS Cloud', sslExpiry, domainExpiry, hostingExpiry } = req.body;
+    const { domain, status = 'Live', hostingProvider = '', sslExpiry, domainExpiry, hostingExpiry } = req.body;
 
     if (!domain) {
       return res.status(400).json({ success: false, message: 'Domain is required' });
@@ -1060,9 +1172,9 @@ export const addWebsite = async (req, res, next) => {
       domain: domain.replace(/^https?:\/\//, ''),
       status,
       hostingProvider,
-      sslExpiry: sslExpiry || '2027-12-31',
-      domainExpiry: domainExpiry || '2028-06-30',
-      hostingExpiry: hostingExpiry || '2027-12-31'
+      sslExpiry: sslExpiry || '',
+      domainExpiry: domainExpiry || '',
+      hostingExpiry: hostingExpiry || ''
     };
 
     client.websites.push(newWeb);
@@ -1208,6 +1320,9 @@ export const deleteCredential = async (req, res, next) => {
 // POST /api/clients/reset
 export const resetClients = async (req, res, next) => {
   try {
+    if (!demoSeedEnabled()) {
+      return res.status(403).json({ success: false, message: 'Demo reset is disabled unless SEED_DEMO_DATA=true' });
+    }
     await Client.deleteMany({});
     const inserted = await Client.insertMany(SEED_CLIENTS);
 

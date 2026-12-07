@@ -6546,9 +6546,13 @@ html body .tl-act > span:has(svg),html body .tl-act > span:has(.ico){display:fle
 html body .phead:not(:has(.ttl)){align-items:center!important;padding:14px 24px!important}
 html body .phead:not(:has(.ttl)) .crumbs{margin-bottom:0!important}
 
-/* When .phead is omitted (no actions), standalone .tabs gets top border and rounded top corners */
-html body .page > .tabs:first-child{border-top:1px solid var(--line)!important;border-top-left-radius:var(--r-card,20px)!important;border-top-right-radius:var(--r-card,20px)!important;margin-top:16px!important}
-[data-theme="dark"] html body .page > .tabs:first-child{border-top-color:rgba(255,255,255,0.08)!important}
+/* When .phead is omitted (no actions) or .tabs follows .kpis, standalone .tabs gets top border and rounded top corners */
+html body .page > .tabs:first-child,
+html body .page > .kpis + .tabs{border-top:1px solid var(--line)!important;border-top-left-radius:var(--r-card,20px)!important;border-top-right-radius:var(--r-card,20px)!important}
+html body .page > .tabs:first-child{margin-top:16px!important}
+html body .page > .kpis + .tabs{margin-top:0!important;margin-bottom:var(--gap,16px)!important}
+[data-theme="dark"] html body .page > .tabs:first-child,
+[data-theme="dark"] html body .page > .kpis + .tabs{border-top-color:rgba(255,255,255,0.08)!important}
 
 @media (prefers-reduced-motion:reduce){
   .ttl .ch{transform:none!important;animation:none!important}

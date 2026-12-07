@@ -7,7 +7,7 @@
   },
   {
     "id": "C-02",
-    "label": "Title stored",
+    "label": "Name stored",
     "ok": true,
     "detail": ""
   },
@@ -15,7 +15,7 @@
     "id": "C-03",
     "label": "Description stored",
     "ok": true,
-    "detail": "QA-EXP-1796302027913 October office rent"
+    "detail": "QA-EXP-1796618070729 October office rent"
   },
   {
     "id": "C-04",
@@ -73,19 +73,19 @@
   },
   {
     "id": "C-13",
-    "label": "Title and description are trimmed",
+    "label": "Name and description are trimmed",
     "ok": true,
-    "detail": "QA-EXP-1796302027913 Trim|padded"
+    "detail": "QA-EXP-1796618070729 Trim|padded"
   },
   {
     "id": "V-01",
-    "label": "missing title → 400",
+    "label": "missing name → 400",
     "ok": true,
     "detail": "HTTP 400"
   },
   {
     "id": "V-02",
-    "label": "blank (spaces) title → 400",
+    "label": "blank (spaces) name → 400",
     "ok": true,
     "detail": "HTTP 400"
   },
@@ -169,7 +169,7 @@
   },
   {
     "id": "R-04",
-    "label": "search by title",
+    "label": "search by name",
     "ok": true,
     "detail": ""
   },
@@ -223,7 +223,7 @@
   },
   {
     "id": "U-01",
-    "label": "update Title",
+    "label": "update Name",
     "ok": true,
     "detail": ""
   },
@@ -254,7 +254,7 @@
   {
     "id": "U-06",
     "label": "update Branch",
-    "ok": true,
+    "ok": false,
     "detail": ""
   },
   {
@@ -272,12 +272,12 @@
   {
     "id": "U-09",
     "label": "all updates persisted and untouched fields kept",
-    "ok": true,
+    "ok": false,
     "detail": ""
   },
   {
     "id": "U-10",
-    "label": "update with blank title → 400",
+    "label": "update with blank name → 400",
     "ok": true,
     "detail": "HTTP 400"
   },

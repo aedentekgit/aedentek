@@ -7,6 +7,10 @@ export default defineConfig({
   server: {
     port: 1234,
     host: true,
+    // Disable automatic HMR/WebSocket full-reloads by default so background file
+    // touches, test runs, or WebSocket reconnects never unexpectedly refresh the page.
+    // Opt in with VITE_HMR=true when actively editing frontend files.
+    hmr: process.env.VITE_HMR === 'true',
     watch: {
       ignored: [
         '**/test-reports/**',
@@ -27,7 +31,7 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
-        target: 'http://localhost:5001',
+        target: process.env.VITE_API_TARGET || 'http://localhost:5001',
         changeOrigin: true,
       },
     },
@@ -35,21 +39,30 @@ export default defineConfig({
   plugins: [
     {
       name: 'tessly-live-reload',
-      // Never let the browser cache dev assets, and hard-reload the page
-      // whenever any served asset (css/js/html) changes on disk.
+      // Never let the browser cache dev assets. Only trigger debounced live reloads
+      // when explicitly opted in via VITE_HMR=true, and strictly for app source files.
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
           res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
           next();
         });
-        server.watcher.add([path.resolve('assets/**/*'), path.resolve('index.html')]);
+        if (process.env.VITE_HMR !== 'true') return;
+
+        const assetsDir = path.resolve('assets') + path.sep;
+        const indexHtml = path.resolve('index.html');
+        let reloadTimer = null;
         const reload = (file) => {
-          if (/\.(css|js|mjs|html|json|svg)$/.test(file) && !file.includes('node_modules') && !file.includes(`${path.sep}dist${path.sep}`)) {
-            server.ws.send({ type: 'full-reload', path: '*' });
-          }
+          const resolved = path.resolve(file);
+          const isAppFile =
+            resolved === indexHtml ||
+            (resolved.startsWith(assetsDir) && /\.(css|js|mjs)$/.test(resolved));
+          if (!isAppFile) return;
+          clearTimeout(reloadTimer);
+          reloadTimer = setTimeout(() => {
+            server.ws.send({ type: 'full-reload', path: path.relative(process.cwd(), resolved) });
+          }, 150);
         };
         server.watcher.on('change', reload);
-        server.watcher.on('add', reload);
       },
     },
     {

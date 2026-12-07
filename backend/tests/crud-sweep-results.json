@@ -8,8 +8,8 @@
   {
     "resource": "Clients",
     "op": "CREATE",
-    "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Client 'QA Co 1796302019520' registered successfully\",\"data\":{\"clientId\":\"client-1796302019614\",\"name\":\"QA Contact 1796302019520\",\"co"
+    "ok": false,
+    "detail": "HTTP 400 {\"success\":false,\"message\":\"Client validation failed: phone: Path `phone` is required.\",\"errors\":[\"Path `phone` is required.\"]}"
   },
   {
     "resource": "Clients",
@@ -19,45 +19,9 @@
   },
   {
     "resource": "Clients",
-    "op": "READ by id",
-    "ok": true,
-    "detail": "HTTP 200"
-  },
-  {
-    "resource": "Clients",
-    "op": "UPDATE",
-    "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Client 'QA updated 1796302019520' updated successfully\",\"data\":{\"financialSummary\":{\"totalBilled\":0,\"totalPaid\":0,\"totalOutstanding\":"
-  },
-  {
-    "resource": "Clients",
-    "op": "UPDATE persisted",
-    "ok": true,
-    "detail": "field \"company\" = QA updated 1796302019520"
-  },
-  {
-    "resource": "Clients",
-    "op": "UPDATE unknown id → 404",
-    "ok": true,
-    "detail": "HTTP 404"
-  },
-  {
-    "resource": "Clients",
-    "op": "DELETE",
-    "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Client 'QA updated 1796302019520' deleted successfully\",\"data\":{\"clientId\":\"client-1796302019614\",\"company\":\"QA updated 1796302019520"
-  },
-  {
-    "resource": "Clients",
-    "op": "READ after delete → 404",
-    "ok": true,
-    "detail": "HTTP 404"
-  },
-  {
-    "resource": "Clients",
-    "op": "DELETE unknown id → 404",
-    "ok": true,
-    "detail": "HTTP 404"
+    "op": "READ by id / UPDATE / DELETE",
+    "ok": false,
+    "detail": "skipped: create failed"
   },
   {
     "resource": "Invoices",
@@ -69,7 +33,7 @@
     "resource": "Invoices",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Tax invoice created successfully\",\"data\":{\"invoiceNumber\":\"QA invoiceNumber 1796302019520\",\"propagationId\":null,\"propagationNumber\":\""
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Tax invoice created successfully\",\"data\":{\"invoiceNumber\":\"QA invoiceNumber 1796618082230\",\"propagationId\":null,\"propagationNumber\":\""
   },
   {
     "resource": "Invoices",
@@ -87,13 +51,13 @@
     "resource": "Invoices",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Invoice updated successfully\",\"data\":{\"bankDetails\":{\"bankName\":\"\",\"accountName\":\"\",\"accountNumber\":\"\",\"accountType\":\"\",\"ifsc\":\"\",\"sw"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Invoice updated successfully\",\"data\":{\"bankDetails\":{\"bankName\":\"HDFC Bank\",\"accountName\":\"Aedentek Cloud Solutions Pvt Ltd\",\"account"
   },
   {
     "resource": "Invoices",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"title\" = QA updated 1796302019520"
+    "detail": "field \"title\" = QA updated 1796618082230"
   },
   {
     "resource": "Invoices",
@@ -105,7 +69,7 @@
     "resource": "Invoices",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Invoice deleted successfully\",\"id\":\"6b1164c377060e603a7f5f05\"}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Invoice deleted successfully\",\"id\":\"6b163762f02f66ad2f07a3fb\"}"
   },
   {
     "resource": "Invoices",
@@ -129,7 +93,7 @@
     "resource": "Propagations (Quotations)",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Commercial propagation created successfully\",\"data\":{\"propagationNumber\":\"QA propagationNumber 1796302019520\",\"clientId\":\"\",\"branch\":"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Commercial propagation created successfully\",\"data\":{\"propagationNumber\":\"QA propagationNumber 1796618082230\",\"clientId\":\"\",\"branch\":"
   },
   {
     "resource": "Propagations (Quotations)",
@@ -147,13 +111,13 @@
     "resource": "Propagations (Quotations)",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Propagation updated successfully\",\"data\":{\"bankDetails\":{\"bankName\":\"HDFC Bank\",\"accountName\":\"AEDENTEK Cloud Solutions LLC\",\"account"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Propagation updated successfully\",\"data\":{\"bankDetails\":{\"bankName\":\"\",\"accountName\":\"\",\"accountNumber\":\"\",\"accountType\":\"\",\"ifsc\":\"\""
   },
   {
     "resource": "Propagations (Quotations)",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"title\" = QA updated 1796302019520"
+    "detail": "field \"title\" = QA updated 1796618082230"
   },
   {
     "resource": "Propagations (Quotations)",
@@ -165,7 +129,7 @@
     "resource": "Propagations (Quotations)",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Propagation deleted successfully\",\"id\":\"6b1164c377060e603a7f5f30\"}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Propagation deleted successfully\",\"id\":\"6b163762f02f66ad2f07a426\"}"
   },
   {
     "resource": "Propagations (Quotations)",
@@ -189,7 +153,7 @@
     "resource": "GST rates",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"GST Tax Rate slab created successfully\",\"data\":{\"hsnCode\":\"999520\",\"gstRate\":18,\"taxType\":\"Standard\",\"serviceName\":\"QA Svc 1796302019"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"GST Tax Rate slab created successfully\",\"data\":{\"hsnCode\":\"992230\",\"gstRate\":18,\"taxType\":\"Standard\",\"serviceName\":\"QA Svc 1796618082"
   },
   {
     "resource": "GST rates",
@@ -207,13 +171,13 @@
     "resource": "GST rates",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"GST Tax Rate slab updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f5f4b\",\"hsnCode\":\"999520\",\"gstRate\":18,\"taxType\":\"Standard\""
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"GST Tax Rate slab updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a441\",\"hsnCode\":\"992230\",\"gstRate\":18,\"taxType\":\"Standard\""
   },
   {
     "resource": "GST rates",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"serviceName\" = QA updated 1796302019520"
+    "detail": "field \"serviceName\" = QA updated 1796618082230"
   },
   {
     "resource": "GST rates",
@@ -225,7 +189,7 @@
     "resource": "GST rates",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"GST Tax Rate slab deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f5f4b\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"GST Tax Rate slab deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a441\"}}"
   },
   {
     "resource": "GST rates",
@@ -249,7 +213,7 @@
     "resource": "Sales invoices",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Sales invoice INV-000005 created successfully\",\"data\":{\"invoiceNumber\":\"INV-000005\",\"customer\":\"QA Cust 1796302019520\",\"invoiceDate\":"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Sales invoice INV-000001 created successfully\",\"data\":{\"invoiceNumber\":\"INV-000001\",\"customer\":\"QA Cust 1796618082230\",\"invoiceDate\":"
   },
   {
     "resource": "Sales invoices",
@@ -267,13 +231,13 @@
     "resource": "Sales invoices",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Sales invoice INV-000005 updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f5f71\",\"invoiceNumber\":\"INV-000005\",\"customer\":\"QA C"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Sales invoice INV-000001 updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a467\",\"invoiceNumber\":\"INV-000001\",\"customer\":\"QA C"
   },
   {
     "resource": "Sales invoices",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"notes\" = QA updated 1796302019520"
+    "detail": "field \"notes\" = QA updated 1796618082230"
   },
   {
     "resource": "Sales invoices",
@@ -285,7 +249,7 @@
     "resource": "Sales invoices",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Sales invoice INV-000005 deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f5f71\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Sales invoice INV-000001 deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a467\"}}"
   },
   {
     "resource": "Sales invoices",
@@ -309,7 +273,7 @@
     "resource": "Credit notes",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Credit note CN-000001 created successfully\",\"data\":{\"creditNoteNumber\":\"CN-000001\",\"customer\":\"QA Cust 1796302019520\",\"referenceInvoi"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Credit note CN-000001 created successfully\",\"data\":{\"creditNoteNumber\":\"CN-000001\",\"customer\":\"QA Cust 1796618082230\",\"referenceInvoi"
   },
   {
     "resource": "Credit notes",
@@ -327,13 +291,13 @@
     "resource": "Credit notes",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Credit note CN-000001 updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f5f92\",\"creditNoteNumber\":\"CN-000001\",\"customer\":\"QA up"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Credit note CN-000001 updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a488\",\"creditNoteNumber\":\"CN-000001\",\"customer\":\"QA up"
   },
   {
     "resource": "Credit notes",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"customer\" = QA updated 1796302019520"
+    "detail": "field \"customer\" = QA updated 1796618082230"
   },
   {
     "resource": "Credit notes",
@@ -345,7 +309,7 @@
     "resource": "Credit notes",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Credit note CN-000001 deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f5f92\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Credit note CN-000001 deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a488\"}}"
   },
   {
     "resource": "Credit notes",
@@ -369,7 +333,7 @@
     "resource": "Expenses",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Expense \\\"QA Exp 1796302019520\\\" recorded successfully\",\"data\":{\"title\":\"QA Exp 1796302019520\",\"description\":\"\",\"category\":\"Other\",\"a"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Expense \\\"QA Exp 1796618082230\\\" recorded successfully\",\"data\":{\"name\":\"QA Exp 1796618082230\",\"description\":\"\",\"category\":\"Other\",\"am"
   },
   {
     "resource": "Expenses",
@@ -387,13 +351,13 @@
     "resource": "Expenses",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Expense \\\"QA Exp 1796302019520\\\" updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f5fb3\",\"title\":\"QA Exp 1796302019520\",\"descr"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Expense \\\"QA Exp 1796618082230\\\" updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a4a9\",\"name\":\"QA Exp 1796618082230\",\"descri"
   },
   {
     "resource": "Expenses",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"notes\" = QA updated 1796302019520"
+    "detail": "field \"notes\" = QA updated 1796618082230"
   },
   {
     "resource": "Expenses",
@@ -405,7 +369,7 @@
     "resource": "Expenses",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Expense \\\"QA Exp 1796302019520\\\" deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f5fb3\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Expense \\\"QA Exp 1796618082230\\\" deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a4a9\"}}"
   },
   {
     "resource": "Expenses",
@@ -429,7 +393,7 @@
     "resource": "Expense categories",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Expense category QA code 1796302019520 created successfully\",\"data\":{\"code\":\"QA code 1796302019520\",\"name\":\"QA name 1796302019520\",\"d"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Expense category QA code 1796618082230 created successfully\",\"data\":{\"code\":\"QA code 1796618082230\",\"name\":\"QA name 1796618082230\",\"d"
   },
   {
     "resource": "Expense categories",
@@ -447,13 +411,13 @@
     "resource": "Expense categories",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Expense category QA code 1796302019520 updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f5fe3\",\"code\":\"QA code 1796302019520\","
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Expense category QA code 1796618082230 updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a4d9\",\"code\":\"QA code 1796618082230\","
   },
   {
     "resource": "Expense categories",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"name\" = QA updated 1796302019520"
+    "detail": "field \"name\" = QA updated 1796618082230"
   },
   {
     "resource": "Expense categories",
@@ -465,7 +429,7 @@
     "resource": "Expense categories",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Expense category QA code 1796302019520 deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f5fe3\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Expense category QA code 1796618082230 deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a4d9\"}}"
   },
   {
     "resource": "Expense categories",
@@ -489,7 +453,7 @@
     "resource": "EMI plans",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"EMI plan created successfully\",\"data\":{\"emiNumber\":\"EMI-000004\",\"productName\":\"QA EMI 1796302019520\",\"category\":\"Other\",\"principal\":6"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"EMI plan created successfully\",\"data\":{\"emiNumber\":\"EMI-000001\",\"productName\":\"QA EMI 1796618082230\",\"category\":\"Other\",\"principal\":6"
   },
   {
     "resource": "EMI plans",
@@ -507,13 +471,13 @@
     "resource": "EMI plans",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"EMI plan updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f6000\",\"emiNumber\":\"EMI-000004\",\"productName\":\"QA EMI 1796302019520\""
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"EMI plan updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a4f6\",\"emiNumber\":\"EMI-000001\",\"productName\":\"QA EMI 1796618082230\""
   },
   {
     "resource": "EMI plans",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"notes\" = QA updated 1796302019520"
+    "detail": "field \"notes\" = QA updated 1796618082230"
   },
   {
     "resource": "EMI plans",
@@ -525,7 +489,7 @@
     "resource": "EMI plans",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"EMI plan deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f6000\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"EMI plan deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a4f6\"}}"
   },
   {
     "resource": "EMI plans",
@@ -549,7 +513,7 @@
     "resource": "Stock inward",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Stock inward SI-000002 recorded successfully\",\"data\":{\"inwardNumber\":\"SI-000002\",\"supplier\":\"QA Supplier 1796302019520\",\"supplierInvo"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Stock inward SI-000001 recorded successfully\",\"data\":{\"inwardNumber\":\"SI-000001\",\"supplier\":\"QA Supplier 1796618082230\",\"supplierInvo"
   },
   {
     "resource": "Stock inward",
@@ -567,13 +531,13 @@
     "resource": "Stock inward",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Stock inward SI-000002 updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f601c\",\"inwardNumber\":\"SI-000002\",\"supplier\":\"QA Suppl"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Stock inward SI-000001 updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a512\",\"inwardNumber\":\"SI-000001\",\"supplier\":\"QA Suppl"
   },
   {
     "resource": "Stock inward",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"notes\" = QA updated 1796302019520"
+    "detail": "field \"notes\" = QA updated 1796618082230"
   },
   {
     "resource": "Stock inward",
@@ -585,7 +549,7 @@
     "resource": "Stock inward",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Stock inward SI-000002 deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f601c\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Stock inward SI-000001 deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a512\"}}"
   },
   {
     "resource": "Stock inward",
@@ -609,7 +573,7 @@
     "resource": "Assets",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Asset AST-000004 registered successfully\",\"data\":{\"assetId\":\"AST-000004\",\"assetName\":\"QA Asset 1796302019520\",\"category\":\"QA FX Cat 1"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Asset AST-000001 registered successfully\",\"data\":{\"assetId\":\"AST-000001\",\"assetName\":\"QA Asset 1796618082230\",\"category\":\"QA FX Cat 1"
   },
   {
     "resource": "Assets",
@@ -627,13 +591,13 @@
     "resource": "Assets",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Asset AST-000004 updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f6049\",\"assetId\":\"AST-000004\",\"assetName\":\"QA Asset 17963020"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Asset AST-000001 updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a53f\",\"assetId\":\"AST-000001\",\"assetName\":\"QA Asset 17966180"
   },
   {
     "resource": "Assets",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"notes\" = QA updated 1796302019520"
+    "detail": "field \"notes\" = QA updated 1796618082230"
   },
   {
     "resource": "Assets",
@@ -645,7 +609,7 @@
     "resource": "Assets",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Asset AST-000004 deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f6049\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Asset AST-000001 deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a53f\"}}"
   },
   {
     "resource": "Assets",
@@ -669,7 +633,7 @@
     "resource": "Asset categories",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Asset category QA code 1796302019520 created successfully\",\"data\":{\"code\":\"QA code 1796302019520\",\"name\":\"QA name 1796302019520\",\"des"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Asset category QA code 1796618082230 created successfully\",\"data\":{\"code\":\"QA code 1796618082230\",\"name\":\"QA name 1796618082230\",\"des"
   },
   {
     "resource": "Asset categories",
@@ -687,13 +651,13 @@
     "resource": "Asset categories",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Asset category QA code 1796302019520 updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f607c\",\"code\":\"QA code 1796302019520\",\"n"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Asset category QA code 1796618082230 updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a572\",\"code\":\"QA code 1796618082230\",\"n"
   },
   {
     "resource": "Asset categories",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"name\" = QA updated 1796302019520"
+    "detail": "field \"name\" = QA updated 1796618082230"
   },
   {
     "resource": "Asset categories",
@@ -705,7 +669,7 @@
     "resource": "Asset categories",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Asset category QA code 1796302019520 deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f607c\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Asset category QA code 1796618082230 deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a572\"}}"
   },
   {
     "resource": "Asset categories",
@@ -729,7 +693,7 @@
     "resource": "Adjustment entries",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Journal voucher JV-000001 created successfully\",\"data\":{\"entryNumber\":\"JV-000001\",\"date\":\"QA date 1796302019520\",\"entryType\":\"Journal"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Journal voucher JV-000001 created successfully\",\"data\":{\"entryNumber\":\"JV-000001\",\"date\":\"QA date 1796618082230\",\"entryType\":\"Journal"
   },
   {
     "resource": "Adjustment entries",
@@ -747,13 +711,13 @@
     "resource": "Adjustment entries",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Journal voucher JV-000001 updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f6099\",\"entryNumber\":\"JV-000001\",\"date\":\"QA date 17"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Journal voucher JV-000001 updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a58f\",\"entryNumber\":\"JV-000001\",\"date\":\"QA date 17"
   },
   {
     "resource": "Adjustment entries",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"narration\" = QA updated 1796302019520"
+    "detail": "field \"narration\" = QA updated 1796618082230"
   },
   {
     "resource": "Adjustment entries",
@@ -765,7 +729,7 @@
     "resource": "Adjustment entries",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Journal voucher JV-000001 deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f6099\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Journal voucher JV-000001 deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a58f\"}}"
   },
   {
     "resource": "Adjustment entries",
@@ -789,7 +753,7 @@
     "resource": "Bank accounts",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Bank account \\\"QA accountName 1796302019520\\\" created successfully\",\"data\":{\"accountNumber\":\"QA accountNumber 1796302019520\",\"account"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Bank account \\\"QA accountName 1796618082230\\\" created successfully\",\"data\":{\"accountNumber\":\"QA accountNumber 1796618082230\",\"account"
   },
   {
     "resource": "Bank accounts",
@@ -807,13 +771,13 @@
     "resource": "Bank accounts",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Bank account \\\"QA updated 1796302019520\\\" updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f60b7\",\"accountNumber\":\"QA accountN"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Bank account \\\"QA updated 1796618082230\\\" updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a5ad\",\"accountNumber\":\"QA accountN"
   },
   {
     "resource": "Bank accounts",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"accountName\" = QA updated 1796302019520"
+    "detail": "field \"accountName\" = QA updated 1796618082230"
   },
   {
     "resource": "Bank accounts",
@@ -825,7 +789,7 @@
     "resource": "Bank accounts",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Bank account \\\"QA updated 1796302019520\\\" deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f60b7\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Bank account \\\"QA updated 1796618082230\\\" deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a5ad\"}}"
   },
   {
     "resource": "Bank accounts",
@@ -849,7 +813,7 @@
     "resource": "Bank transfers",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Transfer TRF-000008 completed successfully\",\"data\":{\"transferNumber\":\"TRF-000008\",\"fromAccount\":\"6b1164c377060e603a7f5ee0\",\"fromAccou"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Transfer TRF-000001 completed successfully\",\"data\":{\"transferNumber\":\"TRF-000001\",\"fromAccount\":\"6b163762f02f66ad2f07a3e9\",\"fromAccou"
   },
   {
     "resource": "Bank transfers",
@@ -867,7 +831,7 @@
     "resource": "Bank transfers",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Transfer TRF-000008 reversed successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f60d5\",\"transferNumber\":\"TRF-000008\",\"fromAccount\":\"6b11"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Transfer TRF-000001 reversed successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a5cb\",\"transferNumber\":\"TRF-000001\",\"fromAccount\":\"6b16"
   },
   {
     "resource": "Bank transfers",
@@ -891,7 +855,7 @@
     "resource": "HR branches",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Branch created successfully\",\"data\":{\"name\":\"QA name 1796302019520\",\"code\":\"\",\"city\":\"\",\"address\":\"\",\"phone\":\"\",\"email\":\"\",\"manager\":"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Branch created successfully\",\"data\":{\"name\":\"QA name 1796618082230\",\"city\":\"\",\"address\":\"\",\"phone\":\"\",\"email\":\"\",\"manager\":\"\",\"logo\":"
   },
   {
     "resource": "HR branches",
@@ -909,13 +873,13 @@
     "resource": "HR branches",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Branch updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f60f4\",\"name\":\"QA updated 1796302019520\",\"code\":\"\",\"city\":\"\",\"address\""
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Branch updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a5ea\",\"name\":\"QA updated 1796618082230\",\"city\":\"\",\"address\":\"\",\"phone"
   },
   {
     "resource": "HR branches",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"name\" = QA updated 1796302019520"
+    "detail": "field \"name\" = QA updated 1796618082230"
   },
   {
     "resource": "HR branches",
@@ -927,7 +891,7 @@
     "resource": "HR branches",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Branch deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f60f4\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Branch deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a5ea\"}}"
   },
   {
     "resource": "HR branches",
@@ -951,7 +915,7 @@
     "resource": "Staff",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Staff member 'QA firstName 1796302019520' registered successfully\",\"data\":{\"staffCode\":\"QA-S-0002\",\"employeeCode\":\"GG008\",\"biometricI"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Staff member 'QA firstName 1796618082230' registered successfully\",\"data\":{\"staffCode\":\"QA-S-0002\",\"employeeCode\":\"GG004\",\"biometricI"
   },
   {
     "resource": "Staff",
@@ -969,13 +933,13 @@
     "resource": "Staff",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Staff member 'QA updated 1796302019520' updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f612d\",\"staffCode\":\"QA-S-0002\",\"emplo"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Staff member 'QA updated 1796618082230' updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a624\",\"staffCode\":\"QA-S-0002\",\"emplo"
   },
   {
     "resource": "Staff",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"firstName\" = QA updated 1796302019520"
+    "detail": "field \"firstName\" = QA updated 1796618082230"
   },
   {
     "resource": "Staff",
@@ -987,7 +951,7 @@
     "resource": "Staff",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Staff member 'QA updated 1796302019520' deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f612d\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Staff member 'QA updated 1796618082230' deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a624\"}}"
   },
   {
     "resource": "Staff",
@@ -1011,7 +975,7 @@
     "resource": "Staff attendance",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Attendance logged for QA firstName 1796302019520\",\"data\":{\"staffRef\":\"6b1164c377060e603a7f5ec9\",\"staffId\":\"QA-S-0001\",\"staffName\":\"QA"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Attendance logged for QA firstName 1796618082230\",\"data\":{\"staffRef\":\"6b163762f02f66ad2f07a3d0\",\"staffId\":\"QA-S-0001\",\"staffName\":\"QA"
   },
   {
     "resource": "Staff attendance",
@@ -1029,13 +993,13 @@
     "resource": "Staff attendance",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Attendance record updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f6154\",\"staffRef\":\"6b1164c377060e603a7f5ec9\",\"staffId\":\"QA-"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Attendance record updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a650\",\"staffRef\":\"6b163762f02f66ad2f07a3d0\",\"staffId\":\"QA-"
   },
   {
     "resource": "Staff attendance",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"remarks\" = QA updated 1796302019520"
+    "detail": "field \"remarks\" = QA updated 1796618082230"
   },
   {
     "resource": "Staff attendance",
@@ -1047,7 +1011,7 @@
     "resource": "Staff attendance",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Attendance record deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f6154\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Attendance record deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a650\"}}"
   },
   {
     "resource": "Staff attendance",
@@ -1071,7 +1035,7 @@
     "resource": "Leave requests",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Leave request submitted for QA firstName 1796302019520\",\"data\":{\"staffRef\":\"6b1164c377060e603a7f5ec9\",\"staffId\":\"QA-S-0001\",\"staffNam"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Leave request submitted for QA firstName 1796618082230\",\"data\":{\"staffRef\":\"6b163762f02f66ad2f07a3d0\",\"staffId\":\"QA-S-0001\",\"staffNam"
   },
   {
     "resource": "Leave requests",
@@ -1089,13 +1053,13 @@
     "resource": "Leave requests",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Leave request updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f616f\",\"staffRef\":\"6b1164c377060e603a7f5ec9\",\"staffId\":\"QA-S-00"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Leave request updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a66b\",\"staffRef\":\"6b163762f02f66ad2f07a3d0\",\"staffId\":\"QA-S-00"
   },
   {
     "resource": "Leave requests",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"reason\" = QA updated 1796302019520"
+    "detail": "field \"reason\" = QA updated 1796618082230"
   },
   {
     "resource": "Leave requests",
@@ -1107,7 +1071,7 @@
     "resource": "Leave requests",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Leave request deleted and 0 attendance day(s) released\",\"data\":{\"id\":\"6b1164c377060e603a7f616f\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Leave request deleted and 0 attendance day(s) released\",\"data\":{\"id\":\"6b163762f02f66ad2f07a66b\"}}"
   },
   {
     "resource": "Leave requests",
@@ -1131,7 +1095,7 @@
     "resource": "Leave types",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Leave type created successfully\",\"data\":{\"name\":\"QA name 1796302019520\",\"code\":\"\",\"monthlyQuota\":0,\"annualQuota\":0,\"paid\":true,\"branc"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Leave type created successfully\",\"data\":{\"name\":\"QA name 1796618082230\",\"monthlyQuota\":0,\"annualQuota\":0,\"paid\":true,\"branch\":\"All Br"
   },
   {
     "resource": "Leave types",
@@ -1149,13 +1113,13 @@
     "resource": "Leave types",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Leave type updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f618c\",\"name\":\"QA updated 1796302019520\",\"code\":\"\",\"monthlyQuota\":"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Leave type updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a688\",\"name\":\"QA updated 1796618082230\",\"monthlyQuota\":0,\"annualQ"
   },
   {
     "resource": "Leave types",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"name\" = QA updated 1796302019520"
+    "detail": "field \"name\" = QA updated 1796618082230"
   },
   {
     "resource": "Leave types",
@@ -1167,7 +1131,7 @@
     "resource": "Leave types",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Leave type deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f618c\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Leave type deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a688\"}}"
   },
   {
     "resource": "Leave types",
@@ -1191,7 +1155,7 @@
     "resource": "Shifts",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Shift created successfully\",\"data\":{\"name\":\"QA name 1796302019520\",\"startTime\":\"09:00\",\"endTime\":\"18:00\",\"lateAfter\":\"09:15\",\"lateDed"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Shift created successfully\",\"data\":{\"name\":\"QA name 1796618082230\",\"startTime\":\"09:00\",\"endTime\":\"18:00\",\"lateAfter\":\"09:15\",\"lateDed"
   },
   {
     "resource": "Shifts",
@@ -1209,13 +1173,13 @@
     "resource": "Shifts",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Shift updated successfully\",\"data\":{\"_id\":\"6b1164c377060e603a7f61a7\",\"name\":\"QA updated 1796302019520\",\"startTime\":\"09:00\",\"endTime\":"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Shift updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a6a3\",\"name\":\"QA updated 1796618082230\",\"startTime\":\"09:00\",\"endTime\":"
   },
   {
     "resource": "Shifts",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"name\" = QA updated 1796302019520"
+    "detail": "field \"name\" = QA updated 1796618082230"
   },
   {
     "resource": "Shifts",
@@ -1227,7 +1191,7 @@
     "resource": "Shifts",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Shift deleted successfully\",\"data\":{\"id\":\"6b1164c377060e603a7f61a7\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Shift deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a6a3\"}}"
   },
   {
     "resource": "Shifts",
@@ -1251,7 +1215,7 @@
     "resource": "Salary structures",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Salary structure created successfully\",\"data\":{\"staffRef\":\"6b1164c377060e603a7f5ec9\",\"staffId\":\"\",\"staffName\":\"QA Staff 1796302019520"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Salary structure created successfully\",\"data\":{\"staffRef\":\"6b163762f02f66ad2f07a3d0\",\"staffId\":\"\",\"staffName\":\"QA Staff 1796618082230"
   },
   {
     "resource": "Salary structures",
@@ -1269,13 +1233,13 @@
     "resource": "Salary structures",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Salary structure updated successfully\",\"data\":{\"_id\":\"6b1164c477060e603a7f61c3\",\"staffRef\":\"6b1164c377060e603a7f5ec9\",\"staffId\":\"\",\"s"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Salary structure updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a6bf\",\"staffRef\":\"6b163762f02f66ad2f07a3d0\",\"staffId\":\"\",\"s"
   },
   {
     "resource": "Salary structures",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"staffName\" = QA updated 1796302019520"
+    "detail": "field \"staffName\" = QA updated 1796618082230"
   },
   {
     "resource": "Salary structures",
@@ -1287,7 +1251,7 @@
     "resource": "Salary structures",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Salary structure deleted successfully\",\"data\":{\"id\":\"6b1164c477060e603a7f61c3\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Salary structure deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a6bf\"}}"
   },
   {
     "resource": "Salary structures",
@@ -1311,7 +1275,7 @@
     "resource": "Salary advances",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Salary advance created successfully\",\"data\":{\"staffRef\":\"6b1164c377060e603a7f5ec9\",\"staffId\":\"\",\"staffName\":\"\",\"branch\":\"\",\"amount\":1"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Salary advance created successfully\",\"data\":{\"staffRef\":\"6b163762f02f66ad2f07a3d0\",\"staffId\":\"\",\"staffName\":\"\",\"branch\":\"\",\"amount\":1"
   },
   {
     "resource": "Salary advances",
@@ -1329,13 +1293,13 @@
     "resource": "Salary advances",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Salary advance updated successfully\",\"data\":{\"_id\":\"6b1164c477060e603a7f61dc\",\"staffRef\":\"6b1164c377060e603a7f5ec9\",\"staffId\":\"\",\"sta"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Salary advance updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a6d8\",\"staffRef\":\"6b163762f02f66ad2f07a3d0\",\"staffId\":\"\",\"sta"
   },
   {
     "resource": "Salary advances",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"reason\" = QA updated 1796302019520"
+    "detail": "field \"reason\" = QA updated 1796618082230"
   },
   {
     "resource": "Salary advances",
@@ -1347,7 +1311,7 @@
     "resource": "Salary advances",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Salary advance deleted successfully\",\"data\":{\"id\":\"6b1164c477060e603a7f61dc\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Salary advance deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a6d8\"}}"
   },
   {
     "resource": "Salary advances",
@@ -1371,7 +1335,7 @@
     "resource": "Payroll adjustments",
     "op": "CREATE",
     "ok": true,
-    "detail": "HTTP 201 {\"success\":true,\"message\":\"Payroll adjustment created successfully\",\"data\":{\"staffRef\":\"6b1164c377060e603a7f5ec9\",\"staffId\":\"\",\"staffName\":\"\",\"branch\":\"\",\"perio"
+    "detail": "HTTP 201 {\"success\":true,\"message\":\"Payroll adjustment created successfully\",\"data\":{\"staffRef\":\"6b163762f02f66ad2f07a3d0\",\"staffId\":\"\",\"staffName\":\"\",\"branch\":\"\",\"perio"
   },
   {
     "resource": "Payroll adjustments",
@@ -1389,13 +1353,13 @@
     "resource": "Payroll adjustments",
     "op": "UPDATE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Payroll adjustment updated successfully\",\"data\":{\"_id\":\"6b1164c477060e603a7f61f5\",\"staffRef\":\"6b1164c377060e603a7f5ec9\",\"staffId\":\"\","
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Payroll adjustment updated successfully\",\"data\":{\"_id\":\"6b163762f02f66ad2f07a6f1\",\"staffRef\":\"6b163762f02f66ad2f07a3d0\",\"staffId\":\"\","
   },
   {
     "resource": "Payroll adjustments",
     "op": "UPDATE persisted",
     "ok": true,
-    "detail": "field \"label\" = QA updated 1796302019520"
+    "detail": "field \"label\" = QA updated 1796618082230"
   },
   {
     "resource": "Payroll adjustments",
@@ -1407,7 +1371,7 @@
     "resource": "Payroll adjustments",
     "op": "DELETE",
     "ok": true,
-    "detail": "HTTP 200 {\"success\":true,\"message\":\"Payroll adjustment deleted successfully\",\"data\":{\"id\":\"6b1164c477060e603a7f61f5\"}}"
+    "detail": "HTTP 200 {\"success\":true,\"message\":\"Payroll adjustment deleted successfully\",\"data\":{\"id\":\"6b163762f02f66ad2f07a6f1\"}}"
   },
   {
     "resource": "Payroll adjustments",
@@ -1424,8 +1388,8 @@
   {
     "resource": "Client websites",
     "op": "CREATE",
-    "ok": true,
-    "detail": "HTTP 201"
+    "ok": false,
+    "detail": "HTTP 404"
   },
   {
     "resource": "Client websites",
@@ -1436,8 +1400,8 @@
   {
     "resource": "Client websites",
     "op": "UPDATE",
-    "ok": true,
-    "detail": "HTTP 200"
+    "ok": false,
+    "detail": "HTTP 404"
   },
   {
     "resource": "Client websites",
@@ -1448,8 +1412,8 @@
   {
     "resource": "Client websites",
     "op": "DELETE",
-    "ok": true,
-    "detail": "HTTP 200"
+    "ok": false,
+    "detail": "HTTP 404"
   },
   {
     "resource": "Client websites",
@@ -1460,8 +1424,8 @@
   {
     "resource": "Client credentials",
     "op": "CREATE",
-    "ok": true,
-    "detail": "HTTP 201"
+    "ok": false,
+    "detail": "HTTP 404"
   },
   {
     "resource": "Client credentials",
@@ -1472,8 +1436,8 @@
   {
     "resource": "Client credentials",
     "op": "UPDATE",
-    "ok": true,
-    "detail": "HTTP 200"
+    "ok": false,
+    "detail": "HTTP 404"
   },
   {
     "resource": "Client credentials",
@@ -1484,8 +1448,8 @@
   {
     "resource": "Client credentials",
     "op": "DELETE",
-    "ok": true,
-    "detail": "HTTP 200"
+    "ok": false,
+    "detail": "HTTP 404"
   },
   {
     "resource": "Client credentials",

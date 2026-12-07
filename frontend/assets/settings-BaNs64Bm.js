@@ -219,11 +219,27 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
   let [newRate, setNewRate] = (0, C.useState)({
     hsnCode: '',
     gstRate: '',
-    taxType: 'Standard',
+    taxType: '',
     serviceName: '',
-    status: 'Active',
+    status: '',
     isDefault: !1
   });
+
+  let emitBrandUpdate = (st) => {
+    if (!st || typeof st !== 'object') return;
+    const g = st.general || {};
+    const sender = st.invoiceSender || {};
+    const payload = {
+      siteName: String(g.siteName || '').trim(),
+      companyName: String(sender.companyName || '').trim(),
+      companyTagline: String(sender.companyTagline || '').trim(),
+      logo: String(g.logo || sender.companyLogo || '').trim(),
+      currency: String(g.currency || '').trim()
+    };
+    try { localStorage.setItem('tessly:brand-config', JSON.stringify(payload)); } catch {}
+    try { window.__tesslyBranding = payload; } catch {}
+    try { window.dispatchEvent(new CustomEvent('tessly:branding-updated', { detail: payload })); } catch {}
+  };
 
   // Load settings and GST rates from MongoDB API
   let loadSettings = async () => {
@@ -233,6 +249,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
       let data = await res.json();
       if (data.success && data.data) {
         setSettings(data.data);
+        emitBrandUpdate(data.data);
       }
       
       let hRes = await fetch('/api/health');
@@ -240,7 +257,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
       if (hData.database) {
         setDbStatus({
           connected: hData.database.connection === 'connected',
-          name: hData.database.name || 'aedentek_crm'
+          name: hData.database.name || ''
         });
       }
 
@@ -281,6 +298,9 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
       });
       let data = await res.json();
       if (data.success) {
+        if (sectionKey === 'general' || sectionKey === 'invoiceSender' || sectionKey === 'theme') {
+          emitBrandUpdate({ ...(settings || {}), [sectionKey]: data.data || payload });
+        }
         let secName = ADMIN_SECTIONS.find(s => s.id === sectionKey)?.label || sectionKey;
         t(`${secName} saved to MongoDB`, { icon: 'check' });
       } else {
@@ -309,6 +329,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
       let data = await res.json();
       if (data.success) {
         setSettings(data.data);
+        emitBrandUpdate(data.data);
         t('All settings reset to non-static defaults', { icon: 'reset' });
       }
     } catch (err) {
@@ -387,14 +408,14 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
             'data-tone': 'cobalt',
             children: [
               (0, w.jsx)('div', { className: 'kpi__label', children: 'DATABASE ENGINE' }),
-              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: 'MongoDB' }),
+              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: dbStatus.connected ? 'MongoDB' : 'Checking…' }),
               (0, w.jsxs)('div', {
                 className: 'kpi__meta',
                 style: { display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' },
                 children: [
-                  (0, w.jsx)('span', { style: { width: 7, height: 7, borderRadius: '50%', background: '#10b981', display: 'inline-block', flexShrink: 0 } }),
-                  (0, w.jsx)('span', { style: { color: 'var(--good)', fontWeight: 600 }, children: 'Connected' }),
-                  (0, w.jsx)('span', { style: { opacity: 0.65 }, children: '· aedentek_crm' })
+                  (0, w.jsx)('span', { style: { width: 7, height: 7, borderRadius: '50%', background: dbStatus.connected ? '#10b981' : '#f59e0b', display: 'inline-block', flexShrink: 0 } }),
+                  (0, w.jsx)('span', { style: { color: dbStatus.connected ? 'var(--good)' : 'var(--warn)', fontWeight: 600 }, children: dbStatus.connected ? 'Connected' : 'Disconnected' }),
+                  dbStatus.name ? (0, w.jsx)('span', { style: { opacity: 0.65 }, children: `· ${dbStatus.name}` }) : null
                 ]
               })
             ]
@@ -403,25 +424,25 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
             className: 'kpi',
             'data-tone': 'citron',
             children: [
-              (0, w.jsx)('div', { className: 'kpi__label', children: 'PLATFORM MODULES' }),
-              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: '10 Active' }),
-              (0, w.jsx)('div', { className: 'kpi__meta', children: 'All 10 admin modules healthy' })
+              (0, w.jsx)('div', { className: 'kpi__label', children: 'CONFIGURED SECTIONS' }),
+              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: `${ADMIN_SECTIONS.length} Modules` }),
+              (0, w.jsx)('div', { className: 'kpi__meta', children: settings?.general?.siteName ? `Site: ${settings.general.siteName}` : 'Platform Identity unset' })
             ]
           }),
           (0, w.jsxs)('div', {
             className: 'kpi',
             children: [
               (0, w.jsx)('div', { className: 'kpi__label', children: 'GATEWAYS & COMMS' }),
-              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: 'Live' }),
-              (0, w.jsx)('div', { className: 'kpi__meta', children: 'SMTP · MSG91 SMS · Razorpay' })
+              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: (settings?.smtp?.smtpHost || settings?.razorpay?.razorpayStatus || settings?.msg91?.msg91Status) ? 'Configured' : 'Not Set' }),
+              (0, w.jsx)('div', { className: 'kpi__meta', children: [settings?.smtp?.smtpHost ? 'SMTP' : '', settings?.msg91?.msg91Status ? 'MSG91' : '', settings?.razorpay?.razorpayStatus ? 'Razorpay' : ''].filter(Boolean).join(' · ') || 'No external gateway active' })
             ]
           }),
           (0, w.jsxs)('div', {
             className: 'kpi',
             children: [
               (0, w.jsx)('div', { className: 'kpi__label', children: 'SECURITY GUARD' }),
-              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: 'Guarded' }),
-              (0, w.jsx)('div', { className: 'kpi__meta', children: 'Anti-Fraud & DevTools Active' })
+              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: (settings?.security?.devModeProtection || settings?.security?.screenshotProtection || settings?.security?.recaptchaEnabled) ? 'Guarded' : 'Standard' }),
+              (0, w.jsx)('div', { className: 'kpi__meta', children: [settings?.security?.devModeProtection ? 'DevTools Guard' : '', settings?.security?.screenshotProtection ? 'Screen Guard' : '', settings?.security?.recaptchaEnabled ? 'reCAPTCHA' : ''].filter(Boolean).join(' · ') || 'No extra locks enabled' })
             ]
           })
         ]
@@ -1295,7 +1316,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
                       (0, w.jsx)('input', {
                         className: 'input',
                         value: curData.smtpFromName || '',
-                        placeholder: 'Calder & Moss Notifications',
+                        placeholder: 'Company Notifications',
                         onChange: ev => updateField('smtp', 'smtpFromName', ev.target.value)
                       }),
                       (0, w.jsx)('small', { className: 'admin-field-desc', children: 'Display name of the sending organization' })
@@ -1633,11 +1654,14 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
                   (0, w.jsxs)(p, {
                     label: 'Desktop App Channel',
                     children: [
-                      (0, w.jsx)('select', {
+                      (0, w.jsxs)('select', {
                         className: 'select',
-                        value: curData.channel || 'Stable / Production',
+                        value: curData.channel || '',
                         onChange: ev => updateField('desktop', 'channel', ev.target.value),
-                        children: ['Stable / Production', 'Beta Release', 'Canary Developer'].map(opt => (0, w.jsx)('option', { value: opt, children: opt }, opt))
+                        children: [
+                          (0, w.jsx)('option', { value: '', children: 'Select channel…' }),
+                          ...['Stable / Production', 'Beta Release', 'Canary Developer'].map(opt => (0, w.jsx)('option', { value: opt, children: opt }, opt))
+                        ]
                       }),
                       (0, w.jsx)('small', { className: 'admin-field-desc', children: 'Release channel for desktop binaries' })
                     ]
@@ -1647,7 +1671,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
                     children: [
                       (0, w.jsx)('input', {
                         className: 'input',
-                        value: curData.version || 'v1.4.2',
+                        value: curData.version || '',
                         placeholder: 'e.g. v1.4.2',
                         onChange: ev => updateField('desktop', 'version', ev.target.value)
                       }),
@@ -1866,7 +1890,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
 
 // Retain profile and team views
 function O(){let n=l(u()),
-      [savedInit,setSavedInit]=(0,C.useState)(()=>({name:n.name||``,email:n.email||``,username:n.username||(n.email||``).split(`@`)[0],phone:n.phone||``,branch:n.branch||`Bandra`,password:``,confirm:``})),
+      [savedInit,setSavedInit]=(0,C.useState)(()=>({name:n.name||``,email:n.email||``,username:n.username||(n.email||``).split(`@`)[0],phone:n.phone||``,branch:n.branch||``,password:``,confirm:``})),
       [secInfo,setSecInfo]=(0,C.useState)(()=>({passwordChangedAt:n.passwordChangedAt||null,lastLogin:n.lastLogin||null})),
       [saving,setSaving]=(0,C.useState)(!1),
       r=e(savedInit),
@@ -1885,7 +1909,7 @@ function O(){let n=l(u()),
           email:uDb.email||n.email||``,
           username:uDb.username||(uDb.email||``).split(`@`)[0],
           phone:uDb.phone||``,
-          branch:uDb.branch||n.branch||`Bandra`,
+          branch:uDb.branch||n.branch||``,
           password:``,
           confirm:``
         };
@@ -1938,9 +1962,9 @@ function O(){let n=l(u()),
     }finally{
       setSaving(!1);
     }
-  };return(0,w.jsxs)(`div`,{className:`st-grid`,children:[(0,w.jsx)(h,{title:`Your profile`,sub:`How teammates and clients see you`,children:(0,w.jsxs)(`form`,{noValidate:!0,id:`profile-form`,onSubmit:e=>{e.preventDefault(),a()},children:[(0,w.jsxs)(`div`,{className:`st-me`,"data-row":``,children:[(0,w.jsx)(g,{name:r.v.name||n.name,tone:n.tone,size:64,status:`online`}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:r.v.name||`—`}),(0,w.jsx)(`small`,{children:`${n.role} · ${r.v.branch||`Bandra`}`})]})]}),(0,w.jsxs)(`div`,{className:`form-grid form-grid--3`,children:[(0,w.jsx)(p,{label:`Full name`,err:r.err.name,children:(0,w.jsx)(`input`,{className:`input`,name:`name`,value:r.v.name,onChange:r.set(`name`)})}),(0,w.jsx)(p,{label:`Username`,err:r.err.username,children:(0,w.jsx)(`input`,{className:`input`,name:`username`,autoComplete:`username`,value:r.v.username,onChange:r.set(`username`)})}),(0,w.jsx)(p,{label:`Email`,err:r.err.email,children:(0,w.jsx)(`input`,{className:`input`,name:`email`,type:`email`,value:r.v.email,onChange:r.set(`email`)})}),(0,w.jsx)(p,{label:`Phone number`,children:(0,w.jsx)(`input`,{className:`input`,name:`phone`,type:`tel`,placeholder:`+91 98200 00000`,value:r.v.phone,onChange:r.set(`phone`)})}),(0,w.jsx)(p,{label:`Role (view only)`,children:(0,w.jsx)(`input`,{className:`input`,name:`role`,value:n.role,readOnly:!0,disabled:!0,"aria-readonly":`true`})}),(0,w.jsx)(BranchSelectField,{value:r.v.branch,onChange:r.set(`branch`),label:`Home Branch`}),(0,w.jsx)(p,{label:`Password`,children:(0,w.jsx)(`input`,{className:`input`,name:`password`,type:`password`,autoComplete:`new-password`,placeholder:`Leave blank to keep current`,value:r.v.password,onChange:r.set(`password`)})}),(0,w.jsx)(p,{label:`Confirm password`,children:(0,w.jsx)(`input`,{className:`input`,name:`confirm`,type:`password`,autoComplete:`new-password`,placeholder:`Re-enter the password`,value:r.v.confirm,onChange:r.set(`confirm`)})})]}),(0,w.jsxs)(`div`,{className:`st-actions`,children:[(0,w.jsx)(`button`,{className:`btn btn--ghost`,type:`button`,disabled:!i||saving,onClick:()=>r.setV(savedInit),children:`Discard`}),(0,w.jsx)(`button`,{className:`btn btn--primary`,type:`submit`,disabled:!i||saving,children:saving?`Saving...`:`Save changes`})]})]})}),(0,w.jsx)(h,{title:`Sign-in`,sub:`Security for your account`,children:(0,w.jsxs)(`div`,{className:`list`,children:[(0,w.jsxs)(`div`,{className:`li`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:`lock`})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:`Password`}),(0,w.jsx)(`small`,{children:secInfo.passwordChangedAt?`Changed `+new Date(secInfo.passwordChangedAt).toLocaleDateString():`Secured in MongoDB`})]}),(0,w.jsx)(`button`,{className:`btn btn--sm`,type:`button`,onClick:()=>{let el=document.querySelector('#profile-form input[name="password"]');if(el){el.focus();el.scrollIntoView({behavior:'smooth',block:'center'});}},children:`Change`})]}),(0,w.jsxs)(`div`,{className:`li`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:`user`})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:`Role policy`}),(0,w.jsx)(`small`,{children:n.role||`Standard session`})]}),(0,w.jsx)(f,{kind:`good`,children:`JWT Active`})]}),(0,w.jsxs)(`div`,{className:`li`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:`globe`})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:`Last sign-in`}),(0,w.jsx)(`small`,{children:secInfo.lastLogin?new Date(secInfo.lastLogin).toLocaleString():`Active authenticated session`})]})]})]})})]})}
+  };return(0,w.jsxs)(`div`,{className:`st-grid`,children:[(0,w.jsx)(h,{title:`Your profile`,sub:`How teammates and clients see you`,children:(0,w.jsxs)(`form`,{noValidate:!0,id:`profile-form`,onSubmit:e=>{e.preventDefault(),a()},children:[(0,w.jsxs)(`div`,{className:`st-me`,"data-row":``,children:[(0,w.jsx)(g,{name:r.v.name||n.name,tone:n.tone,size:64,status:`online`}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:r.v.name||`—`}),(0,w.jsx)(`small`,{children:`${n.role}${r.v.branch?` · ${r.v.branch}`:``}`})]})]}),(0,w.jsxs)(`div`,{className:`form-grid form-grid--3`,children:[(0,w.jsx)(p,{label:`Full name`,err:r.err.name,children:(0,w.jsx)(`input`,{className:`input`,name:`name`,value:r.v.name,onChange:r.set(`name`)})}),(0,w.jsx)(p,{label:`Username`,err:r.err.username,children:(0,w.jsx)(`input`,{className:`input`,name:`username`,autoComplete:`username`,value:r.v.username,onChange:r.set(`username`)})}),(0,w.jsx)(p,{label:`Email`,err:r.err.email,children:(0,w.jsx)(`input`,{className:`input`,name:`email`,type:`email`,value:r.v.email,onChange:r.set(`email`)})}),(0,w.jsx)(p,{label:`Phone number`,children:(0,w.jsx)(`input`,{className:`input`,name:`phone`,type:`tel`,placeholder:`+91 98200 00000`,value:r.v.phone,onChange:r.set(`phone`)})}),(0,w.jsx)(p,{label:`Role (view only)`,children:(0,w.jsx)(`input`,{className:`input`,name:`role`,value:n.role,readOnly:!0,disabled:!0,"aria-readonly":`true`})}),(0,w.jsx)(BranchSelectField,{value:r.v.branch,onChange:r.set(`branch`),label:`Home Branch`}),(0,w.jsx)(p,{label:`Password`,children:(0,w.jsx)(`input`,{className:`input`,name:`password`,type:`password`,autoComplete:`new-password`,placeholder:`Leave blank to keep current`,value:r.v.password,onChange:r.set(`password`)})}),(0,w.jsx)(p,{label:`Confirm password`,children:(0,w.jsx)(`input`,{className:`input`,name:`confirm`,type:`password`,autoComplete:`new-password`,placeholder:`Re-enter the password`,value:r.v.confirm,onChange:r.set(`confirm`)})})]}),(0,w.jsxs)(`div`,{className:`st-actions`,children:[(0,w.jsx)(`button`,{className:`btn btn--ghost`,type:`button`,disabled:!i||saving,onClick:()=>r.setV(savedInit),children:`Discard`}),(0,w.jsx)(`button`,{className:`btn btn--primary`,type:`submit`,disabled:!i||saving,children:saving?`Saving...`:`Save changes`})]})]})}),(0,w.jsx)(h,{title:`Sign-in`,sub:`Security for your account`,children:(0,w.jsxs)(`div`,{className:`list`,children:[(0,w.jsxs)(`div`,{className:`li`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:`lock`})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:`Password`}),(0,w.jsx)(`small`,{children:secInfo.passwordChangedAt?`Changed `+new Date(secInfo.passwordChangedAt).toLocaleDateString():`Secured in MongoDB`})]}),(0,w.jsx)(`button`,{className:`btn btn--sm`,type:`button`,onClick:()=>{let el=document.querySelector('#profile-form input[name="password"]');if(el){el.focus();el.scrollIntoView({behavior:'smooth',block:'center'});}},children:`Change`})]}),(0,w.jsxs)(`div`,{className:`li`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:`user`})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:`Role policy`}),(0,w.jsx)(`small`,{children:n.role||`Standard session`})]}),(0,w.jsx)(f,{kind:`good`,children:`JWT Active`})]}),(0,w.jsxs)(`div`,{className:`li`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:`globe`})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:`Last sign-in`}),(0,w.jsx)(`small`,{children:secInfo.lastLogin?new Date(secInfo.lastLogin).toLocaleString():`Active authenticated session`})]})]})]})})]})}
 
-function k(){let e=u(),[n,r]=(0,C.useState)(e.settings.company),[i,a]=(0,C.useState)(e.settings.currency),[o,c]=(0,C.useState)(e.settings.weekStart),[l,f]=(0,C.useState)(``),m=n!==e.settings.company||i!==e.settings.currency||o!==e.settings.weekStart;return(0,w.jsxs)(`div`,{className:`st-grid`,children:[(0,w.jsx)(h,{title:`Company`,sub:`Shown on invoices and in emails`,children:(0,w.jsxs)(`form`,{noValidate:!0,onSubmit:e=>{if(e.preventDefault(),!n.trim()){f(`Required`);return}s(e=>{e.settings.company=n.trim(),e.settings.currency=i,e.settings.weekStart=o}),t(`Company settings saved`,{icon:`building`})},children:[(0,w.jsxs)(`div`,{className:`form-grid`,children:[(0,w.jsx)(p,{label:`Company name`,err:l,className:`span-2`,children:(0,w.jsx)(`input`,{className:`input`,value:n,onChange:e=>{r(e.target.value),f(``)}})}),(0,w.jsx)(p,{label:`Currency`,children:(0,w.jsx)(`select`,{className:`select`,value:i,onChange:e=>a(e.target.value),children:[`USD`,`EUR`,`GBP`,`CAD`].map(e=>(0,w.jsx)(`option`,{children:e},e))})}),(0,w.jsxs)(`div`,{className:`field`,children:[(0,w.jsx)(`span`,{children:`Week starts on`}),(0,w.jsx)(d,{label:`Week starts on`,value:o,onChange:c,options:[{id:`Mon`,label:`Monday`},{id:`Sun`,label:`Sunday`}]})]})]}),(0,w.jsx)(`div`,{className:`st-actions`,children:(0,w.jsx)(`button`,{className:`btn btn--primary`,type:`submit`,disabled:!m,children:`Save changes`})})]})}),(0,w.jsx)(h,{title:`On file`,sub:`Read from your account`,children:(0,w.jsxs)(`dl`,{className:`dl`,children:[(0,w.jsx)(`dt`,{children:`Plan`}),(0,w.jsx)(`dd`,{children:`Studio · 10 seats`}),(0,w.jsx)(`dt`,{children:`Seats used`}),(0,w.jsxs)(`dd`,{children:[e.users.length,` of 10`]}),(0,w.jsx)(`dt`,{children:`Billing email`}),(0,w.jsx)(`dd`,{children:`accounts@caldermoss.co`}),(0,w.jsx)(`dt`,{children:`Address`}),(0,w.jsx)(`dd`,{children:`212 Kent Ave, Brooklyn`})]})})]})}var A=[`Admin`,`Manager`,`Sales`,`Read only`];function j(){let e=u(),[n,r]=(0,C.useState)(()=>Object.fromEntries(e.users.map(e=>[e.id,e.id===`u1`?`Admin`:e.quota===0?`Manager`:`Sales`])));return(0,w.jsx)(h,{flush:!0,title:`Users & roles`,sub:`${e.users.length} people · admins can change billing and reset data`,children:(0,w.jsx)(`div`,{className:`table-wrap`,children:(0,w.jsxs)(`table`,{className:`table table--stack`,children:[(0,w.jsx)(`thead`,{children:(0,w.jsxs)(`tr`,{children:[(0,w.jsx)(`th`,{children:`Person`}),(0,w.jsx)(`th`,{children:`Title`}),(0,w.jsx)(`th`,{children:`Region`}),(0,w.jsx)(`th`,{children:`Access`})]})}),(0,w.jsx)(`tbody`,{children:e.users.map(i=>(0,w.jsxs)(`tr`,{"data-row":``,children:[(0,w.jsx)(`td`,{children:(0,w.jsxs)(`span`,{className:`row`,children:[(0,w.jsx)(g,{name:i.name,tone:i.tone,size:32,status:i.status}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:i.name}),(0,w.jsx)(`small`,{children:i.email})]})]})}),(0,w.jsx)(`td`,{"data-hide-phone":``,children:i.role.includes(`invited`)?(0,w.jsx)(f,{kind:`warn`,children:`Invited`}):i.role}),(0,w.jsx)(`td`,{"data-hide-phone":``,children:i.region}),(0,w.jsx)(`td`,{children:(0,w.jsx)(`select`,{className:`select st-role`,"aria-label":`Access for ${i.name}`,value:n[i.id]??`Sales`,disabled:i.id===e.settings.me,onChange:e=>{r(t=>({...t,[i.id]:e.target.value})),t(`${i.name.split(` `)[0]} is now ${e.target.value}`,{icon:`lock`})},children:A.map(e=>(0,w.jsx)(`option`,{children:e},e))})})]},i.id))})]})})})}var M=[{key:`deals`,title:`Deal changes`,text:`When a deal you own moves stage, is won or lost.`,icon:`deals`},{key:`tasks`,title:`Tasks due`,text:`A reminder at 8am for what is due today.`,icon:`calendar`},{key:`invoices`,title:`Invoices`,text:`When an invoice is paid or goes overdue.`,icon:`finance`},{key:`mentions`,title:`Mentions & replies`,text:`When a client replies or a teammate mentions you.`,icon:`inbox`},{key:`digest`,title:`Weekly digest`,text:`A Monday email with last week’s numbers.`,icon:`mail`}];function N(){let e=u();return(0,w.jsx)(h,{title:`Notifications`,sub:`Choose what reaches you`,children:(0,w.jsx)(`div`,{className:`list`,children:M.map(n=>(0,w.jsxs)(`div`,{className:`li st-note`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:n.icon})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:n.title}),(0,w.jsx)(`small`,{style:{whiteSpace:`normal`},children:n.text})]}),(0,w.jsx)(_,{on:e.settings.notify[n.key],label:n.title,onChange:e=>{s(t=>{t.settings.notify[n.key]=e}),t(`${n.title} ${e?`on`:`off`}`,{icon:`bell`})}})]},n.key))})})}function P(){try{let srv=window.__tlPreferences?.themeMode;if(srv===`dark`||srv===`system`||srv===`light`)return srv;let e=JSON.parse(localStorage.getItem(`tessly:theme`)||`"light"`);return e===`dark`||e===`system`?e:`light`}catch{return`light`}}
+var M=[{key:`deals`,title:`Deal changes`,text:`When a deal you own moves stage, is won or lost.`,icon:`deals`},{key:`tasks`,title:`Tasks due`,text:`A reminder at 8am for what is due today.`,icon:`calendar`},{key:`invoices`,title:`Invoices`,text:`When an invoice is paid or goes overdue.`,icon:`finance`},{key:`mentions`,title:`Mentions & replies`,text:`When a client replies or a teammate mentions you.`,icon:`inbox`},{key:`digest`,title:`Weekly digest`,text:`A Monday email with last week’s numbers.`,icon:`mail`}];function N(){let e=u();return(0,w.jsx)(h,{title:`Notifications`,sub:`Choose what reaches you`,children:(0,w.jsx)(`div`,{className:`list`,children:M.map(n=>(0,w.jsxs)(`div`,{className:`li st-note`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:n.icon})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:n.title}),(0,w.jsx)(`small`,{style:{whiteSpace:`normal`},children:n.text})]}),(0,w.jsx)(_,{on:e.settings.notify[n.key],label:n.title,onChange:e=>{s(t=>{t.settings.notify[n.key]=e}),t(`${n.title} ${e?`on`:`off`}`,{icon:`bell`})}})]},n.key))})})}function P(){try{let srv=window.__tlPreferences?.themeMode;if(srv===`dark`||srv===`system`||srv===`light`)return srv;let e=JSON.parse(localStorage.getItem(`tessly:theme`)||`"light"`);return e===`dark`||e===`system`?e:`light`}catch{return`light`}}
 // Theme & Typography: lives on the Appearance tab (Settings & Platform Configuration)
 function ThemeTypographyCard() {
   let [thd, setThd] = (0, C.useState)({
@@ -2113,4 +2137,4 @@ function ThemeTypographyCard() {
   });
 }
 
-function F(){let[e,t]=(0,C.useState)(o?document.documentElement.dataset.theme===`dark`?`dark`:`light`:P()),[n,r]=(0,C.useState)(document.documentElement.classList.contains(`is-rail`)),[a,s]=(0,C.useState)(matchMedia(`(min-width: 1280px)`).matches);(0,C.useEffect)(()=>{let e=matchMedia(`(min-width: 1280px)`),t=()=>s(e.matches),n=()=>r(document.documentElement.classList.contains(`is-rail`));return e.addEventListener(`change`,t),addEventListener(`tessly:rail`,n),()=>{e.removeEventListener(`change`,t),removeEventListener(`tessly:rail`,n)}},[]);let c=(e,n)=>{i(n),t(e);if(window.__tlSavePreferences)window.__tlSavePreferences({themeMode:e});let r=e===`system`?matchMedia(`(prefers-color-scheme: dark)`).matches?`dark`:`light`:e;if(document.documentElement.dataset.theme===r){if(!o)try{localStorage.setItem(`tessly:theme`,JSON.stringify(e))}catch{}}else S(r,n);if(e===`system`&&!o)try{localStorage.setItem(`tessly:theme`,JSON.stringify(`system`))}catch{}};return(0,w.jsxs)(`div`,{className:`stack`,children:[(0,w.jsx)(h,{title:`Theme`,sub:`Light and dark are both designed; System follows your device`,children:(0,w.jsx)(`div`,{className:`st-themes`,role:`radiogroup`,"aria-label":`Theme`,children:[`light`,`dark`,`system`].map(t=>(0,w.jsxs)(`button`,{type:`button`,role:`radio`,"aria-checked":e===t,className:`st-theme${e===t?` is-on`:``}`,onClick:e=>c(t,e.currentTarget),"data-tile":``,children:[(0,w.jsxs)(`span`,{className:`st-theme__prev st-theme__prev--${t}`,"aria-hidden":`true`,children:[(0,w.jsx)(`i`,{}),(0,w.jsx)(`i`,{}),(0,w.jsx)(`i`,{})]}),(0,w.jsxs)(`span`,{className:`st-theme__lbl`,children:[(0,w.jsx)(v,{name:t===`light`?`sun`:t===`dark`?`moon`:`globe`}),t===`light`?`Light`:t===`dark`?`Dark`:`System`,e===t&&(0,w.jsx)(v,{name:`check`,className:`st-theme__ok`})]})]},t))})}),(0,w.jsx)(ThemeTypographyCard,{})]})}function I(){return(0,w.jsxs)(`div`,{className:`st-grid`,children:[(0,w.jsxs)(h,{title:`Demo data`,sub:`Everything here is fictional and saved in this browser`,children:[(0,w.jsx)(`p`,{className:`muted`,style:{marginBottom:14},children:`Resetting puts back every client, deal, invoice and task as it was on first open. Your theme and sidebar choice stay.`}),(0,w.jsxs)(`button`,{className:`btn st-danger`,type:`button`,onClick:async e=>{await c({title:`Reset demo data?`,text:`All changes you made — new deals, moved cards, sent messages — will be replaced with the original data.`,ok:`Reset data`,danger:!0},e.currentTarget)&&(r(),t(`Demo data reset`,{icon:`reset`}))},children:[(0,w.jsx)(v,{name:`reset`}),`Reset demo data`]})]}),(0,w.jsxs)(h,{title:`Session`,sub:`Signed in as Ines Okafor`,children:[(0,w.jsx)(`p`,{className:`muted`,style:{marginBottom:14},children:`Signing out returns you to the sign-in screen. Any password of four characters signs you back in.`}),(0,w.jsxs)(`button`,{className:`btn btn--ink`,type:`button`,onClick:()=>s(e=>{e.settings.signedIn=!1}),children:[(0,w.jsx)(v,{name:`logout`}),`Sign out`]})]})]})}export{E as default};
+function F(){let[e,t]=(0,C.useState)(o?document.documentElement.dataset.theme===`dark`?`dark`:`light`:P()),[n,r]=(0,C.useState)(document.documentElement.classList.contains(`is-rail`)),[a,s]=(0,C.useState)(matchMedia(`(min-width: 1280px)`).matches);(0,C.useEffect)(()=>{let e=matchMedia(`(min-width: 1280px)`),t=()=>s(e.matches),n=()=>r(document.documentElement.classList.contains(`is-rail`));return e.addEventListener(`change`,t),addEventListener(`tessly:rail`,n),()=>{e.removeEventListener(`change`,t),removeEventListener(`tessly:rail`,n)}},[]);let c=(e,n)=>{i(n),t(e);if(window.__tlSavePreferences)window.__tlSavePreferences({themeMode:e});let r=e===`system`?matchMedia(`(prefers-color-scheme: dark)`).matches?`dark`:`light`:e;if(document.documentElement.dataset.theme===r){if(!o)try{localStorage.setItem(`tessly:theme`,JSON.stringify(e))}catch{}}else S(r,n);if(e===`system`&&!o)try{localStorage.setItem(`tessly:theme`,JSON.stringify(`system`))}catch{}};return(0,w.jsxs)(`div`,{className:`stack`,children:[(0,w.jsx)(h,{title:`Theme`,sub:`Light and dark are both designed; System follows your device`,children:(0,w.jsx)(`div`,{className:`st-themes`,role:`radiogroup`,"aria-label":`Theme`,children:[`light`,`dark`,`system`].map(t=>(0,w.jsxs)(`button`,{type:`button`,role:`radio`,"aria-checked":e===t,className:`st-theme${e===t?` is-on`:``}`,onClick:e=>c(t,e.currentTarget),"data-tile":``,children:[(0,w.jsxs)(`span`,{className:`st-theme__prev st-theme__prev--${t}`,"aria-hidden":`true`,children:[(0,w.jsx)(`i`,{}),(0,w.jsx)(`i`,{}),(0,w.jsx)(`i`,{})]}),(0,w.jsxs)(`span`,{className:`st-theme__lbl`,children:[(0,w.jsx)(v,{name:t===`light`?`sun`:t===`dark`?`moon`:`globe`}),t===`light`?`Light`:t===`dark`?`Dark`:`System`,e===t&&(0,w.jsx)(v,{name:`check`,className:`st-theme__ok`})]})]},t))})}),(0,w.jsx)(ThemeTypographyCard,{})]})}export{E as default};

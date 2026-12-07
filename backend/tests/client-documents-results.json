@@ -1,14 +1,15 @@
 {
-  "ranAt": "2026-12-03T12:46:56.843Z",
+  "ranAt": "2026-12-07T04:34:27.913Z",
   "total": 6,
-  "passed": 6,
-  "failed": 0,
+  "passed": 1,
+  "failed": 5,
   "results": [
     {
       "id": "DOC-01",
       "feature": "Client documents",
       "name": "register with several document rows (name + file) stores them as contracts",
-      "status": "PASS"
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\n400 !== 201\n"
     },
     {
       "id": "DOC-02",
@@ -20,25 +21,29 @@
       "id": "DOC-03",
       "feature": "Client documents",
       "name": "edit: renaming a row keeps its file; omitting a row deletes it; new row is added",
-      "status": "PASS"
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\n404 !== 200\n"
     },
     {
       "id": "DOC-04",
       "feature": "Client documents",
       "name": "edit: replacing the file of an existing row; contract metadata (category/dates) is preserved",
-      "status": "PASS"
+      "status": "FAIL",
+      "error": "Cannot read properties of null (reading 'documents')"
     },
     {
       "id": "DOC-05",
       "feature": "Client documents",
       "name": "edit without a documents field leaves them untouched; empty list clears them",
-      "status": "PASS"
+      "status": "FAIL",
+      "error": "Cannot read properties of undefined (reading 'documents')"
     },
     {
       "id": "DOC-06",
       "feature": "Client documents",
       "name": "large payloads (3 × ~3 MB files) are accepted by the API body limit",
-      "status": "PASS"
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\n404 !== 200\n"
     }
   ]
 }

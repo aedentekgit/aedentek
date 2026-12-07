@@ -2,7 +2,7 @@ import puppeteer from 'puppeteer';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const LIVE_URL = 'https://crm.aedentek.in';
+const LIVE_URL = 'https://crm.aedentek.com';
 const OUTPUT_DIR = path.resolve('test-reports/live-deploy');
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 

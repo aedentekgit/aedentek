@@ -4,6 +4,7 @@ import ProjectStage from '../models/ProjectStage.js';
 import Invoice from '../models/Invoice.js';
 import { paginateArray } from '../middleware/paginate.js';
 import { addMonths } from '../utils/emiEngine.js';
+import { clientSectionAllowed } from '../middleware/rbac.js';
 
 const findClient = (id) => Client.findOne({
   $or: [{ clientId: id }, ...(String(id).match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])]
@@ -138,14 +139,32 @@ export const updateInvoiceLink = async (req, res, next) => {
   try {
     const client = await findClient(req.params.id);
     if (!client) return bad(res, 'Client not found', 404);
-    const inv = client.invoices.find((i) => i.id === req.params.invId);
-    if (!inv) return bad(res, 'Invoice not found', 404);
     const projectId = req.body?.projectId ?? '';
-    if (projectId && !client.projects.some((p) => p.id === projectId)) return bad(res, 'Project does not belong to this client');
-    inv.projectId = projectId;
-    client.markModified('invoices');
-    await client.save();
-    res.json({ success: true, message: projectId ? 'Invoice linked to project' : 'Invoice unlinked from project', data: client });
+    const proj = projectId ? client.projects.find((p) => p.id === projectId) : null;
+    if (projectId && !proj) return bad(res, 'Project does not belong to this client');
+
+    const inv = client.invoices.find((i) => i.id === req.params.invId);
+    if (inv) {
+      inv.projectId = projectId;
+      client.markModified('invoices');
+      await client.save();
+      return res.json({ success: true, message: projectId ? 'Invoice linked to project' : 'Invoice unlinked from project', data: client });
+    }
+
+    if (mongoose.Types.ObjectId.isValid(req.params.invId)) {
+      const finInv = await Invoice.findById(req.params.invId);
+      if (finInv && (
+        finInv.clientId === client.clientId ||
+        finInv.clientName === client.company ||
+        finInv.clientName === client.name
+      )) {
+        finInv.projectName = proj ? proj.title : '';
+        await finInv.save();
+        return res.json({ success: true, message: projectId ? 'Invoice linked to project' : 'Invoice unlinked from project', data: client });
+      }
+    }
+
+    return bad(res, 'Invoice not found', 404);
   } catch (e) { next(e); }
 };
 
@@ -600,48 +619,127 @@ const LISTS = {
   monthlySchedule: 'monthlySchedule'
 };
 
+const LIST_SECTION_MAP = {
+  websites: 'Websites',
+  social: 'Social',
+  credentials: 'Credentials',
+  projects: 'Projects',
+  invoices: 'Invoices',
+  payments: 'Payments',
+  documents: 'Documents',
+  contacts: 'General',
+  timeline: 'General',
+  monthlySchedule: 'Billing'
+};
+
+export const mergeFinanceInvoicesForClient = async (client) => {
+  const embedded = (client.invoices || []).map((x) => {
+    const r = x.toObject ? x.toObject() : { ...x };
+    const amt = Number(r.totalAmount ?? r.amount ?? r.total ?? 0);
+    const paid = Number(r.paidAmount ?? r.paid ?? 0);
+    return { ...r, totalAmount: amt, amount: amt, total: amt, paidAmount: paid, paid };
+  });
+
+  const projects = Array.isArray(client.projects) ? client.projects : [];
+  const resolveProjId = (pname) => {
+    if (!pname) return '';
+    const hit = projects.find((p) =>
+      p.id === pname || p.title === pname || String(p.title || '').toLowerCase() === String(pname).toLowerCase()
+    );
+    return hit ? hit.id : '';
+  };
+  const taxModeOf = (inv) => {
+    if (inv.gstCategory === 'B2B') return 'B2B Registered';
+    if (inv.gstCategory === 'B2C') return 'B2C Retail';
+    if (inv.gstCategory === 'Export LUT' || inv.gstType === 'Export LUT') return 'Export LUT';
+    return 'Without GST';
+  };
+
+  let mappedInvs = [];
+  const matchClauses = [
+    client.clientId ? { clientId: client.clientId } : null,
+    client.name ? { clientName: client.name } : null,
+    client.company ? { clientName: client.company } : null
+  ].filter(Boolean);
+
+  if (matchClauses.length) {
+    const invList = await Invoice.find({ $or: matchClauses }).sort({ createdAt: -1 });
+    mappedInvs = invList.map((inv) => {
+      const totalAmt = Number(inv.totalAmount ?? inv.subtotal ?? 0);
+      const paidAmt = Number(inv.paidAmount ?? 0);
+      return {
+        id: inv._id.toString(),
+        no: inv.invoiceNumber,
+        invoiceNumber: inv.invoiceNumber,
+        title: inv.title || inv.projectName || 'Commercial Invoice',
+        issueDate: inv.issueDate,
+        date: inv.issueDate,
+        dueDate: inv.dueDate,
+        amount: totalAmt,
+        total: totalAmt,
+        totalAmount: totalAmt,
+        paidAmount: paidAmt,
+        paid: paidAmt,
+        balance: Number(inv.balance ?? Math.max(0, totalAmt - paidAmt)),
+        taxMode: taxModeOf(inv),
+        gstCategory: inv.gstCategory,
+        gstType: inv.gstType,
+        subtotal: Number(inv.subtotal ?? totalAmt),
+        gstRate: Number(inv.gstRate ?? 0),
+        gstAmount: Number(inv.gstAmount ?? 0),
+        items: inv.items || [],
+        status: inv.status,
+        projectName: inv.projectName || '',
+        projectId: resolveProjId(inv.projectName),
+        isFinanceInvoice: true
+      };
+    });
+  }
+
+  const existingNos = new Set(mappedInvs.map((i) => i.no || i.invoiceNumber));
+  for (const r of embedded) {
+    if (!existingNos.has(r.no || r.invoiceNumber)) {
+      mappedInvs.push(r);
+    }
+  }
+
+  const totalBilled = mappedInvs.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
+  const invPaid = mappedInvs.reduce((s, i) => s + (Number(i.paidAmount) || (i.status === 'Paid' ? Number(i.totalAmount) || 0 : 0)), 0);
+  const paySum = (client.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const totalPaid = Math.max(invPaid, paySum);
+  const totalOutstanding = Math.max(0, totalBilled - totalPaid);
+
+  return {
+    invoices: mappedInvs,
+    financialSummary: mappedInvs.length > 0
+      ? { totalBilled, totalPaid, totalOutstanding }
+      : (client.financialSummary && client.financialSummary.toObject
+          ? client.financialSummary.toObject()
+          : (client.financialSummary || { totalBilled: 0, totalPaid: 0, totalOutstanding: 0 }))
+  };
+};
+
 // GET /:id/lists/:name?page=&limit=&projectId=
 export const getClientList = async (req, res, next) => {
   try {
     const key = LISTS[req.params.name];
     if (!key) return bad(res, 'Unknown list', 404);
+    const reqSection = LIST_SECTION_MAP[req.params.name];
+    if (reqSection && req.user && !clientSectionAllowed(req.user, reqSection)) {
+      return res.status(403).json({
+        success: false,
+        code: 'CLIENT_SECTION_RESTRICTED',
+        section: reqSection,
+        message: `Access restricted: Your role does not permit the '${reqSection}' Client section.`
+      });
+    }
     const client = await findClient(req.params.id);
     if (!client) return bad(res, 'Client not found', 404);
     let rows = (client[key] || []).map((x) => (x.toObject ? x.toObject() : x));
     if (key === 'invoices') {
       try {
-        const invList = await Invoice.find({
-          $or: [
-            { clientId: client.clientId },
-            { clientName: client.name },
-            { clientName: client.company }
-          ]
-        }).sort({ createdAt: -1 });
-
-        const mappedInvs = invList.map((inv) => ({
-          id: inv._id.toString(),
-          no: inv.invoiceNumber,
-          invoiceNumber: inv.invoiceNumber,
-          title: inv.title || inv.projectName || 'Commercial Invoice',
-          issueDate: inv.issueDate,
-          date: inv.issueDate,
-          dueDate: inv.dueDate,
-          amount: inv.totalAmount,
-          total: inv.totalAmount,
-          paid: inv.paidAmount,
-          balance: inv.balance,
-          status: inv.status,
-          projectId: inv.projectName || '',
-          isFinanceInvoice: true
-        }));
-
-        const existingNos = new Set(mappedInvs.map((i) => i.no || i.invoiceNumber));
-        for (const r of rows) {
-          if (!existingNos.has(r.no || r.invoiceNumber)) {
-            mappedInvs.push(r);
-          }
-        }
-        rows = mappedInvs;
+        const merged = await mergeFinanceInvoicesForClient(client);
+        rows = merged.invoices;
       } catch (err) {}
 
       if (req.query.projectId) {

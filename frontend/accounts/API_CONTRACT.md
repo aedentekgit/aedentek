@@ -133,7 +133,7 @@ expenseMix: [{ category, amount }]
 | POST/PUT/DELETE | `/api/accounts/expenses[/:id]` | POST/POST+PUT post GL |
 
 ```js
-{ _id, title, category, amount, paymentMode, branch, date, notes }
+{ _id, name, category, amount, paymentMode, branch, date, notes }
 ```
 **GL:** `Debit 5xxx Expense (category account) amount` / `Credit 1010 or 1020 amount`
 

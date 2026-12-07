@@ -18,11 +18,11 @@ const dealSchema = new mongoose.Schema({
     default: ''
   },
   close: { type: String, default: '' },
-  owner: { type: String, default: 'u1', index: true },
-  line: { type: String, default: 'Terrazzo' },
+  owner: { type: String, default: '', index: true },
+  line: { type: String, default: '' },
   sqm: { type: Number, default: 0 },
   created: { type: String, default: '' },
-  branch: { type: String, default: 'Bandra', index: true },
+  branch: { type: String, default: '', index: true },
   tone: { type: String, default: 'cobalt' },
   team: { type: [String], default: [] },
   note: { type: String, default: '' }
@@ -39,9 +39,9 @@ const touchpointSchema = new mongoose.Schema({
   at: { type: String, default: '' },
   time: { type: String, default: '' },
   title: { type: String, required: true, trim: true },
-  by: { type: String, default: 'u1' },
+  by: { type: String, default: '' },
   dealId: { type: String, default: '' },
-  branch: { type: String, default: 'Bandra', index: true }
+  branch: { type: String, default: '', index: true }
 }, { timestamps: true });
 
 const workspaceProjectSchema = new mongoose.Schema({
@@ -62,9 +62,9 @@ const workspaceProjectSchema = new mongoose.Schema({
   value: { type: Number, default: 0 },
   lines: { type: [String], default: [] },
   site: { type: String, default: '' },
-  owner: { type: String, default: 'u7' },
+  owner: { type: String, default: '' },
   progress: { type: Number, default: 0 },
-  branch: { type: String, default: 'Bandra', index: true },
+  branch: { type: String, default: '', index: true },
   tone: { type: String, default: 'cobalt' }
 }, { timestamps: true });
 
@@ -83,7 +83,7 @@ const inboxThreadSchema = new mongoose.Schema({
   unread: { type: Number, default: 0 },
   starred: { type: Boolean, default: false },
   archived: { type: Boolean, default: false },
-  branch: { type: String, default: 'Bandra', index: true },
+  branch: { type: String, default: '', index: true },
   messages: { type: [inboxMessageSchema], default: [] }
 }, { timestamps: true });
 
@@ -97,11 +97,11 @@ const calendarTaskSchema = new mongoose.Schema({
     enum: ['call', 'email', 'meeting', 'visit', 'todo'],
     default: 'call'
   },
-  owner: { type: String, default: 'u1', index: true },
+  owner: { type: String, default: '', index: true },
   done: { type: Boolean, default: false },
   contactId: { type: String, default: '' },
   dealId: { type: String, default: '' },
-  branch: { type: String, default: 'Bandra', index: true }
+  branch: { type: String, default: '', index: true }
 }, { timestamps: true });
 
 const outreachStepSchema = new mongoose.Schema({
@@ -114,12 +114,12 @@ const outreachSequenceSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true, index: true },
   name: { type: String, required: true, trim: true },
   audience: { type: String, required: true, trim: true },
-  owner: { type: String, default: 'u1' },
+  owner: { type: String, default: '' },
   active: { type: Boolean, default: false },
   enrolled: { type: Number, default: 0 },
   replied: { type: Number, default: 0 },
   booked: { type: Number, default: 0 },
-  branch: { type: String, default: 'Bandra', index: true },
+  branch: { type: String, default: '', index: true },
   tone: { type: String, default: 'cobalt' },
   steps: { type: [outreachStepSchema], default: [] }
 }, { timestamps: true });
@@ -133,32 +133,32 @@ const outreachTemplateSchema = new mongoose.Schema({
   uses: { type: Number, default: 0 },
   replyRate: { type: Number, default: 0 },
   updated: { type: String, default: '' },
-  branch: { type: String, default: 'All Branches', index: true }
+  branch: { type: String, default: '', index: true }
 }, { timestamps: true });
 
 const playbookSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true, index: true },
   title: { type: String, required: true, trim: true },
   author: { type: String, default: '' },
-  minutes: { type: Number, default: 5 },
-  category: { type: String, default: 'Discovery' },
+  minutes: { type: Number, default: 0 },
+  category: { type: String, default: '' },
   progress: { type: Number, default: 0 },
   saved: { type: Boolean, default: false },
   tone: { type: String, default: 'cobalt' },
   summary: { type: String, default: '' },
   points: { type: [String], default: [] },
-  branch: { type: String, default: 'All Branches', index: true }
+  branch: { type: String, default: '', index: true }
 }, { timestamps: true });
 
 const supportTicketSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true, index: true },
   subject: { type: String, required: true, trim: true },
-  topic: { type: String, default: 'Getting started' },
+  topic: { type: String, default: '' },
   body: { type: String, required: true },
   at: { type: String, default: '' },
   status: { type: String, enum: ['open', 'answered', 'closed'], default: 'open' },
   createdBy: { type: String, default: '' },
-  branch: { type: String, default: 'Bandra', index: true }
+  branch: { type: String, default: '', index: true }
 }, { timestamps: true });
 
 const noticeSchema = new mongoose.Schema({
@@ -174,11 +174,11 @@ const noticeSchema = new mongoose.Schema({
 const teamMemberSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true, index: true },
   name: { type: String, required: true, trim: true },
-  role: { type: String, default: 'Account executive' },
+  role: { type: String, default: '' },
   accessLevel: { type: String, default: 'Staff' },
   email: { type: String, required: true, trim: true, lowercase: true, index: true },
-  region: { type: String, default: 'National' },
-  branch: { type: String, default: 'Bandra', index: true },
+  region: { type: String, default: '' },
+  branch: { type: String, default: '', index: true },
   quota: { type: Number, default: 0 },
   tone: { type: String, default: 'cobalt' },
   status: { type: String, enum: ['online', 'away', 'off'], default: 'online' }
@@ -189,9 +189,9 @@ const workspacePersonSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   title: { type: String, default: '' },
   companyId: { type: String, default: '' },
-  owner: { type: String, default: 'u1' },
-  stage: { type: String, default: 'active' },
-  health: { type: Number, default: 70 },
+  owner: { type: String, default: '' },
+  stage: { type: String, default: '' },
+  health: { type: Number, default: 0 },
   lastContact: { type: String, default: '' },
   lastTime: { type: String, default: '' },
   tags: { type: [String], default: [] },
@@ -203,17 +203,17 @@ const workspacePersonSchema = new mongoose.Schema({
   starred: { type: Boolean, default: false },
   birthday: { type: String, default: '' },
   note: { type: String, default: '' },
-  branch: { type: String, default: 'Bandra', index: true }
+  branch: { type: String, default: '', index: true }
 }, { timestamps: true });
 
 const workspaceCompanySchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true, index: true },
   name: { type: String, required: true, trim: true },
-  kind: { type: String, default: 'Studio' },
+  kind: { type: String, default: '' },
   city: { type: String, default: '' },
-  size: { type: String, default: '—' },
+  size: { type: String, default: '' },
   site: { type: String, default: '' },
-  branch: { type: String, default: 'Bandra', index: true },
+  branch: { type: String, default: '', index: true },
   tone: { type: String, default: 'cobalt' }
 }, { timestamps: true });
 

@@ -82,7 +82,17 @@ const fmtINR = (val) => {
 // Safe API caller
 const API_BASE = '/api/clients';
 // Client deletion is Admin-only (the API enforces it too); hide the controls for other roles.
-const isAdminUser = () => { try { return (sessionStorage.getItem('tessly:role') || localStorage.getItem('tessly:role')) === 'Admin'; } catch (e) { return false; } };
+const isAdminUser = () => { try { const r = (sessionStorage.getItem('tessly:role') || localStorage.getItem('tessly:role') || '').trim().toLowerCase(); return r === 'admin' || r === 'super admin' || r === 'superadmin'; } catch (e) { return false; } };
+const ALL_CLIENT_SECTION_IDS = ['General', 'Websites', 'Social', 'Credentials', 'Projects', 'Invoices', 'Payments', 'Billing', 'Documents'];
+const canClientSection = (secId, clientObj) => {
+  if (clientObj && Array.isArray(clientObj.allowedClientSections) && clientObj.allowedClientSections.length) {
+    return clientObj.allowedClientSections.some((s) => String(s || '').trim().toLowerCase() === String(secId || '').trim().toLowerCase());
+  }
+  if (typeof window !== 'undefined' && typeof window.canClientSection === 'function') {
+    return window.canClientSection(secId);
+  }
+  return true;
+};
 
 async function apiFetch(url, options = {}) {
   try {
@@ -98,7 +108,9 @@ async function apiFetch(url, options = {}) {
 }
 
 // Default Seed Clients matching clean non-static specification
-const DEFAULT_CLIENTS = [
+const DEFAULT_CLIENTS = [];
+/*
+const DEFAULT_CLIENTS_UNUSED = [
   {
     clientId: 'client-omni-retail',
     name: 'Rajesh Kothari',
@@ -293,10 +305,9 @@ const DEFAULT_CLIENTS = [
       taxRegime: 'Export LUT (0% Zero-Rated)',
       lutReference: 'ARN-AD270326001928K',
       tdsRate: '0.0% (Foreign Remittance)',
-      itcEligible: true
-    }
   }
 ];
+*/
 
 // Helper to get initials
 function getInitials(name) {
@@ -329,7 +340,7 @@ function ClientDirectoryMaster({ openId }) {
   const [formEmail, setFormEmail] = useState('');
   const [formPhone, setFormPhone] = useState('');
   const [formCategory, setFormCategory] = useState('');
-  const [formBranch, setFormBranch] = useState(branchFilter || defaultBranch || '');
+  const [formBranch, setFormBranch] = useState('');
   const [formGstin, setFormGstin] = useState('');
   const [formAddress, setFormAddress] = useState('');
   const [formCity, setFormCity] = useState('');
@@ -337,9 +348,7 @@ function ClientDirectoryMaster({ openId }) {
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    setFormBranch((prev) => prev || branchFilter || defaultBranch || '');
-  }, [branchFilter, defaultBranch]);
+  // Form branch starts empty without pre-selecting a default branch
 
   const loadClients = () => paged.reload();
 
@@ -373,7 +382,7 @@ function ClientDirectoryMaster({ openId }) {
         `"${(c.email || '').replace(/"/g, '""')}"`,
         `"${(c.phone || '').replace(/"/g, '""')}"`,
         `"${c.category || 'Enterprise'}"`,
-        `"${(c.branch || 'Bandra').replace(/"/g, '""')}"`,
+        `"${(c.branch || '').replace(/"/g, '""')}"`,
         `"${c.gstNumber || 'EXEMPT'}"`,
         `"${(c.city || '').replace(/"/g, '""')}"`,
         summary.totalBilled || 0,
@@ -559,11 +568,13 @@ function ClientDirectoryMaster({ openId }) {
                   'Portfolio Gross Billed'
                 ]
               }),
-              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(kpiData.totalBilled || 0), fmt: fmtINR }),
+              canClientSection('Invoices') && kpiData.totalBilled !== null
+                ? jsx(AnimatedNumber, { className: 'kpi__value', value: Number(kpiData.totalBilled || 0), fmt: fmtINR })
+                : jsx('b', { className: 'kpi__value', style: { fontSize: 'var(--fs-lg)', color: 'var(--muted)' }, children: 'Restricted' }),
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
-                  jsx('span', { children: 'Lifetime Ledger Demands' })
+                  jsx('span', { children: canClientSection('Invoices') ? 'Lifetime Ledger Demands' : 'Invoices section restricted' })
                 ]
               })
             ]
@@ -726,7 +737,7 @@ function ClientDirectoryMaster({ openId }) {
                                 }),
                                 jsx('td', {
                                   style: { textAlign: 'center', fontSize: 'var(--fs-sm)', verticalAlign: 'middle' },
-                                  children: jsx('span', { className: 'branch-pill', children: c.branch || 'Bandra' })
+                                  children: jsx('span', { className: 'branch-pill', children: c.branch || '—' })
                                 }),
                                 jsx('td', {
                                   style: { textAlign: 'center', fontSize: 'var(--fs-sm)', fontWeight: 500, verticalAlign: 'middle' },
@@ -744,28 +755,30 @@ function ClientDirectoryMaster({ openId }) {
                                       whiteSpace: 'nowrap',
                                       display: 'inline-block'
                                     },
-                                    children: c.industry || 'Cloud & Enterprise'
+                                    children: c.industry || '—'
                                   })
                                 }),
                                 jsx('td', {
                                   style: { textAlign: 'center', verticalAlign: 'middle' },
                                   children: jsx('span', {
                                     style: { fontFamily: 'monospace', fontWeight: 600, fontSize: 'var(--fs-xs)', display: 'inline-block' },
-                                    children: c.gstNumber || 'EXEMPT'
+                                    children: c.gstNumber || '—'
                                   })
                                 }),
                                 jsx('td', {
-                                  style: { textAlign: 'center', fontWeight: 600, fontSize: 'var(--fs-xs)', whiteSpace: 'nowrap', verticalAlign: 'middle' },
-                                  children: fmtINR(summary.totalBilled)
+                                  style: { textAlign: 'center', fontWeight: 600, fontSize: 'var(--fs-xs)', whiteSpace: 'nowrap', verticalAlign: 'middle', color: (!canClientSection('Invoices', c) || summary.totalBilled === null) ? 'var(--muted)' : undefined },
+                                  children: (canClientSection('Invoices', c) && summary.totalBilled !== null) ? fmtINR(summary.totalBilled) : 'Restricted'
                                 }),
                                 jsx('td', {
                                   style: { textAlign: 'center', verticalAlign: 'middle' },
                                   children: jsx('div', {
                                     style: { display: 'flex', justifyContent: 'center' },
-                                    children: jsx(StatusPill, {
-                                      kind: hasDebt ? 'warn' : 'good',
-                                      children: hasDebt ? `Due: ${fmtINR(summary.totalOutstanding)}` : 'Zero Debt'
-                                    })
+                                    children: (canClientSection('Invoices', c) && canClientSection('Payments', c) && summary.totalOutstanding !== null)
+                                      ? jsx(StatusPill, {
+                                          kind: hasDebt ? 'warn' : 'good',
+                                          children: hasDebt ? `Due: ${fmtINR(summary.totalOutstanding)}` : 'Zero Debt'
+                                        })
+                                      : jsx(StatusPill, { kind: 'neutral', children: 'Restricted' })
                                   })
                                 }),
                                 jsx('td', {
@@ -1029,11 +1042,23 @@ function ClientDirectoryMaster({ openId }) {
 // -------------------------------------------------------------------------
 function Client360CommandCenter({ id }) {
   const scopeRef = useScopeRef();
-  const [client, setClient] = useState(() => {
-    return DEFAULT_CLIENTS.find((c) => c.clientId === id || c._id === id || c.id === id) || DEFAULT_CLIENTS[0];
-  });
-  const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('General');
+  const [client, setClient] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState(() => ALL_CLIENT_SECTION_IDS.find((s) => canClientSection(s)) || 'General');
+  const allowedClientSections = useMemo(
+    () => ALL_CLIENT_SECTION_IDS.filter((sid) => canClientSection(sid, client)),
+    [client]
+  );
+  const canSeeGeneral = allowedClientSections.includes('General');
+  const canSeeInvoices = allowedClientSections.includes('Invoices');
+  const canSeePayments = allowedClientSections.includes('Payments');
+  const canSeeDocuments = allowedClientSections.includes('Documents');
+  useEffect(() => {
+    if (!allowedClientSections.length) return;
+    if (!allowedClientSections.includes(activeTab)) {
+      setActiveTab(allowedClientSections[0]);
+    }
+  }, [allowedClientSections.join('|'), activeTab]);
 
   // Modals state
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
@@ -1050,18 +1075,18 @@ function Client360CommandCenter({ id }) {
   // --- Server-side paginated tables (10 per page) ---
   const [billStatus, setBillStatus] = useState('All');
   const lists = {
-    websites: usePaged(`${API_BASE}/${id}/lists/websites`, {}, { enabled: activeTab === 'Websites', noun: 'domains' }),
-    social: usePaged(`${API_BASE}/${id}/lists/social`, {}, { enabled: activeTab === 'Social', noun: 'channels' }),
-    credentials: usePaged(`${API_BASE}/${id}/lists/credentials`, {}, { enabled: activeTab === 'Credentials', noun: 'logins' }),
-    projects: usePaged(`${API_BASE}/${id}/lists/projects`, {}, { enabled: activeTab === 'Projects', noun: 'projects' }),
-    invoices: usePaged(`${API_BASE}/${id}/lists/invoices`, { projectId: invProjFilter === 'all' ? '' : invProjFilter }, { enabled: activeTab === 'Invoices', noun: 'invoices' }),
-    payments: usePaged(`${API_BASE}/${id}/lists/payments`, {}, { enabled: activeTab === 'Payments', noun: 'payments' }),
-    documents: usePaged(`${API_BASE}/${id}/lists/documents`, {}, { enabled: activeTab === 'Documents' || activeTab === 'General', noun: 'documents' })
+    websites: usePaged(`${API_BASE}/${id}/lists/websites`, {}, { enabled: activeTab === 'Websites' && allowedClientSections.includes('Websites'), noun: 'domains' }),
+    social: usePaged(`${API_BASE}/${id}/lists/social`, {}, { enabled: activeTab === 'Social' && allowedClientSections.includes('Social'), noun: 'channels' }),
+    credentials: usePaged(`${API_BASE}/${id}/lists/credentials`, {}, { enabled: activeTab === 'Credentials' && allowedClientSections.includes('Credentials'), noun: 'logins' }),
+    projects: usePaged(`${API_BASE}/${id}/lists/projects`, {}, { enabled: activeTab === 'Projects' && allowedClientSections.includes('Projects'), noun: 'projects' }),
+    invoices: usePaged(`${API_BASE}/${id}/lists/invoices`, { projectId: invProjFilter === 'all' ? '' : invProjFilter }, { enabled: activeTab === 'Invoices' && canSeeInvoices, noun: 'invoices' }),
+    payments: usePaged(`${API_BASE}/${id}/lists/payments`, {}, { enabled: activeTab === 'Payments' && canSeePayments, noun: 'payments' }),
+    documents: usePaged(`${API_BASE}/${id}/lists/documents`, {}, { enabled: canSeeDocuments && (activeTab === 'Documents' || (activeTab === 'General' && canSeeGeneral)), noun: 'documents' })
   };
-  const billing = usePaged(`${API_BASE}/${id}/billing`, { status: billStatus === 'All' ? '' : billStatus }, { enabled: activeTab === 'Billing', noun: 'months' });
+  const billing = usePaged(`${API_BASE}/${id}/billing`, { status: billStatus === 'All' ? '' : billStatus }, { enabled: activeTab === 'Billing' && allowedClientSections.includes('Billing'), noun: 'months' });
   const reloadListsRef = useRef(() => {});
   reloadListsRef.current = () => { Object.values(lists).forEach((l) => l.reload()); billing.reload(); };
-  const [billForm, setBillForm] = useState({ amount: '', gstMode: 'Without GST', gstRate: 18 });
+  const [billForm, setBillForm] = useState({ amount: '', gstMode: '', gstRate: '' });
   const [billModal, setBillModal] = useState(null);
   const [timelineId, setTimelineId] = useState(null);
   const [activeStages, setActiveStages] = useState([]);
@@ -1070,10 +1095,10 @@ function Client360CommandCenter({ id }) {
   const [newSocHandle, setNewSocHandle] = useState('');
   const [newSocDesc, setNewSocDesc] = useState('');
   const [newSocHref, setNewSocHref] = useState('');
-  const [newSocTone, setNewSocTone] = useState('blue');
+  const [newSocTone, setNewSocTone] = useState('');
   useEffect(() => {
     const s = billing.body && billing.body.settings;
-    if (s) setBillForm({ amount: s.amount || '', gstMode: s.gstMode || 'Without GST', gstRate: s.gstRate ?? 18 });
+    if (s) setBillForm({ amount: s.amount || '', gstMode: s.gstMode || '', gstRate: s.gstRate ?? '' });
   }, [billing.body && billing.body.settings && JSON.stringify(billing.body.settings)]);
   useEffect(() => {
     apiFetch('/api/project-stages?status=Active').then((r) => { if (r.ok) setActiveStages(r.data.data || []); });
@@ -1088,9 +1113,9 @@ function Client360CommandCenter({ id }) {
   const [editWebId, setEditWebId] = useState(null);
   const [editCredId, setEditCredId] = useState(null);
   const [newDomain, setNewDomain] = useState('');
-  const [newHosting, setNewHosting] = useState('AWS Cloud');
+  const [newHosting, setNewHosting] = useState('');
   const [newSslExpiry, setNewSslExpiry] = useState('');
-  const [newCredType, setNewCredType] = useState('AWS Cloud');
+  const [newCredType, setNewCredType] = useState('');
   const [newCredUrl, setNewCredUrl] = useState('');
   const [newCredUser, setNewCredUser] = useState('');
   const [newCredPass, setNewCredPass] = useState('');
@@ -1158,8 +1183,8 @@ function Client360CommandCenter({ id }) {
         domain: newDomain.trim(),
         ...(editing ? {} : { status: 'Live' }),
         hostingProvider: newHosting,
-        domainExpiry: newSslExpiry || '2028-05-20',
-        sslExpiry: newSslExpiry || '2027-12-31'
+        domainExpiry: newSslExpiry || '',
+        sslExpiry: newSslExpiry || ''
       })
     });
     if (res.ok) {
@@ -1279,7 +1304,7 @@ function Client360CommandCenter({ id }) {
     }
   };
 
-  const summary = client.financialSummary || { totalBilled: 0, totalPaid: 0, totalOutstanding: 0 };
+  const summary = client?.financialSummary || { totalBilled: 0, totalPaid: 0, totalOutstanding: 0 };
   const hasDebt = summary.totalOutstanding > 0;
 
   // Active service types feed the Login Credentials dropdown
@@ -1287,8 +1312,8 @@ function Client360CommandCenter({ id }) {
     apiFetch('/api/service-types?status=Active').then((r) => { if (r.ok) setServiceTypes(r.data.data || []); });
   }, []);
 
-  const projects = client.projects || [];
-  const invoicesOf = (pid) => (client.invoices || []).filter((i) => i.projectId === pid);
+  const projects = client?.projects || [];
+  const invoicesOf = (pid) => (client?.invoices || []).filter((i) => i.projectId === pid);
   const projectName = (pid) => (projects.find((p) => p.id === pid) || {}).title;
 
   // paged rows with a continuing S No across pages
@@ -1368,7 +1393,7 @@ function Client360CommandCenter({ id }) {
     if (res.ok) { toast('Billing month deleted', { icon: 'trash' }); await loadClientDetails(); }
   };
 
-  const blankProj = { title: '', description: '', contractValue: 0, totalMilestones: 1, milestonesCompleted: 0, leadEngineer: '', startDate: '', targetDate: '', status: 'Planning', stageIds: [] };
+  const blankProj = { title: '', description: '', contractValue: '', totalMilestones: '', milestonesCompleted: '', leadEngineer: '', startDate: '', targetDate: '', status: '', stageIds: [] };
   const openProjModal = (p) => {
     setFormErr('');
     setProjModal(p ? { id: p.id, title: p.title || '', description: p.description || '', contractValue: p.contractValue ?? 0, totalMilestones: p.totalMilestones || 1, milestonesCompleted: p.milestonesCompleted || 0, leadEngineer: p.leadEngineer || '', startDate: p.startDate || '', targetDate: p.targetDate || '', status: p.status || 'In Progress', stageIds: [...(p.stages || [])].sort((a, b) => a.order - b.order).map((st) => st.stageId) } : { ...blankProj });
@@ -1398,7 +1423,7 @@ function Client360CommandCenter({ id }) {
     else toast('Failed to link invoice', { icon: 'warn' });
   };
 
-  const blankDoc = { name: '', category: 'Other', startDate: '', endDate: '', notes: '', data: '', fileName: '', size: '', type: 'FILE', files: [] };
+  const blankDoc = { name: '', category: '', startDate: '', endDate: '', notes: '', data: '', fileName: '', size: '', type: '', files: [] };
   const openDocModal = (d) => {
     setFormErr('');
     setDocModal(d ? { id: d.id, name: d.name || '', category: d.category || 'Other', startDate: d.startDate || '', endDate: d.endDate || '', notes: d.notes || '', data: '', fileName: d.data || d.hasFile ? 'Existing file attached' : '', size: d.size || '', type: d.type || 'FILE', hadData: !!(d.data || d.hasFile), files: [] } : { ...blankDoc, files: [] });
@@ -1569,7 +1594,7 @@ function Client360CommandCenter({ id }) {
     else toast('Failed to delete document', { icon: 'warn' });
   };
   const downloadDoc = async (d) => {
-    let full = (client.documents || []).find((x) => x.id === d.id) || d;
+    let full = (client?.documents || []).find((x) => x.id === d.id) || d;
     if (!full.data) {
       const r = await apiFetch(`${API_BASE}/${id}`);
       if (r.ok && r.data?.data?.documents) {
@@ -1604,6 +1629,7 @@ function Client360CommandCenter({ id }) {
     { id: 'Billing', label: 'Monthly Billing' },
     { id: 'Documents', label: 'Contracts & Documents' },
   ];
+  const VISIBLE_TABS = TABS.filter((t) => allowedClientSections.includes(t.id));
 
   // Active-tab underline — mirrors the shared Settings section bar behaviour.
   // The shared helper is not exported from the ui bundle, so it is reproduced
@@ -1633,6 +1659,14 @@ function Client360CommandCenter({ id }) {
     return () => ro.disconnect();
   }, [activeTab]);
 
+  if (!client) {
+    return jsxs('div', {
+      className: 'page td',
+      ref: scopeRef,
+      children: [jsx(Card, { children: jsx(EmptyState, { icon: 'building', title: loading ? 'Loading client…' : 'Client not found', text: loading ? 'Fetching record from database.' : 'Choose a client from the directory.' }) })]
+    });
+  }
+
   return jsxs('div', {
     className: 'page td',
     ref: scopeRef,
@@ -1644,25 +1678,144 @@ function Client360CommandCenter({ id }) {
           { label: client.company || 'Client 360°' }
         ],
         title: client.company || 'Client 360°',
-        sub: `${client.category ? `[${client.category}] ` : ''}${client.industry || 'Technology & Enterprise Solutions'} · Primary: ${client.name || 'Primary Contact'} · GSTIN: ${client.gstNumber || 'EXEMPT'} · ${client.city || 'HQ'}`
+        sub: `${client.category ? `[${client.category}] ` : ''}${client.industry || 'Technology & Enterprise Solutions'}${canSeeGeneral ? ` · Primary: ${client.name || 'Primary Contact'} · GSTIN: ${client.gstNumber || 'EXEMPT'}` : ''} · ${client.city || 'HQ'} · ${allowedClientSections.length} / ${TABS.length} sections`
       }),
 
-      // 2. Sub-Module Navigation Tabs — placed immediately after the page header
-      // so the global `.phead + .tabs` / `.phead:has(+ .tabs)` rules merge the
-      // header and the section bar into a single container, exactly as the
-      // Settings page renders its section navigation.
+      // 2. Bento KPI Cards (Scoped to permitted Client sections)
+      jsxs('div', {
+        className: 'kpis',
+        style: { marginBottom: 'var(--gap)' },
+        children: [
+          jsxs('div', {
+            className: 'kpi',
+            'data-tone': 'cobalt',
+            'data-tile': '',
+            'data-kpi-section': 'Invoices',
+            children: [
+              jsxs('span', {
+                className: 'kpi__label',
+                children: [
+                  jsx('span', { className: 'kpi__icon', children: jsx(Icon, { name: 'trophy' }) }),
+                  'Total Invoiced'
+                ]
+              }),
+              canSeeInvoices && summary.totalBilled !== null
+                ? jsx(AnimatedNumber, { className: 'kpi__value', value: Number(summary.totalBilled || 0), fmt: fmtINR })
+                : jsx('b', { className: 'kpi__value', style: { fontSize: 'var(--fs-lg)', color: 'var(--muted)' }, children: 'Restricted' }),
+              jsxs('span', {
+                className: 'kpi__foot',
+                children: [
+                  jsx('span', { children: canSeeInvoices ? 'Gross Billed' : 'Invoices section restricted' })
+                ]
+              })
+            ]
+          }),
+          jsxs('div', {
+            className: 'kpi',
+            'data-tone': 'citron',
+            'data-tile': '',
+            'data-kpi-section': 'Payments',
+            children: [
+              jsxs('span', {
+                className: 'kpi__label',
+                children: [
+                  jsx('span', { className: 'kpi__icon', children: jsx(Icon, { name: 'target' }) }),
+                  'Total Paid'
+                ]
+              }),
+              canSeePayments && summary.totalPaid !== null
+                ? jsx(AnimatedNumber, { className: 'kpi__value', value: Number(summary.totalPaid || 0), fmt: fmtINR })
+                : jsx('b', { className: 'kpi__value', style: { fontSize: 'var(--fs-lg)', color: 'var(--muted)' }, children: 'Restricted' }),
+              jsxs('span', {
+                className: 'kpi__foot',
+                children: canSeePayments && summary.totalPaid !== null
+                  ? [
+                      jsx('span', { children: `${(client.payments || []).length} settlements` }),
+                      jsx(StatusPill, { kind: 'good', children: 'Reconciled' })
+                    ]
+                  : [
+                      jsx('span', { children: 'Payments section restricted' })
+                    ]
+              })
+            ]
+          }),
+          jsxs('div', {
+            className: 'kpi',
+            'data-tile': '',
+            'data-kpi-section': 'BalanceDue',
+            children: [
+              jsxs('span', {
+                className: 'kpi__label',
+                children: [
+                  jsx('span', { className: 'kpi__icon', children: jsx(Icon, { name: 'finance' }) }),
+                  'Balance Due'
+                ]
+              }),
+              canSeeInvoices && canSeePayments && summary.totalOutstanding !== null
+                ? jsx(AnimatedNumber, {
+                    className: 'kpi__value',
+                    style: { color: hasDebt ? 'var(--amber, #f59e0b)' : 'var(--text)' },
+                    value: Number(summary.totalOutstanding || 0),
+                    fmt: fmtINR
+                  })
+                : jsx('b', { className: 'kpi__value', style: { fontSize: 'var(--fs-lg)', color: 'var(--muted)' }, children: 'Restricted' }),
+              jsxs('span', {
+                className: 'kpi__foot',
+                children: canSeeInvoices && canSeePayments && summary.totalOutstanding !== null
+                  ? [
+                      jsx('span', { children: hasDebt ? 'Unsettled Exposure' : 'Fully Settled' }),
+                      jsx(StatusPill, {
+                        kind: hasDebt ? 'warn' : 'good',
+                        children: hasDebt ? 'Debt Warning' : 'Zero Debt'
+                      })
+                    ]
+                  : [
+                      jsx('span', { children: 'Requires Invoices & Payments access' })
+                    ]
+              })
+            ]
+          }),
+          jsxs('div', {
+            className: 'kpi',
+            'data-tile': '',
+            'data-kpi-section': 'General',
+            children: [
+              jsxs('span', {
+                className: 'kpi__label',
+                children: [
+                  jsx('span', { className: 'kpi__icon', children: jsx(Icon, { name: 'user' }) }),
+                  'Account Lead'
+                ]
+              }),
+              canSeeGeneral
+                ? jsx('b', { className: 'kpi__value', style: { fontSize: 'var(--fs-xl)' }, children: client.accountManager || '—' })
+                : jsx('b', { className: 'kpi__value', style: { fontSize: 'var(--fs-lg)', color: 'var(--muted)' }, children: 'Restricted' }),
+              jsxs('span', {
+                className: 'kpi__foot',
+                children: [
+                  jsx('span', { children: canSeeGeneral ? (client.city ? `HQ: ${client.city}` : '—') : 'General section restricted' }),
+                  client.category ? jsx('span', { className: `badge-tier badge-tier--${client.category.toLowerCase()}`, children: client.category }) : null
+                ]
+              })
+            ]
+          })
+        ]
+      }),
+
+      // 3. Sub-Module Navigation Tabs — filtered to Role's allowed Client sections
       jsxs('nav', {
         className: 'tabs',
         ref: tabsRef,
         role: 'tablist',
         'aria-label': 'Client sections',
         children: [
-          TABS.map((t) =>
+          VISIBLE_TABS.map((t) =>
             jsx(
               'button',
               {
                 type: 'button',
                 role: 'tab',
+                'data-client-tab': t.id,
                 key: t.id,
                 'aria-selected': activeTab === t.id,
                 className: `tab${activeTab === t.id ? ' is-active' : ''}`,
@@ -1672,113 +1825,19 @@ function Client360CommandCenter({ id }) {
               t.id
             )
           ),
+          jsx('span', {
+            className: 'rl-count-pill',
+            'data-testid': 'client-sections-access-pill',
+            style: { marginLeft: 'auto', alignSelf: 'center', fontSize: 'var(--fs-xs)' },
+            title: `Accessible Client 360° Header Sections (${allowedClientSections.length} of ${TABS.length})`,
+            children: `${allowedClientSections.length} / ${TABS.length} sections`
+          }),
           jsx('i', { className: 'tabs__bar', 'aria-hidden': 'true' })
         ]
       }),
 
-      // 3. Bento KPI Cards (Matching Dashboard Theme)
-      jsxs('div', {
-        className: 'kpis',
-        style: { marginBottom: 'var(--gap)' },
-        children: [
-          jsxs('div', {
-            className: 'kpi',
-            'data-tone': 'cobalt',
-            'data-tile': '',
-            children: [
-              jsxs('span', {
-                className: 'kpi__label',
-                children: [
-                  jsx('span', { className: 'kpi__icon', children: jsx(Icon, { name: 'trophy' }) }),
-                  'Total Invoiced'
-                ]
-              }),
-              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(summary.totalBilled || 0), fmt: fmtINR }),
-              jsxs('span', {
-                className: 'kpi__foot',
-                children: [
-                                    jsx('span', { children: 'Gross Billed' })
-                ]
-              })
-            ]
-          }),
-          jsxs('div', {
-            className: 'kpi',
-            'data-tone': 'citron',
-            'data-tile': '',
-            children: [
-              jsxs('span', {
-                className: 'kpi__label',
-                children: [
-                  jsx('span', { className: 'kpi__icon', children: jsx(Icon, { name: 'target' }) }),
-                  'Total Paid'
-                ]
-              }),
-              jsx(AnimatedNumber, { className: 'kpi__value', value: Number(summary.totalPaid || 0), fmt: fmtINR }),
-              jsxs('span', {
-                className: 'kpi__foot',
-                children: [
-                  jsx('span', { children: `${(client.payments || []).length} settlements` }),
-                  jsx(StatusPill, { kind: 'good', children: 'Reconciled' })
-                ]
-              })
-            ]
-          }),
-          jsxs('div', {
-            className: 'kpi',
-            'data-tile': '',
-            children: [
-              jsxs('span', {
-                className: 'kpi__label',
-                children: [
-                  jsx('span', { className: 'kpi__icon', children: jsx(Icon, { name: 'finance' }) }),
-                  'Balance Due'
-                ]
-              }),
-              jsx(AnimatedNumber, {
-                className: 'kpi__value',
-                style: { color: hasDebt ? 'var(--amber, #f59e0b)' : 'var(--text)' },
-                value: Number(summary.totalOutstanding || 0),
-                fmt: fmtINR
-              }),
-              jsxs('span', {
-                className: 'kpi__foot',
-                children: [
-                  jsx('span', { children: hasDebt ? 'Unsettled Exposure' : 'Fully Settled' }),
-                  jsx(StatusPill, {
-                    kind: hasDebt ? 'warn' : 'good',
-                    children: hasDebt ? 'Debt Warning' : 'Zero Debt'
-                  })
-                ]
-              })
-            ]
-          }),
-          jsxs('div', {
-            className: 'kpi',
-            'data-tile': '',
-            children: [
-              jsxs('span', {
-                className: 'kpi__label',
-                children: [
-                  jsx('span', { className: 'kpi__icon', children: jsx(Icon, { name: 'user' }) }),
-                  'Account Lead'
-                ]
-              }),
-              jsx('b', { className: 'kpi__value', style: { fontSize: 'var(--fs-xl)' }, children: client.accountManager || 'Rahul Sen' }),
-              jsxs('span', {
-                className: 'kpi__foot',
-                children: [
-                  jsx('span', { children: client.city ? `HQ: ${client.city}` : 'Institutional' }),
-                  jsx('span', { className: `badge-tier badge-tier--${(client.category || 'enterprise').toLowerCase()}`, children: client.category || 'Enterprise' })
-                ]
-              })
-            ]
-          })
-        ]
-      }),
-
       // TAB 1: General & Corporate Coordinates
-      activeTab === 'General' &&
+      activeTab === 'General' && canSeeGeneral &&
         jsxs('div', {
           style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: 20 },
           children: [
@@ -1823,7 +1882,7 @@ function Client360CommandCenter({ id }) {
                   jsxs('div', {
                     children: [
                       jsx('small', { className: 'cd-label', children: 'STATUTORY GSTIN' }),
-                      jsx('div', { className: 'cd-value cd-mono', children: client.gstNumber || 'EXEMPT' })
+                      jsx('div', { className: 'cd-value cd-mono', children: client.gstNumber || '—' })
                     ]
                   }),
                   jsxs('div', {
@@ -1861,7 +1920,7 @@ function Client360CommandCenter({ id }) {
                   jsxs('div', {
                     children: [
                       jsx('small', { className: 'cd-label', children: 'ACCOUNT MANAGER' }),
-                      jsx('div', { className: 'cd-value', children: client.accountManager || 'Rahul Sen' })
+                      jsx('div', { className: 'cd-value', children: client.accountManager || '—' })
                     ]
                   })
                 ]
@@ -1906,7 +1965,7 @@ function Client360CommandCenter({ id }) {
                         className: 'cd-row',
                         children: [
                           jsx('span', { className: 'cd-row__k', children: 'Onboarded' }),
-                          jsx('span', { className: 'cd-row__v', children: client.createdDate ? String(client.createdDate).slice(0, 10) : '2026-04-12' })
+                          jsx('span', { className: 'cd-row__v', children: client.createdDate ? String(client.createdDate).slice(0, 10) : (client.createdAt ? String(client.createdAt).slice(0, 10) : '—') })
                         ]
                       })
                     ]
@@ -1945,7 +2004,7 @@ function Client360CommandCenter({ id }) {
                 })
               })
             }),
-            jsx('div', {
+            canSeeDocuments ? jsx('div', {
               style: { gridColumn: '1 / -1' },
               children: withPager(lists.documents, jsx(Card, {
                 title: 'Document Upload',
@@ -2049,7 +2108,7 @@ function Client360CommandCenter({ id }) {
                   })
                 })
               }))
-            })
+            }) : null
           ]
         }),
 
@@ -2059,7 +2118,7 @@ function Client360CommandCenter({ id }) {
           title: 'Websites & Cloud Infrastructure',
           sub: 'Configured domains, web applications, domain expiration dates, and hosting targets.',
           tools: jsx('button', {
-            type: 'button', onClick: () => { setEditWebId(null); setNewDomain(''); setNewHosting('AWS Cloud'); setNewSslExpiry(''); setShowAddWebsiteModal(true); },
+            type: 'button', onClick: () => { setEditWebId(null); setNewDomain(''); setNewHosting(''); setNewSslExpiry(''); setShowAddWebsiteModal(true); },
             className: 'btn btn--sm btn--primary',
             children: jsxs('span', {
               style: { display: 'flex', alignItems: 'center', gap: 6 },
@@ -2103,8 +2162,8 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                                   children: w.status
                                 })
                               }),
-                              jsx('td', { children: w.hostingProvider || 'Cloud Infrastructure' }),
-                              jsx('td', { children: w.domainExpiry || w.sslExpiry || '2028-05-20' }),
+                              jsx('td', { children: w.hostingProvider || '—' }),
+                              jsx('td', { children: w.domainExpiry || w.sslExpiry || '—' }),
                               jsx('td', {
                                 style: { textAlign: 'right' },
                                 children: jsxs('div', {
@@ -2223,7 +2282,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
           title: 'Login Credentials',
           sub: 'Login credentials (service, URL, username and password) for the client\'s cloud infrastructure, databases and deployment repos.',
           tools: jsx('button', {
-            type: 'button', onClick: () => { setEditCredId(null); setNewCredType((serviceTypes[0] || {}).name || ''); setNewCredUrl(''); setNewCredUser(''); setNewCredPass(''); setNewCredNotes(''); setShowAddCredModal(true); },
+            type: 'button', onClick: () => { setEditCredId(null); setNewCredType(''); setNewCredUrl(''); setNewCredUser(''); setNewCredPass(''); setNewCredNotes(''); setShowAddCredModal(true); },
             className: 'btn btn--sm btn--primary',
             children: jsxs('span', {
               style: { display: 'flex', alignItems: 'center', gap: 6 },
@@ -2260,7 +2319,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                               jsx('td', {
                                 children: jsx('span', {
                                   className: 'badge-tier badge-tier--enterprise',
-                                  children: c.type || 'Cloud'
+                                  children: c.type || '—'
                                 })
                               }),
                               jsx('td', {
@@ -2427,9 +2486,10 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
       // TAB 6: Invoices & Statutory Demands
       activeTab === 'Invoices' &&
         withPager(lists.invoices, (() => {
-          const allInv = client.invoices || [];
+          const rawRows = (lists.invoices && Array.isArray(lists.invoices.rows) && lists.invoices.rows.length) ? lists.invoices.rows : (client.invoices || []);
+          const allInv = rawRows.map((i) => ({ ...i, totalAmount: Number(i.totalAmount ?? i.amount ?? i.total ?? 0) }));
           const shownInv = invProjFilter === 'all' ? allInv : invProjFilter === 'none' ? allInv.filter((i) => !i.projectId) : allInv.filter((i) => i.projectId === invProjFilter);
-          const shownTotal = shownInv.reduce((s, i) => s + (i.totalAmount || 0), 0);
+          const shownTotal = shownInv.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
           return jsx(Card, {
             title: 'Invoices & Statutory Demands',
             sub: `State-compliant tax invoices grouped by project. Showing ${shownInv.length} invoice${shownInv.length === 1 ? '' : 's'} · ${fmtINR(shownTotal)}.`,
@@ -2489,7 +2549,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                           jsx('td', { children: inv.issueDate }),
                           jsx('td', { children: inv.dueDate }),
                           jsx('td', { children: jsx('span', { className: 'badge-tier badge-tier--enterprise', children: inv.taxMode || 'B2B Registered' }) }),
-                          jsx('td', { children: jsx('b', { children: fmtINR(inv.totalAmount) }) }),
+                          jsx('td', { children: jsx('b', { children: fmtINR(inv.totalAmount ?? inv.amount ?? inv.total ?? 0) }) }),
                           jsx('td', { children: jsx(StatusPill, { kind: inv.status === 'Paid' ? 'good' : inv.status === 'Partially Paid' ? 'amber' : 'warn', children: inv.status }) }),
                           jsx('td', {
                             style: { textAlign: 'right' },
@@ -3320,8 +3380,8 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                   jsxs('div', {
                     style: { textAlign: 'right' },
                     children: [
-                      jsx('div', { style: { fontWeight: 700, fontSize: 16 }, children: 'Aedentek Technologies Pvt Ltd' }),
-                      jsx('div', { style: { fontSize: 12, color: '#6b7280' }, children: 'GSTIN: 27AAFCO1234F1Z8' })
+                      jsx('div', { style: { fontWeight: 700, fontSize: 16 }, children: previewInvoice.companyName || client.company || '' }),
+                      previewInvoice.companyGst ? jsx('div', { style: { fontSize: 12, color: '#6b7280' }, children: `GSTIN: ${previewInvoice.companyGst}` }) : null
                     ]
                   })
                 ]
@@ -3528,9 +3588,9 @@ const rowActions = (onEdit, onDelete, what) =>
 // PAGE: Register / Edit Client (full page — replaces the old popup)
 // -------------------------------------------------------------------------
 const EMPTY_CLIENT_FORM = {
-  company: '', name: '', email: '', phone: '', category: 'Startup', branch: '', gstNumber: '', panNumber: '',
+  company: '', name: '', email: '', phone: '', category: '', branch: '', gstNumber: '', panNumber: '',
   city: '', website: '', address: '', notes: '', logo: '', agreementFrom: '', agreementTo: '', agreementDocument: null,
-  billAmount: '', billGstMode: 'Without GST', billGstRate: 18,
+  billAmount: '', billGstMode: '', billGstRate: '',
   docs: []
 };
 
@@ -3559,7 +3619,7 @@ function ClientFormPage({ editId }) {
   const scopeRef = useScopeRef();
   const { activeBranch, defaultBranch } = useBranch();
   const initBranch = activeBranch && activeBranch !== 'All Branches' ? activeBranch : (defaultBranch || '');
-  const [f, setF] = useState(() => ({ ...EMPTY_CLIENT_FORM, branch: initBranch }));
+  const [f, setF] = useState(() => ({ ...EMPTY_CLIENT_FORM }));
   const [errs, setErrs] = useState({});
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(!editId);
@@ -3570,16 +3630,12 @@ function ClientFormPage({ editId }) {
   const [refCode] = useState(() => 'REF-' + Math.floor(1000 + Math.random() * 9000));
 
   useEffect(() => {
-    if (!editId && !f.branch && initBranch) setF((p) => ({ ...p, branch: initBranch }));
-  }, [editId, initBranch]);
-
-  useEffect(() => {
     if (!editId) return;
     apiFetch(`${API_BASE}/${editId}`).then((res) => {
       const c = res.data?.data;
       if (res.ok && c) {
         setF({
-          company: c.company || '', name: c.name || '', email: c.email || '', phone: c.phone || '', category: c.category || 'Startup', branch: c.branch || defaultBranch || 'Bandra',
+          company: c.company || '', name: c.name || '', email: c.email || '', phone: c.phone || '', category: c.category || '', branch: c.branch || '',
           gstNumber: c.gstNumber || '', panNumber: c.panNumber || '', city: c.city || '', website: c.website || '', address: c.address || '',
           notes: c.notes || '', logo: c.logo || '', agreementFrom: c.agreementFrom || '', agreementTo: c.agreementTo || '',
           agreementDocument: c.agreementDocument && c.agreementDocument.name ? c.agreementDocument : null,
@@ -3648,19 +3704,6 @@ function ClientFormPage({ editId }) {
       if (target && target.focus) { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); target.focus({ preventScroll: true }); }
     }, 120);
   };
-  const fillDemo = () => {
-    const d = new Date();
-    const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-    const end = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate() - 1);
-    setErrs({}); setSummary([]);
-    setF((prev) => ({
-      ...prev, company: 'Apex Tech Solutions Pvt Ltd', branch: prev.branch || initBranch || 'Bandra', name: 'Sarah Jenkins', email: 'sarah.jenkins@apextech.co', phone: '9820011223', category: 'Enterprise',
-      gstNumber: '27AAACA1234F1Z5', panNumber: 'AAACA1234F', city: 'Mumbai', website: 'https://apextech.co', address: 'Suite 402, Trade Centre, BKC, Mumbai 400051',
-      notes: 'Demo client created with Auto-Fill', agreementFrom: iso(d), agreementTo: iso(end), billAmount: '25000', billGstMode: 'With GST', billGstRate: 18
-    }));
-    toast('Demo data filled in', { icon: 'check' });
-  };
-
   // Next / step-chip click: validate the step(s) being left, then move
   const goNext = (target) => {
     const er = validateAll();
@@ -3745,7 +3788,7 @@ function ClientFormPage({ editId }) {
           className: 'form-grid form-grid--3', id: 'cf-corporate',
           children: [
             fld('Company Legal Name *', 'company', { placeholder: 'e.g. Acme Technologies Private Limited' }, ''),
-            fieldS('Category Tier', jsxs('select', { className: 'select', value: f.category, onChange: set('category'), children: ['Enterprise', 'SMB', 'Startup'].map((c) => jsx('option', { value: c, children: c }, c)) })),
+            fieldS('Category Tier', jsxs('select', { className: 'select', value: f.category, onChange: set('category'), children: [jsx('option', { value: '', children: 'Select category…' }, '__none'), ...['Enterprise', 'SMB', 'Startup'].map((c) => jsx('option', { value: c, children: c }, c))] })),
             jsx(BranchSelectField, { value: f.branch, onChange: set('branch'), err: errs.branch })
           ]
         })
@@ -3793,7 +3836,7 @@ function ClientFormPage({ editId }) {
               className: 'form-grid form-grid--3',
               children: [
                 jsxs('label', { className: 'field' + (errs.billAmount ? ' is-bad' : ''), children: [jsx('span', { children: 'Amount per month (₹)' }), jsx('input', { className: 'input', id: 'bill-amount-input', type: 'number', min: 0, value: f.billAmount, onChange: set('billAmount'), placeholder: 'e.g. 25000' }), errs.billAmount ? jsx('small', { style: { color: 'var(--red, #ef4444)' }, children: errs.billAmount }) : null] }),
-                fieldS('GST', jsxs('select', { className: 'select', id: 'bill-gst-select', value: f.billGstMode, onChange: set('billGstMode'), children: [jsx('option', { value: 'Without GST', children: 'Without GST' }), jsx('option', { value: 'With GST', children: 'With GST (added on top)' })] })),
+                fieldS('GST', jsxs('select', { className: 'select', id: 'bill-gst-select', value: f.billGstMode, onChange: set('billGstMode'), children: [jsx('option', { value: '', children: 'Select…' }), jsx('option', { value: 'Without GST', children: 'Without GST' }), jsx('option', { value: 'With GST', children: 'With GST (added on top)' })] })),
                 f.billGstMode === 'With GST' ? jsxs('label', { className: 'field' + (errs.billGstRate ? ' is-bad' : ''), children: [jsx('span', { children: 'GST rate (%)' }), jsx('input', { className: 'input', id: 'bill-rate-input', type: 'number', min: 0, max: 100, value: f.billGstRate, onChange: set('billGstRate') }), errs.billGstRate ? jsx('small', { style: { color: 'var(--red, #ef4444)' }, children: errs.billGstRate }) : null] }) : jsx('span', {})
               ]
             }),
@@ -3880,7 +3923,7 @@ function ClientFormPage({ editId }) {
               title: isEdit ? 'Edit Client Profile' : 'Add New Client',
               titleBadge: 'Client & Agreement Setup',
               subtitle: 'Register the company, configure the agreement and monthly billing, and attach client documents.',
-              headerExtra: isEdit ? null : jsx('button', { type: 'button', className: 'wz-demo', id: 'wz-demo', onClick: fillDemo, children: [jsx(Icon, { name: 'sparkle' }), 'Auto-Fill Demo Data'] }),
+              headerExtra: null,
               steps, step, setStep, mode, setMode, preview,
               backLabel: 'Back',
               onBack: () => go(isEdit ? '/clients/c/' + editId : '/clients/companies'),
@@ -3913,7 +3956,7 @@ function ServiceTypesPage() {
   const load = () => paged.reload();
   const kp = paged.kpis || { total: 0, active: 0 };
 
-  const open = (r) => { setErr(''); setModal(r ? { id: r._id, name: r.name, code: r.code || '', description: r.description || '', status: r.status } : { name: '', code: '', description: '', status: 'Active' }); };
+  const open = (r) => { setErr(''); setModal(r ? { id: r._id, name: r.name, code: r.code || '', description: r.description || '', status: r.status } : { name: '', code: '', description: '', status: '' }); };
 
   const save = async (e) => {
     e.preventDefault();
@@ -4004,7 +4047,7 @@ function ServiceTypesPage() {
                 children: [
                   field('Service Type Name *', jsx('input', { className: 'input', id: 'svc-name', value: modal.name, onChange: (e) => setModal({ ...modal, name: e.target.value }), placeholder: 'e.g. Azure Cloud' }), true),
                   field('Code', jsx('input', { className: 'input', id: 'svc-code', value: modal.code, onChange: (e) => setModal({ ...modal, code: e.target.value }) })),
-                  field('Status', jsxs('select', { className: 'select', id: 'svc-status-select', value: modal.status, onChange: (e) => setModal({ ...modal, status: e.target.value }), children: [jsx('option', { value: 'Active', children: 'Active' }), jsx('option', { value: 'Inactive', children: 'Inactive' })] })),
+                  field('Status', jsxs('select', { className: 'select', id: 'svc-status-select', value: modal.status, onChange: (e) => setModal({ ...modal, status: e.target.value }), children: [jsx('option', { value: '', children: 'Select status…' }), jsx('option', { value: 'Active', children: 'Active' }), jsx('option', { value: 'Inactive', children: 'Inactive' })] })),
                   field('Description', jsx('input', { className: 'input', id: 'svc-desc', value: modal.description, onChange: (e) => setModal({ ...modal, description: e.target.value }) }), true)
                 ]
               }),
@@ -4039,7 +4082,7 @@ function ProjectStagesPage() {
   const rows = paged.rows;
   const offset = paged.pagination ? paged.pagination.from - 1 : 0;
 
-  const open = (r) => { setErr(''); setModal(r ? { id: r._id, name: r.name, description: r.description || '', sequence: r.sequence ?? 0, status: r.status } : { name: '', description: '', sequence: '', status: 'Active' }); };
+  const open = (r) => { setErr(''); setModal(r ? { id: r._id, name: r.name, description: r.description || '', sequence: r.sequence ?? 0, status: r.status } : { name: '', description: '', sequence: '', status: '' }); };
   const save = async (e) => {
     e.preventDefault();
     if (!modal.name.trim()) { setErr('Stage name is required'); return; }
@@ -4125,7 +4168,7 @@ function ProjectStagesPage() {
                 children: [
                   field('Stage Name *', jsx('input', { className: 'input', id: 'stg-name', value: modal.name, onChange: (e) => setModal({ ...modal, name: e.target.value }), placeholder: 'e.g. Quality Review' }), true),
                   field('Sequence', jsx('input', { className: 'input', id: 'stg-seq', type: 'number', min: 0, value: modal.sequence, onChange: (e) => setModal({ ...modal, sequence: e.target.value }), placeholder: 'auto' })),
-                  field('Status', jsxs('select', { className: 'select', id: 'stg-status-select', value: modal.status, onChange: (e) => setModal({ ...modal, status: e.target.value }), children: [jsx('option', { value: 'Active', children: 'Active' }), jsx('option', { value: 'Inactive', children: 'Inactive' })] })),
+                  field('Status', jsxs('select', { className: 'select', id: 'stg-status-select', value: modal.status, onChange: (e) => setModal({ ...modal, status: e.target.value }), children: [jsx('option', { value: '', children: 'Select status…' }), jsx('option', { value: 'Active', children: 'Active' }), jsx('option', { value: 'Inactive', children: 'Inactive' })] })),
                   field('Description', jsx('input', { className: 'input', id: 'stg-desc', value: modal.description, onChange: (e) => setModal({ ...modal, description: e.target.value }) }), true)
                 ]
               }),

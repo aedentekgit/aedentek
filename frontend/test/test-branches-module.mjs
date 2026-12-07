@@ -12,12 +12,14 @@
  * Run: node test/test-branches-module.mjs   (backend must be running on :5001)
  */
 import puppeteer from 'puppeteer';
+import { authPage, E2E_BASE } from './helpers/session.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PORT = 8092;
-const API_TARGET = { host: 'localhost', port: 5001 };
+const PORT = Number(process.env.TEST_PORT || 8092);
+const API_TARGET = { host: 'localhost', port: Number(process.env.BE_PORT || 5001) };
+const LIVE_BASE = process.env.FE_URL || (process.env.E2E_BASE ? E2E_BASE : null);
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon'
@@ -47,8 +49,8 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, async () => {
-  console.log(`[TEST-BRANCHES] Listening on http://localhost:${PORT}`);
+async function runSuite(baseUrl, cleanupServer) {
+  console.log(`[TEST-BRANCHES] Target ${baseUrl}`);
   let passed = 0;
   let failed = 0;
   const assert = (c, m) => {
@@ -63,18 +65,12 @@ server.listen(PORT, async () => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
 
-  // Authenticate session before navigating to protected routes
-  await page.goto(`http://localhost:${PORT}/login`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('input[type="email"]', { timeout: 15000 });
-  await page.type('input[type="email"]', 'ines@caldermoss.co');
-  await page.type('input[autocomplete="current-password"]', 'marble88');
-  await page.click('.lg-submit');
-  await sleep(1200);
+  await authPage(page, { role: 'Admin', forwardApi: false });
 
   const load = async (route) => {
-    await page.goto(`http://localhost:${PORT}${route}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.phead, #hr-staff-form', { timeout: 15000 });
-    await sleep(1200);
+    await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle0' });
+    await page.waitForSelector('#top-page-title, .phead, #hr-staff-form', { timeout: 15000 });
+    await sleep(600);
   };
   const rowOf = (name) => page.evaluate((n) => {
     const tr = [...document.querySelectorAll('tr[data-row]')].find((r) => r.innerText.includes(n));
@@ -92,13 +88,17 @@ server.listen(PORT, async () => {
   console.log('=== 1. BRANCHES PAGE RENDERS ===');
   await load('/hr/branches');
   const info = await page.evaluate(() => ({
-    title: document.querySelector('.phead .ttl, .phead h1')?.textContent?.trim(),
+    title: document.querySelector('#top-page-title, .phead .ttl, .phead h1')?.textContent?.trim(),
     kpis: [...document.querySelectorAll('.kpis .kpi')].map((k) => Math.round(k.getBoundingClientRect().width)),
+    headers: [...document.querySelectorAll('thead th')].map((h) => h.innerText.trim().toUpperCase()),
+    hasCodeField: [...document.querySelectorAll('form .field')].some((f) => /^\s*Code\b/i.test(f.innerText)),
     rows: document.querySelectorAll('tr[data-row]').length,
     text: document.body.innerText,
     side: [...document.querySelectorAll('a')].some((a) => a.textContent.trim() === 'Branches' && /\/hr\/branches/.test(a.getAttribute('href') || ''))
   }));
   assert(info.title === 'Branches', `page title is "Branches" (${info.title})`);
+  assert(info.headers.includes('ICON') && info.headers.includes('BRANCH') && info.headers.includes('ADDRESS'), `Icon, Branch, and Address render as separate columns (${info.headers.join(' | ')})`);
+  assert(!info.hasCodeField, 'Branches form has no Code field');
   assert(info.kpis.length === 3, `3 KPI cards render (${info.kpis.length})`);
   assert(Math.max(...info.kpis) - Math.min(...info.kpis) <= 1, `KPI cards are equal width (${info.kpis.join(', ')})`);
   assert(info.rows >= 2 && info.text.includes('Bandra') && info.text.includes('Andheri'), `seeded branches listed (${info.rows} rows)`);
@@ -109,14 +109,15 @@ server.listen(PORT, async () => {
   await page.click('form button[type="submit"]');
   await sleep(500);
   assert((await rowOf(NAME)) === null, 'submitting an empty form creates nothing (name required)');
-  const inputs = await page.$$('form .form-grid input.input');
+  const inputs = await page.$$('form .form-grid input.input:not([type="file"])');
   await inputs[0].type(NAME);
-  await inputs[1].type('ui1');
-  await inputs[2].type('Thane');
+  await inputs[1].type('Thane');
+  const addrBox = await page.$('form .form-grid textarea.textarea');
+  await addrBox.type('Station Road, Thane West');
   await page.click('form button[type="submit"]');
   await sleep(900);
   let row = await rowOf(NAME);
-  assert(row && row.includes('UI1') && row.includes('Thane'), `new branch appears in the list: ${row}`);
+  assert(row && row.includes('Station Road, Thane West') && row.includes('Thane'), `new branch appears with separate address & city: ${row}`);
   assert(row && row.includes('Active'), 'new branch defaults to Active');
 
   // ---------------------------------------------------------------- 3
@@ -124,7 +125,7 @@ server.listen(PORT, async () => {
   await clickRowAction(NAME, 'Edit');
   await sleep(400);
   assert(await page.evaluate(() => document.body.innerText.includes('Edit branch')), 'form switches to "Edit branch"');
-  const cityInput = (await page.$$('form .form-grid input.input'))[2];
+  const cityInput = (await page.$$('form .form-grid input.input:not([type="file"])'))[1];
   await cityInput.click({ clickCount: 3 });
   await page.keyboard.press('Backspace');
   await cityInput.type('Navi Mumbai');
@@ -153,6 +154,12 @@ server.listen(PORT, async () => {
   };
 
   await load('/hr/leave-types');
+  const ltCheck = await page.evaluate(() => ({
+    hasCodeField: [...document.querySelectorAll('form .field')].some((f) => /^\s*Code\b/i.test(f.innerText)),
+    firstTypeCell: (document.querySelectorAll('tr[data-row] td')[1]?.innerText || '').trim()
+  }));
+  assert(!ltCheck.hasCodeField, 'Leave Types form has no Code field');
+  assert(ltCheck.firstTypeCell && !/\n/.test(ltCheck.firstTypeCell) && !/\b(CL|SL|APL|ML|BL|UL)\b/.test(ltCheck.firstTypeCell), `Leave Types table shows name without code (${JSON.stringify(ltCheck.firstTypeCell)})`);
   await themedCheck('Leave Types form', (n) => {
     const f = [...document.querySelectorAll('.field')].find((x) => /Branch scope/.test(x.innerText));
     const s = f && f.querySelector('select');
@@ -277,6 +284,12 @@ server.listen(PORT, async () => {
 
   console.log(`\nBRANCHES FRONTEND TEST RESULT: ${passed} passed, ${failed} failed`);
   await browser.close();
-  server.close();
+  if (cleanupServer) cleanupServer.close();
   process.exit(failed > 0 ? 1 : 0);
-});
+}
+
+if (LIVE_BASE) {
+  runSuite(LIVE_BASE, null);
+} else {
+  server.listen(PORT, () => runSuite(`http://localhost:${PORT}`, server));
+}

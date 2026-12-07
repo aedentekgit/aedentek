@@ -6,16 +6,16 @@ import {
   updateSection,
   resetSettings,
 } from '../controllers/settingsController.js';
-import { requireRole, ROLES } from '../middleware/rbac.js';
+import { requireRole, requireSuperAdmin, isSuperAdminUser, ROLES } from '../middleware/rbac.js';
 
 const router = Router();
 
 // Sections every signed-in role needs to render the app: theme on every page, and the
 // issuer / bank / GST details printed on invoices (Finance is open to Managers).
-// SMTP, MSG91, OTP, Firebase and mobile-app sections hold credentials and stay Admin-only.
+// SMTP, MSG91, OTP, Firebase and mobile-app sections hold credentials and stay Super-Admin-only.
 export const SHARED_SETTINGS_SECTIONS = ['theme', 'invoiceSender', 'bankDetails', 'gstSettings'];
 
-const isAdmin = (req) => req.user?.role === ROLES.ADMIN;
+const isAdmin = (req) => isSuperAdminUser(req.user);
 
 // Non-admin reads: return only the shared sections from the full settings payload.
 const readSettings = (req, res, next) => {
@@ -35,7 +35,7 @@ const readSettings = (req, res, next) => {
 
 const readSection = (req, res, next) => {
   if (isAdmin(req) || SHARED_SETTINGS_SECTIONS.includes(req.params.section)) return getSection(req, res, next);
-  return requireRole([ROLES.ADMIN])(req, res, next);
+  return requireSuperAdmin(req, res, next);
 };
 
 router.get('/', readSettings);
@@ -56,9 +56,9 @@ router.route('/preferences')
     return requireRole([ROLES.ADMIN, ROLES.MANAGER, ROLES.STAFF])(req, res, () => updateSection(req, res, next));
   });
 
-// Everything else (writes, reset, credential sections) is restricted to Administrator
+// Everything else (writes, reset, credential sections) is restricted to Super Administrator
 router.get('/:section', readSection);
-router.use(requireRole([ROLES.ADMIN]));
+router.use(requireSuperAdmin);
 
 router.put('/', updateSettings);
 

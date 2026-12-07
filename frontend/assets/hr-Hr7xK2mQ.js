@@ -130,6 +130,10 @@ const HR_PAGES = {
     title: 'Roles & Access',
     sub: 'Create custom roles, configure page-level permissions, and control workspace access across your team.'
   },
+  logins: {
+    title: 'Login Accounts',
+    sub: 'Manage portal login accounts, assigned roles, branch access, active status, and password resets.'
+  },
   'offer-letter-templates': {
     title: 'Offer Letter Templates',
     sub: 'Customize employment offer templates, compensation breakdowns and contractual terms.'
@@ -573,10 +577,10 @@ const HR_MODULE_CONFIG = {
     formTitle: 'Add branch',
     formSub: 'Renaming a branch updates the employees and leave types that use it.',
     needsStaff: false,
-    initial: () => ({ name: '', code: '', city: '', address: '', phone: '', email: '', manager: '', status: 'Active', isDefault: false }),
+    initial: () => ({ logo: '', name: '', city: '', address: '', phone: '', email: '', manager: '', status: '', isDefault: false }),
     fields: [
+      { name: 'logo', label: 'Branch logo', type: 'image', span: 'span-2' },
       textField('name', 'Branch name', { required: true, placeholder: 'Bandra' }),
-      textField('code', 'Code', { placeholder: 'BA' }),
       textField('city', 'City', { placeholder: 'Mumbai' }),
       textField('manager', 'Branch manager', { placeholder: 'Full name' }),
       { name: 'phone', label: 'Phone', type: 'text', placeholder: '+91 98765 43210' },
@@ -586,8 +590,8 @@ const HR_MODULE_CONFIG = {
       { name: 'isDefault', label: 'Default option', type: 'toggle', span: 'span-2', onText: 'Default branch', offText: 'Not the default', description: 'New records, filters and dropdowns across the CRM start with this branch.' }
     ],
     payload: (values) => ({
+      logo: values.logo || '',
       name: values.name.trim(),
-      code: (values.code || '').trim(),
       city: (values.city || '').trim(),
       manager: (values.manager || '').trim(),
       phone: (values.phone || '').trim(),
@@ -603,12 +607,22 @@ const HR_MODULE_CONFIG = {
     ],
     columns: [
       {
-        head: 'Branch',
+        head: 'Icon',
         cell: (r) =>
-          jsxs('span', {
-            className: 'li__main',
-            children: [jsx('b', { children: r.name }), jsx('small', { children: r.code || '—' })]
+          jsx('span', {
+            className: 'branch-logo-thumb branch-logo-thumb--cell',
+            children: r.logo ? jsx('img', { src: r.logo, alt: `${r.name} logo` }) : jsx(Icon, { name: 'building' })
           })
+      },
+      {
+        head: 'Branch',
+        cell: (r) => jsx('b', { children: r.name })
+      },
+      {
+        head: 'Address',
+        cell: (r) => r.address
+          ? jsx('span', { className: 'branch-address', title: r.address, children: r.address })
+          : jsx('span', { className: 'faint', children: '—' })
       },
       { head: 'City', cell: (r) => asText(r.city) },
       { head: 'Contact', cell: (r) => asText(r.phone || r.email) },
@@ -639,16 +653,14 @@ const HR_MODULE_CONFIG = {
     needsStaff: false,
     initial: () => ({
       name: '',
-      code: '',
       monthlyQuota: '',
       annualQuota: '',
-      paid: true,
-      branch: 'All Branches',
+      paid: false,
+      branch: '',
       status: ''
     }),
     fields: [
       textField('name', 'Leave type name', { required: true, placeholder: 'Casual Leave' }),
-      textField('code', 'Code', { placeholder: 'CL' }),
       numberField('monthlyQuota', 'Monthly quota', 'main'),
       numberField('annualQuota', 'Annual quota', 'main'),
       { name: 'paid', label: 'Paid leave', type: 'toggle', onText: 'Paid', offText: 'Unpaid', description: 'Days taken on this leave type are paid in payroll.' },
@@ -657,7 +669,6 @@ const HR_MODULE_CONFIG = {
     ],
     payload: (values) => ({
       name: values.name.trim(),
-      code: values.code.trim(),
       monthlyQuota: toNum(values.monthlyQuota),
       annualQuota: toNum(values.annualQuota),
       paid: Boolean(values.paid),
@@ -672,11 +683,7 @@ const HR_MODULE_CONFIG = {
     columns: [
       {
         head: 'Type',
-        cell: (r) =>
-          jsxs('span', {
-            className: 'li__main',
-            children: [jsx('b', { children: r.name }), jsx('small', { children: r.code || '—' })]
-          })
+        cell: (r) => jsx('b', { children: r.name })
       },
       { head: 'Monthly', cell: (r) => `${fmtCount(r.monthlyQuota)} days` },
       { head: 'Annual', cell: (r) => `${fmtCount(r.annualQuota)} days` },
@@ -706,7 +713,7 @@ const HR_MODULE_CONFIG = {
       lateDeduction: '',
       lateDeductionPerMin: '',
       shiftAllowance: '',
-      branch: 'All Branches',
+      branch: '',
       status: ''
     }),
     fields: [
@@ -1085,7 +1092,7 @@ function GenericHrModule({ config }) {
       );
     }
     if (field.type === 'branch') {
-      const effBranch = value !== undefined && value !== '' ? value : (branchList.defaultBranch || 'All Branches');
+      const effBranch = value !== undefined && value !== null ? value : '';
       return jsx(
         'select',
         {
@@ -1113,6 +1120,33 @@ function GenericHrModule({ config }) {
           ...staff.options.map((opt) => jsx('option', { value: opt.value, key: opt.value, children: opt.label }))
         ]
       );
+    }
+    if (field.type === 'image') {
+      const onPick = (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        ev.target.value = '';
+        if (!file) return;
+        if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) { toast('Logo must be a PNG, JPEG or WebP image', { icon: 'x' }); return; }
+        if (file.size > 1024 * 1024) { toast('Logo must be under 1 MB', { icon: 'x' }); return; }
+        const reader = new FileReader();
+        reader.onload = () => setValue(field.name, String(reader.result || ''));
+        reader.readAsDataURL(file);
+      };
+      return jsxs('div', {
+        className: 'branch-logo-field',
+        children: [
+          jsx('span', {
+            className: 'branch-logo-thumb branch-logo-thumb--lg',
+            children: value ? jsx('img', { src: value, alt: 'Branch logo' }) : jsx(Icon, { name: 'building' })
+          }),
+          jsxs('label', {
+            className: 'btn btn--sm',
+            children: [value ? 'Change logo' : 'Upload logo', jsx('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, onChange: onPick })]
+          }),
+          value ? jsx('button', { type: 'button', className: 'btn btn--sm btn--ghost', onClick: () => setValue(field.name, ''), children: 'Remove' }) : null,
+          jsx('small', { className: 'faint', children: 'PNG, JPEG or WebP · max 1 MB' })
+        ]
+      });
     }
     if (field.type === 'textarea') {
       return jsx('textarea', {
@@ -1298,10 +1332,31 @@ const STAFF_GROUPS = [
 ];
 
 const ROLE_ACCESS_SUMMARY = {
+  'Super Admin': 'Full CRM access: Dashboard, Clients, Deals, Reach, Invoices & Tax Settings, Accounts, HR & Payroll, Masters, Team, and Settings.',
   Admin: 'Full CRM access: Dashboard, Clients, Deals, Reach, Invoices & Tax Settings, Accounts, HR & Payroll, Masters, Team, and Settings.',
   Manager: 'Operational access: Dashboard, Clients, Deals, Reach, Invoices, Accounts, HR (Employees, Offer Letters, Attendance, Leave), and Team. Restricted from Settings, Masters, and Payroll.',
   Staff: 'Workspace access only: Dashboard, Clients, Projects, Deals, Inbox, Calendar, Outreach, and Playbooks. Restricted from Invoices, Accounts, HR, Masters, Team, and Settings.'
 };
+
+function isRoleAvailableForBranch(roleObj, branchName) {
+  if (!roleObj || !branchName) return false;
+  const scope = roleObj.accessScope || (Array.isArray(roleObj.branches) && roleObj.branches.some((b) => /^all(\s+branches)?$/i.test(String(b || ''))) ? 'global' : 'branch');
+  if (scope === 'global') return true;
+  const brs = Array.isArray(roleObj.branches) ? roleObj.branches : [];
+  if (brs.some((b) => /^all(\s+branches)?$/i.test(String(b || '')))) return true;
+  const target = String(branchName).trim().toLowerCase();
+  return brs.some((b) => String(b || '').trim().toLowerCase() === target);
+}
+
+function displayRoleName(rawName, rolesCatalog) {
+  const clean = String(rawName || '').trim();
+  if (!clean) return '';
+  if (clean.toLowerCase() === 'admin' || clean.toLowerCase() === 'superadmin') {
+    const found = Array.isArray(rolesCatalog) && rolesCatalog.find((r) => r && (r.key === 'admin' || r.slug === 'admin'));
+    return (found && found.name) || 'Super Admin';
+  }
+  return clean;
+}
 
 const staffSelect = (name, label, options, value) =>
   jsx(
@@ -1403,8 +1458,7 @@ function renderStaffField(key, ctx) {
                 );
               }
               if (key === 'branch') {
-                const defaultBranch = branchList.defaultBranch || (branchList.length > 0 ? branchList[0] : '');
-                const current = staff && staff.branch ? staff.branch : (snap && snap.branch !== undefined ? snap.branch : defaultBranch);
+                const current = (snap && snap.branch !== undefined) ? snap.branch : (staff && staff.branch ? staff.branch : '');
                 return jsx(
                   HrField,
                   { key, label: 'Branch', required: true },
@@ -1416,7 +1470,20 @@ function renderStaffField(key, ctx) {
                       value: current,
                       onChange: (ev) => {
                         const val = ev.target.value;
-                        if (setSnap) setSnap((prev) => ({ ...prev, branch: val }));
+                        const avail = (Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [])
+                          .filter((r) => isRoleAvailableForBranch(r, val))
+                          .map((r) => r.name);
+                        if (setSnap) {
+                          setSnap((prev) => {
+                            const next = { ...prev, branch: val };
+                            if (next.accessLevel && !avail.includes(next.accessLevel)) next.accessLevel = '';
+                            return next;
+                          });
+                        }
+                        const roleSel = document.querySelector('#hr-staff-form select[name="accessLevel"]');
+                        if (roleSel && roleSel.value && !avail.includes(roleSel.value)) {
+                          roleSel.value = '';
+                        }
                       }
                     },
                     branchOptions(branchList, current, false).map((opt) =>
@@ -1426,7 +1493,7 @@ function renderStaffField(key, ctx) {
                 );
               }
               if (key === 'status') {
-                return staffSelect('status', 'Status', STAFF_STATUSES, staff && staff.status ? staff.status : 'Active');
+                return staffSelect('status', 'Status', ['', ...STAFF_STATUSES], staff && staff.status ? staff.status : '');
               }
               if (key === 'gender') {
                 return staffSelect('gender', 'Gender', ['', 'Male', 'Female', 'Other'], staff && staff.gender);
@@ -1443,8 +1510,8 @@ function renderStaffField(key, ctx) {
                 return staffSelect(
                   'employmentType',
                   'Employment type',
-                  ['Full-time', 'Part-time', 'Contract', 'Intern'],
-                  staff && staff.employmentType ? staff.employmentType : 'Full-time'
+                  ['', 'Full-time', 'Part-time', 'Contract', 'Intern'],
+                  staff && staff.employmentType ? staff.employmentType : ''
                 );
               }
               if (key === 'bloodGroup') {
@@ -1456,16 +1523,41 @@ function renderStaffField(key, ctx) {
                 );
               }
               if (key === 'accessLevel') {
-                const roleOpts = Array.isArray(ctx.roleOptions) && ctx.roleOptions.length
-                  ? ctx.roleOptions.map((r) => r.name)
-                  : ['Staff', 'Manager', 'Admin'];
-                const curVal = staff && staff.accessLevel ? staff.accessLevel : 'Staff';
-                const list = roleOpts.includes(curVal) ? roleOpts : [curVal, ...roleOpts];
-                return staffSelect(
-                  'accessLevel',
-                  'Login role (page access)',
-                  list,
-                  curVal
+                const selectedBranch = (snap && snap.branch !== undefined)
+                  ? snap.branch
+                  : (staff && staff.branch ? staff.branch : '');
+                const allRoleOpts = Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [];
+                const roleOpts = selectedBranch
+                  ? allRoleOpts.filter((r) => isRoleAvailableForBranch(r, selectedBranch)).map((r) => r.name)
+                  : [];
+                const rawVal = (snap && snap.accessLevel !== undefined)
+                  ? snap.accessLevel
+                  : (staff && staff.accessLevel ? displayRoleName(staff.accessLevel, allRoleOpts) : '');
+                const curVal = rawVal && roleOpts.includes(rawVal) ? rawVal : '';
+                return jsx(
+                  HrField,
+                  { key, label: 'Login role (page access)' },
+                  jsx(
+                    'select',
+                    {
+                      className: 'select',
+                      name: 'accessLevel',
+                      'data-testid': 'staff-role-select',
+                      value: curVal,
+                      onChange: (ev) => {
+                        const val = ev.target.value;
+                        if (setSnap) setSnap((prev) => ({ ...prev, accessLevel: val }));
+                      }
+                    },
+                    [
+                      jsx('option', {
+                        value: '',
+                        key: '__none',
+                        children: selectedBranch ? 'Select role…' : 'Select branch first…'
+                      }),
+                      ...roleOpts.map((rn) => jsx('option', { value: rn, key: rn, children: rn }))
+                    ]
+                  )
                 );
               }
               if (key === 'salutation') {
@@ -1519,12 +1611,7 @@ function StaffFormPage({ editId }) {
     });
   }, [editId]);
 
-  useEffect(() => {
-    const preferred = gBranch || branchList.defaultBranch;
-    if (!isEdit && preferred && !snap.branch) {
-      setSnap((prev) => ({ ...prev, branch: preferred }));
-    }
-  }, [isEdit, gBranch, branchList.defaultBranch]);
+  // New employee form starts with unselected branch
 
   const shiftOptions = shifts.rows.map((s) => ({ value: s._id, label: s.name }));
   const ctx = { staff, isEdit, shiftOptions, branchList, roleOptions, snap, setSnap };
@@ -1644,9 +1731,14 @@ function StaffFormPage({ editId }) {
     return ['createLogin', 'accessLevel', 'username', 'password', 'confirmPassword'];
   };
 
-  const selectedAccessRole = snap.accessLevel || (staff && staff.accessLevel) || 'Staff';
+  const selectedAccessRole = snap.accessLevel !== undefined
+    ? snap.accessLevel
+    : ((staff && staff.accessLevel) ? displayRoleName(staff.accessLevel, roleOptions) : '');
   const selectedRoleObj = roleOptions.find((r) => r.name === selectedAccessRole);
-  const selectedRoleSummary = (selectedRoleObj && (selectedRoleObj.description || `${(selectedRoleObj.allowedPages || []).length} pages enabled: ${(selectedRoleObj.allowedPages || []).slice(0, 6).join(', ')}`)) || ROLE_ACCESS_SUMMARY[selectedAccessRole] || ROLE_ACCESS_SUMMARY.Staff;
+  const selectedRoleBranches = selectedRoleObj && Array.isArray(selectedRoleObj.branches) && selectedRoleObj.branches.length
+    ? ` · Branches: ${selectedRoleObj.branches.join(', ')}`
+    : '';
+  const selectedRoleSummary = ((selectedRoleObj && `${(selectedRoleObj.allowedPages || []).length} pages enabled: ${(selectedRoleObj.allowedPages || []).slice(0, 6).join(', ')}`) || ROLE_ACCESS_SUMMARY[selectedAccessRole] || ROLE_ACCESS_SUMMARY.Staff) + selectedRoleBranches;
   const ICONS = { 'Personal': 'user', 'Employment': 'team', 'Salary elements': 'card', 'Bank settlement': 'finance', 'Portal access': 'lock' };
   const steps = STAFF_GROUPS.map((g) => ({
     id: g.label,
@@ -1659,7 +1751,7 @@ function StaffFormPage({ editId }) {
       children: jsxs('div', {
         children: [
           jsx('div', { className: 'form-grid form-grid--3', children: sectionFields(g).map((key) => renderStaffField(key, ctx)) }),
-          g.label === 'Portal access'
+          g.label === 'Portal access' && selectedAccessRole
             ? jsxs('div', {
                 'data-testid': 'role-access-summary',
                 style: {
@@ -1896,8 +1988,8 @@ function StaffEmployeesPage() {
                                 className: 'li__main',
                                 children: [
                                   jsx(StatusPill, {
-                                    kind: row.accessLevel === 'Admin' ? 'info' : (row.accessLevel === 'Manager' ? 'warn' : 'good'),
-                                    children: row.accessLevel || 'Staff'
+                                    kind: (row.accessLevel === 'Admin' || row.accessLevel === 'Super Admin') ? 'info' : (row.accessLevel === 'Manager' ? 'warn' : 'good'),
+                                    children: displayRoleName(row.accessLevel || 'Staff')
                                   }),
                                   jsx('small', { style: { fontFamily: 'monospace' }, children: row.username })
                                 ]
@@ -1972,13 +2064,13 @@ function AttendancePage() {
       const payload = {
         staffRef: data.get('staffRef') || '',
         date: data.get('date') || '',
-        status: data.get('status') || 'Present',
+        status: data.get('status') || '',
         checkIn: data.get('checkIn') || '',
         checkOut: data.get('checkOut') || '',
         remarks: data.get('remarks') || ''
       };
-      if (!payload.staffRef || !payload.date) {
-        toast('Employee and date are required', { icon: 'x' });
+      if (!payload.staffRef || !payload.date || !payload.status) {
+        toast('Employee, date and status are required', { icon: 'x' });
         return;
       }
       const target = isEdit ? `/api/hr/staff-attendance/${record._id}` : '/api/hr/staff-attendance';
@@ -2051,7 +2143,10 @@ function AttendancePage() {
                 jsx(
                   'select',
                   { className: 'select', name: 'status', defaultValue: record && record.status ? record.status : '' },
-                  ATTENDANCE_STATUSES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                  [
+                    jsx('option', { value: '', key: '__none', children: 'Select…' }),
+                    ...ATTENDANCE_STATUSES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                  ]
                 )
               ),
               jsx(
@@ -2737,7 +2832,7 @@ function PayrollPage() {
   useEffect(() => {
     setBranch(gActiveBranch || 'All Branches');
   }, [gActiveBranch]);
-  const [autoReconcile, setAutoReconcile] = useState(true);
+  const [autoReconcile, setAutoReconcile] = useState(false);
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -3054,7 +3149,7 @@ function OfferLetterDoc({ offer, template, accentColor }) {
   const splPct = tpl?.salaryStructure?.specialAllowancePercent ?? 30;
 
   const salary = o.salaryBreakdown || {};
-  const annualCtc = Number(o.ctc || 0) || (salary.monthlyGross ? salary.monthlyGross * 12 : 960000);
+  const annualCtc = Number(o.ctc || 0) || (salary.monthlyGross ? salary.monthlyGross * 12 : 0);
   const monthlyGross = salary.monthlyGross || Math.round(annualCtc / 12);
   const basic = salary.basic || Math.round((monthlyGross * basicPct) / 100);
   const hra = salary.hra || Math.round((monthlyGross * hraPct) / 100);
@@ -3063,14 +3158,10 @@ function OfferLetterDoc({ offer, template, accentColor }) {
   const actualHraPct = monthlyGross > 0 ? Math.round((hra / monthlyGross) * 100) : hraPct;
   const actualSplPct = Math.max(0, 100 - actualBasicPct - actualHraPct);
 
+  const orgBrand = (typeof window !== "undefined" && (window.__tesslyBranding?.siteName || window.__tesslyBranding?.companyName)) || "Organization";
   const termsList = Array.isArray(o.terms) && o.terms.length
     ? o.terms
-    : (Array.isArray(tpl.terms) && tpl.terms.length ? tpl.terms : [
-        "Probation: You will be subject to a three (3) month probation period from your official start date.",
-        "Notice Period: 15 calendar days during probation; 30 calendar days post confirmation.",
-        "Working Hours: 09:30 to 18:30 IST, Monday to Friday.",
-        "Confidentiality & IP: Proprietary designs, formulations, and business records remain strictly confidential."
-      ]);
+    : (Array.isArray(tpl.terms) && tpl.terms.length ? tpl.terms : []);
 
   const cleanDate = (val, fallback) => {
     if (!val) return fallback;
@@ -3079,22 +3170,22 @@ function OfferLetterDoc({ offer, template, accentColor }) {
   };
 
   const cand = {
-    name: o.candidateName || "Aditya Singhania",
-    role: o.position || "Senior Ceramic Designer",
-    department: o.department || "Design",
-    email: o.candidateEmail || "aditya.singhania@example.com",
-    phone: o.candidatePhone || "+91 98210 55432",
-    address: o.candidateAddress || "Flat 402, Sea Green Apts, Worli, Mumbai 400018",
-    branch: o.branch || "Bandra Branch (Mumbai)",
-    joiningDate: cleanDate(o.joiningDate, "01 Dec 2026"),
-    expiryDate: cleanDate(o.expiryDate, "25 Nov 2026"),
-    offerNumber: o.offerNumber || "OL-2026-0001",
-    issueDate: cleanDate(o.issueDate, "15 Nov 2026")
+    name: o.candidateName || "—",
+    role: o.position || "—",
+    department: o.department || "—",
+    email: o.candidateEmail || "—",
+    phone: o.candidatePhone || "—",
+    address: o.candidateAddress || "—",
+    branch: o.branch || "—",
+    joiningDate: cleanDate(o.joiningDate, "—"),
+    expiryDate: cleanDate(o.expiryDate, "—"),
+    offerNumber: o.offerNumber || "—",
+    issueDate: cleanDate(o.issueDate, "—")
   };
 
   let body = o.bodyText || (
     "We are pleased to extend an offer of employment for the position of " + cand.role +
-    " within the " + cand.department + " Department at Aedentek CRM · Calder & Moss Surfaces (" + cand.branch + ").\n\n" +
+    " within the " + cand.department + " Department at " + orgBrand + " (" + cand.branch + ").\n\n" +
     "Your scheduled commencement date is " + cand.joiningDate + ". You will receive a total Cost to Company (CTC) of " +
     fmtINR(annualCtc) + " per annum, structured into standard statutory components and allowances as outlined in Annexure A.\n\n" +
     "Please review the terms of appointment below and signify your acceptance by signing and returning a copy of this letter on or before " + cand.expiryDate + "."
@@ -3124,10 +3215,10 @@ function OfferLetterDoc({ offer, template, accentColor }) {
   );
 
   const divisionLine = inferredCode === "OLT-EXEC"
-    ? "Calder & Moss Surfaces · Office of the Managing Director"
+    ? `${orgBrand} · Office of the Managing Director`
     : inferredCode === "OLT-TECH"
-    ? "Calder & Moss Surfaces · Engineering & People Operations"
-    : "Calder & Moss Surfaces · Human Resources";
+    ? `${orgBrand} · Engineering & People Operations`
+    : `${orgBrand} · Human Resources`;
 
   const renderClause = (text, idx) => {
     const str = String(text || "");
@@ -3158,12 +3249,12 @@ function OfferLetterDoc({ offer, template, accentColor }) {
           jsxs("div", {
             className: "ol-doc__brand",
             children: [
-              jsx("div", { className: "ol-doc__monogram", "aria-hidden": "true", children: "A" }),
+              jsx("div", { className: "ol-doc__monogram", "aria-hidden": "true", children: (orgBrand[0] || "C").toUpperCase() }),
               jsxs("div", {
                 children: [
-                  jsx("div", { className: "ol-doc__company", children: "Aedentek CRM · Calder & Moss Surfaces" }),
+                  jsx("div", { className: "ol-doc__company", children: orgBrand }),
                   jsx("div", { className: "ol-doc__division", children: divisionLine }),
-                  jsx("div", { className: "ol-doc__office", children: `${cand.branch} · hr@aedentek.com` })
+                  jsx("div", { className: "ol-doc__office", children: cand.branch })
                 ]
               })
             ]
@@ -3243,7 +3334,7 @@ function OfferLetterDoc({ offer, template, accentColor }) {
         children: [
           jsx("p", {
             className: "ol-doc__subject",
-            children: "Subject: " + (o.subject || ("Offer of Employment — " + cand.role + " at Aedentek CRM"))
+            children: "Subject: " + (o.subject || ("Offer of Employment — " + cand.role + " at " + orgBrand))
           }),
           jsx("p", {
             className: "ol-doc__body",
@@ -3336,11 +3427,11 @@ function OfferLetterDoc({ offer, template, accentColor }) {
           jsxs("div", {
             className: "ol-doc__sig-col",
             children: [
-              jsx("div", { className: "ol-doc__sig-head", children: "For Aedentek CRM · Calder & Moss Surfaces" }),
+              jsx("div", { className: "ol-doc__sig-head", children: `For ${orgBrand}` }),
               jsx("div", { className: "ol-doc__sig-note", children: "Authorized Signatory — Human Resources" }),
               jsx("div", { className: "ol-doc__sig-rule" }),
-              jsx("div", { className: "ol-doc__sig-name", children: o.signatoryName || tpl.signatoryName || "Ines Okafor" }),
-              jsx("div", { className: "ol-doc__sig-role", children: o.signatoryDesignation || tpl.signatoryDesignation || "Head of Specification & Human Resources" })
+              jsx("div", { className: "ol-doc__sig-name", children: o.signatoryName || tpl.signatoryName || "—" }),
+              jsx("div", { className: "ol-doc__sig-role", children: o.signatoryDesignation || tpl.signatoryDesignation || "Authorised Signatory" })
             ]
           }),
           jsxs("div", {
@@ -3360,7 +3451,7 @@ function OfferLetterDoc({ offer, template, accentColor }) {
       jsxs("footer", {
         className: "ol-doc__footer",
         children: [
-          jsx("span", { children: "Private & Confidential · Human Resources · Aedentek CRM — Calder & Moss Surfaces · hr@aedentek.com" }),
+          jsx("span", { children: `Private & Confidential · Human Resources · ${orgBrand}` }),
           jsxs("span", { children: ["Ref: ", jsx("b", { children: cand.offerNumber })] })
         ]
       })
@@ -3501,18 +3592,18 @@ function OfferLettersPage() {
   const openDrawerForm = (existing = null) => {
     const isEdit = Boolean(existing && existing._id);
     let state = {
-      templateId: existing?.templateRef || (templates && templates[0] ? templates[0]._id : ""),
+      templateId: existing?.templateRef || "",
       candidateName: existing?.candidateName || "",
       candidateEmail: existing?.candidateEmail || "",
       candidatePhone: existing?.candidatePhone || "",
       candidateAddress: existing?.candidateAddress || "",
       position: existing?.position || "",
-      department: existing?.department || "Operations",
-      branch: existing?.branch || gBranch || (branchList && branchList[0] ? branchList[0] : "Bandra"),
-      joiningDate: existing?.joiningDate ? existing.joiningDate.split("T")[0] : new Date(Date.now() + 14 * 864e5).toISOString().split("T")[0],
-      expiryDate: existing?.expiryDate ? existing.expiryDate.split("T")[0] : new Date(Date.now() + 7 * 864e5).toISOString().split("T")[0],
-      ctc: existing?.ctc !== undefined ? String(existing.ctc) : "720000",
-      status: existing?.status || "Draft",
+      department: existing?.department || "",
+      branch: existing?.branch || "",
+      joiningDate: existing?.joiningDate ? existing.joiningDate.split("T")[0] : "",
+      expiryDate: existing?.expiryDate ? existing.expiryDate.split("T")[0] : "",
+      ctc: existing?.ctc !== undefined ? String(existing.ctc) : "",
+      status: existing?.status || "",
       notes: existing?.notes || ""
     };
 
@@ -3602,9 +3693,12 @@ function OfferLettersPage() {
                     value: state.templateId,
                     onChange: (e) => update("templateId", e.target.value)
                   },
-                  templates.map((t) =>
-                    jsx("option", { value: t._id, key: t._id, children: t.name + (t.isDefault ? " (Default)" : "") })
-                  )
+                  [
+                    jsx("option", { value: "", key: "__none", children: "Select template…" }),
+                    ...templates.map((t) =>
+                      jsx("option", { value: t._id, key: t._id, children: t.name + (t.isDefault ? " (Default)" : "") })
+                    )
+                  ]
                 )
               ),
               // Candidate Name
@@ -3663,9 +3757,12 @@ function OfferLettersPage() {
                     value: state.department,
                     onChange: (e) => update("department", e.target.value)
                   },
-                  ["Operations", "Design", "Sales", "Finance", "Engineering", "Human Resources"].map((d) =>
-                    jsx("option", { value: d, key: d, children: d })
-                  )
+                  [
+                    jsx("option", { value: "", key: "__none", children: "Select department…" }),
+                    ...["Operations", "Design", "Sales", "Finance", "Engineering", "Human Resources"].map((d) =>
+                      jsx("option", { value: d, key: d, children: d })
+                    )
+                  ]
                 )
               ),
               // Branch
@@ -3679,9 +3776,12 @@ function OfferLettersPage() {
                     value: state.branch,
                     onChange: (e) => update("branch", e.target.value)
                   },
-                  [...(branchList || [])].map((b) =>
-                    jsx("option", { value: b, key: b, children: b })
-                  )
+                  [
+                    jsx("option", { value: "", key: "__none", children: "Select branch…" }),
+                    ...[...(branchList || [])].map((b) =>
+                      jsx("option", { value: b, key: b, children: b })
+                    )
+                  ]
                 )
               ),
               // Joining Date
@@ -3729,9 +3829,12 @@ function OfferLettersPage() {
                     value: state.status,
                     onChange: (e) => update("status", e.target.value)
                   },
-                  ["Draft", "Sent", "Accepted", "Declined"].map((s) =>
-                    jsx("option", { value: s, key: s, children: s })
-                  )
+                  [
+                    jsx("option", { value: "", key: "__none", children: "Select status…" }),
+                    ...["Draft", "Sent", "Accepted", "Declined"].map((s) =>
+                      jsx("option", { value: s, key: s, children: s })
+                    )
+                  ]
                 )
               ),
               // Live CTC preview banner
@@ -4029,47 +4132,19 @@ function OfferLettersPage() {
   });
 }
 
-const SAMPLE_OFFER_CANDIDATES = [
-  {
-    name: "Aditya Singhania",
-    role: "Senior Ceramic Designer",
-    department: "Design",
-    branch: "Bandra Branch (Mumbai)",
-    email: "aditya.singhania@example.com",
-    phone: "+91 98210 55432",
-    address: "Flat 402, Sea Green Apts, Worli, Mumbai - 400018",
-    joiningDate: "December 01, 2026",
-    expiryDate: "November 25, 2026",
-    ctc: 960000,
-    offerNumber: "OL-2026-0001"
-  },
-  {
-    name: "Meera Nambiar",
-    role: "Lead Solution Architect",
-    department: "Engineering",
-    branch: "Andheri Branch (Mumbai)",
-    email: "meera.nambiar@example.com",
-    phone: "+91 98450 12345",
-    address: "12th Cross, Indiranagar, Bengaluru - 560038",
-    joiningDate: "December 15, 2026",
-    expiryDate: "November 28, 2026",
-    ctc: 1800000,
-    offerNumber: "OL-2026-0002"
-  },
-  {
-    name: "Kunal Deshmukh",
-    role: "Accounts Executive",
-    department: "Finance",
-    branch: "Bandra Branch (Mumbai)",
-    email: "kunal.deshmukh@example.com",
-    phone: "+91 98700 98765",
-    address: "A-203, Palm Grove, Thane West - 400602",
-    joiningDate: "January 05, 2027",
-    expiryDate: "December 10, 2026",
-    ctc: 540000,
-    offerNumber: "OL-2026-0003"
-  }
-];
+const EMPTY_PREVIEW_OFFER = {
+  candidateName: "{candidateName}",
+  position: "{position}",
+  department: "{department}",
+  branch: "{branch}",
+  candidateEmail: "",
+  candidatePhone: "",
+  candidateAddress: "",
+  joiningDate: "{joiningDate}",
+  expiryDate: "{expiryDate}",
+  offerNumber: "—",
+  ctc: 0
+};
 
 const OL_COLOR_PRESETS = ["#4d33b6", "#2563eb", "#0891b2", "#059669", "#d97706", "#e5252a", "#db2777", "#0f172a"];
 
@@ -4120,6 +4195,7 @@ function renderOlSwatch(tpl, activeColor) {
 
 function OfferLetterTemplatesStudioPage() {
   const { rows: templates, loading, reload } = useCollection("/api/hr/offer-letter-templates");
+  const { rows: liveOffers } = useCollection("/api/hr/offer-letters");
   const [selectedId, setSelectedId] = useState("");
   const [colors, setColors] = useState(() => readOlColors());
   const [sampleIdx, setSampleIdx] = useState(0);
@@ -4133,14 +4209,16 @@ function OfferLetterTemplatesStudioPage() {
   }, [templates, selectedId]);
 
   const activeTemplate = (templates && templates.find((t) => t._id === selectedId)) || (templates && templates[0]) || {
-    name: "Classic Corporate",
-    code: "OLT-CORP",
-    description: "Flagship statutory layout: dark header with logo box & diagonal slashes, dual Candidate / Issuer cards, compensation breakdown, and bilateral execution signatures.",
-    salaryStructure: { basicPercent: 50, hraPercent: 20, specialAllowancePercent: 30 }
+    name: "",
+    code: "",
+    description: "",
+    salaryStructure: { basicPercent: 0, hraPercent: 0, specialAllowancePercent: 0 }
   };
 
   const activeColor = colors[activeTemplate?._id] || colors[activeTemplate?.code] || (activeTemplate?.code === "OLT-EXEC" ? "#e5252a" : activeTemplate?.code === "OLT-TECH" ? "#0891b2" : "#4d33b6");
-  const curSample = SAMPLE_OFFER_CANDIDATES[sampleIdx] || SAMPLE_OFFER_CANDIDATES[0];
+  const previewPool = Array.isArray(liveOffers) && liveOffers.length ? liveOffers : [];
+  const curOffer = previewPool[sampleIdx] || previewPool[0] || EMPTY_PREVIEW_OFFER;
+  const orgBrand = (typeof window !== "undefined" && (window.__tesslyBranding?.siteName || window.__tesslyBranding?.companyName)) || "";
 
   const handleColorChange = (hex) => {
     const next = { ...colors };
@@ -4168,16 +4246,16 @@ function OfferLetterTemplatesStudioPage() {
       name: existing?.name || "",
       code: existing?.code || "",
       description: existing?.description || "",
-      headerTitle: existing?.headerTitle || "EMPLOYMENT OFFER & APPOINTMENT LETTER",
-      subject: existing?.subject || "Offer of Employment: {position} at {companyName}",
-      basicPercent: existing?.salaryStructure?.basicPercent !== undefined ? String(existing.salaryStructure.basicPercent) : "50",
-      hraPercent: existing?.salaryStructure?.hraPercent !== undefined ? String(existing.salaryStructure.hraPercent) : "20",
-      specialAllowancePercent: existing?.salaryStructure?.specialAllowancePercent !== undefined ? String(existing.salaryStructure.specialAllowancePercent) : "30",
-      bodyTemplate: existing?.bodyTemplate || "Dear {candidateName},\n\nWe are pleased to offer you the position of {position} in {department} at {companyName} ({branch} branch).\n\nYour joining date is {joiningDate} with an annual CTC of {ctc}.",
-      termsText: Array.isArray(existing?.terms) ? existing.terms.join("\n") : "Probation: 3 months from joining date.\nNotice Period: 30 days post-confirmation.\nWorking Hours: 09:30 to 18:30 IST, Monday to Friday.",
+      headerTitle: existing?.headerTitle || "",
+      subject: existing?.subject || "",
+      basicPercent: existing?.salaryStructure?.basicPercent !== undefined ? String(existing.salaryStructure.basicPercent) : "",
+      hraPercent: existing?.salaryStructure?.hraPercent !== undefined ? String(existing.salaryStructure.hraPercent) : "",
+      specialAllowancePercent: existing?.salaryStructure?.specialAllowancePercent !== undefined ? String(existing.salaryStructure.specialAllowancePercent) : "",
+      bodyTemplate: existing?.bodyTemplate || "",
+      termsText: Array.isArray(existing?.terms) ? existing.terms.join("\n") : "",
       isDefault: existing ? Boolean(existing.isDefault) : false,
-      signatoryName: existing?.signatoryName || "Ines Okafor",
-      signatoryDesignation: existing?.signatoryDesignation || "Head of Specification & Human Resources"
+      signatoryName: existing?.signatoryName || "",
+      signatoryDesignation: existing?.signatoryDesignation || ""
     };
 
     const update = (k, v) => {
@@ -4201,9 +4279,9 @@ function OfferLetterTemplatesStudioPage() {
         bodyTemplate: state.bodyTemplate,
         terms,
         salaryStructure: {
-          basicPercent: Number(state.basicPercent) || 50,
-          hraPercent: Number(state.hraPercent) || 20,
-          specialAllowancePercent: Number(state.specialAllowancePercent) || 30
+          basicPercent: state.basicPercent === "" ? 0 : Number(state.basicPercent) || 0,
+          hraPercent: state.hraPercent === "" ? 0 : Number(state.hraPercent) || 0,
+          specialAllowancePercent: state.specialAllowancePercent === "" ? 0 : Number(state.specialAllowancePercent) || 0
         },
         isDefault: state.isDefault,
         signatoryName: state.signatoryName,
@@ -4374,18 +4452,18 @@ function OfferLetterTemplatesStudioPage() {
     }
   };
 
-  let previewBody = (activeTemplate?.bodyTemplate || "We are pleased to offer you the position of {position} in {department} at {companyName}.")
-    .replace(/{candidateName}/g, curSample.name)
-    .replace(/{position}/g, curSample.role)
-    .replace(/{department}/g, curSample.department)
-    .replace(/{branch}/g, curSample.branch)
-    .replace(/{joiningDate}/g, curSample.joiningDate)
-    .replace(/{expiryDate}/g, curSample.expiryDate)
-    .replace(/{ctc}/g, "₹" + Number(curSample.ctc).toLocaleString("en-IN"))
-    .replace(/{companyName}/g, "Aedentek CRM · Calder & Moss Surfaces");
+  let previewBody = (activeTemplate?.bodyTemplate || "Offer for {position} in {department}" + (orgBrand ? " at " + orgBrand : "") + ".")
+    .replace(/{candidateName}/g, curOffer.candidateName || "—")
+    .replace(/{position}/g, curOffer.position || "—")
+    .replace(/{department}/g, curOffer.department || "—")
+    .replace(/{branch}/g, curOffer.branch || "—")
+    .replace(/{joiningDate}/g, curOffer.joiningDate || "—")
+    .replace(/{expiryDate}/g, curOffer.expiryDate || "—")
+    .replace(/{ctc}/g, curOffer.ctc ? "₹" + Number(curOffer.ctc).toLocaleString("en-IN") : "₹ 0")
+    .replace(/{companyName}/g, orgBrand);
 
   if (!previewBody.trim().startsWith("Dear")) {
-    previewBody = "Dear " + curSample.name + ",\n\n" + previewBody;
+    previewBody = "Dear " + (curOffer.candidateName || "Candidate") + ",\n\n" + previewBody;
   }
 
   return jsxs("div", {
@@ -4473,9 +4551,9 @@ function OfferLetterTemplatesStudioPage() {
                             jsxs("div", {
                               style: { display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "12px" },
                               children: [
-                                jsx("span", { className: "tmpl-badge", children: "Basic " + (tpl.salaryStructure?.basicPercent ?? 50) + "%" }),
-                                jsx("span", { className: "tmpl-badge", children: "HRA " + (tpl.salaryStructure?.hraPercent ?? 20) + "%" }),
-                                jsx("span", { className: "tmpl-badge", children: "Special " + (tpl.salaryStructure?.specialAllowancePercent ?? 30) + "%" }),
+                                jsx("span", { className: "tmpl-badge", children: "Basic " + (tpl.salaryStructure?.basicPercent ?? 0) + "%" }),
+                                jsx("span", { className: "tmpl-badge", children: "HRA " + (tpl.salaryStructure?.hraPercent ?? 0) + "%" }),
+                                jsx("span", { className: "tmpl-badge", children: "Special " + (tpl.salaryStructure?.specialAllowancePercent ?? 0) + "%" }),
                                 jsx("span", { className: "tmpl-badge", children: "A4 Contract" })
                               ]
                             }),
@@ -4571,7 +4649,7 @@ function OfferLetterTemplatesStudioPage() {
                         ]
                       }),
                       jsxs("div", { className: "tmpl-preview__actions", children: [
-            jsxs("div", {
+            previewPool.length ? jsxs("div", {
               style: { display: "flex", alignItems: "center", gap: "6px" },
               children: [
                 jsx("span", { style: { fontSize: "12px", fontWeight: "600", color: "var(--muted)" }, children: "Candidate:" }),
@@ -4580,12 +4658,12 @@ function OfferLetterTemplatesStudioPage() {
                   style: { height: "34px", fontSize: "12px", minWidth: "170px" },
                   value: sampleIdx,
                   onChange: (e) => setSampleIdx(Number(e.target.value)),
-                  children: SAMPLE_OFFER_CANDIDATES.map((c, i) =>
-                    jsx("option", { key: i, value: i, children: c.name + " (" + c.role + ")" })
+                  children: previewPool.map((c, i) =>
+                    jsx("option", { key: c._id || i, value: i, children: (c.candidateName || "—") + (c.position ? " (" + c.position + ")" : "") })
                   )
                 })
               ]
-            }),
+            }) : null,
             jsx("button", {
               type: "button",
               className: "btn btn--sm btn--primary",
@@ -4599,22 +4677,22 @@ function OfferLetterTemplatesStudioPage() {
                     className: "tmpl-preview__stage",
                     children: jsx(OfferLetterDoc, {
                       offer: {
-                        candidateName: curSample.name,
-                        position: curSample.role,
-                        department: curSample.department,
-                        branch: curSample.branch,
-                        candidateEmail: curSample.email,
-                        candidatePhone: curSample.phone,
-                        candidateAddress: curSample.address,
-                        joiningDate: curSample.joiningDate,
-                        expiryDate: curSample.expiryDate,
-                        offerNumber: curSample.offerNumber,
-                        ctc: curSample.ctc,
-                        salaryBreakdown: {
-                          basic: Math.round(((curSample.ctc / 12) * (activeTemplate?.salaryStructure?.basicPercent ?? 50)) / 100),
-                          hra: Math.round(((curSample.ctc / 12) * (activeTemplate?.salaryStructure?.hraPercent ?? 20)) / 100),
-                          specialAllowance: Math.round(((curSample.ctc / 12) * (activeTemplate?.salaryStructure?.specialAllowancePercent ?? 30)) / 100),
-                          monthlyGross: Math.round(curSample.ctc / 12)
+                        candidateName: curOffer.candidateName,
+                        position: curOffer.position,
+                        department: curOffer.department,
+                        branch: curOffer.branch,
+                        candidateEmail: curOffer.candidateEmail,
+                        candidatePhone: curOffer.candidatePhone,
+                        candidateAddress: curOffer.candidateAddress,
+                        joiningDate: curOffer.joiningDate,
+                        expiryDate: curOffer.expiryDate,
+                        offerNumber: curOffer.offerNumber,
+                        ctc: Number(curOffer.ctc || 0),
+                        salaryBreakdown: curOffer.salaryBreakdown || {
+                          basic: Math.round(((Number(curOffer.ctc || 0) / 12) * (activeTemplate?.salaryStructure?.basicPercent ?? 0)) / 100),
+                          hra: Math.round(((Number(curOffer.ctc || 0) / 12) * (activeTemplate?.salaryStructure?.hraPercent ?? 0)) / 100),
+                          specialAllowance: Math.round(((Number(curOffer.ctc || 0) / 12) * (activeTemplate?.salaryStructure?.specialAllowancePercent ?? 0)) / 100),
+                          monthlyGross: Math.round(Number(curOffer.ctc || 0) / 12)
                         },
                         terms: activeTemplate?.terms,
                         bodyText: previewBody
@@ -4654,16 +4732,206 @@ const ROLE_PRESETS = {
   Manager: ['/today', '/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach', '/finance', '/accounts', '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/leave', '/team', '/library', '/profile', '/support']
 };
 
+const PAGE_SHORT_CODES = {
+  '/today': 'DB',
+  '/clients': 'CL',
+  '/projects': 'PR',
+  '/deals': 'DL',
+  '/inbox': 'IB',
+  '/calendar': 'CA',
+  '/outreach': 'OR',
+  '/finance': 'IN',
+  '/finance/settings': 'TB',
+  '/accounts': 'AC',
+  '/hr/staff': 'EM',
+  '/hr/offer-letters': 'OL',
+  '/hr/attendance': 'AT',
+  '/hr/leave': 'LV',
+  '/hr/salary': 'SL',
+  '/hr/advances': 'AD',
+  '/hr/adjustments': 'AJ',
+  '/hr/payroll': 'PY',
+  '/clients/service-types': 'ST',
+  '/clients/project-stages': 'PS',
+  '/accounts/expense-categories': 'EC',
+  '/accounts/asset-categories': 'AS',
+  '/hr/leave-types': 'LT',
+  '/hr/branches': 'BR',
+  '/hr/shifts': 'SH',
+  '/hr/roles': 'RL',
+  '/hr/logins': 'LG',
+  '/hr/offer-letter-templates': 'OT',
+  '/team': 'TM',
+  '/library': 'PB',
+  '/settings': 'SE',
+  '/profile': 'PF',
+  '/support': 'SP'
+};
+
+const toShortCode = (text, fallback = 'PG') => {
+  const clean = String(text || '').trim().replace(/[^a-zA-Z0-9\s]/g, ' ');
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (!parts.length) return fallback;
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return parts[0].slice(0, 2).toUpperCase();
+};
+
+function CircleBadgeStack({ isAll, items, allTitle, kind }) {
+  if (isAll) {
+    return jsx('div', {
+      className: 'rl-circle-stack',
+      'data-circle-kind': kind,
+      title: allTitle || 'All',
+      children: jsx('span', { className: 'rl-circle rl-circle--all', children: 'ALL' })
+    });
+  }
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) {
+    return jsx('span', { className: 'muted', children: '—' });
+  }
+  const visible = list.length > 3 ? list.slice(0, 2) : list;
+  const extra = list.length > 3 ? list.length - 2 : 0;
+  const fullTooltip = list.map((it) => it.label).join(', ');
+  return jsxs('div', {
+    className: 'rl-circle-stack',
+    'data-circle-kind': kind,
+    title: fullTooltip,
+    children: [
+      ...visible.map((it, idx) =>
+        jsx(
+          'span',
+          {
+            key: `${it.key || it.code}-${idx}`,
+            className: 'rl-circle rl-circle--item',
+            title: it.label,
+            children: it.code
+          }
+        )
+      ),
+      extra > 0
+        ? jsx('span', {
+            key: '__more',
+            className: 'rl-circle rl-circle--item rl-circle--more',
+            title: fullTooltip,
+            children: `+${extra}`
+          })
+        : null
+    ]
+  });
+}
+
+const DEFAULT_OWN_SCOPABLE_PAGES = ['/today', '/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach', '/hr/logins'];
+const DEFAULT_READ_ONLY_PAGES = ['/today'];
+const DEFAULT_SHARED_MASTER_PAGES = [
+  '/clients/service-types', '/clients/project-stages',
+  '/accounts/expense-categories', '/accounts/asset-categories',
+  '/hr/leave-types', '/hr/branches', '/hr/offer-letter-templates'
+];
+const DEFAULT_ADMIN_ONLY_PAGES = ['/settings', '/hr/roles'];
+
+function buildInitialAccessMatrix(catalogList, opts = {}) {
+  const {
+    seedAccess = null,
+    allowedPages = [],
+    hasFullAccess = false,
+    readOnlySet = new Set(DEFAULT_READ_ONLY_PAGES),
+    ownSet = new Set(DEFAULT_OWN_SCOPABLE_PAGES),
+    defaultOwn = false
+  } = opts;
+  const allowSet = new Set(Array.isArray(allowedPages) ? allowedPages : []);
+  const matrix = {};
+  const paths = (catalogList || []).flatMap((g) => (g.pages || []).map((p) => p.path));
+  paths.forEach((path) => {
+    const raw = seedAccess && seedAccess[path] && typeof seedAccess[path] === 'object' ? seedAccess[path] : null;
+    const isReadOnly = readOnlySet.has(path);
+    const isOwnCapable = ownSet.has(path);
+    let view = false;
+    let edit = false;
+    let del = false;
+    let own = false;
+    if (raw) {
+      view = Boolean(raw.view);
+      edit = view && !isReadOnly ? Boolean(raw.edit) : false;
+      del = view && !isReadOnly ? Boolean(raw.delete) : false;
+      own = view && isOwnCapable ? Boolean(raw.own) : false;
+    } else if (hasFullAccess || allowSet.has(path)) {
+      view = true;
+      edit = !isReadOnly;
+      del = !isReadOnly;
+      own = isOwnCapable ? Boolean(defaultOwn) : false;
+    }
+    const entry = { view, edit, delete: del };
+    if (isOwnCapable) entry.own = own;
+    matrix[path] = entry;
+  });
+  return matrix;
+}
+
+const DEFAULT_CLIENT_SECTIONS = [
+  { id: 'General', label: 'General', desc: 'Corporate coordinates, contacts & timeline' },
+  { id: 'Websites', label: 'Websites', desc: 'Domain assets & SSL/hosting expiry' },
+  { id: 'Social', label: 'Social', desc: 'Connected social & GitHub channels' },
+  { id: 'Credentials', label: 'Login Credentials', desc: 'Encrypted vault logins & keys' },
+  { id: 'Projects', label: 'Projects', desc: 'Project timelines, budgets & stages' },
+  { id: 'Invoices', label: 'Invoices', desc: 'Statutory tax invoices & demand totals' },
+  { id: 'Payments', label: 'Payments', desc: 'Payment receipts & settled ledger' },
+  { id: 'Billing', label: 'Monthly Billing', desc: 'Retainer schedule & GST billing setup' },
+  { id: 'Documents', label: 'Contracts & Documents', desc: 'Signed agreements & file repository' }
+];
+
 function RolesPage() {
+  const { branchParam: gBranch } = useGlobalBranch();
+  const branchList = useBranches();
   const [roles, setRoles] = useState([]);
   const [catalog, setCatalog] = useState([]);
+  const [clientSectionCatalog, setClientSectionCatalog] = useState(DEFAULT_CLIENT_SECTIONS);
+  const [branchCatalog, setBranchCatalog] = useState([]);
+  const [ownScopablePages, setOwnScopablePages] = useState(DEFAULT_OWN_SCOPABLE_PAGES);
+  const [readOnlyPages, setReadOnlyPages] = useState(DEFAULT_READ_ONLY_PAGES);
+  const [sharedMasterPages, setSharedMasterPages] = useState(DEFAULT_SHARED_MASTER_PAGES);
+  const [adminOnlyPages, setAdminOnlyPages] = useState(DEFAULT_ADMIN_ONLY_PAGES);
   const [kpis, setKpis] = useState({ total: 0, active: 0, custom: 0, assignedUsers: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [modal, setModal] = useState(null); // null | { id, isSystem, name, description, status, color, allowedPages: Set }
+  const [scopeFilter, setScopeFilter] = useState('All');
+  const [branchFilter, setBranchFilter] = useState(gBranch || 'All');
+  const [modal, setModal] = useState(null);
+  const [branchMenuOpen, setBranchMenuOpen] = useState(false);
+  const branchDdRef = useRef(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setBranchMenuOpen(false);
+  }, [Boolean(modal)]);
+
+  useEffect(() => {
+    if (!branchMenuOpen) return;
+    const onDown = (ev) => {
+      if (branchDdRef.current && !branchDdRef.current.contains(ev.target)) {
+        setBranchMenuOpen(false);
+      }
+    };
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') setBranchMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [branchMenuOpen]);
+
+  useEffect(() => {
+    setBranchFilter(gBranch || 'All');
+  }, [gBranch]);
+
+  const ownSet = useMemo(() => new Set(ownScopablePages), [ownScopablePages]);
+  const readOnlySet = useMemo(() => new Set(readOnlyPages), [readOnlyPages]);
+  const sharedMasterSet = useMemo(() => new Set(sharedMasterPages), [sharedMasterPages]);
+  const adminOnlySet = useMemo(() => new Set(adminOnlyPages), [adminOnlyPages]);
 
   const loadRoles = async () => {
     setLoading(true);
@@ -4671,11 +4939,21 @@ function RolesPage() {
     const params = new URLSearchParams();
     if (query.trim()) params.set('q', query.trim());
     if (statusFilter !== 'All') params.set('status', statusFilter);
+    if (scopeFilter !== 'All') params.set('scope', scopeFilter);
+    if (branchFilter && branchFilter !== 'All' && branchFilter !== 'All Branches') params.set('branch', branchFilter);
     const qs = params.toString();
     const res = await apiFetch('/api/roles' + (qs ? '?' + qs : ''));
     if (res.ok && res.data && res.data.success) {
       setRoles(res.data.data || []);
       if (Array.isArray(res.data.pageCatalog)) setCatalog(res.data.pageCatalog);
+      if (Array.isArray(res.data.clientSectionCatalog) && res.data.clientSectionCatalog.length) {
+        setClientSectionCatalog(res.data.clientSectionCatalog);
+      }
+      if (Array.isArray(res.data.branchCatalog)) setBranchCatalog(res.data.branchCatalog);
+      if (Array.isArray(res.data.ownScopablePages)) setOwnScopablePages(res.data.ownScopablePages);
+      if (Array.isArray(res.data.readOnlyPages)) setReadOnlyPages(res.data.readOnlyPages);
+      if (Array.isArray(res.data.sharedMasterPages)) setSharedMasterPages(res.data.sharedMasterPages);
+      if (Array.isArray(res.data.adminOnlyPages)) setAdminOnlyPages(res.data.adminOnlyPages);
       if (res.data.kpis) setKpis(res.data.kpis);
     } else {
       setError((res.data && res.data.message) || res.error || 'Could not load roles');
@@ -4685,8 +4963,22 @@ function RolesPage() {
 
   useEffect(() => {
     loadRoles();
-  }, [query, statusFilter]);
+  }, [query, statusFilter, scopeFilter, branchFilter]);
 
+  const activeBranches = useMemo(() => {
+    if (branchCatalog.length) return branchCatalog;
+    return (branchList || []).map((name) => ({ name, code: toShortCode(name, 'BR') }));
+  }, [branchCatalog, branchList]);
+
+  const branchCodeMap = useMemo(() => {
+    const map = {};
+    activeBranches.forEach((b) => {
+      map[String(b.name || '').toLowerCase()] = (b.code || toShortCode(b.name, 'BR')).toUpperCase().slice(0, 3);
+    });
+    return map;
+  }, [activeBranches]);
+
+  const allClientSectionIds = useMemo(() => clientSectionCatalog.map((s) => s.id), [clientSectionCatalog]);
   const allPaths = useMemo(() => catalog.flatMap((g) => g.pages.map((p) => p.path)), [catalog]);
   const labelByPath = useMemo(() => {
     const map = {};
@@ -4695,56 +4987,280 @@ function RolesPage() {
   }, [catalog]);
 
   const openCreate = (seed = null) => {
+    const seedScope = seed
+      ? (seed.accessScope || (Array.isArray(seed.branches) && !seed.branches.some((b) => /^all/i.test(b)) ? 'branch' : 'global'))
+      : 'global';
+    const defaultBranches = seed
+      ? (Array.isArray(seed.branches) && seed.branches.length && !seed.branches.some((b) => /^all/i.test(b)) ? seed.branches : ['All Branches'])
+      : ['All Branches'];
+    const hasFull = seed ? Boolean(seed.hasFullAccess) : false;
+    const branchUniv = seed ? (seed.branchUniversalAccess !== undefined ? Boolean(seed.branchUniversalAccess) : true) : true;
+    const access = buildInitialAccessMatrix(catalog, {
+      seedAccess: seed && seed.access ? seed.access : null,
+      allowedPages: seed ? (seed.allowedPages || []) : [],
+      hasFullAccess: hasFull,
+      readOnlySet,
+      ownSet,
+      defaultOwn: seedScope === 'branch' && !branchUniv
+    });
+    const seedClientSections = seed
+      ? (seed.hasFullAccess
+          ? allClientSectionIds
+          : (Array.isArray(seed.allowedClientSections) && seed.allowedClientSections.length ? seed.allowedClientSections : allClientSectionIds))
+      : [];
     setModal({
       id: null,
       isSystem: false,
+      slug: '',
+      key: '',
       name: seed ? `${seed.name} Copy` : '',
-      description: seed ? (seed.description || '') : '',
-      status: 'Active',
+      status: seed ? (seed.status || 'Active') : '',
       color: seed ? (seed.color || 'primary') : 'primary',
-      allowedPages: new Set(seed ? (seed.allowedPages || []) : ROLE_PRESETS.Staff)
+      accessScope: seedScope,
+      branches: new Set(defaultBranches),
+      branchUniversalAccess: branchUniv,
+      hasFullAccess: hasFull,
+      allowedClientSections: new Set(seedClientSections),
+      access
     });
   };
 
   const openEdit = (row) => {
+    const rowBranches = Array.isArray(row.branches) && row.branches.length ? row.branches : ['All Branches'];
+    const rowScope = row.accessScope || (rowBranches.some((b) => /^all/i.test(b)) ? 'global' : 'branch');
+    const hasFull = Boolean(row.hasFullAccess);
+    const branchUniv = row.branchUniversalAccess !== undefined ? Boolean(row.branchUniversalAccess) : true;
+    const access = buildInitialAccessMatrix(catalog, {
+      seedAccess: row.access || null,
+      allowedPages: row.allowedPages || [],
+      hasFullAccess: hasFull,
+      readOnlySet,
+      ownSet,
+      defaultOwn: rowScope === 'branch' && !branchUniv
+    });
+    const rowClientSections = Array.isArray(row.allowedClientSections) && row.allowedClientSections.length
+      ? row.allowedClientSections
+      : (hasFull || row.slug === 'admin' || row.key === 'admin' || (Array.isArray(row.allowedPages) && row.allowedPages.includes('/clients')) ? allClientSectionIds : []);
     setModal({
       id: row._id,
       isSystem: Boolean(row.isSystem),
       slug: row.slug || '',
+      key: row.key || row.slug || '',
       name: row.name || '',
-      description: row.description || '',
-      status: row.status || 'Active',
+      status: row.status || (row.isActive === false ? 'Inactive' : 'Active'),
       color: row.color || 'primary',
-      allowedPages: new Set(row.allowedPages || [])
+      accessScope: rowScope,
+      branches: new Set(rowBranches),
+      branchUniversalAccess: branchUniv,
+      hasFullAccess: hasFull,
+      allowedClientSections: new Set(rowClientSections),
+      access
     });
   };
 
-  const togglePage = (path) => {
+  const isAdminRoot = (m) => m && (m.key === 'admin' || m.slug === 'admin');
+  const isBranchAdminModal = (m) => m && (m.key === 'branchadmin' || m.slug === 'branch-admin' || m.slug === 'branchadmin');
+
+  const isCellLocked = (m, path, action) => {
+    if (!m) return true;
+    if (readOnlySet.has(path) && (action === 'edit' || action === 'delete')) return true;
+    if (isAdminRoot(m) && (path === '/hr/roles' || path === '/settings' || path === '/today') && action === 'view') return true;
+    if (isAdminRoot(m) && (path === '/hr/roles' || path === '/settings') && (action === 'edit' || action === 'delete')) return true;
+    if (isBranchAdminModal(m) && adminOnlySet.has(path)) return true;
+    if (m.accessScope === 'branch' && sharedMasterSet.has(path) && (action === 'edit' || action === 'delete')) return true;
+    return false;
+  };
+
+  const setScopeMode = (mode) => {
     setModal((prev) => {
-      if (!prev) return prev;
-      const next = new Set(prev.allowedPages);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return { ...prev, allowedPages: next };
+      if (!prev || isAdminRoot(prev) || isBranchAdminModal(prev)) return prev;
+      if (mode === 'global') {
+        return { ...prev, accessScope: 'global', branches: new Set(['All Branches']) };
+      }
+      const existingSpecific = [...prev.branches].filter((b) => !/^all/i.test(b));
+      return { ...prev, accessScope: 'branch', branches: new Set(existingSpecific) };
     });
   };
 
-  const toggleGroup = (groupPages, enable) => {
+  const toggleAllBranches = () => {
+    setModal((prev) => {
+      if (!prev || isAdminRoot(prev)) return prev;
+      if (prev.accessScope === 'global' || prev.branches.has('All Branches')) {
+        const first = activeBranches[0] ? [activeBranches[0].name] : [];
+        return { ...prev, accessScope: 'branch', branches: new Set(first) };
+      }
+      return { ...prev, accessScope: 'global', branches: new Set(['All Branches']) };
+    });
+  };
+
+  const toggleBranchItem = (branchName) => {
+    setModal((prev) => {
+      if (!prev || isAdminRoot(prev)) return prev;
+      const next = new Set(prev.branches);
+      next.delete('All Branches');
+      if (next.has(branchName)) next.delete(branchName);
+      else next.add(branchName);
+      return { ...prev, accessScope: 'branch', branches: next };
+    });
+  };
+
+  const toggleClientSection = (secId) => {
     setModal((prev) => {
       if (!prev) return prev;
-      const next = new Set(prev.allowedPages);
-      groupPages.forEach((p) => { if (enable) next.add(p.path); else next.delete(p.path); });
-      return { ...prev, allowedPages: next };
+      const next = new Set(prev.allowedClientSections || []);
+      if (next.has(secId)) next.delete(secId);
+      else next.add(secId);
+      return { ...prev, allowedClientSections: next };
+    });
+  };
+
+  const toggleAction = (path, action) => {
+    setModal((prev) => {
+      if (!prev || isCellLocked(prev, path, action)) return prev;
+      const isRo = readOnlySet.has(path);
+      const isOwnCap = ownSet.has(path);
+      const cur = prev.access[path] || { view: false, edit: false, delete: false, ...(isOwnCap ? { own: false } : {}) };
+      const nextVal = !cur[action];
+      let nextEntry;
+      if (action === 'view') {
+        nextEntry = nextVal
+          ? { view: true, edit: cur.edit, delete: cur.delete, ...(isOwnCap ? { own: cur.own } : {}) }
+          : { view: false, edit: false, delete: false, ...(isOwnCap ? { own: false } : {}) };
+      } else {
+        nextEntry = {
+          view: nextVal ? true : cur.view,
+          edit: isRo ? false : (action === 'edit' ? nextVal : cur.edit),
+          delete: isRo ? false : (action === 'delete' ? nextVal : cur.delete)
+        };
+        if (isOwnCap) {
+          nextEntry.own = action === 'own' ? nextVal : Boolean(cur.own);
+        }
+      }
+      return { ...prev, access: { ...prev.access, [path]: nextEntry } };
+    });
+  };
+
+  const toggleGroupAction = (groupPages, mode) => {
+    setModal((prev) => {
+      if (!prev) return prev;
+      const nextAccess = { ...prev.access };
+      if (mode === 'all') {
+        const allFullOn = groupPages.every((pg) => {
+          const e = nextAccess[pg.path] || {};
+          if (!e.view) return false;
+          if (!readOnlySet.has(pg.path) && !isCellLocked(prev, pg.path, 'edit') && (!e.edit || !e.delete)) return false;
+          return true;
+        });
+        const enable = !allFullOn;
+        groupPages.forEach((pg) => {
+          if (isCellLocked(prev, pg.path, 'view')) return;
+          const isRo = readOnlySet.has(pg.path);
+          const isOwnCap = ownSet.has(pg.path);
+          const prevOwn = Boolean(nextAccess[pg.path]?.own);
+          nextAccess[pg.path] = enable
+            ? {
+                view: true,
+                edit: !isRo && !isCellLocked(prev, pg.path, 'edit'),
+                delete: !isRo && !isCellLocked(prev, pg.path, 'delete'),
+                ...(isOwnCap ? { own: prevOwn } : {})
+              }
+            : { view: false, edit: false, delete: false, ...(isOwnCap ? { own: false } : {}) };
+        });
+      } else {
+        const anyMissing = groupPages.some((pg) => {
+          if (isCellLocked(prev, pg.path, mode)) return false;
+          return !nextAccess[pg.path]?.[mode];
+        });
+        const enable = anyMissing;
+        groupPages.forEach((pg) => {
+          if (isCellLocked(prev, pg.path, mode)) return;
+          const isRo = readOnlySet.has(pg.path);
+          const isOwnCap = ownSet.has(pg.path);
+          const cur = nextAccess[pg.path] || { view: false, edit: false, delete: false };
+          if (mode === 'view') {
+            nextAccess[pg.path] = enable
+              ? { view: true, edit: cur.edit, delete: cur.delete, ...(isOwnCap ? { own: Boolean(cur.own) } : {}) }
+              : { view: false, edit: false, delete: false, ...(isOwnCap ? { own: false } : {}) };
+          } else if (mode === 'edit' || mode === 'delete') {
+            if (isRo) return;
+            nextAccess[pg.path] = {
+              view: enable ? true : cur.view,
+              edit: mode === 'edit' ? enable : cur.edit,
+              delete: mode === 'delete' ? enable : cur.delete,
+              ...(isOwnCap ? { own: Boolean(cur.own) } : {})
+            };
+          }
+        });
+      }
+      return { ...prev, access: nextAccess };
     });
   };
 
   const applyPreset = (presetKey) => {
     setModal((prev) => {
       if (!prev) return prev;
-      if (presetKey === 'all') return { ...prev, allowedPages: new Set(allPaths) };
-      if (presetKey === 'none') return { ...prev, allowedPages: new Set(['/today', '/profile']) };
-      return { ...prev, allowedPages: new Set(ROLE_PRESETS[presetKey] || []) };
+      if (presetKey === 'all') {
+        const nextAccess = buildInitialAccessMatrix(catalog, {
+          hasFullAccess: true,
+          readOnlySet,
+          ownSet,
+          defaultOwn: prev.accessScope === 'branch' && !prev.branchUniversalAccess
+        });
+        if (isBranchAdminModal(prev)) {
+          DEFAULT_ADMIN_ONLY_PAGES.forEach((ap) => {
+            nextAccess[ap] = { view: false, edit: false, delete: false };
+          });
+        }
+        return { ...prev, hasFullAccess: true, allowedClientSections: new Set(allClientSectionIds), access: nextAccess };
+      }
+      if (presetKey === 'none') {
+        return {
+          ...prev,
+          hasFullAccess: false,
+          allowedClientSections: new Set(),
+          access: buildInitialAccessMatrix(catalog, {
+            allowedPages: ['/today', '/profile'],
+            readOnlySet,
+            ownSet
+          })
+        };
+      }
+      if (presetKey === 'Staff') {
+        const staffAccess = buildInitialAccessMatrix(catalog, {
+          allowedPages: ROLE_PRESETS.Staff,
+          readOnlySet,
+          ownSet,
+          defaultOwn: false
+        });
+        ['/library', '/profile', '/support'].forEach((p) => {
+          if (staffAccess[p]) staffAccess[p] = { view: true, edit: p === '/profile' || p === '/support', delete: false };
+        });
+        return { ...prev, hasFullAccess: false, access: staffAccess };
+      }
+      return {
+        ...prev,
+        hasFullAccess: false,
+        access: buildInitialAccessMatrix(catalog, {
+          allowedPages: ROLE_PRESETS[presetKey] || [],
+          readOnlySet,
+          ownSet
+        })
+      };
     });
+  };
+
+  const handleToggleActive = async (row) => {
+    if (row.key === 'admin' || row.slug === 'admin') {
+      toast('Super Admin role cannot be deactivated', { icon: 'x' });
+      return;
+    }
+    const res = await apiFetch(`/api/roles/${row._id}/toggle-active`, { method: 'PATCH' });
+    if (res.ok && res.data && res.data.success) {
+      toast(res.data.message || 'Role status updated', { icon: 'check' });
+      loadRoles();
+    } else {
+      toast((res.data && res.data.message) || res.error || 'Could not update role status', { icon: 'x' });
+    }
   };
 
   const handleSave = async (ev) => {
@@ -4755,9 +5271,45 @@ function RolesPage() {
       toast('Role name must be at least 2 characters', { icon: 'x' });
       return;
     }
-    const pages = [...modal.allowedPages].filter((p) => allPaths.includes(p));
-    if (!pages.length) {
-      toast('Select at least one allowed page', { icon: 'x' });
+    if (!modal.status) {
+      toast('Select role status', { icon: 'x' });
+      return;
+    }
+    const isGlobal = isAdminRoot(modal) || modal.accessScope === 'global';
+    const branches = isGlobal
+      ? ['All Branches']
+      : [...modal.branches].filter((b) => b && !/^all/i.test(b));
+    if (!isGlobal && !branches.length) {
+      toast('Select at least one branch for branch-scoped role', { icon: 'x' });
+      return;
+    }
+    const cleanAccess = {};
+    const pages = [];
+    allPaths.forEach((p) => {
+      const e = modal.access[p] || {};
+      const v = Boolean(e.view);
+      const isRo = readOnlySet.has(p);
+      const isOwnCap = ownSet.has(p);
+      const entry = {
+        view: v,
+        edit: v && !isRo ? Boolean(e.edit) : false,
+        delete: v && !isRo ? Boolean(e.delete) : false
+      };
+      if (isOwnCap) entry.own = v ? Boolean(e.own) : false;
+      cleanAccess[p] = entry;
+      if (v) pages.push(p);
+    });
+    if (!pages.length && !modal.hasFullAccess) {
+      toast('Select at least one allowed page for this role', { icon: 'x' });
+      return;
+    }
+    const effectivePages = pages;
+    const hasClientsAccess = Boolean(modal.access?.['/clients']?.view) || (!modal.access?.['/clients'] && (modal.hasFullAccess || effectivePages.includes('/clients')));
+    const clientSections = !hasClientsAccess
+      ? []
+      : allClientSectionIds.filter((sid) => modal.allowedClientSections && modal.allowedClientSections.has(sid));
+    if (hasClientsAccess && !clientSections.length) {
+      toast(`Select at least 1 Client header section (0 / ${allClientSectionIds.length} selected)`, { icon: 'x' });
       return;
     }
     setSaving(true);
@@ -4765,10 +5317,16 @@ function RolesPage() {
       const url = modal.id ? `/api/roles/${modal.id}` : '/api/roles';
       const payload = {
         name,
-        description: String(modal.description || '').trim(),
         status: modal.status,
+        isActive: modal.status === 'Active',
         color: modal.color,
-        allowedPages: pages
+        accessScope: isGlobal ? 'global' : 'branch',
+        branches,
+        branchUniversalAccess: isGlobal ? true : Boolean(modal.branchUniversalAccess),
+        hasFullAccess: Boolean(modal.hasFullAccess),
+        access: cleanAccess,
+        allowedPages: effectivePages,
+        allowedClientSections: clientSections
       };
       const res = await apiFetch(url, {
         method: modal.id ? 'PUT' : 'POST',
@@ -4787,7 +5345,7 @@ function RolesPage() {
   };
 
   const handleDelete = async (row, anchor) => {
-    if (row.isSystem) {
+    if (row.isSystem || row.key === 'admin' || row.key === 'branchadmin' || row.slug === 'admin') {
       toast(`Built-in role "${row.name}" cannot be deleted`, { icon: 'x' });
       return;
     }
@@ -4810,7 +5368,7 @@ function RolesPage() {
     }
   };
 
-  const selectedCount = modal ? [...modal.allowedPages].filter((p) => allPaths.includes(p)).length : 0;
+  const selectedCount = modal ? allPaths.filter((p) => modal.access[p]?.view).length : 0;
 
   return jsxs('div', {
     className: 'hr-stack rl-page',
@@ -4831,22 +5389,50 @@ function RolesPage() {
         : null,
       jsx(Card, {
         title: 'Role directory & page access',
-        sub: `${roles.length} role${roles.length === 1 ? '' : 's'} configured · controls sidebar visibility, route guards, and API access`,
+        sub: `${roles.length} role${roles.length === 1 ? '' : 's'} configured${branchFilter !== 'All' ? ` · Branch: ${branchFilter}` : ''} · controls cross-branch/branch scope and API enforcement`,
         flush: true,
         children: jsxs('div', {
           children: [
             jsx(HrToolbar, {
               children: [
-                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search role name or description…' }),
+                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search role name or branch…' }),
+                jsx(
+                  'select',
+                  {
+                    className: 'select hr-filter',
+                    value: branchFilter,
+                    onChange: (ev) => setBranchFilter(ev.target.value),
+                    'aria-label': 'Filter by branch',
+                    'data-testid': 'role-branch-filter',
+                    children: ['All', ...activeBranches.map((b) => b.name)].map((opt) =>
+                      jsx('option', { value: opt, key: opt, children: opt === 'All' ? 'All Branches' : opt })
+                    )
+                  }
+                ),
+                jsx(
+                  'select',
+                  {
+                    className: 'select hr-filter',
+                    value: scopeFilter,
+                    onChange: (ev) => setScopeFilter(ev.target.value),
+                    'aria-label': 'Filter by access scope',
+                    'data-testid': 'role-scope-filter',
+                    children: [
+                      jsx('option', { value: 'All', key: 'All', children: 'All Scopes' }),
+                      jsx('option', { value: 'global', key: 'global', children: 'Global Scope' }),
+                      jsx('option', { value: 'branch', key: 'branch', children: 'Branch Scope' })
+                    ]
+                  }
+                ),
                 jsx(
                   'select',
                   {
                     className: 'select hr-filter',
                     value: statusFilter,
                     onChange: (ev) => setStatusFilter(ev.target.value),
-                    'aria-label': 'Filter by role status'
-                  },
-                  ['All', 'Active', 'Inactive'].map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                    'aria-label': 'Filter by role status',
+                    children: ['All', 'Active', 'Inactive'].map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                  }
                 ),
                 jsx('button', {
                   type: 'button',
@@ -4858,12 +5444,12 @@ function RolesPage() {
               ]
             }),
             loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading roles…', text: 'Fetching role definitions and page access matrix.' })
+              ? jsx(EmptyState, { icon: 'clock', title: 'Loading roles…', text: 'Fetching role definitions, branch scopes, and page access matrix.' })
               : roles.length === 0
                 ? jsx(EmptyState, {
                     icon: 'lock',
                     title: 'No matching roles',
-                    text: 'Create a custom role to grant tailored CRM page access.',
+                    text: 'Create a custom role or adjust your branch/scope/status filter.',
                     action: jsx('button', { type: 'button', className: 'btn btn--primary btn--sm', onClick: () => openCreate(null), children: '+ New Role' })
                   })
                 : jsx('div', {
@@ -4872,17 +5458,19 @@ function RolesPage() {
                     role: 'region',
                     'aria-label': 'Roles and page permissions table',
                     children: jsxs('table', {
-                      className: 'table rl-table',
+                      className: 'table rl-table rl-roles-table',
                       children: [
                         jsx('thead', {
                           children: jsxs('tr', {
                             children: [
                               jsx('th', { className: 'col-sno', children: 'S NO' }),
-                              jsx('th', { children: 'Role' }),
-                              jsx('th', { children: 'Description' }),
-                              jsx('th', { children: 'Allowed Pages' }),
-                              jsx('th', { children: 'Users' }),
-                              jsx('th', { children: 'Status' }),
+                              jsx('th', { style: { textAlign: 'center' }, children: 'Role' }),
+                              jsx('th', { style: { textAlign: 'center' }, children: 'Scope' }),
+                              jsx('th', { style: { textAlign: 'center' }, children: 'Branches' }),
+                              jsx('th', { style: { textAlign: 'center' }, children: 'Client Sections' }),
+                              jsx('th', { style: { textAlign: 'center' }, children: 'Allowed Pages' }),
+                              jsx('th', { style: { textAlign: 'center' }, children: 'Users' }),
+                              jsx('th', { style: { textAlign: 'center' }, children: 'Status' }),
                               jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })
                             ]
                           })
@@ -4890,8 +5478,24 @@ function RolesPage() {
                         jsx('tbody', {
                           children: roles.map((row, idx) => {
                             const visiblePages = (row.allowedPages || []).filter((p) => labelByPath[p]);
-                            const preview = visiblePages.slice(0, 4);
-                            const extra = Math.max(0, visiblePages.length - preview.length);
+                            const allPagesEnabled = (row.hasFullAccess && visiblePages.length >= Math.max(1, allPaths.length - 3)) || (allPaths.length > 0 && visiblePages.length >= allPaths.length);
+                            const pageItems = visiblePages.map((p) => ({
+                              key: p,
+                              code: PAGE_SHORT_CODES[p] || toShortCode(labelByPath[p], 'PG'),
+                              label: labelByPath[p]
+                            }));
+                            const rowBranches = Array.isArray(row.branches) && row.branches.length ? row.branches : ['All Branches'];
+                            const allBranchesEnabled = row.accessScope === 'global' || rowBranches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')));
+                            const branchItems = allBranchesEnabled
+                              ? []
+                              : rowBranches.map((b) => ({
+                                  key: b,
+                                  code: branchCodeMap[String(b).toLowerCase()] || toShortCode(b, 'BR'),
+                                  label: b
+                                }));
+                            const isBranchRole = row.accessScope === 'branch' || !allBranchesEnabled;
+                            const isRowActive = row.isActive !== false && row.status !== 'Inactive';
+                            const isProtectedRole = row.isSystem || row.key === 'admin' || row.key === 'branchadmin' || row.slug === 'admin';
                             return jsxs('tr', {
                               key: row._id,
                               'data-row': '',
@@ -4902,30 +5506,87 @@ function RolesPage() {
                                   children: jsx('span', { className: `sno-pill ${idx < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: idx + 1 })
                                 }),
                                 jsx('td', {
+                                  className: 'rl-role-cell',
+                                  style: { textAlign: 'center' },
+                                  children: jsx('span', { className: `rl-badge rl-badge--${row.color || 'primary'}`, children: row.name })
+                                }),
+                                jsx('td', {
+                                  className: 'rl-scope-cell',
+                                  style: { textAlign: 'center' },
                                   children: jsxs('div', {
-                                    className: 'rl-name-cell',
+                                    className: 'rl-role-tags',
                                     children: [
-                                      jsx('span', { className: `rl-badge rl-badge--${row.color || 'primary'}`, children: row.name }),
-                                      jsx('small', { className: 'rl-kind', children: row.isSystem ? 'System role' : 'Custom role' })
+                                      jsx('span', {
+                                        className: `rl-scope-pill ${isBranchRole ? 'rl-scope-pill--branch' : 'rl-scope-pill--global'}`,
+                                        children: isBranchRole ? 'Branch' : 'Global'
+                                      }),
+                                      row.hasFullAccess
+                                        ? jsx('span', { className: 'rl-scope-pill rl-scope-pill--full', children: 'Full' })
+                                        : null,
+                                      isBranchRole && row.branchUniversalAccess === false
+                                        ? jsx('span', { className: 'rl-scope-pill rl-scope-pill--own', children: 'Own' })
+                                        : null
                                     ]
                                   })
                                 }),
                                 jsx('td', {
-                                  children: jsx('span', { className: 'rl-desc', children: row.description || '—' })
-                                }),
-                                jsx('td', {
-                                  children: jsxs('div', {
-                                    className: 'rl-chips',
-                                    children: [
-                                      ...preview.map((p) => jsx('span', { key: p, className: 'rl-chip', children: labelByPath[p] })),
-                                      extra > 0 ? jsx('span', { key: '__more', className: 'rl-chip rl-chip--more', children: `+${extra} more` }) : null
-                                    ]
+                                  className: 'rl-circle-cell',
+                                  children: jsx(CircleBadgeStack, {
+                                    kind: 'branches',
+                                    isAll: allBranchesEnabled,
+                                    items: branchItems,
+                                    allTitle: 'All Branches'
                                   })
                                 }),
                                 jsx('td', {
+                                  style: { textAlign: 'center' },
+                                  children: (() => {
+                                    const hasClientsPage = (Array.isArray(row.allowedPages) && row.allowedPages.includes('/clients')) ||
+                                      (row.hasFullAccess && (!row.access?.['/clients'] || row.access['/clients'].view !== false));
+                                    if (!hasClientsPage) {
+                                      return jsx('span', { className: 'muted', 'data-testid': 'role-client-sec-count', title: 'Clients page not enabled for this role', children: '—' });
+                                    }
+                                    const secs = Array.isArray(row.allowedClientSections) && row.allowedClientSections.length
+                                      ? row.allowedClientSections
+                                      : allClientSectionIds;
+                                    const totalSecs = allClientSectionIds.length || 9;
+                                    const isAllSecs = secs.length >= totalSecs;
+                                    return jsx('span', {
+                                      className: `rl-count-pill${isAllSecs ? ' is-all' : ''}`,
+                                      'data-testid': 'role-client-sec-count',
+                                      title: `Client 360° Header Sections: ${secs.join(', ')}`,
+                                      children: isAllSecs ? `All ${totalSecs}` : `${secs.length} / ${totalSecs}`
+                                    });
+                                  })()
+                                }),
+                                jsx('td', {
+                                  className: 'rl-circle-cell',
+                                  children: jsx(CircleBadgeStack, {
+                                    kind: 'pages',
+                                    isAll: allPagesEnabled,
+                                    items: pageItems,
+                                    allTitle: `All ${visiblePages.length} pages enabled`
+                                  })
+                                }),
+                                jsx('td', {
+                                  style: { textAlign: 'center' },
                                   children: jsx('span', { className: 'rl-users-pill', children: `${row.userCount || 0} user${row.userCount === 1 ? '' : 's'}` })
                                 }),
-                                jsx('td', { children: jsx(StatusCell, { value: row.status }) }),
+                                jsx('td', {
+                                  style: { textAlign: 'center' },
+                                  children: jsxs('button', {
+                                    type: 'button',
+                                    className: `rl-status-toggle${isRowActive ? ' is-active' : ''}`,
+                                    'data-testid': 'toggle-role-active',
+                                    disabled: row.key === 'admin' || row.slug === 'admin',
+                                    title: row.key === 'admin' || row.slug === 'admin' ? 'Super Admin is always active' : 'Toggle active status',
+                                    onClick: () => handleToggleActive(row),
+                                    children: [
+                                      jsx('span', { className: 'rl-status-toggle__knob' }),
+                                      jsx('span', { children: isRowActive ? 'Active' : 'Inactive' })
+                                    ]
+                                  })
+                                }),
                                 jsx('td', {
                                   className: 'hr-actions-cell',
                                   style: { textAlign: 'right' },
@@ -4945,7 +5606,7 @@ function RolesPage() {
                                         variant: 'view',
                                         onClick: () => openCreate(row)
                                       }),
-                                      !row.isSystem
+                                      !isProtectedRole
                                         ? jsx(ActionButton, {
                                             icon: 'trash',
                                             label: `Delete ${row.name}`,
@@ -4986,7 +5647,7 @@ function RolesPage() {
                     jsxs('div', {
                       children: [
                         jsx('h2', { className: 'rl-modal__title', children: modal.id ? `Edit Role — ${modal.name}` : 'Create New Role' }),
-                        jsx('p', { className: 'rl-modal__sub', children: 'Define role details and select exactly which CRM pages users with this role can access.' })
+                        jsx('p', { className: 'rl-modal__sub', children: 'Configure cross-branch or branch scope, Clients header sections, and View / Edit / Delete / Own-Only page matrix.' })
                       ]
                     }),
                     jsx('button', {
@@ -5006,74 +5667,271 @@ function RolesPage() {
                       className: 'rl-modal__body',
                       children: [
                         jsxs('div', {
-                          className: 'form-grid form-grid--3 rl-meta-grid',
+                          className: 'rl-identity-card',
                           children: [
-                            jsxs('label', {
-                              className: 'field',
+                            jsxs('div', {
+                              className: `form-grid form-grid--3 rl-meta-grid${modal.accessScope === 'branch' ? '' : ' rl-meta-grid--2'}`,
                               children: [
-                                jsx('span', { children: 'Role Name *' }),
-                                jsx('input', {
-                                  className: 'input',
-                                  name: 'roleName',
-                                  required: true,
-                                  disabled: modal.isSystem,
-                                  value: modal.name,
-                                  placeholder: 'e.g. Accountant, HR Executive',
-                                  onChange: (ev) => setModal((p) => ({ ...p, name: ev.target.value }))
-                                })
-                              ]
-                            }),
-                            jsxs('label', {
-                              className: 'field',
-                              children: [
-                                jsx('span', { children: 'Status' }),
-                                jsxs('select', {
-                                  className: 'select',
-                                  name: 'roleStatus',
-                                  disabled: modal.slug === 'admin',
-                                  value: modal.status,
-                                  onChange: (ev) => setModal((p) => ({ ...p, status: ev.target.value })),
+                                jsxs('label', {
+                                  className: 'field',
                                   children: [
-                                    jsx('option', { value: 'Active', children: 'Active' }),
-                                    jsx('option', { value: 'Inactive', children: 'Inactive' })
+                                    jsx('span', { children: 'Role Name *' }),
+                                    jsx('input', {
+                                      className: 'input',
+                                      name: 'roleName',
+                                      required: true,
+                                      disabled: modal.isSystem || isAdminRoot(modal) || isBranchAdminModal(modal),
+                                      value: modal.name,
+                                      placeholder: 'e.g. Accountant, Branch Coordinator',
+                                      onChange: (ev) => setModal((p) => ({ ...p, name: ev.target.value }))
+                                    })
+                                  ]
+                                }),
+                                jsxs('label', {
+                                  className: 'field',
+                                  children: [
+                                    jsx('span', { children: 'Status' }),
+                                    jsxs('select', {
+                                      className: 'select',
+                                      name: 'roleStatus',
+                                      disabled: isAdminRoot(modal),
+                                      value: modal.status,
+                                      onChange: (ev) => setModal((p) => ({ ...p, status: ev.target.value })),
+                                      children: [
+                                        jsx('option', { value: '', children: 'Select…' }),
+                                        jsx('option', { value: 'Active', children: 'Active' }),
+                                        jsx('option', { value: 'Inactive', children: 'Inactive' })
+                                      ]
+                                    })
+                                  ]
+                                }),
+                                modal.accessScope === 'branch'
+                                  ? jsxs('div', {
+                                      className: 'field',
+                                      ref: branchDdRef,
+                                      children: [
+                                        jsx('span', { children: 'Allowed Branches *' }),
+                                        jsxs('div', {
+                                          className: `rl-branch-dd${branchMenuOpen ? ' is-open' : ''}`,
+                                          children: [
+                                            jsxs('button', {
+                                              type: 'button',
+                                              className: 'select rl-branch-dd__trigger',
+                                              'data-testid': 'branch-dropdown-trigger',
+                                              disabled: isAdminRoot(modal),
+                                              'aria-haspopup': 'listbox',
+                                              'aria-expanded': branchMenuOpen,
+                                              onClick: () => !isAdminRoot(modal) && setBranchMenuOpen((o) => !o),
+                                              children: [
+                                                jsx('span', {
+                                                  className: 'rl-branch-dd__chips',
+                                                  children: modal.branches.size > 0 && !modal.branches.has('All Branches')
+                                                    ? [...modal.branches].filter((b) => !/^all/i.test(b)).map((bName) => {
+                                                        const code = branchCodeMap[String(bName).toLowerCase()] || toShortCode(bName, 'BR');
+                                                        return jsxs('span', {
+                                                          key: bName,
+                                                          className: 'rl-branch-dd__chip',
+                                                          children: [
+                                                            jsx('span', { className: 'rl-branch-pill__dot', children: code }),
+                                                            jsx('span', { children: bName })
+                                                          ]
+                                                        });
+                                                      })
+                                                    : jsx('span', { className: 'rl-branch-dd__ph', children: 'Select allowed branch(es)…' })
+                                                })
+                                              ]
+                                            }),
+                                            branchMenuOpen
+                                              ? jsx('div', {
+                                                  className: 'theme-dropdown rl-branch-dd__menu',
+                                                  role: 'listbox',
+                                                  'aria-multiselectable': 'true',
+                                                  children: activeBranches.length
+                                                    ? activeBranches.map((br) => {
+                                                        const isOn = modal.accessScope === 'branch' && !modal.branches.has('All Branches') && modal.branches.has(br.name);
+                                                        const code = (br.code || toShortCode(br.name, 'BR')).toUpperCase().slice(0, 3);
+                                                        return jsxs('button', {
+                                                          key: br.name,
+                                                          type: 'button',
+                                                          role: 'option',
+                                                          'aria-selected': isOn,
+                                                          'data-branch-opt': br.name,
+                                                          disabled: isAdminRoot(modal),
+                                                          className: `theme-dropdown-item rl-branch-dd__opt${isOn ? ' is-selected is-on' : ''}`,
+                                                          onClick: () => toggleBranchItem(br.name),
+                                                          children: [
+                                                            jsxs('span', {
+                                                              className: 'rl-branch-dd__opt-label',
+                                                              children: [
+                                                                jsx('span', { className: 'rl-branch-pill__dot', children: code }),
+                                                                jsx('span', { className: 'theme-dropdown-text', children: br.name })
+                                                              ]
+                                                            }),
+                                                            isOn
+                                                              ? jsx('span', {
+                                                                  className: 'theme-dropdown-check',
+                                                                  children: jsx(Icon, { name: 'check' })
+                                                                })
+                                                              : null
+                                                          ]
+                                                        });
+                                                      })
+                                                    : jsx('div', { className: 'muted', style: { padding: '8px 12px', fontSize: 12 }, children: 'No active branches available' })
+                                                })
+                                              : null
+                                          ]
+                                        })
+                                      ]
+                                    })
+                                  : null
+                              ]
+                            })
+                          ]
+                        }),
+                        jsxs('div', {
+                          className: 'rl-scope-panel',
+                          children: [
+                            jsxs('div', {
+                              className: 'rl-scope-panel__head',
+                              children: [
+                                jsxs('div', {
+                                  className: 'rl-scope-panel__title',
+                                  children: [
+                                    jsxs('div', {
+                                      className: 'rl-scope-panel__title-row',
+                                      children: [
+                                        jsx('b', { children: 'Access Scope & Branch Isolation' }),
+                                        jsx('span', {
+                                          className: `rl-count-pill${modal.accessScope === 'global' || modal.branches.has('All Branches') ? ' is-all' : ''}`,
+                                          children: modal.accessScope === 'global' || modal.branches.has('All Branches')
+                                            ? 'All Branches'
+                                            : `${modal.branches.size} / ${activeBranches.length} branch${modal.branches.size === 1 ? '' : 'es'}`
+                                        })
+                                      ]
+                                    }),
+                                    jsx('small', {
+                                      children: isAdminRoot(modal)
+                                        ? 'Super Admin always holds global cross-branch access.'
+                                        : (isBranchAdminModal(modal)
+                                            ? 'Branch Admin is isolated to assigned branch(es) and cannot manage Settings, Roles, or Shared Masters.'
+                                            : (modal.accessScope === 'global'
+                                                ? 'Cross-branch visibility across every active location.'
+                                                : 'Users assigned to this role are strictly isolated to the selected branch(es) below.'))
+                                    })
+                                  ]
+                                }),
+                                jsxs('div', {
+                                  className: 'rl-scope-seg',
+                                  children: [
+                                    jsx('button', {
+                                      type: 'button',
+                                      'data-testid': 'scope-global',
+                                      className: modal.accessScope === 'global' ? 'is-on' : '',
+                                      disabled: isAdminRoot(modal) || isBranchAdminModal(modal),
+                                      onClick: () => setScopeMode('global'),
+                                      children: 'Global · Cross-Branch'
+                                    }),
+                                    jsx('button', {
+                                      type: 'button',
+                                      'data-testid': 'scope-branch',
+                                      className: modal.accessScope === 'branch' ? 'is-on' : '',
+                                      disabled: isAdminRoot(modal) || isBranchAdminModal(modal),
+                                      onClick: () => setScopeMode('branch'),
+                                      children: 'Branch Restricted'
+                                    })
                                   ]
                                 })
                               ]
                             }),
                             jsxs('div', {
-                              className: 'field',
+                              className: 'rl-toggle-cards',
                               children: [
-                                jsx('span', { children: 'Badge Color' }),
-                                jsx('div', {
-                                  className: 'rl-swatches',
-                                  role: 'radiogroup',
-                                  'aria-label': 'Role badge color',
-                                  children: ROLE_COLORS.map((c) =>
-                                    jsx('button', {
-                                      key: c.id,
-                                      type: 'button',
-                                      className: `rl-swatch${modal.color === c.id ? ' is-on' : ''}`,
-                                      style: { '--sw': c.hex },
-                                      title: c.label,
-                                      'aria-label': c.label,
-                                      'aria-checked': modal.color === c.id,
-                                      role: 'radio',
-                                      onClick: () => setModal((p) => ({ ...p, color: c.id }))
+                                jsxs('label', {
+                                  className: `rl-toggle-card${modal.hasFullAccess ? ' is-on' : ''}${isAdminRoot(modal) ? ' is-disabled' : ''}`,
+                                  title: modal.hasFullAccess
+                                    ? 'Default full access (*); explicit matrix denials still apply.'
+                                    : 'Grant full access to unconfigured pages by default.',
+                                  children: [
+                                    jsx('span', {
+                                      className: 'rl-toggle-card__txt',
+                                      children: jsx('b', { children: 'Universal Full Access' })
+                                    }),
+                                    jsxs('span', {
+                                      className: 'rl-switch',
+                                      children: [
+                                        jsx('input', {
+                                          type: 'checkbox',
+                                          'data-testid': 'toggle-has-full-access',
+                                          disabled: isAdminRoot(modal),
+                                          checked: modal.hasFullAccess,
+                                          onChange: (ev) => {
+                                            const on = ev.target.checked;
+                                            setModal((p) => {
+                                              if (!p) return p;
+                                              if (!on) {
+                                                const clearedAccess = buildInitialAccessMatrix(catalog, {
+                                                  allowedPages: [],
+                                                  hasFullAccess: false,
+                                                  readOnlySet,
+                                                  ownSet,
+                                                  defaultOwn: false
+                                                });
+                                                if (isAdminRoot(p)) {
+                                                  ['/today', '/hr/roles', '/settings'].forEach((rp) => {
+                                                    if (clearedAccess[rp]) clearedAccess[rp] = { view: true, edit: rp !== '/today', delete: rp !== '/today' };
+                                                  });
+                                                }
+                                                return { ...p, hasFullAccess: false, allowedClientSections: new Set(), access: clearedAccess };
+                                              }
+                                              const nextAccess = buildInitialAccessMatrix(catalog, {
+                                                hasFullAccess: true,
+                                                readOnlySet,
+                                                ownSet,
+                                                defaultOwn: p.accessScope === 'branch' && !p.branchUniversalAccess
+                                              });
+                                              if (isBranchAdminModal(p)) {
+                                                DEFAULT_ADMIN_ONLY_PAGES.forEach((ap) => {
+                                                  nextAccess[ap] = { view: false, edit: false, delete: false };
+                                                });
+                                              }
+                                              return { ...p, hasFullAccess: true, allowedClientSections: new Set(allClientSectionIds), access: nextAccess };
+                                            });
+                                          }
+                                        }),
+                                        jsx('span', { className: 'rl-switch__track' })
+                                      ]
                                     })
-                                  )
-                                })
-                              ]
-                            }),
-                            jsxs('label', {
-                              className: 'field span-3',
-                              children: [
-                                jsx('span', { children: 'Description' }),
-                                jsx('input', {
-                                  className: 'input',
-                                  name: 'roleDescription',
-                                  value: modal.description,
-                                  placeholder: 'Short summary of responsibilities and access scope',
-                                  onChange: (ev) => setModal((p) => ({ ...p, description: ev.target.value }))
+                                  ]
+                                }),
+                                jsxs('label', {
+                                  className: `rl-toggle-card${modal.branchUniversalAccess ? ' is-on' : ''}${modal.accessScope !== 'branch' ? ' is-disabled' : ''}`,
+                                  title: modal.accessScope !== 'branch'
+                                    ? 'Available when Branch Restricted scope is active.'
+                                    : (modal.branchUniversalAccess
+                                        ? 'Sees all records in assigned branch(es) unless Own Only is checked.'
+                                        : 'Defaults own-scopable pages to Own Only unless cleared.'),
+                                  children: [
+                                    jsx('span', {
+                                      className: 'rl-toggle-card__txt',
+                                      children: jsx('b', { children: 'Branch-Wide Record Default' })
+                                    }),
+                                    jsxs('span', {
+                                      className: 'rl-switch',
+                                      children: [
+                                        jsx('input', {
+                                          type: 'checkbox',
+                                          'data-testid': 'toggle-branch-universal',
+                                          disabled: modal.accessScope !== 'branch',
+                                          checked: modal.accessScope !== 'branch' ? true : modal.branchUniversalAccess,
+                                          onChange: (ev) => {
+                                            const val = ev.target.checked;
+                                            setModal((p) => ({ ...p, branchUniversalAccess: val }));
+                                          }
+                                        }),
+                                        jsx('span', { className: 'rl-switch__track' })
+                                      ]
+                                    })
+                                  ]
                                 })
                               ]
                             })
@@ -5085,8 +5943,8 @@ function RolesPage() {
                             jsxs('div', {
                               className: 'rl-presets-bar__title',
                               children: [
-                                jsx('b', { children: 'Page Access Permissions' }),
-                                jsx('span', { className: 'rl-count-pill', children: `${selectedCount} / ${allPaths.length} pages enabled` })
+                                jsx('b', { children: 'Page-Wise Permissions Matrix' }),
+                                jsx('span', { className: 'rl-count-pill', children: `${selectedCount} / ${allPaths.length} pages viewable` })
                               ]
                             }),
                             jsxs('div', {
@@ -5103,8 +5961,12 @@ function RolesPage() {
                         jsx('div', {
                           className: 'rl-perm-grid',
                           children: catalog.map((grp) => {
-                            const grpSelected = grp.pages.filter((p) => modal.allowedPages.has(p.path)).length;
-                            const allOn = grpSelected === grp.pages.length;
+                            const grpViewCount = grp.pages.filter((p) => modal.access[p.path]?.view).length;
+                            const grpAllView = grp.pages.every((pg) => isCellLocked(modal, pg.path, 'view') || modal.access[pg.path]?.view);
+                            const grpEditEligible = grp.pages.filter((pg) => !isCellLocked(modal, pg.path, 'edit'));
+                            const grpAllEdit = grpEditEligible.length > 0 && grpEditEligible.every((pg) => modal.access[pg.path]?.edit);
+                            const grpDelEligible = grp.pages.filter((pg) => !isCellLocked(modal, pg.path, 'delete'));
+                            const grpAllDel = grpDelEligible.length > 0 && grpDelEligible.every((pg) => modal.access[pg.path]?.delete);
                             return jsxs('section', {
                               key: grp.group,
                               className: 'rl-perm-group',
@@ -5116,39 +5978,203 @@ function RolesPage() {
                                       className: 'rl-perm-group__title',
                                       children: [
                                         jsx('b', { children: grp.group }),
-                                        jsx('small', { children: `${grpSelected}/${grp.pages.length}` })
+                                        jsx('small', { children: `${grpViewCount}/${grp.pages.length}` })
                                       ]
                                     }),
-                                    jsx('button', {
-                                      type: 'button',
-                                      className: 'link rl-perm-group__toggle',
-                                      onClick: () => toggleGroup(grp.pages, !allOn),
-                                      children: allOn ? 'Clear' : 'Select all'
+                                    jsxs('div', {
+                                      className: 'rl-perm-group__bulk',
+                                      children: [
+                                        jsx('button', {
+                                          type: 'button',
+                                          className: `rl-perm-bulk-btn${grpAllView && grpAllEdit && grpAllDel ? ' is-on' : ''}`,
+                                          onClick: () => toggleGroupAction(grp.pages, 'all'),
+                                          children: 'All'
+                                        }),
+                                        jsx('button', {
+                                          type: 'button',
+                                          className: `rl-perm-bulk-btn${grpAllView ? ' is-on' : ''}`,
+                                          onClick: () => toggleGroupAction(grp.pages, 'view'),
+                                          children: 'View'
+                                        }),
+                                        grpEditEligible.length > 0
+                                          ? jsx('button', {
+                                              type: 'button',
+                                              className: `rl-perm-bulk-btn${grpAllEdit ? ' is-on' : ''}`,
+                                              onClick: () => toggleGroupAction(grp.pages, 'edit'),
+                                              children: 'Edit'
+                                            })
+                                          : null,
+                                        grpDelEligible.length > 0
+                                          ? jsx('button', {
+                                              type: 'button',
+                                              className: `rl-perm-bulk-btn${grpAllDel ? ' is-on' : ''}`,
+                                              onClick: () => toggleGroupAction(grp.pages, 'delete'),
+                                              children: 'Del'
+                                            })
+                                          : null
+                                      ].filter(Boolean)
                                     })
+                                  ]
+                                }),
+                                jsxs('div', {
+                                  className: 'rl-matrix-cols',
+                                  children: [
+                                    jsx('span', { children: 'Page' }),
+                                    jsx('span', { title: 'View / Read', children: 'V' }),
+                                    jsx('span', { title: 'Create / Edit', children: 'E' }),
+                                    jsx('span', { title: 'Delete', children: 'D' }),
+                                    jsx('span', { title: 'Own-Only Record Scoping', children: 'Own' })
                                   ]
                                 }),
                                 jsx('div', {
                                   className: 'rl-perm-group__list',
                                   children: grp.pages.map((pg) => {
-                                    const checked = modal.allowedPages.has(pg.path);
-                                    const locked = modal.slug === 'admin' && (pg.path === '/hr/roles' || pg.path === '/settings' || pg.path === '/today');
-                                    return jsxs('label', {
+                                    const entry = modal.access[pg.path] || { view: false, edit: false, delete: false };
+                                    const isRo = readOnlySet.has(pg.path);
+                                    const isSharedM = sharedMasterSet.has(pg.path);
+                                    const isAdminOnly = adminOnlySet.has(pg.path);
+                                    const isOwnCap = ownSet.has(pg.path);
+                                    const lockV = isCellLocked(modal, pg.path, 'view');
+                                    const lockE = isCellLocked(modal, pg.path, 'edit');
+                                    const lockD = isCellLocked(modal, pg.path, 'delete');
+                                    const lockO = !isOwnCap || isAdminRoot(modal);
+                                    const rowNode = jsxs('div', {
                                       key: pg.path,
-                                      className: `rl-perm-item${checked ? ' is-on' : ''}`,
+                                      className: `rl-matrix-row${entry.view ? ' is-on' : ''}${isRo ? ' is-ro' : ''}`,
+                                      'data-matrix-row': pg.path,
                                       children: [
-                                        jsx('input', {
-                                          type: 'checkbox',
-                                          className: 'rl-perm-check',
-                                          'data-page-path': pg.path,
-                                          checked,
-                                          disabled: locked,
-                                          onChange: () => !locked && togglePage(pg.path)
-                                        }),
-                                        jsxs('span', {
+                                        jsxs('div', {
                                           className: 'rl-perm-item__txt',
                                           children: [
-                                            jsx('b', { children: pg.label }),
+                                            jsxs('b', {
+                                              children: [
+                                                pg.label,
+                                                isRo ? jsx('span', { className: 'rl-tag-mini', title: 'Read-only view', children: 'RO' }) : null,
+                                                isSharedM ? jsx('span', { className: 'rl-tag-mini', title: 'Shared Master (Super Admin writes only)', children: 'Master' }) : null,
+                                                isAdminOnly ? jsx('span', { className: 'rl-tag-mini', title: 'Super Admin only', children: 'SA' }) : null
+                                              ]
+                                            }),
                                             jsx('small', { children: pg.desc })
+                                          ]
+                                        }),
+                                        jsx('div', {
+                                          className: 'rl-matrix-cell',
+                                          children: jsx('input', {
+                                            type: 'checkbox',
+                                            className: 'rl-perm-check',
+                                            'data-page-path': pg.path,
+                                            'data-action': 'view',
+                                            'aria-label': `View ${pg.label}`,
+                                            checked: Boolean(entry.view),
+                                            disabled: lockV,
+                                            onChange: () => toggleAction(pg.path, 'view')
+                                          })
+                                        }),
+                                        jsx('div', {
+                                          className: 'rl-matrix-cell',
+                                          children: jsx('input', {
+                                            type: 'checkbox',
+                                            className: 'rl-perm-check',
+                                            'data-page-edit': pg.path,
+                                            'data-action': 'edit',
+                                            'aria-label': `Edit ${pg.label}`,
+                                            checked: Boolean(entry.edit),
+                                            disabled: lockE,
+                                            onChange: () => toggleAction(pg.path, 'edit')
+                                          })
+                                        }),
+                                        jsx('div', {
+                                          className: 'rl-matrix-cell',
+                                          children: jsx('input', {
+                                            type: 'checkbox',
+                                            className: 'rl-perm-check',
+                                            'data-page-delete': pg.path,
+                                            'data-action': 'delete',
+                                            'aria-label': `Delete ${pg.label}`,
+                                            checked: Boolean(entry.delete),
+                                            disabled: lockD,
+                                            onChange: () => toggleAction(pg.path, 'delete')
+                                          })
+                                        }),
+                                        jsx('div', {
+                                          className: 'rl-matrix-cell',
+                                          children: isOwnCap
+                                            ? jsx('input', {
+                                                type: 'checkbox',
+                                                className: 'rl-perm-check',
+                                                'data-page-own': pg.path,
+                                                'data-action': 'own',
+                                                'aria-label': `Own Only ${pg.label}`,
+                                                checked: Boolean(entry.own),
+                                                disabled: lockO,
+                                                onChange: () => toggleAction(pg.path, 'own')
+                                              })
+                                            : jsx('span', { className: 'muted', style: { fontSize: 11 }, children: '—' })
+                                        })
+                                      ]
+                                    });
+                                    if (pg.path !== '/clients' || !entry.view) return rowNode;
+                                    const selectedSecs = allClientSectionIds.filter((sid) => modal.allowedClientSections && modal.allowedClientSections.has(sid));
+                                    const secCount = selectedSecs.length;
+                                    const totalSecCount = clientSectionCatalog.length || 9;
+                                    return jsxs(Fragment, {
+                                      key: pg.path,
+                                      children: [
+                                        rowNode,
+                                        jsxs('div', {
+                                          className: 'rl-csec-inline',
+                                          'data-testid': 'client-sections-inline',
+                                          children: [
+                                            jsxs('div', {
+                                              className: 'rl-csec-inline__head',
+                                              children: [
+                                                jsx('span', { className: 'rl-csec-inline__title', children: 'Client Sections' }),
+                                                jsx('span', {
+                                                  className: `rl-count-pill${secCount >= totalSecCount ? ' is-all' : (secCount === 0 ? ' is-warn' : '')}`,
+                                                  'data-testid': 'client-sections-count',
+                                                  children: `${secCount} / ${totalSecCount}`
+                                                }),
+                                                jsxs('div', {
+                                                  className: 'rl-csec-inline__acts',
+                                                  children: [
+                                                    jsx('button', {
+                                                      type: 'button',
+                                                      className: 'rl-perm-bulk-btn',
+                                                      'data-testid': 'client-sections-select-all',
+                                                      onClick: () => setModal((p) => p ? { ...p, allowedClientSections: new Set(allClientSectionIds) } : p),
+                                                      children: 'All'
+                                                    }),
+                                                    jsx('button', {
+                                                      type: 'button',
+                                                      className: 'rl-perm-bulk-btn',
+                                                      'data-testid': 'client-sections-clear-all',
+                                                      onClick: () => setModal((p) => p ? { ...p, allowedClientSections: new Set() } : p),
+                                                      children: 'Clear'
+                                                    })
+                                                  ]
+                                                })
+                                              ]
+                                            }),
+                                            jsx('div', {
+                                              className: 'rl-csec-inline__list',
+                                              children: clientSectionCatalog.map((sec) => {
+                                                const isOn = modal.allowedClientSections && modal.allowedClientSections.has(sec.id);
+                                                return jsxs('label', {
+                                                  key: sec.id,
+                                                  className: `rl-csec-chip${isOn ? ' is-on' : ''}`,
+                                                  children: [
+                                                    jsx('input', {
+                                                      type: 'checkbox',
+                                                      className: 'rl-perm-check',
+                                                      'data-testid': `client-sec-${sec.id}`,
+                                                      checked: Boolean(isOn),
+                                                      onChange: () => toggleClientSection(sec.id)
+                                                    }),
+                                                    jsx('span', { children: sec.label })
+                                                  ]
+                                                });
+                                              })
+                                            })
                                           ]
                                         })
                                       ]
@@ -5164,12 +6190,627 @@ function RolesPage() {
                     jsxs('div', {
                       className: 'rl-modal__foot',
                       children: [
-                        jsx('span', { className: 'muted', style: { fontSize: 'var(--fs-xs)' }, children: 'Changes take effect immediately across sidebar, route guards, and APIs.' }),
+                        jsx('span', { className: 'muted', style: { fontSize: 'var(--fs-xs)' }, children: 'Changes apply immediately across sidebar, route guards, UI action controls, and APIs.' }),
                         jsxs('div', {
                           style: { display: 'flex', gap: 10 },
                           children: [
                             jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => !saving && setModal(null), children: 'Cancel' }),
                             jsx('button', { type: 'submit', className: 'btn btn--primary', 'data-testid': 'save-role-btn', disabled: saving, children: saving ? 'Saving…' : (modal.id ? 'Save Role Changes' : 'Create Role') })
+                          ]
+                        })
+                      ]
+                    })
+                  ]
+                })
+              ]
+            })
+          })
+        : null
+    ]
+  });
+}
+
+function UserLoginsPage() {
+  const { branchParam: gBranch } = useGlobalBranch();
+  const branchList = useBranches();
+  const [logins, setLogins] = useState([]);
+  const [branchCatalog, setBranchCatalog] = useState([]);
+  const [rolesCatalog, setRolesCatalog] = useState([]);
+  const [kpis, setKpis] = useState({ total: 0, active: 0, inactive: 0, admins: 0 });
+  const [isOwnOnly, setIsOwnOnly] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [branchFilter, setBranchFilter] = useState(gBranch || 'All');
+  const [roleFilter, setRoleFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [modal, setModal] = useState(null);
+  const [showPwd, setShowPwd] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const canEdit = typeof window !== 'undefined' && typeof window.canPage === 'function' ? window.canPage('/hr/logins', 'edit') : true;
+  const canDelete = typeof window !== 'undefined' && typeof window.canPage === 'function' ? window.canPage('/hr/logins', 'delete') : true;
+  const myId = (typeof window !== 'undefined' && window.getRbacSession && window.getRbacSession()?.id) || '';
+
+  useEffect(() => {
+    setBranchFilter(gBranch || 'All');
+  }, [gBranch]);
+
+  const loadLogins = async () => {
+    setLoading(true);
+    setError('');
+    const params = new URLSearchParams();
+    if (query.trim()) params.set('q', query.trim());
+    if (branchFilter && branchFilter !== 'All' && branchFilter !== 'All Branches') params.set('branch', branchFilter);
+    if (roleFilter !== 'All') params.set('role', roleFilter);
+    if (statusFilter !== 'All') params.set('status', statusFilter);
+    const qs = params.toString();
+    const res = await apiFetch('/api/hr/logins' + (qs ? '?' + qs : ''));
+    if (res.ok && res.data && res.data.success) {
+      setLogins(res.data.data || []);
+      if (res.data.kpis) setKpis(res.data.kpis);
+      if (Array.isArray(res.data.branchCatalog)) setBranchCatalog(res.data.branchCatalog);
+      if (Array.isArray(res.data.rolesCatalog)) setRolesCatalog(res.data.rolesCatalog);
+      setIsOwnOnly(Boolean(res.data.isOwnOnly));
+    } else {
+      setError((res.data && res.data.message) || res.error || 'Could not load login accounts');
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadLogins();
+  }, [query, branchFilter, roleFilter, statusFilter]);
+
+  const activeBranches = useMemo(() => {
+    if (branchCatalog.length) return branchCatalog;
+    return (branchList || []).map((name) => ({ name, code: toShortCode(name, 'BR') }));
+  }, [branchCatalog, branchList]);
+
+  const roleColorMap = useMemo(() => {
+    const map = {};
+    rolesCatalog.forEach((r) => {
+      const c = r.color || 'primary';
+      map[String(r.name).toLowerCase()] = c;
+      if (r.key === 'admin' || r.slug === 'admin') map.admin = c;
+    });
+    return map;
+  }, [rolesCatalog]);
+
+  const openCreate = () => {
+    setShowPwd(false);
+    setModal({
+      id: null,
+      name: '',
+      username: '',
+      email: '',
+      phone: '',
+      accessLevel: '',
+      branch: '',
+      active: null,
+      password: ''
+    });
+  };
+
+  const openEdit = (row) => {
+    setShowPwd(false);
+    setModal({
+      id: row._id,
+      name: row.name || '',
+      username: row.username || '',
+      email: row.email || '',
+      phone: row.phone || '',
+      accessLevel: displayRoleName(row.accessLevel || row.role || '', rolesCatalog),
+      branch: row.branch || '',
+      active: row.active !== false,
+      password: ''
+    });
+  };
+
+  const handleToggleActive = async (row) => {
+    if (myId && String(row._id) === String(myId)) {
+      toast('You cannot deactivate your own active login account', { icon: 'x' });
+      return;
+    }
+    const res = await apiFetch(`/api/hr/logins/${row._id}/toggle-active`, { method: 'PATCH' });
+    if (res.ok && res.data && res.data.success) {
+      toast(res.data.message || 'Login status updated', { icon: 'check' });
+      loadLogins();
+    } else {
+      toast((res.data && res.data.message) || res.error || 'Could not update status', { icon: 'x' });
+    }
+  };
+
+  const handleDelete = async (row, anchor) => {
+    if (myId && String(row._id) === String(myId)) {
+      toast('You cannot delete your own active login account', { icon: 'x' });
+      return;
+    }
+    const ok = await confirmModal(
+      {
+        title: `Delete login "${row.username}"?`,
+        text: 'This removes portal sign-in access for this account immediately.',
+        confirmLabel: 'Delete Login',
+        danger: true
+      },
+      anchor
+    );
+    if (!ok) return;
+    const res = await apiFetch(`/api/hr/logins/${row._id}`, { method: 'DELETE' });
+    if (res.ok && res.data && res.data.success) {
+      toast(res.data.message || 'Login deleted', { icon: 'check' });
+      loadLogins();
+    } else {
+      toast((res.data && res.data.message) || res.error || 'Could not delete login', { icon: 'x' });
+    }
+  };
+
+  const handleSave = async (ev) => {
+    ev.preventDefault();
+    if (!modal || saving) return;
+    if (!modal.name.trim() || modal.name.trim().length < 2) {
+      toast('Full name must be at least 2 characters', { icon: 'x' });
+      return;
+    }
+    if (!modal.username.trim() || modal.username.trim().length < 3 || /\s/.test(modal.username.trim())) {
+      toast('Username must be at least 3 characters without spaces', { icon: 'x' });
+      return;
+    }
+    if (!modal.id && (!modal.password || modal.password.length < 6)) {
+      toast('Password must be at least 6 characters', { icon: 'x' });
+      return;
+    }
+    if (!modal.branch) {
+      toast('Please select a branch', { icon: 'x' });
+      return;
+    }
+    if (!modal.accessLevel) {
+      toast('Please select an access role', { icon: 'x' });
+      return;
+    }
+    if (modal.active === null || modal.active === undefined) {
+      toast('Please select login status', { icon: 'x' });
+      return;
+    }
+    if (modal.id && modal.password && modal.password.length < 6) {
+      toast('New password must be at least 6 characters', { icon: 'x' });
+      return;
+    }
+    setSaving(true);
+    try {
+      const url = modal.id ? `/api/hr/logins/${modal.id}` : '/api/hr/logins';
+      const payload = {
+        name: modal.name.trim(),
+        username: modal.username.trim(),
+        email: modal.email.trim(),
+        phone: modal.phone.trim(),
+        accessLevel: modal.accessLevel,
+        branch: modal.branch,
+        active: modal.active
+      };
+      if (modal.password) payload.password = modal.password;
+      const res = await apiFetch(url, {
+        method: modal.id ? 'PUT' : 'POST',
+        body: JSON.stringify(payload)
+      });
+      if (res.ok && res.data && res.data.success) {
+        toast(res.data.message || 'Login saved', { icon: 'check' });
+        setModal(null);
+        loadLogins();
+      } else {
+        toast((res.data && res.data.message) || res.error || 'Could not save login account', { icon: 'x' });
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const isSelfEditing = modal && myId && String(modal.id) === String(myId);
+
+  return jsxs('div', {
+    className: 'hr-stack rl-page',
+    children: [
+      jsx(KpiRow, {
+        items: [
+          { label: 'Total logins', value: fmtCount(kpis.total), tone: 'cobalt', icon: 'team' },
+          { label: 'Active accounts', value: fmtCount(kpis.active), tone: 'teal', icon: 'check' },
+          { label: 'Inactive', value: fmtCount(kpis.inactive), tone: 'slate', icon: 'lock' },
+          { label: 'Admin logins', value: fmtCount(kpis.admins), tone: 'amber', icon: 'layers' }
+        ]
+      }),
+      error
+        ? jsx('div', {
+            className: 'hr-banner hr-banner--bad',
+            children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
+          })
+        : null,
+      jsx(Card, {
+        title: 'Portal Login Accounts',
+        sub: `${logins.length} account${logins.length === 1 ? '' : 's'}${isOwnOnly ? ' · Own-Only access enabled' : ''}`,
+        flush: true,
+        children: jsxs('div', {
+          children: [
+            jsx(HrToolbar, {
+              children: [
+                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, username, email, or role…' }),
+                jsx('select', {
+                  className: 'select hr-filter',
+                  value: branchFilter,
+                  onChange: (ev) => setBranchFilter(ev.target.value),
+                  'aria-label': 'Filter by branch',
+                  'data-testid': 'login-branch-filter',
+                  children: ['All', ...activeBranches.map((b) => b.name)].map((opt) =>
+                    jsx('option', { value: opt, key: opt, children: opt === 'All' ? 'All Branches' : opt })
+                  )
+                }),
+                jsx('select', {
+                  className: 'select hr-filter',
+                  value: roleFilter,
+                  onChange: (ev) => setRoleFilter(ev.target.value),
+                  'aria-label': 'Filter by role',
+                  'data-testid': 'login-role-filter',
+                  children: ['All', ...rolesCatalog.map((r) => r.name)].map((opt) =>
+                    jsx('option', { value: opt, key: opt, children: opt === 'All' ? 'All Roles' : opt })
+                  )
+                }),
+                jsx('select', {
+                  className: 'select hr-filter',
+                  value: statusFilter,
+                  onChange: (ev) => setStatusFilter(ev.target.value),
+                  'aria-label': 'Filter by status',
+                  children: ['All', 'Active', 'Inactive'].map((opt) =>
+                    jsx('option', { value: opt, key: opt, children: opt })
+                  )
+                }),
+                canEdit && !isOwnOnly
+                  ? jsx('button', {
+                      type: 'button',
+                      className: 'btn btn--primary',
+                      'data-testid': 'new-login-btn',
+                      onClick: openCreate,
+                      children: [jsx(Icon, { name: 'plus' }), 'New Login']
+                    })
+                  : null
+              ].filter(Boolean)
+            }),
+            loading
+              ? jsx(EmptyState, { icon: 'clock', title: 'Loading login accounts…', text: 'Fetching portal users, assigned roles, and branch scopes.' })
+              : logins.length === 0
+                ? jsx(EmptyState, {
+                    icon: 'lock',
+                    title: 'No matching login accounts',
+                    text: 'Adjust your search/filters or add a new portal login account.'
+                  })
+                : jsx('div', {
+                    className: 'table-wrap rl-table-wrap',
+                    tabIndex: 0,
+                    role: 'region',
+                    'aria-label': 'Portal login accounts table',
+                    children: jsxs('table', {
+                      className: 'table rl-table',
+                      children: [
+                        jsx('thead', {
+                          children: jsxs('tr', {
+                            children: [
+                              jsx('th', { className: 'col-sno', children: 'S NO' }),
+                              jsx('th', { children: 'Account' }),
+                              jsx('th', { children: 'Assigned Role' }),
+                              jsx('th', { style: { textAlign: 'center' }, children: 'Branch' }),
+                              jsx('th', { children: 'Last Login' }),
+                              jsx('th', { style: { textAlign: 'center' }, children: 'Status' }),
+                              jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })
+                            ]
+                          })
+                        }),
+                        jsx('tbody', {
+                          children: logins.map((row, idx) => {
+                            const rColor = roleColorMap[String(row.accessLevel || row.role).toLowerCase()] || 'primary';
+                            const isSelf = myId && String(row._id) === String(myId);
+                            const isActive = row.active !== false;
+                            return jsxs('tr', {
+                              key: row._id,
+                              'data-row': '',
+                              'data-login-username': row.username,
+                              children: [
+                                jsx('td', {
+                                  className: 'col-sno',
+                                  children: jsx('span', { className: `sno-pill ${idx < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: idx + 1 })
+                                }),
+                                jsx('td', {
+                                  children: jsxs('div', {
+                                    className: 'rl-name-cell',
+                                    children: [
+                                      jsxs('b', {
+                                        style: { fontSize: 'var(--fs-md)' },
+                                        children: [
+                                          row.name || row.username,
+                                          isSelf ? jsx('span', { className: 'rl-tag-mini', children: 'You' }) : null
+                                        ]
+                                      }),
+                                      jsx('small', {
+                                        className: 'rl-kind',
+                                        children: `@${row.username}${row.email ? ` · ${row.email}` : ''}`
+                                      })
+                                    ]
+                                  })
+                                }),
+                                jsx('td', {
+                                  children: jsx('span', {
+                                    className: `rl-badge rl-badge--${rColor}`,
+                                    children: displayRoleName(row.accessLevel || row.role, rolesCatalog)
+                                  })
+                                }),
+                                jsx('td', {
+                                  style: { textAlign: 'center' },
+                                  children: jsx('span', { className: 'rl-users-pill', children: asText(row.branch) })
+                                }),
+                                jsx('td', {
+                                  children: jsx('span', {
+                                    className: 'rl-desc',
+                                    children: row.lastLogin ? fullDate(row.lastLogin) : 'Never'
+                                  })
+                                }),
+                                jsx('td', {
+                                  style: { textAlign: 'center' },
+                                  children: jsxs('button', {
+                                    type: 'button',
+                                    className: `rl-status-toggle${isActive ? ' is-active' : ''}`,
+                                    'data-testid': 'toggle-login-active',
+                                    disabled: !canEdit || isOwnOnly || isSelf,
+                                    title: isSelf ? 'Cannot deactivate your own login' : 'Toggle active status',
+                                    onClick: () => handleToggleActive(row),
+                                    children: [
+                                      jsx('span', { className: 'rl-status-toggle__knob' }),
+                                      jsx('span', { children: isActive ? 'Active' : 'Inactive' })
+                                    ]
+                                  })
+                                }),
+                                jsx('td', {
+                                  className: 'hr-actions-cell',
+                                  style: { textAlign: 'right' },
+                                  children: jsxs('div', {
+                                    className: 'hr-row-actions',
+                                    style: { justifyContent: 'flex-end' },
+                                    children: [
+                                      canEdit
+                                        ? jsx(ActionButton, {
+                                            icon: 'edit',
+                                            label: `Edit ${row.username}`,
+                                            variant: 'edit',
+                                            onClick: () => openEdit(row)
+                                          })
+                                        : null,
+                                      canDelete && !isOwnOnly && !isSelf
+                                        ? jsx(ActionButton, {
+                                            icon: 'trash',
+                                            label: `Delete ${row.username}`,
+                                            variant: 'delete',
+                                            danger: true,
+                                            onClick: (ev) => handleDelete(row, ev.currentTarget)
+                                          })
+                                        : null
+                                    ].filter(Boolean)
+                                  })
+                                })
+                              ]
+                            });
+                          })
+                        })
+                      ]
+                    })
+                  })
+          ]
+        })
+      }),
+      modal
+        ? jsx('div', {
+            className: 'scrim rl-scrim',
+            onClick: () => !saving && setModal(null),
+            children: jsxs('div', {
+              className: 'card rl-modal',
+              style: { maxWidth: 660 },
+              role: 'dialog',
+              'aria-modal': 'true',
+              'aria-label': modal.id ? `Edit Login ${modal.username}` : 'Create Login Account',
+              onClick: (ev) => ev.stopPropagation(),
+              children: [
+                jsxs('div', {
+                  className: 'rl-modal__head',
+                  children: [
+                    jsxs('div', {
+                      children: [
+                        jsx('h2', { className: 'rl-modal__title', children: modal.id ? `Edit Login — ${modal.username}` : 'Create Login Account' }),
+                        jsx('p', { className: 'rl-modal__sub', children: 'Configure portal login credentials, assigned role permissions, and branch assignment.' })
+                      ]
+                    }),
+                    jsx('button', {
+                      type: 'button',
+                      className: 'ibtn ibtn--sm',
+                      'aria-label': 'Close modal',
+                      onClick: () => !saving && setModal(null),
+                      children: jsx(Icon, { name: 'x' })
+                    })
+                  ]
+                }),
+                jsxs('form', {
+                  className: 'rl-form',
+                  onSubmit: handleSave,
+                  children: [
+                    jsx('div', {
+                      className: 'rl-modal__body',
+                      children: jsx('div', {
+                        className: 'rl-identity-card',
+                        children: jsxs('div', {
+                          className: 'form-grid',
+                          children: [
+                            jsxs('label', {
+                              className: 'field',
+                              children: [
+                                jsx('span', { children: 'Full Name *' }),
+                                jsx('input', {
+                                  className: 'input',
+                                  name: 'loginName',
+                                  required: true,
+                                  value: modal.name,
+                                  placeholder: 'e.g. Priya Raman',
+                                  onChange: (ev) => setModal((p) => ({ ...p, name: ev.target.value }))
+                                })
+                              ]
+                            }),
+                            jsxs('label', {
+                              className: 'field',
+                              children: [
+                                jsx('span', { children: 'Username *' }),
+                                jsx('input', {
+                                  className: 'input',
+                                  name: 'loginUsername',
+                                  required: true,
+                                  value: modal.username,
+                                  placeholder: 'e.g. priya.raman',
+                                  onChange: (ev) => setModal((p) => ({ ...p, username: ev.target.value }))
+                                })
+                              ]
+                            }),
+                            jsxs('label', {
+                              className: 'field',
+                              children: [
+                                jsx('span', { children: 'Email' }),
+                                jsx('input', {
+                                  className: 'input',
+                                  name: 'loginEmail',
+                                  type: 'email',
+                                  value: modal.email,
+                                  placeholder: 'name@company.com',
+                                  onChange: (ev) => setModal((p) => ({ ...p, email: ev.target.value }))
+                                })
+                              ]
+                            }),
+                            jsxs('label', {
+                              className: 'field',
+                              children: [
+                                jsx('span', { children: 'Phone' }),
+                                jsx('input', {
+                                  className: 'input',
+                                  name: 'loginPhone',
+                                  value: modal.phone,
+                                  placeholder: '+91 98200 00000',
+                                  onChange: (ev) => setModal((p) => ({ ...p, phone: ev.target.value }))
+                                })
+                              ]
+                            }),
+                            jsxs('label', {
+                              className: 'field',
+                              children: [
+                                jsx('span', { children: 'Home Branch *' }),
+                                jsx('select', {
+                                  className: 'select',
+                                  name: 'loginBranch',
+                                  disabled: isOwnOnly,
+                                  value: modal.branch,
+                                  onChange: (ev) => {
+                                    const nextBranch = ev.target.value;
+                                    setModal((p) => {
+                                      const avail = rolesCatalog.filter((r) => isRoleAvailableForBranch(r, nextBranch)).map((r) => r.name);
+                                      const nextRole = p.accessLevel && avail.includes(p.accessLevel) ? p.accessLevel : '';
+                                      return { ...p, branch: nextBranch, accessLevel: nextRole };
+                                    });
+                                  },
+                                  children: [
+                                    jsx('option', { value: '', key: '__none', children: 'Select branch…' }),
+                                    ...activeBranches.map((b) =>
+                                      jsx('option', { value: b.name, key: b.name, children: b.name })
+                                    )
+                                  ]
+                                })
+                              ]
+                            }),
+                            jsxs('label', {
+                              className: 'field',
+                              children: [
+                                jsx('span', { children: 'Assigned Role *' }),
+                                (() => {
+                                  const availRoles = modal.branch
+                                    ? rolesCatalog.filter((r) => isRoleAvailableForBranch(r, modal.branch)).map((r) => r.name)
+                                    : [];
+                                  const safeVal = modal.accessLevel && availRoles.includes(modal.accessLevel) ? modal.accessLevel : '';
+                                  return jsx('select', {
+                                    className: 'select',
+                                    name: 'loginRole',
+                                    disabled: isOwnOnly,
+                                    value: safeVal,
+                                    onChange: (ev) => setModal((p) => ({ ...p, accessLevel: ev.target.value })),
+                                    children: [
+                                      jsx('option', {
+                                        value: '',
+                                        key: '__none',
+                                        children: modal.branch ? 'Select role…' : 'Select branch first…'
+                                      }),
+                                      ...availRoles.map((rn) => jsx('option', { value: rn, key: rn, children: rn }))
+                                    ]
+                                  });
+                                })()
+                              ]
+                            }),
+                            jsxs('label', {
+                              className: 'field',
+                              children: [
+                                jsx('span', { children: modal.id ? 'New Password (optional)' : 'Password *' }),
+                                jsxs('div', {
+                                  style: { display: 'flex', gap: 6 },
+                                  children: [
+                                    jsx('input', {
+                                      className: 'input',
+                                      name: 'loginPassword',
+                                      type: showPwd ? 'text' : 'password',
+                                      required: !modal.id,
+                                      value: modal.password,
+                                      placeholder: modal.id ? 'Leave blank to keep current' : 'Minimum 6 characters',
+                                      onChange: (ev) => setModal((p) => ({ ...p, password: ev.target.value }))
+                                    }),
+                                    jsx('button', {
+                                      type: 'button',
+                                      className: 'btn btn--ghost btn--sm',
+                                      onClick: () => setShowPwd((v) => !v),
+                                      children: showPwd ? 'Hide' : 'Show'
+                                    })
+                                  ]
+                                })
+                              ]
+                            }),
+                            jsxs('label', {
+                              className: 'field',
+                              children: [
+                                jsx('span', { children: 'Status' }),
+                                jsxs('select', {
+                                  className: 'select',
+                                  name: 'loginStatus',
+                                  disabled: isSelfEditing || isOwnOnly,
+                                  value: modal.active === null || modal.active === undefined ? '' : (modal.active ? 'Active' : 'Inactive'),
+                                  onChange: (ev) => setModal((p) => ({
+                                    ...p,
+                                    active: ev.target.value === '' ? null : ev.target.value === 'Active'
+                                  })),
+                                  children: [
+                                    jsx('option', { value: '', key: '__none', children: 'Select status…' }),
+                                    jsx('option', { value: 'Active', children: 'Active' }),
+                                    jsx('option', { value: 'Inactive', children: 'Inactive' })
+                                  ]
+                                })
+                              ]
+                            })
+                          ]
+                        })
+                      })
+                    }),
+                    jsxs('div', {
+                      className: 'rl-modal__foot',
+                      children: [
+                        jsx('span', { className: 'muted', style: { fontSize: 'var(--fs-xs)' }, children: 'Password resets immediately rotate auth sessions.' }),
+                        jsxs('div', {
+                          style: { display: 'flex', gap: 10 },
+                          children: [
+                            jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => !saving && setModal(null), children: 'Cancel' }),
+                            jsx('button', { type: 'submit', className: 'btn btn--primary', 'data-testid': 'save-login-btn', disabled: saving, children: saving ? 'Saving…' : (modal.id ? 'Save Changes' : 'Create Login') })
                           ]
                         })
                       ]
@@ -5200,6 +6841,7 @@ function HrPage({ route }) {
   let content = null;
   if (sub === "staff") content = jsx(StaffEmployeesPage, {});
   else if (sub === "roles") content = jsx(RolesPage, {});
+  else if (sub === "logins") content = jsx(UserLoginsPage, {});
   else if (sub === "offer-letters") content = jsx(OfferLettersPage, {});
   else if (sub === "attendance") content = jsx(AttendancePage, {});
   else if (sub === "leave") content = jsx(LeavePage, {});
@@ -5212,9 +6854,11 @@ function HrPage({ route }) {
       jsx(PageHeader, {
         crumbs: [
           { label: "Workspace" },
-          (sub === "branches" || sub === "leave-types" || sub === "shifts" || sub === "roles" || sub === "offer-letter-templates")
-            ? { label: "Masters", href: "/clients/service-types" }
-            : { label: "Human Resources", href: "/hr/staff" },
+          (sub === "logins")
+            ? { label: "Studio", href: "/profile" }
+            : (sub === "branches" || sub === "leave-types" || sub === "shifts" || sub === "roles" || sub === "offer-letter-templates")
+              ? { label: "Masters", href: "/clients/service-types" }
+              : { label: "Human Resources", href: "/hr/staff" },
           { label: meta.title }
         ],
         title: meta.title,

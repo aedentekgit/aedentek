@@ -260,7 +260,7 @@ async function runComprehensiveE2ECrudSuite() {
     method: 'POST',
     headers: authHeaders,
     body: JSON.stringify({
-      title: `Office Utilities ${testClientTag}`,
+      name: `Office Utilities ${testClientTag}`,
       category: 'Other',
       amount: 8500,
       paymentMode: 'Bank Transfer',

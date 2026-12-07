@@ -1,4 +1,4 @@
-// Expense flow: Title, Description, Category, Amount, Date, Branch, Notes - full CRUD + validation + ledger.
+// Expense flow: Name, Description, Category, Amount, Date, Branch, Notes - full CRUD + validation + ledger.
 import http from 'node:http';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
@@ -42,32 +42,32 @@ try {
   const category2 = ((catRes.body.data || [])[1] || {}).name || category;
 
   console.log('\nCREATE');
-  const full = { title: `${TAG} Rent`, description: `${TAG} October office rent`, category, amount: 1500.5, date: '2026-11-03', branch: 'Bandra', notes: `${TAG} ref 77`, paymentMode: 'Bank Transfer' };
+  const full = { name: `${TAG} Rent`, description: `${TAG} October office rent`, category, amount: 1500.5, date: '2026-11-03', branch: 'Bandra', notes: `${TAG} ref 77`, paymentMode: 'Bank Transfer' };
   let r = await req('POST', base, full);
   const e1 = r.body.data || {};
   check('C-01', 'create with all fields → 201', r.status === 201 && r.body.success && e1._id, `HTTP ${r.status}`);
-  check('C-02', 'Title stored', e1.title === full.title);
+  check('C-02', 'Name stored', e1.name === full.name);
   check('C-03', 'Description stored', e1.description === full.description, String(e1.description));
   check('C-04', 'Category stored', e1.category === category);
   check('C-05', 'Amount stored as number (1500.5)', e1.amount === 1500.5);
   check('C-06', 'Date stored', e1.date === '2026-11-03');
   check('C-07', 'Branch stored', e1.branch === 'Bandra');
   check('C-08', 'Notes stored', e1.notes === full.notes);
-  r = await req('POST', base, { title: `${TAG} Minimal`, category, amount: 10, date: '2026-11-04' });
+  r = await req('POST', base, { name: `${TAG} Minimal`, category, amount: 10, date: '2026-11-04' });
   const e2 = r.body.data || {};
   check('C-09', 'create with required fields only → 201', r.status === 201, `HTTP ${r.status}`);
   check('C-10', 'Description defaults to empty', e2.description === '', JSON.stringify(e2.description));
   check('C-11', 'Branch defaults to "All Branches"', e2.branch === 'All Branches', e2.branch);
   check('C-12', 'Notes default to empty', e2.notes === '');
-  r = await req('POST', base, { title: `   ${TAG} Trim   `, description: '  padded  ', category, amount: 5, date: '2026-11-04' });
+  r = await req('POST', base, { name: `   ${TAG} Trim   `, description: '  padded  ', category, amount: 5, date: '2026-11-04' });
   const e3 = r.body.data || {};
-  check('C-13', 'Title and description are trimmed', e3.title === `${TAG} Trim` && e3.description === 'padded', `${e3.title}|${e3.description}`);
+  check('C-13', 'Name and description are trimmed', e3.name === `${TAG} Trim` && e3.description === 'padded', `${e3.name}|${e3.description}`);
 
   console.log('\nCREATE validation');
-  const v = (patch) => ({ title: `${TAG} V`, category, amount: 10, date: '2026-11-04', ...patch });
+  const v = (patch) => ({ name: `${TAG} V`, category, amount: 10, date: '2026-11-04', ...patch });
   for (const [id, label, body] of [
-    ['V-01', 'missing title', v({ title: undefined })],
-    ['V-02', 'blank (spaces) title', v({ title: '   ' })],
+    ['V-01', 'missing name', v({ name: undefined })],
+    ['V-02', 'blank (spaces) name', v({ name: '   ' })],
     ['V-03', 'missing category', v({ category: undefined })],
     ['V-04', 'missing amount', v({ amount: undefined })],
     ['V-05', 'zero amount', v({ amount: 0 })],
@@ -81,20 +81,20 @@ try {
     const x = await req('POST', base, body);
     check(id, `${label} → 400`, x.status === 400 && x.body.success === false, `HTTP ${x.status}`);
   }
-  const before = (await listAll()).filter((x) => String(x.title).startsWith(`${TAG} V`)).length;
+  const before = (await listAll()).filter((x) => String(x.name).startsWith(`${TAG} V`)).length;
   check('V-12', 'rejected requests create no records', before === 0, `${before} stray`);
 
   console.log('\nREAD');
   let list = await listAll();
   const found = list.find((x) => x._id === e1._id);
-  check('R-01', 'list returns the new expense with every field', found && found.title === full.title && found.description === full.description && found.category === category && found.amount === 1500.5 && found.date === full.date && found.branch === 'Bandra' && found.notes === full.notes);
+  check('R-01', 'list returns the new expense with every field', found && found.name === full.name && found.description === full.description && found.category === category && found.amount === 1500.5 && found.date === full.date && found.branch === 'Bandra' && found.notes === full.notes);
   const lr = await req('GET', base);
   check('R-02', 'list includes KPIs', lr.status === 200 && lr.body.kpis && typeof lr.body.kpis.totalExpenses === 'number');
   check('R-03', 'newest date first', list.map((x) => x.date).every((d, i, a) => i === 0 || a[i - 1] >= d));
-  check('R-04', 'search by title', (await listAll(`?q=${encodeURIComponent(`${TAG} Rent`)}`)).some((x) => x._id === e1._id));
+  check('R-04', 'search by name', (await listAll(`?q=${encodeURIComponent(`${TAG} Rent`)}`)).some((x) => x._id === e1._id));
   check('R-05', 'search by description', (await listAll(`?q=${encodeURIComponent('October office rent')}`)).some((x) => x._id === e1._id));
   check('R-06', 'search by notes', (await listAll(`?q=${encodeURIComponent('ref 77')}`)).some((x) => x._id === e1._id));
-  check('R-07', 'search with no match returns none of ours', !(await listAll(`?q=${encodeURIComponent(TAG + ' zzz-none')}`)).some((x) => String(x.title).startsWith(TAG)));
+  check('R-07', 'search with no match returns none of ours', !(await listAll(`?q=${encodeURIComponent(TAG + ' zzz-none')}`)).some((x) => String(x.name).startsWith(TAG)));
   check('R-08', 'filter by category', (await listAll(`?category=${encodeURIComponent(category)}`)).every((x) => x.category === category));
   check('R-09', 'filter by branch', (await listAll('?branch=Bandra')).every((x) => x.branch === 'Bandra'));
   const ranged = await listAll('?from=2026-11-03&to=2026-11-03');
@@ -108,8 +108,8 @@ try {
 
   console.log('\nUPDATE');
   const put = (id, patch) => req('PUT', `${base}/${id}`, patch);
-  r = await put(e1._id, { title: `${TAG} Rent v2` });
-  check('U-01', 'update Title', r.status === 200 && r.body.data.title === `${TAG} Rent v2`);
+  r = await put(e1._id, { name: `${TAG} Rent v2` });
+  check('U-01', 'update Name', r.status === 200 && r.body.data.name === `${TAG} Rent v2`);
   r = await put(e1._id, { description: `${TAG} updated description` });
   check('U-02', 'update Description', r.status === 200 && r.body.data.description === `${TAG} updated description`);
   r = await put(e1._id, { category: category2 });
@@ -125,18 +125,18 @@ try {
   r = await put(e1._id, { description: '' });
   check('U-08', 'Description can be cleared', r.status === 200 && r.body.data.description === '');
   const after = (await listAll()).find((x) => x._id === e1._id);
-  check('U-09', 'all updates persisted and untouched fields kept', after && after.title === `${TAG} Rent v2` && after.category === category2 && after.amount === 2000 && after.date === '2026-11-05' && after.branch === 'Andheri' && after.notes === `${TAG} new note` && after.paymentMode === 'Bank Transfer');
+  check('U-09', 'all updates persisted and untouched fields kept', after && after.name === `${TAG} Rent v2` && after.category === category2 && after.amount === 2000 && after.date === '2026-11-05' && after.branch === 'Andheri' && after.notes === `${TAG} new note` && after.paymentMode === 'Bank Transfer');
   for (const [id, label, patch] of [
-    ['U-10', 'blank title', { title: '  ' }], ['U-11', 'zero amount', { amount: 0 }], ['U-12', 'negative amount', { amount: -1 }],
+    ['U-10', 'blank name', { name: '  ' }], ['U-11', 'zero amount', { amount: 0 }], ['U-12', 'negative amount', { amount: -1 }],
     ['U-13', 'invalid date', { date: 'nope' }], ['U-14', 'blank category', { category: '' }],
   ]) {
     const x = await put(e1._id, patch);
     check(id, `update with ${label} → 400`, x.status === 400, `HTTP ${x.status}`);
   }
   const still = (await listAll()).find((x) => x._id === e1._id);
-  check('U-15', 'rejected updates change nothing', still && still.amount === 2000 && still.title === `${TAG} Rent v2`);
-  check('U-16', 'update unknown id → 404', (await put(ghost, { title: 'x' })).status === 404);
-  check('U-17', 'update malformed id → 4xx', (await put('not-an-id', { title: 'x' })).status >= 400);
+  check('U-15', 'rejected updates change nothing', still && still.amount === 2000 && still.name === `${TAG} Rent v2`);
+  check('U-16', 'update unknown id → 404', (await put(ghost, { name: 'x' })).status === 404);
+  check('U-17', 'update malformed id → 4xx', (await put('not-an-id', { name: 'x' })).status >= 400);
 
   console.log('\nLEDGER (update)');
   js = await journalsFor(e1._id);
@@ -157,18 +157,18 @@ try {
   check('L-05', 'delete reverses the ledger (no live entries, net zero)', liveAfter.length === 0 && Math.abs(netDebit(js)) < 0.01, `live=${liveAfter.length} net=${netDebit(js)}`);
   check('D-06', 'other expenses unaffected', (await listAll()).some((x) => x._id === e2._id) && (await listAll()).some((x) => x._id === e3._id));
 
-  console.log('\nREPEAT ENTRIES (same title / amount multiple times)');
+  console.log('\nREPEAT ENTRIES (same name / amount multiple times)');
   const ids = [];
-  for (let i = 0; i < 3; i += 1) { const x = await req('POST', base, { title: `${TAG} Recurring`, category, amount: 100, date: '2026-11-0' + (6 + i) }); ids.push((x.body.data || {})._id); }
-  const rec = (await listAll()).filter((x) => x.title === `${TAG} Recurring`);
+  for (let i = 0; i < 3; i += 1) { const x = await req('POST', base, { name: `${TAG} Recurring`, category, amount: 100, date: '2026-11-0' + (6 + i) }); ids.push((x.body.data || {})._id); }
+  const rec = (await listAll()).filter((x) => x.name === `${TAG} Recurring`);
   check('X-01', 'recording the same expense three times creates three separate rows', rec.length === 3 && new Set(rec.map((x) => x._id)).size === 3, `${rec.length} rows`);
   for (const id of ids) await req('DELETE', `${base}/${id}`);
-  check('X-02', 'each can be deleted independently', !(await listAll()).some((x) => x.title === `${TAG} Recurring`));
+  check('X-02', 'each can be deleted independently', !(await listAll()).some((x) => x.name === `${TAG} Recurring`));
 } finally {
   // remove this run's remaining test data + journal pairs (audit reversals are net zero)
-  const mine = await Expense.find({ title: new RegExp(TAG) }).select('_id');
+  const mine = await Expense.find({ name: new RegExp(TAG) }).select('_id');
   for (const m of mine) await req('DELETE', `${base}/${m._id}`);
-  await Expense.deleteMany({ title: new RegExp(TAG) });
+  await Expense.deleteMany({ name: new RegExp(TAG) });
   const js = await JournalEntry.find({ description: new RegExp(TAG) }).select('entryNumber reversedBy reversalOf');
   const nums = js.flatMap((e) => [e.entryNumber, e.reversedBy, e.reversalOf].filter(Boolean));
   await JournalEntry.deleteMany({ $or: [{ description: new RegExp(TAG) }, { entryNumber: { $in: nums } }] });

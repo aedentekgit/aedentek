@@ -10,7 +10,7 @@
   var state = {
     activeBranch: 'All Branches',
     branches: [],
-    defaultBranch: 'Bandra',
+    defaultBranch: '',
     loaded: false
   };
   var userSetThisLoad = false;
@@ -21,11 +21,49 @@
     if (saved) state.activeBranch = saved;
   } catch (e) {}
 
+  function getAllowedBranches() {
+    try {
+      if (Array.isArray(window.__allowedBranches) && window.__allowedBranches.length) {
+        return window.__allowedBranches;
+      }
+      var raw = sessionStorage.getItem('tessly:allowedBranches');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      }
+    } catch (e) {}
+    return ['All Branches'];
+  }
+
+  function hasAllBranchesAccess() {
+    var allowed = getAllowedBranches();
+    return !allowed.length || allowed.some(function (b) { return /^all(\s+branches)?$/i.test(String(b || '')); });
+  }
+
+  function scopedBranches(rawList) {
+    var list = Array.isArray(rawList) ? rawList.slice() : [];
+    if (hasAllBranchesAccess()) return list;
+    var allowedLower = new Set(getAllowedBranches().map(function (b) { return String(b || '').trim().toLowerCase(); }));
+    var filtered = list.filter(function (b) { return allowedLower.has(String(b || '').trim().toLowerCase()); });
+    return filtered.length ? filtered : getAllowedBranches();
+  }
+
   function snapshot() {
+    var avail = scopedBranches(state.branches);
+    var allowAll = hasAllBranchesAccess();
+    var active = state.activeBranch || 'All Branches';
+    if (!allowAll) {
+      var availLower = new Set(avail.map(function (b) { return String(b || '').trim().toLowerCase(); }));
+      if (!active || active === 'All Branches' || !availLower.has(active.toLowerCase())) {
+        active = avail[0] || state.defaultBranch || '';
+      }
+    }
     return {
-      activeBranch: state.activeBranch,
-      branches: state.branches.slice(),
-      defaultBranch: state.defaultBranch,
+      activeBranch: active,
+      branches: avail,
+      allBranches: state.branches.slice(),
+      allowAll: allowAll,
+      defaultBranch: avail.includes(state.defaultBranch) ? state.defaultBranch : (avail[0] || state.defaultBranch),
       loaded: state.loaded
     };
   }
@@ -59,9 +97,15 @@
       var json = await res.json();
       if (json && json.success) {
         state.branches = Array.isArray(json.data) ? json.data : [];
-        state.defaultBranch = json.defaultBranch || state.branches[0] || 'Bandra';
+        state.defaultBranch = json.defaultBranch || state.branches[0] || '';
         state.loaded = true;
-        if (state.activeBranch !== 'All Branches' && state.branches.length > 0 && !state.branches.includes(state.activeBranch)) {
+        var avail = scopedBranches(state.branches);
+        if (!hasAllBranchesAccess()) {
+          if (!state.activeBranch || state.activeBranch === 'All Branches' || !avail.includes(state.activeBranch)) {
+            state.activeBranch = avail[0] || state.defaultBranch;
+            try { localStorage.setItem(CACHE_KEY, state.activeBranch); } catch (e) {}
+          }
+        } else if (state.activeBranch !== 'All Branches' && state.branches.length > 0 && !state.branches.includes(state.activeBranch)) {
           state.activeBranch = 'All Branches';
           try { localStorage.setItem(CACHE_KEY, state.activeBranch); } catch (e) {}
         }
@@ -87,8 +131,14 @@
   function set(branch, opts) {
     var fromServer = Boolean(opts && opts.fromServer);
     if (!fromServer) userSetThisLoad = true;
-    var next = String(branch || '').trim() || 'All Branches';
-    if (next !== 'All Branches' && state.branches.length > 0 && !state.branches.includes(next)) {
+    var allowAll = hasAllBranchesAccess();
+    var avail = scopedBranches(state.branches);
+    var next = String(branch || '').trim() || (allowAll ? 'All Branches' : (avail[0] || state.defaultBranch));
+    if (!allowAll) {
+      if (next === 'All Branches' || (avail.length > 0 && !avail.includes(next))) {
+        next = avail[0] || state.defaultBranch;
+      }
+    } else if (next !== 'All Branches' && state.branches.length > 0 && !state.branches.includes(next)) {
       next = 'All Branches';
     }
     if (next === state.activeBranch) {
@@ -133,9 +183,10 @@
   });
 
   window.TesslyBranch = {
-    get: function () { return state.activeBranch; },
-    list: function () { return state.branches.slice(); },
-    defaultBranch: function () { return state.defaultBranch; },
+    get: function () { return snapshot().activeBranch; },
+    list: function () { return snapshot().branches; },
+    allowAll: hasAllBranchesAccess,
+    defaultBranch: function () { return snapshot().defaultBranch; },
     snapshot: snapshot,
     set: set,
     refresh: refresh,
@@ -143,7 +194,8 @@
     matches: matches,
     subscribe: subscribe,
     queryParam: function () {
-      return state.activeBranch && state.activeBranch !== 'All Branches' ? state.activeBranch : '';
+      var cur = snapshot().activeBranch;
+      return cur && cur !== 'All Branches' ? cur : '';
     }
   };
 

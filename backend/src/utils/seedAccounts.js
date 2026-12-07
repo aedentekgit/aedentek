@@ -10,6 +10,7 @@ import { computeEmi } from './emiEngine.js';
 import Asset from '../models/accounts/Asset.js';
 import JournalEntry from '../models/accounts/JournalEntry.js';
 import { CHART_OF_ACCOUNTS, postJournal, round2 } from './accountsEngine.js';
+import { demoSeedEnabled } from './demoSeed.js';
 
 export const SEED_ASSET_CATEGORIES = [
   { code: 'AC-001', name: 'Gym Equipment', description: 'Weight machines, treadmills, free weights, ellipticals, dumbbells.', branch: 'All Branches', status: 'Active' },
@@ -72,6 +73,8 @@ export const seedAccountsData = async () => {
       await Account.insertMany(CHART_OF_ACCOUNTS.map((a) => ({ ...a, active: true })));
       console.log(`[Seed] Seeded ${CHART_OF_ACCOUNTS.length} chart-of-accounts entries.`);
     }
+
+    if (!demoSeedEnabled()) return;
 
     if ((await Emi.countDocuments()) === 0) {
       const plans = [
@@ -237,21 +240,21 @@ export const seedAccountsData = async () => {
 
       // --- Expenses ----------------------------------------------------------
       const expenses = [
-        { title: 'October Facility Rent', category: 'Facility Rent', amount: 185000, paymentMode: 'Bank Transfer', branch: 'Bandra', date: dayIn(1, 2), notes: 'Lease INV/2026/10' },
-        { title: 'Electricity & Water Bill', category: 'Electricity & Power', amount: 42800, paymentMode: 'Bank Transfer', branch: 'Bandra', date: dayIn(1, 9), notes: 'Utility provider' },
-        { title: 'Treadmill Servicing', category: 'Maintenance & Repairs', amount: 18500, paymentMode: 'Cheque', branch: 'Andheri', date: dayIn(0, 5), notes: 'Quarterly service contract' },
-        { title: 'October Digital Campaign', category: 'Marketing & Advertising', amount: 32000, paymentMode: 'Credit Card', branch: 'Bandra', date: dayIn(0, 7), notes: 'Local gym promotion' },
-        { title: 'CRM & Accounting Subscriptions', category: 'Software Subscriptions', amount: 12400, paymentMode: 'Cash', branch: 'Bandra', date: dayIn(0, 9), notes: 'Monthly SaaS' }
+        { name: 'October Facility Rent', category: 'Facility Rent', amount: 185000, paymentMode: 'Bank Transfer', branch: 'Bandra', date: dayIn(1, 2), notes: 'Lease INV/2026/10' },
+        { name: 'Electricity & Water Bill', category: 'Electricity & Power', amount: 42800, paymentMode: 'Bank Transfer', branch: 'Bandra', date: dayIn(1, 9), notes: 'Utility provider' },
+        { name: 'Treadmill Servicing', category: 'Maintenance & Repairs', amount: 18500, paymentMode: 'Cheque', branch: 'Andheri', date: dayIn(0, 5), notes: 'Quarterly service contract' },
+        { name: 'October Digital Campaign', category: 'Marketing & Advertising', amount: 32000, paymentMode: 'Credit Card', branch: 'Bandra', date: dayIn(0, 7), notes: 'Local gym promotion' },
+        { name: 'CRM & Accounting Subscriptions', category: 'Software Subscriptions', amount: 12400, paymentMode: 'Cash', branch: 'Bandra', date: dayIn(0, 9), notes: 'Monthly SaaS' }
       ];
       for (const exp of expenses) {
         const category = await ExpenseCategory.findOne({ name: exp.category });
         const expense = await Expense.create({ ...exp, accountCode: category?.accountCode || '5000' });
         await postJournal({
           date: expense.date,
-          description: `Expense — ${expense.title}`,
+          description: `Expense — ${expense.name}`,
           sourceModule: 'Expenses',
           sourceId: expense._id.toString(),
-          reference: expense.title,
+          reference: expense.name,
           branch: expense.branch,
           lines: [
             { accountCode: expense.accountCode, debit: expense.amount, credit: 0 },

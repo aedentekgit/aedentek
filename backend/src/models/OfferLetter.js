@@ -36,9 +36,8 @@ const offerLetterSchema = new mongoose.Schema(
     },
     department: {
       type: String,
-      required: [true, 'Department is required'],
       trim: true,
-      default: 'Operations'
+      default: ''
     },
     branch: {
       type: String,
@@ -52,7 +51,7 @@ const offerLetterSchema = new mongoose.Schema(
     },
     templateName: {
       type: String,
-      default: 'Standard Corporate Offer'
+      default: ''
     },
     joiningDate: {
       type: String,
@@ -92,11 +91,11 @@ const offerLetterSchema = new mongoose.Schema(
     },
     signatoryName: {
       type: String,
-      default: 'Ines Okafor'
+      default: ''
     },
     signatoryDesignation: {
       type: String,
-      default: 'Head of Specification & Human Resources'
+      default: ''
     },
     status: {
       type: String,

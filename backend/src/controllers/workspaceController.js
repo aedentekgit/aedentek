@@ -20,7 +20,9 @@ import {
   DashboardMonthlyMetric
 } from '../models/Workspace.js';
 import { seedWorkspaceData, SEED_DASHBOARD_METRICS } from '../utils/seedWorkspace.js';
-import { validateBranchSelection, parseBranchQueryFilter, matchesBranch } from '../utils/branchHelper.js';
+import { demoSeedEnabled } from '../utils/demoSeed.js';
+import { validateBranchSelection, parseBranchQueryFilter, matchesBranch, resolveUserBranchScope, canUserAccessBranch } from '../utils/branchHelper.js';
+import { isPageOwnOnly } from '../middleware/rbac.js';
 
 const TONES = ['cobalt', 'slate', 'amber', 'teal', 'citron', 'sky'];
 const STAGE_LABELS = {
@@ -66,7 +68,29 @@ async function resolveCurrentMemberId(req, users) {
     const byName = users.find((u) => String(u.name || '').toLowerCase() === name);
     if (byName) return byName.id;
   }
-  return req.user?.id || users[0]?.id || 'u1';
+  return req.user?.id || users[0]?.id || '';
+}
+
+async function resolveOwnerTokens(req) {
+  const tokens = new Set();
+  if (req.user?.id) tokens.add(String(req.user.id).toLowerCase());
+  if (req.user?.username) tokens.add(String(req.user.username).toLowerCase());
+  if (req.user?.email) tokens.add(String(req.user.email).toLowerCase());
+  if (req.user?.name) tokens.add(String(req.user.name).toLowerCase());
+  try {
+    const teamDocs = await TeamMember.find().lean();
+    const meId = await resolveCurrentMemberId(req, buildCleanList(teamDocs));
+    if (meId) tokens.add(String(meId).toLowerCase());
+  } catch {}
+  return tokens;
+}
+
+function isOwnWorkspaceDoc(doc, tokens) {
+  if (!doc || !tokens || !tokens.size) return false;
+  if (doc.owner && tokens.has(String(doc.owner).toLowerCase())) return true;
+  if (doc.createdBy && tokens.has(String(doc.createdBy).toLowerCase())) return true;
+  if (Array.isArray(doc.team) && doc.team.some((t) => tokens.has(String(t).toLowerCase()))) return true;
+  return false;
 }
 
 const STAGE_PROBS = {
@@ -80,7 +104,7 @@ const STAGE_PROBS = {
 
 async function computeDashboardAnalytics({ deals, users, meId, metricDocs }) {
   let rows = Array.isArray(metricDocs) ? metricDocs : [];
-  if (!rows.length) {
+  if (!rows.length && demoSeedEnabled()) {
     await DashboardMonthlyMetric.insertMany(SEED_DASHBOARD_METRICS, { ordered: false }).catch(() => {});
     rows = await DashboardMonthlyMetric.find().sort({ order: 1 }).lean();
   }
@@ -111,8 +135,9 @@ async function computeDashboardAnalytics({ deals, users, meId, metricDocs }) {
 
   const ytdPriorWon = cleanMetrics.reduce((sum, m) => sum + (Number(m.ytdPriorWon) || 0), 0);
   const meUser = users.find((u) => u.id === meId) || users[0] || { id: 'u1', quota: 0 };
+  const curYrStart = `${todayStr().slice(0, 4)}-01-01`;
   const myYtdDealsWon = wonDeals
-    .filter((d) => d.owner === meUser.id && String(d.close || '') >= '2026-01-01')
+    .filter((d) => d.owner === meUser.id && String(d.close || '') >= curYrStart)
     .reduce((sum, d) => sum + (Number(d.value) || 0), 0);
   const quotaWon = myYtdDealsWon + (meUser.quota ? ytdPriorWon : 0);
   const quotaTarget = Number(meUser.quota) || 0;
@@ -122,7 +147,7 @@ async function computeDashboardAnalytics({ deals, users, meId, metricDocs }) {
   const winRatePct = decidedCount > 0 ? Math.round((wonDeals.length / decidedCount) * 100) : 0;
 
   const closedWithDates = [...wonDeals, ...lostDeals].filter((d) => d.created && d.close);
-  let avgCycleDays = 47;
+  let avgCycleDays = 0;
   if (closedWithDates.length > 0) {
     const totalDays = closedWithDates.reduce((sum, d) => {
       const a = Date.parse(d.created);
@@ -130,7 +155,7 @@ async function computeDashboardAnalytics({ deals, users, meId, metricDocs }) {
       if (Number.isFinite(a) && Number.isFinite(b) && b >= a) {
         return sum + Math.round((b - a) / 86400000);
       }
-      return sum + 47;
+      return sum;
     }, 0);
     avgCycleDays = Math.max(1, Math.round(totalDays / closedWithDates.length));
   }
@@ -268,12 +293,24 @@ export async function getMergedWorkspaceState(req) {
       : []
   }));
 
-  const branchFilter = parseBranchQueryFilter(req?.query?.branch);
-  const byBr = (arr) => (branchFilter ? arr.filter((x) => matchesBranch(x.branch, branchFilter)) : arr);
+  const brScope = resolveUserBranchScope(req.user, req?.query?.branch);
+  const byBr = (arr) => {
+    if (brScope.unauthorized) return [];
+    let out = arr.filter((x) => canUserAccessBranch(req.user, x.branch));
+    if (brScope.filterBranch) out = out.filter((x) => matchesBranch(x.branch, brScope.filterBranch));
+    return out;
+  };
 
   const meId = await resolveCurrentMemberId(req, users);
+  const ownerTokens = new Set([meId, req.user?.id, req.user?.username, req.user?.email, req.user?.name].filter(Boolean).map((v) => String(v).toLowerCase()));
+  const ownDeals = isPageOwnOnly(req.user, '/deals');
+  const ownProjects = isPageOwnOnly(req.user, '/projects');
+  const ownTasks = isPageOwnOnly(req.user, '/calendar');
+
   const allDeals = buildCleanList(dealDocs);
-  const filteredDeals = byBr(allDeals);
+  const filteredDeals = ownDeals ? byBr(allDeals).filter((d) => isOwnWorkspaceDoc(d, ownerTokens)) : byBr(allDeals);
+  const filteredProjects = ownProjects ? byBr(buildCleanList(projectDocs)).filter((p) => isOwnWorkspaceDoc(p, ownerTokens)) : byBr(buildCleanList(projectDocs));
+  const filteredTasks = ownTasks ? byBr(buildCleanList(taskDocs)).filter((t) => isOwnWorkspaceDoc(t, ownerTokens)) : byBr(buildCleanList(taskDocs));
   const filteredUsers = byBr(users);
   const dashboard = await computeDashboardAnalytics({
     deals: filteredDeals,
@@ -288,8 +325,8 @@ export async function getMergedWorkspaceState(req) {
     people: byBr(buildCleanList(personDocs)),
     deals: filteredDeals,
     touches: byBr(buildCleanList(touchDocs)),
-    tasks: byBr(buildCleanList(taskDocs)),
-    projects: byBr(buildCleanList(projectDocs)),
+    tasks: filteredTasks,
+    projects: filteredProjects,
     payouts: buildCleanList(payoutDocs),
     sequences: byBr(buildCleanList(sequenceDocs)),
     templates: byBr(buildCleanList(templateDocs)),
@@ -341,6 +378,9 @@ export const getWorkspaceDashboard = async (req, res, next) => {
 
 export const resetWorkspace = async (req, res, next) => {
   try {
+    if (!demoSeedEnabled()) {
+      return res.status(403).json({ success: false, message: 'Demo reset is disabled unless SEED_DEMO_DATA=true' });
+    }
     await seedWorkspaceData({ force: true });
     const data = await getMergedWorkspaceState(req);
     res.json({ success: true, message: 'Workspace reset to seeded data', data });
@@ -358,8 +398,8 @@ export const createWorkspacePerson = async (req, res, next) => {
       companyId,
       newCompany,
       email,
-      phone = '—',
-      owner = 'u1',
+      phone = '',
+      owner = req.user?.id || '',
       stage = 'lead',
       branch
     } = req.body || {};
@@ -387,8 +427,8 @@ export const createWorkspacePerson = async (req, res, next) => {
       createdCompany = await WorkspaceCompany.create({
         id: resolvedCompanyId,
         name: String(newCompany).trim(),
-        kind: 'Studio',
-        city: 'New York, NY',
+        kind: '',
+        city: '',
         size: '—',
         site: '',
         branch: branchRes.branch,
@@ -407,12 +447,12 @@ export const createWorkspacePerson = async (req, res, next) => {
       title: String(title || '').trim(),
       companyId: resolvedCompanyId,
       email: String(email).trim(),
-      phone: String(phone || '—').trim() || '—',
-      city: coDoc?.city || 'Headquarters',
+      phone: String(phone || '').trim(),
+      city: coDoc?.city || '',
       branch: resolvedBranch,
-      owner: String(owner || 'u1'),
+      owner: String(owner || req.user?.id || ''),
       stage,
-      health: 40,
+      health: 0,
       lastContact: todayStr(),
       lastTime: nowTimeStr(),
       tags: ['New'],
@@ -501,13 +541,19 @@ export const createTouch = async (req, res, next) => {
 // ---------- DEALS ----------
 export const listDeals = async (req, res, next) => {
   try {
+    const brScope = resolveUserBranchScope(req.user, req.query.branch);
+    if (brScope.unauthorized) return res.json({ success: true, data: [] });
     const filter = {};
     if (req.query.stage) filter.stage = String(req.query.stage);
     if (req.query.owner) filter.owner = String(req.query.owner);
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    const deals = await Deal.find(filter).sort({ createdAt: -1 });
-    res.json({ success: true, data: deals.map((d) => d.toJSON()) });
+    if (brScope.filterBranch) filter.branch = new RegExp(`^${brScope.filterBranch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    let deals = (await Deal.find(filter).sort({ createdAt: -1 })).map((d) => d.toJSON());
+    deals = deals.filter((d) => canUserAccessBranch(req.user, d.branch));
+    if (isPageOwnOnly(req.user, '/deals')) {
+      const tokens = await resolveOwnerTokens(req);
+      deals = deals.filter((d) => isOwnWorkspaceDoc(d, tokens));
+    }
+    res.json({ success: true, data: deals });
   } catch (err) {
     next(err);
   }
@@ -517,6 +563,15 @@ export const getDeal = async (req, res, next) => {
   try {
     const deal = await Deal.findOne({ id: req.params.id });
     if (!deal) return res.status(404).json({ success: false, message: 'Deal not found' });
+    if (!canUserAccessBranch(req.user, deal.branch)) {
+      return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: 'Access restricted: deal belongs to another branch.' });
+    }
+    if (isPageOwnOnly(req.user, '/deals')) {
+      const tokens = await resolveOwnerTokens(req);
+      if (!isOwnWorkspaceDoc(deal, tokens)) {
+        return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only view your own deals.' });
+      }
+    }
     res.json({ success: true, data: deal.toJSON() });
   } catch (err) {
     next(err);
@@ -525,7 +580,7 @@ export const getDeal = async (req, res, next) => {
 
 export const createDeal = async (req, res, next) => {
   try {
-    const { title, contactId, value, stage = 'qualify', line = 'Terrazzo', sqm = 0, close, owner, note = '', branch } = req.body || {};
+    const { title, contactId, value, stage = 'qualify', line = '', sqm = 0, close, owner, note = '', branch } = req.body || {};
     if (!title || !String(title).trim()) {
       return res.status(400).json({ success: false, message: 'Deal title is required' });
     }
@@ -539,7 +594,7 @@ export const createDeal = async (req, res, next) => {
 
     let companyId = req.body.companyId || '';
     let tone = req.body.tone || 'cobalt';
-    let resolvedOwner = owner || 'u1';
+    let resolvedOwner = owner || req.user?.id || '';
     let person = null;
     if (contactId) {
       person = await WorkspacePerson.findOne({ id: String(contactId) }).lean();
@@ -551,6 +606,9 @@ export const createDeal = async (req, res, next) => {
     const branchRes = await validateBranchSelection(branch || person?.branch, { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    if (!canUserAccessBranch(req.user, branchRes.branch)) {
+      return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: `Access restricted: cannot create deal in branch '${branchRes.branch}'.` });
     }
 
     const deal = await Deal.create({
@@ -582,6 +640,15 @@ export const updateDeal = async (req, res, next) => {
   try {
     const deal = await Deal.findOne({ id: req.params.id });
     if (!deal) return res.status(404).json({ success: false, message: 'Deal not found' });
+    if (!canUserAccessBranch(req.user, deal.branch)) {
+      return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: 'Access restricted: deal belongs to another branch.' });
+    }
+    if (isPageOwnOnly(req.user, '/deals')) {
+      const tokens = await resolveOwnerTokens(req);
+      if (!isOwnWorkspaceDoc(deal, tokens)) {
+        return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only modify your own deals.' });
+      }
+    }
 
     const prevStage = deal.stage;
     const {
@@ -664,8 +731,18 @@ export const updateDeal = async (req, res, next) => {
 
 export const deleteDeal = async (req, res, next) => {
   try {
-    const deal = await Deal.findOneAndDelete({ id: req.params.id });
+    const deal = await Deal.findOne({ id: req.params.id });
     if (!deal) return res.status(404).json({ success: false, message: 'Deal not found' });
+    if (!canUserAccessBranch(req.user, deal.branch)) {
+      return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: 'Access restricted: deal belongs to another branch.' });
+    }
+    if (isPageOwnOnly(req.user, '/deals')) {
+      const tokens = await resolveOwnerTokens(req);
+      if (!isOwnWorkspaceDoc(deal, tokens)) {
+        return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only delete your own deals.' });
+      }
+    }
+    await Deal.deleteOne({ _id: deal._id });
     res.json({ success: true, data: deal.toJSON() });
   } catch (err) {
     next(err);
@@ -675,12 +752,18 @@ export const deleteDeal = async (req, res, next) => {
 // ---------- PROJECTS ----------
 export const listProjects = async (req, res, next) => {
   try {
+    const brScope = resolveUserBranchScope(req.user, req.query.branch);
+    if (brScope.unauthorized) return res.json({ success: true, data: [] });
     const filter = {};
     if (req.query.stage) filter.stage = String(req.query.stage);
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    const list = await WorkspaceProject.find(filter).sort({ start: 1 });
-    res.json({ success: true, data: list.map((p) => p.toJSON()) });
+    if (brScope.filterBranch) filter.branch = new RegExp(`^${brScope.filterBranch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    let list = (await WorkspaceProject.find(filter).sort({ start: 1 })).map((p) => p.toJSON());
+    list = list.filter((p) => canUserAccessBranch(req.user, p.branch));
+    if (isPageOwnOnly(req.user, '/projects')) {
+      const tokens = await resolveOwnerTokens(req);
+      list = list.filter((p) => isOwnWorkspaceDoc(p, tokens));
+    }
+    res.json({ success: true, data: list });
   } catch (err) {
     next(err);
   }
@@ -698,7 +781,7 @@ export const getProject = async (req, res, next) => {
 
 export const createProject = async (req, res, next) => {
   try {
-    const { name, companyId = '', dealId = '', contactId = '', stage = 'spec', start = todayStr(), end = todayStr(), sqm = 0, value = 0, lines = ['Terrazzo'], site = '', owner = 'u7', progress = 5, tone = 'cobalt', branch } = req.body || {};
+    const { name, companyId = '', dealId = '', contactId = '', stage = 'spec', start = todayStr(), end = todayStr(), sqm = 0, value = 0, lines = [], site = '', owner = req.user?.id || '', progress = 0, tone = 'cobalt', branch } = req.body || {};
     if (!name || !String(name).trim()) {
       return res.status(400).json({ success: false, message: 'Project name is required' });
     }
@@ -718,7 +801,7 @@ export const createProject = async (req, res, next) => {
       end,
       sqm: Number(sqm) || 0,
       value: Number(value) || 0,
-      lines: Array.isArray(lines) ? lines : [String(lines || 'Terrazzo')],
+      lines: Array.isArray(lines) ? lines : (lines ? [String(lines)] : []),
       site,
       owner,
       progress: Number(progress) || 0,
@@ -839,11 +922,17 @@ export const appendThreadMessage = async (req, res, next) => {
 // ---------- CALENDAR TASKS ----------
 export const listTasks = async (req, res, next) => {
   try {
+    const brScope = resolveUserBranchScope(req.user, req.query.branch);
+    if (brScope.unauthorized) return res.json({ success: true, data: [] });
     const filter = {};
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    const tasks = await CalendarTask.find(filter).sort({ due: 1 });
-    res.json({ success: true, data: tasks.map((t) => t.toJSON()) });
+    if (brScope.filterBranch) filter.branch = new RegExp(`^${brScope.filterBranch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    let tasks = (await CalendarTask.find(filter).sort({ due: 1 })).map((t) => t.toJSON());
+    tasks = tasks.filter((t) => canUserAccessBranch(req.user, t.branch));
+    if (isPageOwnOnly(req.user, '/calendar')) {
+      const tokens = await resolveOwnerTokens(req);
+      tasks = tasks.filter((t) => isOwnWorkspaceDoc(t, tokens));
+    }
+    res.json({ success: true, data: tasks });
   } catch (err) {
     next(err);
   }
@@ -866,7 +955,7 @@ export const createTask = async (req, res, next) => {
       due: String(due),
       time: kind === 'todo' ? '' : String(time || ''),
       kind,
-      owner: String(owner || req.user?.id || 'u1'),
+      owner: String(owner || req.user?.id || ''),
       done: Boolean(done),
       contactId: String(contactId || ''),
       dealId: String(dealId || ''),
@@ -928,7 +1017,7 @@ export const listSequences = async (req, res, next) => {
 
 export const createSequence = async (req, res, next) => {
   try {
-    const { name, audience, owner = 'u1', active = false, enrolled = 0, replied = 0, booked = 0, tone, steps, branch } = req.body || {};
+    const { name, audience, owner = req.user?.id || '', active = false, enrolled = 0, replied = 0, booked = 0, tone, steps, branch } = req.body || {};
     if (!name || !String(name).trim() || !audience || !String(audience).trim()) {
       return res.status(400).json({ success: false, message: 'Sequence name and audience are required' });
     }
@@ -939,7 +1028,7 @@ export const createSequence = async (req, res, next) => {
       id: req.body.id ? String(req.body.id) : genId('s'),
       name: String(name).trim(),
       audience: String(audience).trim(),
-      owner: String(owner || 'u1'),
+      owner: String(owner || req.user?.id || ''),
       active: Boolean(active),
       enrolled: Number(enrolled) || 0,
       replied: Number(replied) || 0,
@@ -1118,7 +1207,7 @@ export const listTickets = async (req, res, next) => {
 
 export const createTicket = async (req, res, next) => {
   try {
-    const { topic = 'Getting started', subject, body, branch } = req.body || {};
+    const { topic = '', subject, body, branch } = req.body || {};
     if (!subject || !String(subject).trim() || !body || !String(body).trim()) {
       return res.status(400).json({ success: false, message: 'Ticket subject and message are required' });
     }
@@ -1126,7 +1215,7 @@ export const createTicket = async (req, res, next) => {
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
     const ticket = await SupportTicket.create({
       id: genId('tk'),
-      topic: String(topic || 'Getting started'),
+      topic: String(topic || ''),
       subject: String(subject).trim(),
       body: String(body).trim(),
       at: todayStr(),
@@ -1164,24 +1253,55 @@ export const updateTicket = async (req, res, next) => {
 };
 
 // ---------- TEAM ----------
-const BASELINE_WON = { u1: 812400, u2: 640200, u3: 518900, u4: 377300, u5: 96400, u6: 71800 };
-
 export const listTeam = async (req, res, next) => {
   try {
     const branchFilter = parseBranchQueryFilter(req.query.branch);
     const memberFilter = branchFilter ? { branch: new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } : {};
-    const [members, deals, touches] = await Promise.all([
+    const [members, dbUsers, deals, touches] = await Promise.all([
       TeamMember.find(memberFilter).lean(),
+      User.find({ active: true }).select('-password -authKey').lean(),
       Deal.find(memberFilter).lean(),
       Touchpoint.find(memberFilter).lean()
     ]);
 
-    const data = buildCleanList(members).map((u) => {
-      const wonDeals = deals.filter((d) => d.owner === u.id && d.stage === 'won' && d.close >= '2026-01-01');
-      const won = (BASELINE_WON[u.id] || 0) + wonDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+    const merged = buildCleanList(members);
+    for (const u of dbUsers) {
+      const br = u.branch || 'Bandra';
+      if (branchFilter && !matchesBranch(br, branchFilter)) continue;
+      const email = String(u.email || '').toLowerCase().trim();
+      const matched = merged.find((m) => (email && String(m.email || '').toLowerCase() === email) || m.id === String(u._id));
+      if (matched) {
+        if (u.username) matched.username = u.username;
+        if (u.phone) matched.phone = u.phone;
+        if (u.name) matched.name = u.name;
+        if (u.branch) matched.branch = u.branch;
+      } else {
+        merged.push({
+          id: String(u._id),
+          username: u.username || '',
+          name: u.name || u.username || 'User',
+          role: `Team member (${u.accessLevel || u.role || 'Staff'})`,
+          accessLevel: u.accessLevel || u.role || 'Staff',
+          email: u.email || '',
+          phone: u.phone || '',
+          region: '',
+          branch: br,
+          quota: 0,
+          tone: TONES[merged.length % TONES.length],
+          status: 'online'
+        });
+      }
+    }
+
+    const curYrStart = `${todayStr().slice(0, 4)}-01-01`;
+    const curMo = todayStr().slice(0, 7);
+
+    const data = merged.map((u) => {
+      const wonDeals = deals.filter((d) => d.owner === u.id && d.stage === 'won' && String(d.close || '') >= curYrStart);
+      const won = wonDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
       const open = deals.filter((d) => d.owner === u.id && d.stage !== 'won' && d.stage !== 'lost');
       const pipe = open.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
-      const touchCount = touches.filter((t) => t.by === u.id && String(t.at || '').startsWith('2026-10')).length;
+      const touchCount = touches.filter((t) => t.by === u.id && String(t.at || '').startsWith(curMo)).length;
       return {
         ...u,
         metrics: {
@@ -1202,7 +1322,7 @@ export const listTeam = async (req, res, next) => {
 
 export const inviteTeamMember = async (req, res, next) => {
   try {
-    const { name, email, role = 'Account executive', region = 'National', branch, quota = 0 } = req.body || {};
+    const { name, email, role = '', region = '', branch, quota = 0 } = req.body || {};
     if (!name || !String(name).trim()) {
       return res.status(400).json({ success: false, message: 'Name is required' });
     }
@@ -1226,7 +1346,7 @@ export const inviteTeamMember = async (req, res, next) => {
       email: cleanEmail,
       role: roleLabel,
       accessLevel: roleLabel.toLowerCase().includes('coordinator') ? 'Manager' : 'Staff',
-      region: String(region || 'National'),
+      region: String(region || ''),
       branch: branchRes.branch,
       quota: Number(quota) || 0,
       tone: TONES[count % TONES.length],

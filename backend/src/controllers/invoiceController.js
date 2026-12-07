@@ -11,6 +11,7 @@ import {
 } from '../utils/accountsEngine.js';
 import { omitFields } from '../middleware/sanitize.js';
 import { validateBranchSelection, parseBranchQueryFilter } from '../utils/branchHelper.js';
+import { demoSeedEnabled } from '../utils/demoSeed.js';
 
 /** Sync Finance Invoice with the General Ledger in Accounts */
 export const syncFinanceInvoiceJournal = async (invoice) => {
@@ -345,6 +346,9 @@ export const deleteInvoice = async (req, res, next) => {
 // POST /api/invoices/reset
 export const resetInvoices = async (req, res, next) => {
   try {
+    if (!demoSeedEnabled()) {
+      return res.status(403).json({ success: false, message: 'Demo reset is disabled unless SEED_DEMO_DATA=true' });
+    }
     await Invoice.deleteMany({});
     try {
       await removeJournalForSource('FinanceInvoice', '', { sourceIdPrefix: true });

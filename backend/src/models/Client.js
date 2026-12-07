@@ -5,7 +5,7 @@ const contactSubSchema = new mongoose.Schema({
   id: { type: String, default: () => `contact-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
   clientId: { type: String },
   name: { type: String, required: true },
-  role: { type: String, default: 'Primary Contact' },
+  role: { type: String, default: '' },
   email: { type: String, required: true },
   phone: { type: String },
   isPrimary: { type: Boolean, default: false }
@@ -15,8 +15,8 @@ const websiteSubSchema = new mongoose.Schema({
   id: { type: String, default: () => `web-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
   clientId: { type: String },
   domain: { type: String, required: true },
-  status: { type: String, default: 'Live' }, // Live | Staging | Development | Maintenance
-  hostingProvider: { type: String, default: 'AWS Cloud (ap-south-1)' },
+  status: { type: String, default: '' }, // Live | Staging | Development | Maintenance
+  hostingProvider: { type: String, default: '' },
   sslExpiry: { type: String },
   domainExpiry: { type: String },
   hostingExpiry: { type: String }
@@ -25,22 +25,22 @@ const websiteSubSchema = new mongoose.Schema({
 const socialSubSchema = new mongoose.Schema({
   id: { type: String, default: () => `soc-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
   clientId: { type: String },
-  key: { type: String, default: 'web' },
+  key: { type: String, default: '' },
   name: { type: String, required: true },
   handle: { type: String, default: '' },
   desc: { type: String, default: '' },
-  status: { type: String, default: 'Active' }, // Active | Connected | Verified
-  kind: { type: String, default: 'good' }, // good | info | warn
-  href: { type: String, default: '#' },
-  cta: { type: String, default: 'View Channel' },
-  icon: { type: String, default: 'globe' },
-  tone: { type: String, default: 'blue' } // blue | ink | violet | amber | green
+  status: { type: String, default: '' }, // Active | Connected | Verified
+  kind: { type: String, default: '' }, // good | info | warn
+  href: { type: String, default: '' },
+  cta: { type: String, default: '' },
+  icon: { type: String, default: '' },
+  tone: { type: String, default: '' } // blue | ink | violet | amber | green
 }, { _id: false });
 
 const credentialSubSchema = new mongoose.Schema({
   id: { type: String, default: () => `cred-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
   clientId: { type: String },
-  type: { type: String, default: 'Cloud Console' }, // AWS Cloud | GitHub | Vercel | MySQL | cPanel | API Key
+  type: { type: String, default: '' }, // AWS Cloud | GitHub | Vercel | MySQL | cPanel | API Key
   label: { type: String, default: '' },
   loginUrl: { type: String },
   username: { type: String, required: true },
@@ -70,10 +70,10 @@ const projectSubSchema = new mongoose.Schema({
   totalMilestones: { type: Number, default: 1 },
   progress: { type: Number, default: 0 },
   targetDate: { type: String },
-  leadEngineer: { type: String, default: 'Hanna Lindqvist' },
+  leadEngineer: { type: String, default: '' },
   description: { type: String, default: '' },
   startDate: { type: String, default: '' },
-  status: { type: String, default: 'In Progress' }, // Planning | In Progress | On Hold | Completed
+  status: { type: String, default: '' }, // Planning | In Progress | On Hold | Completed
   stages: { type: [projectStageEntrySchema], default: [] } // completion timeline picked per project
 }, { _id: false });
 
@@ -95,7 +95,7 @@ const paymentSubSchema = new mongoose.Schema({
   receiptId: { type: String, required: true },
   paymentDate: { type: String },
   amount: { type: Number, required: true },
-  paymentChannel: { type: String, default: 'Bank Wire / NEFT' },
+  paymentChannel: { type: String, default: '' },
   bankReference: { type: String }
 }, { _id: false });
 
@@ -105,7 +105,7 @@ const ticketSubSchema = new mongoose.Schema({
   subject: { type: String, required: true },
   priority: { type: String, default: 'Medium' }, // Urgent | High | Medium | Low
   status: { type: String, default: 'Open' }, // Open | In Progress | Resolved | Closed
-  assignedEngineer: { type: String, default: 'Rahul Sen' },
+  assignedEngineer: { type: String, default: '' },
   createdAt: { type: String }
 }, { _id: false });
 
@@ -142,12 +142,12 @@ const timelineSubSchema = new mongoose.Schema({
 }, { _id: false });
 
 const complianceSubSchema = new mongoose.Schema({
-  gstinValid: { type: Boolean, default: true },
-  stateCode: { type: String, default: '27' },
-  taxRegime: { type: String, default: 'CGST + SGST (Intra-State 18%)' },
-  lutReference: { type: String, default: 'LUT-2026-HQ-0081' },
-  tdsRate: { type: String, default: '2.0% (Section 194C / 194J)' },
-  itcEligible: { type: Boolean, default: true }
+  gstinValid: { type: Boolean, default: false },
+  stateCode: { type: String, default: '' },
+  taxRegime: { type: String, default: '' },
+  lutReference: { type: String, default: '' },
+  tdsRate: { type: String, default: '' },
+  itcEligible: { type: Boolean, default: false }
 }, { _id: false });
 
 const billingRowSchema = new mongoose.Schema({
@@ -165,8 +165,8 @@ const billingRowSchema = new mongoose.Schema({
 
 const billingSettingsSchema = new mongoose.Schema({
   amount: { type: Number, default: 0 },
-  gstMode: { type: String, default: 'Without GST' }, // Without GST | With GST
-  gstRate: { type: Number, default: 18 }
+  gstMode: { type: String, default: '' }, // Without GST | With GST
+  gstRate: { type: Number, default: null }
 }, { _id: false });
 
 const clientSchema = new mongoose.Schema({
@@ -175,15 +175,16 @@ const clientSchema = new mongoose.Schema({
   company: { type: String, required: true, index: true }, // Corporate Business Name
   email: { type: String, required: true }, // Official Corporate Email
   phone: { type: String, required: true }, // Primary Contact Phone
-  category: { type: String, default: 'Startup' }, // Enterprise | Startup | SMB
-  branch: { type: String, default: 'Bandra', index: true },
+  category: { type: String, default: '' }, // Enterprise | Startup | SMB
+  branch: { type: String, default: '', index: true },
   status: { type: String, default: 'Active' }, // Active | Pending | Inactive
-  industry: { type: String, default: 'Technology & Enterprise Solutions' },
-  accountManager: { type: String, default: 'Rahul Sen' },
+  industry: { type: String, default: '' },
+  accountManager: { type: String, default: '' },
+  createdBy: { type: String, default: '' },
   gstNumber: { type: String, default: '' },
   panNumber: { type: String, default: '' },
   address: { type: String, default: '' },
-  city: { type: String, default: 'Mumbai' },
+  city: { type: String, default: '' },
   website: { type: String, default: '' },
   logo: { type: String, default: '' },
   notes: { type: String, default: '' },

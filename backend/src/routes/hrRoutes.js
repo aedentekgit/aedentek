@@ -41,7 +41,14 @@ import {
   getAllOfferLetters, getOfferLetterById, createOfferLetter,
   updateOfferLetter, deleteOfferLetter
 } from '../controllers/offerLetterController.js';
-import { requireRole, ROLES } from '../middleware/rbac.js';
+import { checkPage, requireRole, ROLES } from '../middleware/rbac.js';
+import {
+  getAllLogins,
+  createLogin,
+  updateLogin,
+  toggleLoginActive,
+  deleteLogin
+} from '../controllers/userLoginController.js';
 
 const router = express.Router();
 
@@ -190,5 +197,12 @@ router.get('/hr/offer-letters/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), g
 router.post('/hr/offer-letters', requireRole([ROLES.ADMIN, ROLES.MANAGER]), createOfferLetter);
 router.put('/hr/offer-letters/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), updateOfferLetter);
 router.delete('/hr/offer-letters/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), deleteOfferLetter);
+
+// --- Portal Login Accounts (User Logins) — RBAC /hr/logins ---------------
+router.get('/hr/logins', checkPage('/hr/logins', 'view'), getAllLogins);
+router.post('/hr/logins', checkPage('/hr/logins', 'edit'), createLogin);
+router.put('/hr/logins/:id', checkPage('/hr/logins', 'edit'), updateLogin);
+router.patch('/hr/logins/:id/toggle-active', checkPage('/hr/logins', 'edit'), toggleLoginActive);
+router.delete('/hr/logins/:id', checkPage('/hr/logins', 'delete'), deleteLogin);
 
 export default router;

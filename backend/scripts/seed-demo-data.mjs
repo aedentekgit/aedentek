@@ -53,7 +53,7 @@ if ((await list('/api/gst-rates')).length === 0) {
   log(`GST slabs: +${slabs.length} (first is the default)`);
 } else log('GST slabs: already present, skipped');
 
-// ---------------- Expenses (repeating titles on purpose) ----------------
+// ---------------- Expenses (repeating names on purpose) ----------------
 const existingExp = await list('/api/accounts/expenses');
 if (!existingExp.some((e) => /^Demo/.test(e.notes || ''))) {
   const M = [['2026-08', 'Aug'], ['2026-09', 'Sep'], ['2026-10', 'Oct'], ['2026-11', 'Nov']];
@@ -70,8 +70,8 @@ if (!existingExp.some((e) => /^Demo/.test(e.notes || ''))) {
   rows.push(['Air Conditioner Servicing', 'Maintenance & Repairs', 'Quarterly service of 6 units', 9600, '2026-10-17', 'Bandra', 'Cash']);
   rows.push(['Legal Retainer', 'Professional Fees', 'Contract review and compliance filings', 25000, '2026-11-03', 'All Branches', 'Cheque']);
   let n = 0;
-  for (const [title, category, description, amount, date, branch, paymentMode] of rows) {
-    await api('POST', '/api/accounts/expenses', { title, category, description, amount, date, branch, paymentMode, notes: `Demo · ${title}` }); n += 1;
+  for (const [name, category, description, amount, date, branch, paymentMode] of rows) {
+    await api('POST', '/api/accounts/expenses', { name, category, description, amount, date, branch, paymentMode, notes: `Demo · ${name}` }); n += 1;
   }
   log(`expenses: +${n} (rent, electricity, workspace, hosting and ads repeat across months)`);
 } else log('expenses: demo records already present, skipped');

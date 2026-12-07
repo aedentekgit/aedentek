@@ -33,7 +33,7 @@ x-common: &common
         cpus: "1.0"
 
 services:
-  # ---------------- LIVE (crm.aedentek.in) ----------------
+  # ---------------- LIVE (crm.aedentek.com) ----------------
   live:
     <<: *common
     container_name: aedentek-crm-live
@@ -56,7 +56,7 @@ services:
     volumes:
       - ./uploads/live:/app/uploads
 
-  # ---------------- STAGING (staging.crm.aedentek.in; also used by dev) ----------------
+  # ---------------- STAGING (staging.crm.aedentek.com; also used by dev) ----------------
   staging:
     <<: *common
     container_name: aedentek-crm-staging

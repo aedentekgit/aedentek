@@ -2,12 +2,20 @@ import mongoose from 'mongoose';
 
 const branchSchema = new mongoose.Schema({
   name: { type: String, required: [true, 'Branch name is required'], trim: true, unique: true, index: true },
-  code: { type: String, trim: true, uppercase: true, default: '' },
   city: { type: String, trim: true, default: '' },
   address: { type: String, trim: true, default: '' },
   phone: { type: String, trim: true, default: '' },
   email: { type: String, trim: true, lowercase: true, default: '' },
   manager: { type: String, trim: true, default: '' },
+  logo: {
+    type: String,
+    default: '',
+    validate: {
+      // Raster data URLs only (SVG can embed script), capped at ~1 MB of image data.
+      validator: (v) => !v || (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 1.4 * 1024 * 1024),
+      message: 'Logo must be a PNG, JPEG or WebP image under 1 MB'
+    }
+  },
   status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
   isDefault: { type: Boolean, default: false }
 }, { timestamps: true });

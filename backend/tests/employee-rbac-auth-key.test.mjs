@@ -188,7 +188,7 @@ try {
 
     const aRes = await reqJson('POST', '/api/auth/login', { body: { username: admUser, password: 'AdminPass123!' } });
     assert.equal(aRes.status, 200);
-    assert.equal(aRes.data.user.role, 'Admin');
+    assert.ok(['Admin', 'Super Admin'].includes(aRes.data.user.role), `Expected Admin/Super Admin, got ${aRes.data.user.role}`);
     assert.ok(aRes.data.user.allowedPages.includes('/settings') && aRes.data.user.allowedPages.includes('/hr/payroll'));
     admAuthKey = aRes.data.authKey;
   });

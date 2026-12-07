@@ -1,0 +1,55 @@
+{
+  "passed": 7,
+  "failed": 0,
+  "results": [
+    {
+      "id": "TC-RL-01",
+      "moduleName": "Roles & Access Table",
+      "detail": "TYPE column removed & Admin renamed to Super Admin",
+      "status": "PASS",
+      "actual": "{\"ths\":[\"S NO\",\"ROLE\",\"SCOPE\",\"BRANCHES\",\"CLIENT SECTIONS\",\"ALLOWED PAGES\",\"USERS\",\"STATUS\",\"ACTIONS\"],\"typeCells\":0,\"roleNames\":[\"Accountant\",\"Branch Admin\",\"Manager\",\"Staff\",\"Super Admin\",\"Developer\"],\"hasSuperAdmin\":true,\"hasOldAdmin\":false,\"usersText\":\"5Super AdminGlobalFullALLAll 9ALL5 usersActive\"}"
+    },
+    {
+      "id": "TC-RL-02",
+      "moduleName": "Edit Super Admin Modal",
+      "detail": "Shows Super Admin, hides Allowed Branches in Global mode, and renders full Page-Wise Permissions Matrix + Client Sections",
+      "status": "PASS",
+      "actual": "{\"title\":\"Edit Role — Super Admin\",\"roleNameVal\":\"Super Admin\",\"hasBranchField\":false,\"hasMatrix\":true,\"matrixPageRows\":33,\"clientSecCount\":9}"
+    },
+    {
+      "id": "TC-RL-03",
+      "moduleName": "Create Role Scope, Full Access Off Uncheck & Branch Picker",
+      "detail": "Global hides branch dd; Branch Restricted shows multi-select without All Branches; toggling Universal Full Access OFF unchecks all pages (0 / 33) & blocks 0-page submit",
+      "status": "PASS",
+      "actual": "{\"createGlobalCheck\":{\"globalActive\":true,\"branchDdVisible\":false,\"matrixCount\":33},\"afterSwitchBranch\":{\"branchActive\":true,\"branchDdVisible\":true,\"placeholderText\":\"Select allowed branch(es)…\",\"noColorSwatches\":true,\"branchAlignedWithStatusRow\":true},\"ddOptions\":{\"opts\":[\"Bandra\",\"Aedentek\"],\"hasAllOption\":false},\"fullOnState\":{\"checkedFlag\":true,\"pill\":\"33 / 33 pages viewable\",\"viewChecked\":33,\"totalRows\":33,\"csecVisible\":true},\"fullOffState\":{\"checkedFlag\":false,\"pill\":\"0 / 33 pages viewable\",\"anyCheckedInMatrix\":false,\"csecHidden\":true},\"blockedZeroPages\":{\"modalOpen\":true,\"toastHasMsg\":true},\"savedInTable\":{\"modalClosed\":true,\"rowFound\":true,\"rowText\":\"6BranchOps_123185BranchAEAll 9DBCL+80 usersActive\"},\"createdDocBranches\":[\"Aedentek\"]}"
+    },
+    {
+      "id": "TC-RL-04",
+      "moduleName": "Roles Options API",
+      "detail": "?branch=Aedentek includes BranchOps_123185; ?branch=Bandra excludes it; both include Super Admin",
+      "status": "PASS",
+      "actual": "{\"namesA\":[\"Accountant\",\"Manager\",\"Staff\",\"Super Admin\",\"BranchOps_123185\",\"Developer\"],\"namesB\":[\"Accountant\",\"Branch Admin\",\"Manager\",\"Staff\",\"Super Admin\",\"Developer\"]}"
+    },
+    {
+      "id": "TC-RL-05",
+      "moduleName": "Login Accounts Role-Branch Filter",
+      "detail": "Role empty before branch selection, shows branch-valid roles, resets on branch change, and rejects mismatch via API",
+      "status": "PASS",
+      "actual": "{\"initialLoginRole\":{\"val\":\"\",\"opts\":[{\"v\":\"\",\"t\":\"Select branch first…\"}]},\"roleOptsA\":[\"Accountant\",\"Manager\",\"Staff\",\"Super Admin\",\"BranchOps_123185\",\"Developer\"],\"roleAfterSwitchB\":{\"val\":\"\",\"opts\":[\"Accountant\",\"Branch Admin\",\"Manager\",\"Staff\",\"Super Admin\",\"Developer\"]},\"badLoginApiStatus\":400,\"badLoginMsg\":\"Role 'BranchOps_123185' is restricted to branch(es): Aedentek. It cannot be assigned to 'Bandra'.\"}"
+    },
+    {
+      "id": "TC-RL-06",
+      "moduleName": "Add Employee Role-Branch Filter",
+      "detail": "Login role empty without branch, includes branch role for allowed branch, removes & clears on incompatible branch, and rejects mismatch via API",
+      "status": "PASS",
+      "actual": "{\"staffNoBrRoles\":[],\"staffBrARoles\":[\"Accountant\",\"Manager\",\"Staff\",\"Super Admin\",\"BranchOps_123185\",\"Developer\"],\"staffBrBRoles\":{\"val\":\"\",\"opts\":[\"Accountant\",\"Branch Admin\",\"Manager\",\"Staff\",\"Super Admin\",\"Developer\"]},\"badStaffApiStatus\":400,\"badStaffMsg\":\"Role 'BranchOps_123185' is restricted to branch(es): Aedentek. It cannot be assigned to 'Bandra'.\"}"
+    },
+    {
+      "id": "TC-RL-JS-01",
+      "moduleName": "Runtime Console Check",
+      "detail": "Zero uncaught pageerrors across Role, Login, and Staff routes",
+      "status": "PASS",
+      "actual": ""
+    }
+  ]
+}

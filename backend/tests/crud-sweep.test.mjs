@@ -92,7 +92,7 @@ const R = [
   ['GST rates', '/api/gst-rates', 'GstTaxRate', 'serviceName', () => ({ hsnCode: `99${String(stamp).slice(-4)}`, gstRate: 18, serviceName: `QA Svc ${stamp}`, taxType: 'Standard' }), false, true],
   ['Sales invoices', '/api/accounts/sales', 'SalesInvoice', 'notes', PAY.sales, true, true],
   ['Credit notes', '/api/accounts/credit-notes', 'CreditNote', 'customer', PAY.credit, false, true],
-  ['Expenses', '/api/accounts/expenses', 'Expense', 'notes', () => ({ title: `QA Exp ${stamp}`, category: 'Other', amount: 10, date: today, notes: 'qa' }), false, true],
+  ['Expenses', '/api/accounts/expenses', 'Expense', 'notes', () => ({ name: `QA Exp ${stamp}`, category: 'Other', amount: 10, date: today, notes: 'qa' }), false, true],
   ['Expense categories', '/api/accounts/expense-categories', 'ExpenseCategory', 'name', null, false, true],
   ['EMI plans', '/api/accounts/emi', 'Emi', 'notes', PAY.emi, true, true],
   ['Stock inward', '/api/accounts/stock-inward', 'StockInward', 'notes', PAY.inward, true, true],

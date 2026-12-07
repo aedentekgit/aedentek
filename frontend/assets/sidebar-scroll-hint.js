@@ -93,11 +93,18 @@
     // Scrolling the menu on navigation is owned by the React sidebar (index-*.js). Doing it here
     // as well made two smooth scrolls fight each other on every click, so this file only records
     // where the clicked link sat on screen; the sidebar uses that to keep it from jumping.
-    nav.addEventListener('click', function (ev) {
+    function recordAnchor(ev) {
       var a = ev.target.closest && ev.target.closest('a');
       if (!a || !nav.contains(a)) return;
       window.__sideAnchor = { el: a, top: a.getBoundingClientRect().top - nav.getBoundingClientRect().top, at: Date.now() };
-    }, true);
+    }
+    nav.addEventListener('pointerdown', recordAnchor, true);
+    nav.addEventListener('click', recordAnchor, true);
+    // Manual scrolling invalidates any previously recorded click anchor so a later dropdown
+    // click can never snap the sidebar back to an older clicked item.
+    var clearAnchor = function () { window.__sideAnchor = null; };
+    nav.addEventListener('wheel', clearAnchor, { passive: true });
+    nav.addEventListener('touchstart', clearAnchor, { passive: true });
 
     nav.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);

@@ -124,7 +124,7 @@ export const createOfferLetter = async (req, res, next) => {
       candidatePhone = '',
       candidateAddress = '',
       position,
-      department = 'Operations',
+      department = '',
       branch,
       templateId,
       joiningDate,
@@ -160,14 +160,18 @@ export const createOfferLetter = async (req, res, next) => {
       template = await OfferLetterTemplate.findOne({ isDefault: true }) ||
                  await OfferLetterTemplate.findOne() ||
                  {
-                   name: 'Standard Corporate Offer',
-                   salaryStructure: { basicPercent: 50, hraPercent: 20, specialAllowancePercent: 30 },
-                   bodyTemplate: 'Dear {candidateName},\n\nWe offer you {position} in {department} at {companyName}.',
-                   terms: ['Standard employment terms apply.'],
-                   signatoryName: 'Ines Okafor',
-                   signatoryDesignation: 'Head of Specification & Human Resources'
+                   name: '',
+                   salaryStructure: { basicPercent: 0, hraPercent: 0, specialAllowancePercent: 0 },
+                   bodyTemplate: 'Dear {candidateName},\n\nOffer for {position} ({department}) at {companyName}.',
+                   terms: [],
+                   signatoryName: '',
+                   signatoryDesignation: ''
                  };
     }
+
+    const { getOrInitSettings } = await import('./settingsController.js');
+    const sysSettings = await getOrInitSettings().catch(() => null);
+    const orgName = String(sysSettings?.general?.siteName || sysSettings?.invoiceSender?.companyName || '').trim();
 
     // Auto-generate offerNumber: OL-YYYY-XXXX
     const year = new Date().getFullYear();
@@ -191,12 +195,12 @@ export const createOfferLetter = async (req, res, next) => {
       position: position.trim(),
       department: department.trim(),
       branch: resolvedBranch,
-      companyName: 'Aedentek CRM (Calder & Moss)',
+      companyName: orgName,
       joiningDate,
       expiryDate: effectiveExpiryDate,
       ctc: fmtCurrency(ctc),
-      signatoryName: template.signatoryName || 'Ines Okafor',
-      signatoryDesignation: template.signatoryDesignation || 'Head of Specification & Human Resources'
+      signatoryName: template.signatoryName || '',
+      signatoryDesignation: template.signatoryDesignation || ''
     };
 
     const renderedSubject = renderTemplateTokens(template.subject || 'Offer of Employment: {position} at {companyName}', tokens);
@@ -220,8 +224,8 @@ export const createOfferLetter = async (req, res, next) => {
       terms: template.terms || [],
       subject: renderedSubject,
       bodyText: renderedBody,
-      signatoryName: template.signatoryName || 'Ines Okafor',
-      signatoryDesignation: template.signatoryDesignation || 'Head of Specification & Human Resources',
+      signatoryName: template.signatoryName || '',
+      signatoryDesignation: template.signatoryDesignation || '',
       status,
       notes: notes.trim()
     });

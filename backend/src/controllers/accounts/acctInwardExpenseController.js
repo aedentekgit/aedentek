@@ -7,7 +7,7 @@ const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$
 const fromExpense = (e) => ({
   _id: e._id.toString(),
   kind: 'Expense',
-  reference: e.title,
+  reference: e.name,
   party: '',
   date: e.date,
   category: e.category,

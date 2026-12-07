@@ -4,6 +4,8 @@ import { livePropagations } from '../utils/seedFinance.js';
 import { syncFinanceInvoiceJournal } from './invoiceController.js';
 import { omitFields } from '../middleware/sanitize.js';
 import { validateBranchSelection, parseBranchQueryFilter } from '../utils/branchHelper.js';
+import { getOrInitSettings } from './settingsController.js';
+import { demoSeedEnabled } from '../utils/demoSeed.js';
 
 // Helper to generate next sequential invoice number (e.g. INV-2026-0119)
 export const generateNextInvoiceNumber = async () => {
@@ -197,16 +199,23 @@ export const convertPropagationToInvoice = async (req, res, next) => {
 
     // Generate next sequential invoice number
     const nextInvoiceNumber = await generateNextInvoiceNumber();
+    const sysSettings = await getOrInitSettings().catch(() => null);
+    const gstCfg = sysSettings?.gstSettings || {};
+    const defaultHsn = String(gstCfg.defaultHsn || '').trim() || (demoSeedEnabled() ? '998314' : '');
+    const defaultGstRate = Number.isFinite(Number(gstCfg.defaultGstRate)) && gstCfg.defaultGstRate !== null
+      ? Number(gstCfg.defaultGstRate)
+      : (demoSeedEnabled() ? 18 : 0);
+    const defaultTaxType = String(gstCfg.defaultTaxType || '').trim() || (demoSeedEnabled() ? 'CGST+SGST' : '');
 
     // Map items from propagation
     const invoiceItems = (propagation.items || []).map((item, index) => ({
       sNo: index + 1,
       description: item.description,
-      hsn: '998314',
+      hsn: defaultHsn,
       price: item.rate,
       qty: item.qty || item.quantity || 1,
-      gstPercent: 18,
-      gstRate: 18,
+      gstPercent: defaultGstRate,
+      gstRate: defaultGstRate,
       total: (item.qty || item.quantity || 1) * item.rate,
     }));
 
@@ -224,17 +233,17 @@ export const convertPropagationToInvoice = async (req, res, next) => {
       propagationId: propagation._id,
       propagationNumber: propagation.propagationNumber,
       clientId: propagation.clientId || '',
-      branch: propagation.branch || 'Bandra',
+      branch: propagation.branch || '',
       clientName: propagation.clientName,
       title: propagation.title,
       issueDate: todayStr,
       dueDate: dueStr,
       items: invoiceItems,
-      isGst: true,
+      isGst: defaultGstRate > 0,
       gstCategory: gstCategory,
-      gstType: 'CGST+SGST',
-      gstRate: 18,
-      hsn: '998314',
+      gstType: defaultTaxType,
+      gstRate: defaultGstRate,
+      hsn: defaultHsn,
       subtotal: propagation.subtotal,
       paidAmount: 0,
       status: 'Sent',
@@ -274,6 +283,9 @@ export const convertPropagationToInvoice = async (req, res, next) => {
 // POST /api/propagations/reset
 export const resetPropagations = async (req, res, next) => {
   try {
+    if (!demoSeedEnabled()) {
+      return res.status(403).json({ success: false, message: 'Demo reset is disabled unless SEED_DEMO_DATA=true' });
+    }
     await Propagation.deleteMany({});
     for (const p of livePropagations) {
       await Propagation.create(p);

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { connectDB } from './config/db.js';
 import settingsProfileRoutes from './routes/settingsProfileRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
+import { getOrInitSettings } from './controllers/settingsController.js';
 import gstTaxRateRoutes from './routes/gstTaxRateRoutes.js';
 import invoiceRoutes from './routes/invoiceRoutes.js';
 import propagationRoutes from './routes/propagationRoutes.js';
@@ -28,8 +29,10 @@ import { seedHrData } from './utils/seedHr.js';
 import { seedAccountsData } from './utils/seedAccounts.js';
 import { seedUserData } from './utils/seedUsers.js';
 import { seedWorkspaceData } from './utils/seedWorkspace.js';
+import { demoSeedEnabled } from './utils/demoSeed.js';
 import { seedRoles } from './controllers/roleController.js';
 import { encryptLegacyClientCredentials } from './models/Client.js';
+import { migrateExpenseTitleToName } from './models/accounts/Expense.js';
 import { backfillMissingBranches } from './utils/branchHelper.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import { sanitizeRequest } from './middleware/sanitize.js';
@@ -179,6 +182,34 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Public non-secret platform branding (Site Name, Company Tagline, Logo)
+app.get('/api/branding', async (req, res) => {
+  try {
+    const settings = await getOrInitSettings();
+    const g = settings?.general || {};
+    const sender = settings?.invoiceSender || {};
+    const siteName = String(g.siteName || '').trim();
+    const companyName = String(sender.companyName || '').trim();
+    const companyTagline = String(sender.companyTagline || '').trim();
+    const logo = String(g.logo || sender.companyLogo || '').trim();
+    res.status(200).json({
+      success: true,
+      data: {
+        siteName,
+        companyName,
+        companyTagline,
+        logo,
+        currency: String(g.currency || '').trim(),
+      },
+    });
+  } catch (err) {
+    res.status(200).json({
+      success: true,
+      data: { siteName: '', companyName: '', companyTagline: '', logo: '', currency: '' },
+    });
+  }
+});
+
 // ---------------------------------------------------------------
 // Static assets & uploads (per-environment, isolated via UPLOAD_DIR mount)
 // ---------------------------------------------------------------
@@ -268,12 +299,17 @@ app.use(errorHandler);
 export const startServer = async () => {
   try {
     await connectDB();
-    await seedFinanceData();
+    if (demoSeedEnabled()) {
+      await seedFinanceData();
+    }
     await seedHrData();
+    await migrateExpenseTitleToName();
     await seedAccountsData();
     await seedRoles();
     await seedUserData();
-    await seedWorkspaceData();
+    if (demoSeedEnabled()) {
+      await seedWorkspaceData();
+    }
     await backfillMissingBranches();
     await encryptLegacyClientCredentials();
     const server = app.listen(PORT, () => {

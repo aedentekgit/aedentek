@@ -31,7 +31,7 @@ export async function validateBranchSelection(rawBranch, {
   const activeDocs = docs.filter((d) => d.status === 'Active');
   const inactiveDocs = docs.filter((d) => d.status !== 'Active');
   const defaultDoc = activeDocs.find((d) => d.isDefault) || activeDocs[0] || null;
-  const primaryName = defaultDoc ? defaultDoc.name : 'Bandra';
+  const primaryName = defaultDoc ? defaultDoc.name : '';
 
   const trimmed = String(rawBranch ?? '').trim().replace(/\s+/g, ' ');
 
@@ -99,10 +99,54 @@ export function matchesBranch(recordBranch, filterBranch) {
   return b.toLowerCase() === filterBranch.toLowerCase() || b === 'All Branches';
 }
 
+/**
+ * Returns `null` when the user has cross-branch access ('All Branches'),
+ * or an array of allowed branch names (e.g. ['Bandra']) when branch-scoped.
+ */
+export function userAllowedBranches(user) {
+  if (!user) return null;
+  if (user.isSuperAdmin) return null;
+  const brs = Array.isArray(user.allowedBranches) ? user.allowedBranches : [];
+  if (!brs.length || brs.some((b) => /^all(\s+branches)?$/i.test(String(b || '')))) {
+    return user.accessScope === 'branch' && user.branch ? [user.branch] : null;
+  }
+  return brs;
+}
+
+/**
+ * Resolves effective branch filter for a request:
+ * - If user is unrestricted: honors `requestedBranch` (or null).
+ * - If user is branch-restricted: intersects `requestedBranch` with `allowed`;
+ *   if `requestedBranch` is outside `allowed`, returns `{ unauthorized: true, branches: [] }`.
+ */
+export function resolveUserBranchScope(user, requestedBranch) {
+  const allowed = userAllowedBranches(user);
+  const reqBr = parseBranchQueryFilter(requestedBranch);
+  if (!allowed) return { unauthorized: false, allowed: null, filterBranch: reqBr };
+
+  const allowedLower = new Set(allowed.map((b) => String(b).toLowerCase()));
+  if (reqBr) {
+    if (!allowedLower.has(reqBr.toLowerCase())) {
+      return { unauthorized: true, allowed, filterBranch: null };
+    }
+    return { unauthorized: false, allowed, filterBranch: reqBr };
+  }
+  return { unauthorized: false, allowed, filterBranch: allowed.length === 1 ? allowed[0] : null };
+}
+
+export function canUserAccessBranch(user, recordBranch) {
+  const allowed = userAllowedBranches(user);
+  if (!allowed) return true;
+  const b = String(recordBranch || '').trim();
+  if (!b || /^all(\s+branches)?$/i.test(b)) return true;
+  return allowed.some((ab) => ab.toLowerCase() === b.toLowerCase());
+}
+
 /** Idempotent startup migration: ensures any pre-existing CRM documents have a valid branch field. */
 export async function backfillMissingBranches() {
   const defaultDoc = await Branch.findOne({ status: 'Active' }).sort({ isDefault: -1, name: 1 }).lean();
-  const primary = defaultDoc?.name || 'Bandra';
+  const primary = defaultDoc?.name || '';
+  if (!primary) return;
   const secondaryDoc = await Branch.findOne({ status: 'Active', name: { $ne: primary } }).lean();
   const secondary = secondaryDoc?.name || primary;
 

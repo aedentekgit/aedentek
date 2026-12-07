@@ -71,12 +71,17 @@ async function runTests() {
     check(typeof list.body.data[0].staffCount === 'number', 'each branch carries a staffCount');
 
     console.log('\nTest 2: Create');
-    const created = await request('POST', '/api/hr/branches', { name: N1, code: 'qa1', city: 'Pune', manager: 'Test Manager', email: 'QA@Example.com' });
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+    const created = await request('POST', '/api/hr/branches', { name: N1, code: 'qa1', city: 'Pune', address: 'MG Road, Camp', manager: 'Test Manager', email: 'QA@Example.com', logo: tinyPng });
     check(created.status === 201 && created.body.success, 'POST creates a branch (201)');
     id = created.body.data && created.body.data._id;
-    check(created.body.data.code === 'QA1', 'code is upper-cased');
+    check(created.body.data.code === undefined, 'code field is omitted completely');
+    check(created.body.data.address === 'MG Road, Camp', 'address is stored');
+    check(created.body.data.logo === tinyPng, 'valid raster logo is stored');
     check(created.body.data.email === 'qa@example.com', 'email is lower-cased');
     check(created.body.data.status === 'Active', 'status defaults to Active');
+    const svgReject = await request('POST', '/api/hr/branches', { name: `${N1} svg`, logo: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' });
+    check(svgReject.status >= 400, 'SVG logo data URL is rejected');
     const noName = await request('POST', '/api/hr/branches', { city: 'X' });
     check(noName.status >= 400 && noName.body.success === false, 'name is required (validation error)');
     const dup = await request('POST', '/api/hr/branches', { name: N1 });

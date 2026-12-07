@@ -120,15 +120,15 @@ const artifactDir = path.resolve("test-reports"); fs.mkdirSync(artifactDir, { re
   await new Promise(r => setTimeout(r, 600));
 
   const expValues = await page.evaluate(() => {
-    const title = document.querySelector('input[name="title"]')?.value ?? document.querySelector('.drawer input[type="text"]')?.value ?? null;
+    const name = document.querySelector('input[name="name"]')?.value ?? document.querySelector('.drawer input[type="text"]')?.value ?? null;
     const amount = document.querySelector('.drawer input[type="number"]')?.value ?? null;
     const date = document.querySelector('.drawer input[type="date"]')?.value ?? null;
     const selects = Array.from(document.querySelectorAll('.drawer select')).map(s => s.value);
 
-    return { title, amount, date, selects };
+    return { name, amount, date, selects };
   });
 
-  assert(expValues.title === '', `Expense title is empty (got: "${expValues.title}")`);
+  assert(expValues.name === '', `Expense name is empty (got: "${expValues.name}")`);
   assert(expValues.amount === '', `Expense amount is empty without default 0 (got: "${expValues.amount}")`);
   assert(expValues.date === '', `Expense date is empty without default date (got: "${expValues.date}")`);
   assert(expValues.selects.every(v => v === ''), `Expense dropdowns (category, mode) are unselected (got: [${expValues.selects.join(', ')}])`);

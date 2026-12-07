@@ -6,10 +6,19 @@ import SalaryAdvance from '../models/SalaryAdvance.js';
 import PayrollRun from '../models/PayrollRun.js';
 import { hashBcrypt } from '../utils/password.js';
 import { safeContains } from '../utils/hrCrud.js';
-import { normalizeRole, resolveRolePolicy, ROLES } from '../middleware/rbac.js';
+import { normalizeRole, resolveRolePolicy, isSuperAdminUser, ROLES } from '../middleware/rbac.js';
 import { validateBranchSelection } from '../utils/branchHelper.js';
+import Role from '../models/Role.js';
+import { roleAssignDenial, roleBranchesDenial, roleSupportsBranch } from './roleController.js';
 
 const escapeRegex = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+async function findRoleDoc(roleName) {
+  const clean = String(roleName || '').trim();
+  if (!clean) return null;
+  const rx = new RegExp(`^${escapeRegex(clean)}$`, 'i');
+  return Role.findOne({ $or: [{ name: rx }, { slug: clean.toLowerCase() }, { key: clean.toLowerCase() }] }).lean();
+}
 
 /** Branch code prefix used in staff codes, e.g. "Bandra" -> "BA". */
 const branchPrefix = (branch) =>
@@ -211,6 +220,11 @@ export const getStaffById = async (req, res, next) => {
     if (!staff) {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
     }
+
+    const prevPolicy = await resolveRolePolicy(normalizeRole(staff.accessLevel || 'Staff'));
+    if (prevPolicy.isSuperAdmin && !isSuperAdminUser(req.user)) {
+      return res.status(403).json({ success: false, message: 'Only a Super Admin can delete a Super Admin account.' });
+    }
     const structures = await SalaryStructure.find({ staffRef: staff._id }).sort({ effectiveFrom: -1 });
     return res.status(200).json({
       success: true,
@@ -261,17 +275,37 @@ export const createStaff = async (req, res, next) => {
     const cleanEmail = String(body.email || '').trim().toLowerCase();
 
     if (body.createLogin) {
+      const targetRoleDoc = await findRoleDoc(normalizedAccess);
+      if (targetRoleDoc && !roleSupportsBranch(targetRoleDoc, body.branch)) {
+        return res.status(400).json({
+          success: false,
+          message: `Role '${targetRoleDoc.name}' is restricted to branch(es): ${(targetRoleDoc.branches || []).join(', ')}. It cannot be assigned to '${body.branch}'.`
+        });
+      }
       const targetPolicy = await resolveRolePolicy(normalizedAccess);
       const isAdminTierRole =
         normalizedAccess === ROLES.ADMIN ||
+        targetPolicy.isSuperAdmin ||
+        targetPolicy.hasFullAccess ||
         targetPolicy.baseRole === ROLES.ADMIN ||
         (Array.isArray(targetPolicy.allowedPages) &&
           (targetPolicy.allowedPages.includes('/hr/roles') || targetPolicy.allowedPages.includes('/settings')));
-      if (isAdminTierRole && req.user && req.user.role !== ROLES.ADMIN) {
+      if (isAdminTierRole && !isSuperAdminUser(req.user)) {
         return res.status(403).json({
           success: false,
-          message: 'Only Administrators can assign Admin-tier login access'
+          message: 'Only Super Administrators can assign Admin-tier or full-access login access'
         });
+      }
+      if (req.user && !isSuperAdminUser(req.user)) {
+        const targetRoleDoc = await Role.findOne({ name: new RegExp(`^${escapeRegex(normalizedAccess)}$`, 'i') }).lean();
+        const assignErr = targetRoleDoc ? roleAssignDenial(req.user, targetRoleDoc) : null;
+        if (assignErr) {
+          return res.status(403).json({ success: false, message: assignErr });
+        }
+        const brErr = roleBranchesDenial(req.user, [body.branch]);
+        if (brErr) {
+          return res.status(403).json({ success: false, message: brErr });
+        }
       }
       if (!cleanUsername || !rawPassword) {
         return res.status(400).json({
@@ -347,6 +381,11 @@ export const updateStaff = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
     }
 
+    const prevPolicy = await resolveRolePolicy(normalizeRole(staff.accessLevel || 'Staff'));
+    if (prevPolicy.isSuperAdmin && !isSuperAdminUser(req.user)) {
+      return res.status(403).json({ success: false, message: 'Only a Super Admin can delete a Super Admin account.' });
+    }
+
     const body = req.body || {};
 
     if (body.branch !== undefined) {
@@ -378,18 +417,39 @@ export const updateStaff = async (req, res, next) => {
     const effectiveAccess = normalizeRole(body.accessLevel !== undefined ? body.accessLevel : (staff.accessLevel || 'Staff'));
 
     if (effectiveCreateLogin) {
+      const effectiveBranch = body.branch || staff.branch;
+      const targetRoleDoc = await findRoleDoc(effectiveAccess);
+      if (targetRoleDoc && effectiveBranch && !roleSupportsBranch(targetRoleDoc, effectiveBranch)) {
+        return res.status(400).json({
+          success: false,
+          message: `Role '${targetRoleDoc.name}' is restricted to branch(es): ${(targetRoleDoc.branches || []).join(', ')}. It cannot be assigned to '${effectiveBranch}'.`
+        });
+      }
       const targetPolicy = await resolveRolePolicy(effectiveAccess);
       const prevPolicy = await resolveRolePolicy(normalizeRole(staff.accessLevel || 'Staff'));
       const isAdminTier = (roleName, pol) =>
         roleName === ROLES.ADMIN ||
+        pol.isSuperAdmin ||
+        pol.hasFullAccess ||
         pol.baseRole === ROLES.ADMIN ||
         (Array.isArray(pol.allowedPages) &&
           (pol.allowedPages.includes('/hr/roles') || pol.allowedPages.includes('/settings')));
-      if ((isAdminTier(effectiveAccess, targetPolicy) || isAdminTier(normalizeRole(staff.accessLevel), prevPolicy)) && req.user && req.user.role !== ROLES.ADMIN) {
+      if ((isAdminTier(effectiveAccess, targetPolicy) || isAdminTier(normalizeRole(staff.accessLevel), prevPolicy)) && !isSuperAdminUser(req.user)) {
         return res.status(403).json({
           success: false,
-          message: 'Only Administrators can assign or modify Admin-tier login access'
+          message: 'Only Super Administrators can assign or modify Admin-tier or full-access login accounts'
         });
+      }
+      if (req.user && !isSuperAdminUser(req.user)) {
+        const targetRoleDoc = await Role.findOne({ name: new RegExp(`^${escapeRegex(effectiveAccess)}$`, 'i') }).lean();
+        const assignErr = targetRoleDoc ? roleAssignDenial(req.user, targetRoleDoc) : null;
+        if (assignErr) {
+          return res.status(403).json({ success: false, message: assignErr });
+        }
+        const brErr = roleBranchesDenial(req.user, [body.branch || staff.branch]);
+        if (brErr) {
+          return res.status(403).json({ success: false, message: brErr });
+        }
       }
       if (!effectiveUsername || effectiveUsername.length < 3 || /\s/.test(effectiveUsername)) {
         return res.status(400).json({
@@ -478,6 +538,11 @@ export const deleteStaff = async (req, res, next) => {
     }
     if (!staff) {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
+    }
+
+    const prevPolicy = await resolveRolePolicy(normalizeRole(staff.accessLevel || 'Staff'));
+    if (prevPolicy.isSuperAdmin && !isSuperAdminUser(req.user)) {
+      return res.status(403).json({ success: false, message: 'Only a Super Admin can delete a Super Admin account.' });
     }
 
     // Cascade integrity — block the delete when financial history still references this person.

@@ -3,10 +3,10 @@ import mongoose from 'mongoose';
 const documentSubSchema = new mongoose.Schema({
   id: { type: String, default: () => `doc-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
   name: { type: String, required: true },
-  type: { type: String, default: 'PDF' },
-  size: { type: String, default: '1.0 MB' },
+  type: { type: String, default: '' },
+  size: { type: String, default: '' },
   uploadedAt: { type: String, default: '' },
-  url: { type: String, default: '#' },
+  url: { type: String, default: '' },
   data: { type: String, default: '' }
 }, { _id: false });
 
@@ -27,17 +27,17 @@ const staffSchema = new mongoose.Schema({
   dob: { type: String, default: '' },
   gender: { type: String, enum: ['Male', 'Female', 'Other', ''], default: '' },
   maritalStatus: { type: String, enum: ['Single', 'Married', 'Divorced', 'Widowed', ''], default: '' },
-  nationality: { type: String, default: 'India' },
+  nationality: { type: String, default: '' },
   bloodGroup: { type: String, enum: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', ''], default: '' },
 
   // ---- Employment ----
-  department: { type: String, default: 'Operations' },
+  department: { type: String, default: '' },
   role: { type: String, default: 'Staff' },
   branch: { type: String, required: true, index: true },
   branchRef: { type: String, default: '' },
   shift: { type: mongoose.Schema.Types.ObjectId, ref: 'Shift', default: null },
   shiftName: { type: String, default: '' },
-  employmentType: { type: String, enum: ['Full-time', 'Part-time', 'Contract', 'Intern', ''], default: 'Full-time' },
+  employmentType: { type: String, enum: ['Full-time', 'Part-time', 'Contract', 'Intern', ''], default: '' },
   joiningDate: { type: String, required: true },
   status: { type: String, enum: ['Active', 'Inactive', 'On Leave', 'Terminated'], default: 'Active', index: true },
 

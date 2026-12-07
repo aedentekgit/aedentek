@@ -1,0 +1,64 @@
+{
+  "ranAt": "2026-12-06T14:18:46.183Z",
+  "total": 7,
+  "passed": 7,
+  "failed": 0,
+  "results": [
+    {
+      "id": "TC-RB-01",
+      "category": "UI/UX",
+      "name": "Roles table displays Branches and Allowed Pages columns with centered circular badges (blue ALL & overlapping purple)",
+      "status": "PASS",
+      "ms": 1138,
+      "detail": "Headers: S NO | ROLE & SCOPE | DESCRIPTION | BRANCHES | ALLOWED PAGES | USERS | STATUS | ACTIONS; Admin=ALL/ALL; Manager pages=DB,CL,+15"
+    },
+    {
+      "id": "TC-RB-02",
+      "category": "Modal & CRUD",
+      "name": "Create custom role with multi-branch selection (Bandra + Andheri) and verify overlapping branch & page circles in table",
+      "status": "PASS",
+      "ms": 1963,
+      "detail": "Branches=[BA, AN], Pages=[DB, DL, +2]"
+    },
+    {
+      "id": "TC-RB-03",
+      "category": "Modal & CRUD",
+      "name": "Create single-branch role (Bandra only) and capture full Roles & Access directory screenshot",
+      "status": "PASS",
+      "ms": 1537,
+      "detail": "Created \"Bandra Lead 09184\" scoped to [Bandra]"
+    },
+    {
+      "id": "TC-RB-04",
+      "category": "Branch Filtering",
+      "name": "Toolbar Branch filter & Global Header Branch selector filter roles accurately",
+      "status": "PASS",
+      "ms": 2841,
+      "detail": "Andheri rows=5, Bandra rows=7"
+    },
+    {
+      "id": "TC-RB-05",
+      "category": "Admin Lock & Validation",
+      "name": "Admin modal locks branch scope to All Branches; clearing all branches triggers validation error",
+      "status": "PASS",
+      "ms": 1445,
+      "detail": "Admin branch lock & empty-branch validation confirmed"
+    },
+    {
+      "id": "TC-RB-06",
+      "category": "Auth & Header Scope",
+      "name": "Employee assigned to Bandra-only role gets allowedBranches=[Bandra] in auth & restricted header branch selector",
+      "status": "PASS",
+      "ms": 2201,
+      "detail": "Header branch dropdown locked to [Bandra]"
+    },
+    {
+      "id": "TC-RB-07",
+      "category": "Dark Theme UI",
+      "name": "Circular badges & Branch Access modal render cleanly in dark mode with zero page errors",
+      "status": "PASS",
+      "ms": 3412,
+      "detail": "Dark theme verified with 0 JS page errors"
+    }
+  ]
+}

@@ -64,7 +64,7 @@ try {
   let expenseId;
   await test('ATT-EXP-01', 'Expenses', 'create expense with multiple image and PDF attachments', async () => {
     const payload = {
-      title: 'Facility Electric Bill & Maintenance',
+      name: 'Facility Electric Bill & Maintenance',
       description: 'Power and repairs with vendor bill and meter reading',
       category: 'Electricity & Utilities',
       amount: 4500,

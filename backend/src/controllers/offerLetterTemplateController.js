@@ -75,14 +75,14 @@ export const createTemplate = async (req, res, next) => {
       name: name.trim(),
       code: cleanCode,
       description: description || '',
-      subject: subject || 'Offer of Employment: {position} at {companyName}',
-      headerTitle: headerTitle || 'EMPLOYMENT OFFER & APPOINTMENT LETTER',
+      subject: subject || '',
+      headerTitle: headerTitle || '',
       bodyTemplate: bodyTemplate || undefined,
-      terms: Array.isArray(terms) && terms.length ? terms : undefined,
-      salaryStructure: salaryStructure || { basicPercent: 50, hraPercent: 20, specialAllowancePercent: 30 },
+      terms: Array.isArray(terms) && terms.length ? terms : [],
+      salaryStructure: salaryStructure || { basicPercent: 0, hraPercent: 0, specialAllowancePercent: 0 },
       isDefault: !!isDefault,
-      signatoryName: signatoryName || 'Ines Okafor',
-      signatoryDesignation: signatoryDesignation || 'Head of Specification & Human Resources',
+      signatoryName: signatoryName || '',
+      signatoryDesignation: signatoryDesignation || '',
       status
     });
 

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 
-const TARGET_URL = 'https://crm.aedentek.in';
+const TARGET_URL = 'https://crm.aedentek.com';
 const REPORT_DIR = path.resolve('test-reports/live-role-audit');
 fs.mkdirSync(REPORT_DIR, { recursive: true });
 

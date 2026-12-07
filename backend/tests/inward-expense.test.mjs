@@ -73,7 +73,7 @@ async function runTests() {
 
     console.log('\nTest 3: Create an expense and an inward, see both in one list');
     const e = await request('POST', '/api/accounts/expenses', {
-      title: `${TAG} Expense`, category: 'Facility Rent', amount: 5000, paymentMode: 'UPI', branch: 'Bandra', date: '2099-01-10', notes: 'qa'
+      name: `${TAG} Expense`, category: 'Facility Rent', amount: 5000, paymentMode: 'UPI', branch: 'Bandra', date: '2099-01-10', notes: 'qa'
     });
     expId = e.body.data && e.body.data._id;
     const i = await request('POST', '/api/accounts/stock-inward', {
@@ -92,7 +92,7 @@ async function runTests() {
     check(iRow && iRow.paymentMode === 'Cash', 'inward payment mode derived from its payments');
     check(after.data[0]._id === inwId && after.data[1]._id === expId, 'newest records (2099) sort to the top, inward (12th) before expense (10th)');
     check(near(after.kpis.totalExpenses - k0.totalExpenses, 5000) && near(after.kpis.totalInward - k0.totalInward, 3000) && near(after.kpis.payable - k0.payable, 2000), 'KPIs moved by exactly the new amounts');
-    check(eRow.raw && eRow.raw.title === `${TAG} Expense` && iRow.raw && iRow.raw.items.length === 1, 'raw record included so the UI can open the right edit drawer');
+    check(eRow.raw && eRow.raw.name === `${TAG} Expense` && iRow.raw && iRow.raw.items.length === 1, 'raw record included so the UI can open the right edit drawer');
 
     console.log('\nTest 4: Filters');
     const onlyI = await list('?type=Inward');
@@ -101,7 +101,7 @@ async function runTests() {
     check(onlyE.data.length > 0 && onlyE.data.every((r) => r.kind === 'Expense'), 'type=Expense');
     check((await list('?type=All')).data.length === after.data.length, 'type=All returns everything');
     const q1 = await list(`?q=${encodeURIComponent(TAG)}`);
-    check(q1.data.length === 2, 'search finds the expense title and the supplier');
+    check(q1.data.length === 2, 'search finds the expense name and the supplier');
     check((await list(`?q=${encodeURIComponent(TAG + ' Supplier')}`)).data.length === 1, 'search by supplier only matches the inward');
     check((await list('?category=Supplements')).data.every((r) => r.category === 'Supplements') && (await list('?category=Supplements')).data.some((r) => r._id === inwId), 'category filter (shared across both kinds)');
     check((await list('?branch=Bandra')).data.every((r) => r.branch === 'Bandra'), 'branch filter');
@@ -113,7 +113,7 @@ async function runTests() {
     check(combo.data.length === 1 && combo.data[0].kind === 'Inward', 'filters combine (type + search)');
 
     console.log('\nTest 5: Edits made through the source APIs show up here');
-    const upd = await request('PUT', `/api/accounts/expenses/${expId}`, { amount: 7500, title: `${TAG} Expense v2` });
+    const upd = await request('PUT', `/api/accounts/expenses/${expId}`, { amount: 7500, name: `${TAG} Expense v2` });
     check(upd.status === 200, 'expense updated');
     const inwUpd = await request('PUT', `/api/accounts/stock-inward/${inwId}`, { payments: [{ mode: 'Bank Transfer', amount: 3000 }, { mode: 'Cash', amount: 0 }] });
     check(inwUpd.status === 200, 'inward updated (fully paid)');
@@ -157,9 +157,9 @@ async function runTests() {
   const stray = await StockInward.find({ supplier: rx });
   for (const s of stray) await JournalEntry.deleteMany({ sourceId: s._id.toString() });
   await StockInward.deleteMany({ supplier: rx });
-  const strayE = await Expense.find({ title: rx });
+  const strayE = await Expense.find({ name: rx });
   for (const x of strayE) await JournalEntry.deleteMany({ sourceId: x._id.toString() });
-  await Expense.deleteMany({ title: rx });
+  await Expense.deleteMany({ name: rx });
   // Deleting through the API posts reversing entries (audit trail, net zero). Remove this run's
   // tagged journal pairs so repeated runs never pollute the ledger / balance sheet.
   {

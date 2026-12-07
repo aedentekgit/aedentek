@@ -1,8 +1,8 @@
 {
-  "ranAt": "2026-12-03T12:47:07.134Z",
+  "ranAt": "2026-12-07T04:34:40.499Z",
   "total": 39,
-  "passed": 39,
-  "failed": 0,
+  "passed": 37,
+  "failed": 2,
   "results": [
     {
       "id": "PG-01",
@@ -152,7 +152,8 @@
       "id": "BL-04",
       "feature": "Monthly billing",
       "name": "validation: negative amount, bad GST option, GST rate > 100, missing agreement dates",
-      "status": "PASS"
+      "status": "FAIL",
+      "error": "Cannot read properties of undefined (reading 'clientId')"
     },
     {
       "id": "BL-05",
@@ -188,7 +189,8 @@
       "id": "BL-10",
       "feature": "Monthly billing",
       "name": "registering a client WITH monthly billing generates the schedule at once",
-      "status": "PASS"
+      "status": "FAIL",
+      "error": "Expected values to be strictly equal:\n\n400 !== 201\n"
     },
     {
       "id": "BL-11",

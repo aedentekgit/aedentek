@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireRole, ROLES } from '../middleware/rbac.js';
+import { requireRole, requireSuperAdmin, checkPage, checkClientSection, ROLES } from '../middleware/rbac.js';
 import {
   getAllClients,
   getClientById,
@@ -48,41 +48,42 @@ router.use((req, res, next) => {
   next();
 });
 
-router.get('/', getAllClients);
-// Wipes and reseeds the whole client directory — Administrator only.
-router.post('/reset', requireRole([ROLES.ADMIN]), resetClients);
-router.get('/:id', getClientById);
-router.post('/', createClient);
-router.put('/:id', updateClient);
-// Deleting a client record (and all its domains, credentials, billing) is Admin-only.
-router.delete('/:id', requireRole([ROLES.ADMIN]), deleteClient);
-router.post('/:id/websites', addWebsite);
-router.put('/:id/websites/:webId', updateWebsite);
-router.delete('/:id/websites/:webId', deleteWebsite);
-router.post('/:id/social', addSocial);
-router.put('/:id/social/:socId', updateSocial);
-router.delete('/:id/social/:socId', deleteSocial);
-router.post('/:id/credentials', addCredential);
-router.put('/:id/credentials/:credId', updateCredential);
-router.delete('/:id/credentials/:credId', deleteCredential);
+router.get('/', checkPage('/clients', 'view'), getAllClients);
+// Wipes and reseeds the whole client directory — Super Administrator only.
+router.post('/reset', requireSuperAdmin, resetClients);
+router.get('/:id', checkPage('/clients', 'view'), getClientById);
+router.post('/', checkPage('/clients', 'edit'), createClient);
+router.put('/:id', checkPage('/clients', 'edit'), updateClient);
+// Deleting a client record (and all its domains, credentials, billing) requires delete permission on /clients (and Admin/BranchAdmin/explicit delete).
+router.delete('/:id', checkPage('/clients', 'delete'), deleteClient);
+router.use('/:id/*', checkPage('/clients'));
+router.post('/:id/websites', checkClientSection('Websites'), addWebsite);
+router.put('/:id/websites/:webId', checkClientSection('Websites'), updateWebsite);
+router.delete('/:id/websites/:webId', checkClientSection('Websites'), deleteWebsite);
+router.post('/:id/social', checkClientSection('Social'), addSocial);
+router.put('/:id/social/:socId', checkClientSection('Social'), updateSocial);
+router.delete('/:id/social/:socId', checkClientSection('Social'), deleteSocial);
+router.post('/:id/credentials', checkClientSection('Credentials'), addCredential);
+router.put('/:id/credentials/:credId', checkClientSection('Credentials'), updateCredential);
+router.delete('/:id/credentials/:credId', checkClientSection('Credentials'), deleteCredential);
 
-router.post('/:id/projects', addProject);
-router.put('/:id/projects/:projId', updateProject);
-router.delete('/:id/projects/:projId', deleteProject);
-router.post('/:id/projects/:projId/stages', addProjectStageEntry);
-router.put('/:id/projects/:projId/stages/:entryId', updateProjectStageEntry);
-router.delete('/:id/projects/:projId/stages/:entryId', deleteProjectStageEntry);
-router.put('/:id/invoices/:invId', updateInvoiceLink);
-router.get('/:id/billing', getBilling);
-router.put('/:id/billing', saveBilling);
-router.delete('/:id/billing', clearBilling);
-router.post('/:id/billing/rows', addBillingRow);
-router.put('/:id/billing/rows/:rowId', updateBillingRow);
-router.delete('/:id/billing/rows/:rowId', deleteBillingRow);
+router.post('/:id/projects', checkClientSection('Projects'), addProject);
+router.put('/:id/projects/:projId', checkClientSection('Projects'), updateProject);
+router.delete('/:id/projects/:projId', checkClientSection('Projects'), deleteProject);
+router.post('/:id/projects/:projId/stages', checkClientSection('Projects'), addProjectStageEntry);
+router.put('/:id/projects/:projId/stages/:entryId', checkClientSection('Projects'), updateProjectStageEntry);
+router.delete('/:id/projects/:projId/stages/:entryId', checkClientSection('Projects'), deleteProjectStageEntry);
+router.put('/:id/invoices/:invId', checkClientSection('Invoices'), updateInvoiceLink);
+router.get('/:id/billing', checkClientSection('Billing'), getBilling);
+router.put('/:id/billing', checkClientSection('Billing'), saveBilling);
+router.delete('/:id/billing', checkClientSection('Billing'), clearBilling);
+router.post('/:id/billing/rows', checkClientSection('Billing'), addBillingRow);
+router.put('/:id/billing/rows/:rowId', checkClientSection('Billing'), updateBillingRow);
+router.delete('/:id/billing/rows/:rowId', checkClientSection('Billing'), deleteBillingRow);
 router.get('/:id/lists/:name', getClientList);
-router.post('/:id/documents', addDocument);
-router.put('/:id/documents/:docId', updateDocument);
-router.delete('/:id/documents/:docId', deleteDocument);
+router.post('/:id/documents', checkClientSection('Documents'), addDocument);
+router.put('/:id/documents/:docId', checkClientSection('Documents'), updateDocument);
+router.delete('/:id/documents/:docId', checkClientSection('Documents'), deleteDocument);
 
 export default router;
 

@@ -5,11 +5,11 @@ const invoiceItemSchema = new mongoose.Schema(
   {
     sNo: { type: Number, default: 1 },
     description: { type: String, required: true },
-    hsn: { type: String, default: '998314' },
+    hsn: { type: String, default: '' },
     price: { type: Number, required: true, default: 0, min: 0 },
     qty: { type: Number, default: 1, min: 0 },
-    gstPercent: { type: Number, default: 18, min: 0 },
-    gstRate: { type: Number, default: 18, min: 0 },
+    gstPercent: { type: Number, default: 0, min: 0 },
+    gstRate: { type: Number, default: 0, min: 0 },
     total: { type: Number, default: 0, min: 0 },
   },
   { _id: false }
@@ -21,7 +21,7 @@ const invoiceSchema = new mongoose.Schema(
     propagationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Propagation', default: null },
     propagationNumber: { type: String, default: '' },
     clientId: { type: String, default: '' },
-    branch: { type: String, default: 'Bandra', index: true },
+    branch: { type: String, default: '', index: true },
     clientMode: { type: String, enum: ['registered', 'manual'], default: 'registered' },
     clientEmail: { type: String, default: '' },
     clientPhone: { type: String, default: '' },
@@ -31,23 +31,23 @@ const invoiceSchema = new mongoose.Schema(
     issueDate: { type: String, default: () => new Date().toISOString().split('T')[0] },
     dueDate: { type: String, default: '' },
     items: [invoiceItemSchema],
-    isGst: { type: Boolean, default: true },
+    isGst: { type: Boolean, default: false },
     gstCategory: {
       type: String,
-      enum: ['B2B', 'B2C', 'Export LUT', 'N/A'],
-      default: 'B2B',
+      enum: ['B2B', 'B2C', 'Export LUT', 'N/A', ''],
+      default: '',
     },
     clientGstNumber: { type: String, default: '' },
     buyerGstin: { type: String, default: '' },
     buyerPan: { type: String, default: '' },
     buyerAddress: { type: String, default: '' },
-    hsn: { type: String, default: '998314' },
-    gstRate: { type: Number, default: 18, min: 0 },
+    hsn: { type: String, default: '' },
+    gstRate: { type: Number, default: 0, min: 0 },
     gstAmount: { type: Number, default: 0, min: 0 },
     gstType: {
       type: String,
-      enum: ['CGST+SGST', 'IGST', 'Export LUT', 'Exempted'],
-      default: 'CGST+SGST',
+      enum: ['CGST+SGST', 'IGST', 'Export LUT', 'Exempted', ''],
+      default: '',
     },
     cgstAmount: { type: Number, default: 0, min: 0 },
     sgstAmount: { type: Number, default: 0, min: 0 },
@@ -127,7 +127,19 @@ invoiceSchema.pre('save', function (next) {
   const taxable = this.subtotal - this.discountAmount;
 
   // Compute GST based on regime
-  if (this.gstCategory === 'Export LUT' || this.gstType === 'Export LUT' || !this.isGst) {
+  const zeroGst =
+    this.gstCategory === 'Export LUT' ||
+    this.gstCategory === 'Without GST' ||
+    this.gstCategory === 'Exempt' ||
+    this.gstType === 'Export LUT' ||
+    this.gstType === 'Exempted';
+  if (!zeroGst && (Number(this.gstRate) > 0 || this.gstCategory === 'B2B' || this.gstCategory === 'B2C' || this.gstType === 'CGST+SGST' || this.gstType === 'IGST')) {
+    this.isGst = true;
+  }
+  if (zeroGst) {
+    this.isGst = false;
+  }
+  if (zeroGst || (!this.isGst && !(Number(this.gstRate) > 0))) {
     this.gstRate = 0;
     this.gstAmount = 0;
     this.cgstAmount = 0;
@@ -135,7 +147,7 @@ invoiceSchema.pre('save', function (next) {
     this.igstAmount = 0;
     this.tax = 0;
   } else {
-    const rate = Number(this.gstRate !== undefined ? this.gstRate : 18);
+    const rate = Number(this.gstRate !== undefined && this.gstRate !== null ? this.gstRate : 0);
     this.gstRate = rate;
     this.gstAmount = Math.round((taxable * rate) / 100);
     this.tax = this.gstAmount;

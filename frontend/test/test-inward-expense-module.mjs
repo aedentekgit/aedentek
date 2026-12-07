@@ -127,7 +127,7 @@ server.listen(PORT, async () => {
   assert(info.leftKinds.length > 0 && info.leftKinds.every((k) => k === 'Inward'), `left side lists only stock inward (${info.leftKinds.length})`);
   assert(info.rightKinds.length > 0 && info.rightKinds.every((k) => k === 'Expense'), `right side lists only expenses (${info.rightKinds.length})`);
   assert(['date', 'supplier', 'amount', 'balance due', 'status'].every((h) => info.leftHeaders.includes(h)), 'inward columns: date, supplier, amount, balance due, status');
-  assert(['date', 'title', 'payment', 'amount'].every((h) => info.rightHeaders.includes(h)), 'expense columns: date, title, payment, amount');
+  assert(['date', 'name', 'payment', 'amount'].every((h) => info.rightHeaders.includes(h)), 'expense columns: date, name, payment, amount');
   assert(info.summaryBelow, 'overall calculation is at the BOTTOM, below both registers');
   assert(info.oldTopKpis === 0, 'the old top KPI row is gone (totals moved to the bottom)');
   assert(!info.buttons.some((b) => /Add expense|New stock inward/i.test(b)), 'still view-only: no add buttons');
@@ -221,7 +221,7 @@ server.listen(PORT, async () => {
     foot: [...document.querySelectorAll('.drawer__foot button, .modal__foot button')].map((b) => b.innerText.trim())
   }));
   assert(ev.open, 'expense detail drawer opens');
-  assert(ev.text.includes(exp.reference) && ev.text.includes(exp.category) && ev.text.includes(exp.raw.notes), `drawer shows title, category and notes (${exp.reference})`);
+  assert(ev.text.includes(exp.reference) && ev.text.includes(exp.category) && ev.text.includes(exp.raw.notes), `drawer shows name, category and notes (${exp.reference})`);
   assert(/payment mode/i.test(ev.text) && /branch/i.test(ev.text) && /balance due/i.test(ev.text), 'drawer shows payment mode, branch and amounts');
   assert(ev.inputs === 0, 'drawer is read-only (no inputs)');
   assert(ev.foot.length === 1 && /Close/.test(ev.foot[0]), `drawer has only a Close button (${ev.foot.join(', ')})`);

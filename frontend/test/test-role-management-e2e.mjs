@@ -21,8 +21,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.resolve(__dirname, '../../test-reports/role-management');
 fs.mkdirSync(OUT, { recursive: true });
 
-const FE = 'http://localhost:1234';
-const BE = 'http://localhost:5001';
+const FE = process.env.FE_URL || 'http://localhost:1234';
+const BE = process.env.BE_URL || 'http://localhost:5001';
 const TAG = Date.now().toString().slice(-5);
 const ROLE_NAME = `Auditor ${TAG}`;
 const ROLE_RENAMED = `Senior Auditor ${TAG}`;
@@ -74,7 +74,7 @@ try {
   await page.waitForSelector('input[name="email"]');
   await page.type('input[name="email"]', 'admin@gmail.com');
   await page.type('input[name="password"]', 'admin123');
-  await page.click('button.lg-submit');
+  await page.click('button.submit-btn, button.lg-submit');
   await page.waitForSelector('.side', { timeout: 10000 });
 
   await test('TC-ROLE-01', 'Navigate to /hr/roles (Roles & Access under Masters) and verify seeded system roles', async () => {
@@ -91,7 +91,6 @@ try {
     await page.click('[data-testid="new-role-btn"]');
     await page.waitForSelector('.rl-modal', { timeout: 5000 });
     await page.type('input[name="roleName"]', ROLE_NAME);
-    await page.type('input[name="roleDescription"]', 'Read/write access restricted to Accounts and Invoices only');
 
     // Click Minimal preset first (leaves Dashboard + Profile), then check Accounts & Invoices
     await page.evaluate(() => {
@@ -128,7 +127,7 @@ try {
     const empRes = await api('POST', '/api/staff', {
       key: adminKey,
       body: {
-        firstName: 'Dev', lastName: 'Auditor', branch: 'Head Office',
+        firstName: 'Dev', lastName: 'Auditor', branch: 'Bandra',
         department: 'Accounts', role: 'Auditor', joiningDate: '2026-11-01', status: 'Active',
         createLogin: true, accessLevel: ROLE_NAME, username: EMP_USER, password: EMP_PASS
       }
@@ -163,12 +162,25 @@ try {
   });
 
   await test('TC-ROLE-06', 'Custom role user browser UI: sidebar hides non-permitted pages & direct URL shows 403 Access Restricted', async () => {
-    await page.evaluate(() => window.__performLogout && window.__performLogout());
+    await page.evaluate(() => {
+      try { localStorage.removeItem('tessly:rememberedIdent'); } catch {}
+      window.__performLogout && window.__performLogout();
+    });
     await sleep(600);
     await page.waitForSelector('input[name="email"]');
+    await page.evaluate(() => {
+      for (const sel of ['input[name="email"]', 'input[name="password"]']) {
+        const el = document.querySelector(sel);
+        if (el && el.value) {
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+          setter.call(el, '');
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+    });
     await page.type('input[name="email"]', EMP_USER);
     await page.type('input[name="password"]', EMP_PASS);
-    await page.click('button.lg-submit');
+    await page.click('button.submit-btn, button.lg-submit');
     await page.waitForSelector('.side', { timeout: 10000 });
     await sleep(500);
 

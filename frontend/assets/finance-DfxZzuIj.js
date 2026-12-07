@@ -57,247 +57,9 @@ const fmtINR = (val) => {
   return '₹ ' + n.toLocaleString('en-IN');
 };
 
-// --- DEFAULT LIVE DATASETS ---
-const DEFAULT_PROPAGATIONS = [
-  {
-    _id: 'prop-1',
-    propagationNumber: 'PRP-2026-0042',
-    quotationNumber: 'PRP-2026-0042',
-    clientName: 'Omni Retail Solutions Ltd',
-    clientId: 'client-1',
-    title: 'Vendor Mobile App Extension Phase 2',
-    issueDate: '2026-08-10',
-    validUntil: '2026-09-10',
-    subtotal: 350000,
-    tax: 0,
-    total: 350000,
-    status: 'Accepted',
-    notes: 'Formal proposal for Mobile App Phase 2. Validity 30 days.',
-    items: [
-      { description: 'React Native iOS & Android Vendor Application', qty: 1, rate: 250000, amount: 250000 },
-      { description: 'Push Notification Integration & Offline Sync', qty: 1, rate: 100000, amount: 100000 }
-    ],
-    companyName: 'AEDENTEK Cloud Solutions LLC',
-    companyAddress: 'Thomas St, Madurai, Tamil Nadu, India',
-    companyGst: '33AABCA9988C1Z4',
-    companyPan: 'AABCA9988C',
-    signatoryName: 'Rahul Sen',
-    signatoryDesignation: 'Authorised Signatory',
-    bankDetails: {
-      bankName: 'HDFC Bank',
-      accountName: 'AEDENTEK Cloud Solutions LLC',
-      accountNumber: '50200088192831',
-      ifsc: 'HDFC0000240',
-      upiId: 'aedentek@hdfcbank'
-    }
-  },
-  {
-    _id: 'prop-2',
-    propagationNumber: 'PRP-2026-0045',
-    quotationNumber: 'PRP-2026-0045',
-    clientName: 'Kavita Edutech',
-    clientId: 'client-3',
-    title: 'Offline Video Encryption Module',
-    issueDate: '2026-08-24',
-    validUntil: '2026-09-24',
-    subtotal: 180000,
-    tax: 0,
-    total: 180000,
-    status: 'Sent',
-    notes: 'Proposal under active evaluation by Kavita Edutech executive committee.',
-    items: [
-      { description: 'DRM License Server & Local Storage Encryptor', qty: 1, rate: 180000, amount: 180000 }
-    ],
-    companyName: 'AEDENTEK Cloud Solutions LLC',
-    companyAddress: 'Thomas St, Madurai, Tamil Nadu, India',
-    companyGst: '33AABCA9988C1Z4',
-    companyPan: 'AABCA9988C',
-    signatoryName: 'Rahul Sen',
-    signatoryDesignation: 'Authorised Signatory',
-    bankDetails: {
-      bankName: 'HDFC Bank',
-      accountName: 'AEDENTEK Cloud Solutions LLC',
-      accountNumber: '50200088192831',
-      ifsc: 'HDFC0000240',
-      upiId: 'aedentek@hdfcbank'
-    }
-  }
-];
-
-const DEFAULT_INVOICES = [
-  {
-    _id: 'inv-1',
-    invoiceNumber: 'INV-2026-0081',
-    clientName: 'Omni Retail Solutions Ltd',
-    clientId: 'client-1',
-    title: 'Sprint Milestone 1 & 2 - Architecture',
-    issueDate: '2026-06-15',
-    dueDate: '2026-07-05',
-    hsn: '998314',
-    subtotal: 400000,
-    gstRate: 18,
-    gstAmount: 72000,
-    gstType: 'CGST+SGST',
-    cgstAmount: 36000,
-    sgstAmount: 36000,
-    igstAmount: 0,
-    tax: 72000,
-    totalAmount: 472000,
-    paidAmount: 472000,
-    balance: 0,
-    status: 'Paid',
-    gstCategory: 'B2B',
-    buyerGstin: '27AAFCO1234F1Z8',
-    buyerPan: 'AAFCO1234F',
-    buyerAddress: 'Trade Centre, Bandra Kurla Complex, Mumbai, Maharashtra 400051',
-    paymentRef: 'REC-2026-041 (Bank Transfer NEFT/RTGS: HDFC000024098172)',
-    paymentMode: 'Bank Transfer (NEFT/RTGS)',
-    items: [
-      { sNo: 1, description: 'Sprint Milestone 1 & 2 - Architecture', hsn: '998314', price: 400000, qty: 1, total: 400000 }
-    ],
-    companyName: 'AEDENTEK Cloud Solutions LLC',
-    companyAddress: 'Thomas St, Madurai, Tamil Nadu, India',
-    companyGst: '33AABCA9988C1Z4',
-    companyPan: 'AABCA9988C',
-    signatoryName: 'Rahul Sen',
-    signatoryDesignation: 'Authorised Signatory',
-    bankDetails: {
-      bankName: 'HDFC Bank',
-      accountName: 'AEDENTEK Cloud Solutions LLC',
-      accountNumber: '50200088192831',
-      ifsc: 'HDFC0000240',
-      upiId: 'aedentek@hdfcbank'
-    }
-  },
-  {
-    _id: 'inv-2',
-    invoiceNumber: 'INV-2026-0094',
-    clientName: 'Omni Retail Solutions Ltd',
-    clientId: 'client-1',
-    title: 'Sprint Milestone 3 - Vendor Catalog',
-    issueDate: '2026-08-10',
-    dueDate: '2026-09-10',
-    hsn: '998314',
-    subtotal: 300000,
-    gstRate: 18,
-    gstAmount: 54000,
-    gstType: 'IGST',
-    cgstAmount: 0,
-    sgstAmount: 0,
-    igstAmount: 54000,
-    tax: 54000,
-    totalAmount: 354000,
-    paidAmount: 200000,
-    balance: 154000,
-    status: 'Partially Paid',
-    gstCategory: 'B2B',
-    buyerGstin: '27AAFCO1234F1Z8',
-    buyerPan: 'AAFCO1234F',
-    buyerAddress: 'Trade Centre, Bandra Kurla Complex, Mumbai, Maharashtra 400051',
-    paymentRef: 'REC-2026-062 (Bank Transfer: HDFC000098231140)',
-    paymentMode: 'Bank Transfer (NEFT)',
-    items: [
-      { sNo: 1, description: 'Sprint Milestone 3 - Vendor Catalog', hsn: '998314', price: 300000, qty: 1, total: 300000 }
-    ],
-    companyName: 'AEDENTEK Cloud Solutions LLC',
-    companyAddress: 'Thomas St, Madurai, Tamil Nadu, India',
-    companyGst: '33AABCA9988C1Z4',
-    companyPan: 'AABCA9988C',
-    signatoryName: 'Rahul Sen',
-    signatoryDesignation: 'Authorised Signatory',
-    bankDetails: {
-      bankName: 'HDFC Bank',
-      accountName: 'AEDENTEK Cloud Solutions LLC',
-      accountNumber: '50200088192831',
-      ifsc: 'HDFC0000240',
-      upiId: 'aedentek@hdfcbank'
-    }
-  },
-  {
-    _id: 'inv-3',
-    invoiceNumber: 'INV-2026-0102',
-    clientName: 'Hyperion Media Group',
-    clientId: 'client-2',
-    title: 'Milestone 2 - Streaming Engine',
-    issueDate: '2026-07-20',
-    dueDate: '2026-08-15',
-    hsn: '998314',
-    subtotal: 750000,
-    gstRate: 0,
-    gstAmount: 0,
-    gstType: 'Export LUT',
-    cgstAmount: 0,
-    sgstAmount: 0,
-    igstAmount: 0,
-    tax: 0,
-    totalAmount: 750000,
-    paidAmount: 750000,
-    balance: 0,
-    status: 'Paid',
-    gstCategory: 'Export LUT',
-    lutNumber: 'AD330224001928K',
-    buyerAddress: '550 Madison Ave, New York, NY 10022, United States',
-    paymentRef: 'REC-2026-055 (International SWIFT Wire: CHASUS33XX98104)',
-    paymentMode: 'International SWIFT Wire',
-    notes: 'Supply meant for export under bond or letter of undertaking without payment of integrated tax.',
-    items: [
-      { sNo: 1, description: 'Milestone 2 - Streaming Engine', hsn: '998314', price: 750000, qty: 1, total: 750000 }
-    ],
-    companyName: 'AEDENTEK Cloud Solutions LLC',
-    companyAddress: 'Thomas St, Madurai, Tamil Nadu, India',
-    companyGst: '33AABCA9988C1Z4',
-    companyPan: 'AABCA9988C',
-    signatoryName: 'Rahul Sen',
-    signatoryDesignation: 'Authorised Signatory',
-    bankDetails: {
-      bankName: 'HDFC Bank',
-      accountName: 'AEDENTEK Cloud Solutions LLC',
-      accountNumber: '50200088192831',
-      ifsc: 'HDFC0000240',
-      upiId: 'aedentek@hdfcbank'
-    }
-  },
-  {
-    _id: 'inv-4',
-    invoiceNumber: 'INV-2026-0118',
-    clientName: 'Kavita Edutech',
-    clientId: 'client-3',
-    title: 'Project Kickoff & UI Prototype',
-    issueDate: '2026-08-25',
-    dueDate: '2026-09-15',
-    hsn: '998314',
-    subtotal: 150000,
-    gstRate: 18,
-    gstAmount: 27000,
-    gstType: 'IGST',
-    cgstAmount: 0,
-    sgstAmount: 0,
-    igstAmount: 27000,
-    tax: 27000,
-    totalAmount: 177000,
-    paidAmount: 0,
-    balance: 177000,
-    status: 'Sent',
-    gstCategory: 'B2C',
-    buyerAddress: '24 Anna Salai, Chennai, Tamil Nadu 600002',
-    items: [
-      { sNo: 1, description: 'Project Kickoff & UI Prototype', hsn: '998314', price: 150000, qty: 1, total: 150000 }
-    ],
-    companyName: 'AEDENTEK Cloud Solutions LLC',
-    companyAddress: 'Thomas St, Madurai, Tamil Nadu, India',
-    companyGst: '33AABCA9988C1Z4',
-    companyPan: 'AABCA9988C',
-    signatoryName: 'Rahul Sen',
-    signatoryDesignation: 'Authorised Signatory',
-    bankDetails: {
-      bankName: 'HDFC Bank',
-      accountName: 'AEDENTEK Cloud Solutions LLC',
-      accountNumber: '50200088192831',
-      ifsc: 'HDFC0000240',
-      upiId: 'aedentek@hdfcbank'
-    }
-  }
-];
+// --- CLEAN NON-STATIC DATASETS ---
+const DEFAULT_PROPAGATIONS = [];
+const DEFAULT_INVOICES = [];
 
 // Status badge helper
 const renderStatusBadge = (status) => {
@@ -355,11 +117,11 @@ function PrintableInvoiceDoc({ invoice }) {
                 children: [
                   jsx('div', {
                     style: { fontSize: '20px', fontWeight: '800', letterSpacing: '-0.02em', color: '#ffffff' },
-                    children: invoice.companyName || 'AEDENTEK Cloud Solutions LLC'
+                    children: invoice.companyName || '—'
                   }),
                   jsx('div', {
                     style: { fontSize: '11px', color: '#94a3b8', marginTop: '2px' },
-                    children: 'Enterprise Cloud & Commercial Systems'
+                    children: invoice.companyTagline || ''
                   })
                 ]
               }),
@@ -424,10 +186,10 @@ function PrintableInvoiceDoc({ invoice }) {
                 style: { fontSize: '11px', fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' },
                 children: 'ISSUED BY (SUPPLIER):'
               }),
-              jsx('div', { style: { fontSize: '15px', fontWeight: '700', color: '#0f172a' }, children: invoice.companyName || 'AEDENTEK Cloud Solutions LLC' }),
-              jsxs('div', { style: { fontSize: '12px', color: '#334155', marginTop: '3px' }, children: ['GSTIN: ', jsx('b', { children: invoice.companyGst || '33AABCA9988C1Z4' })] }),
-              jsxs('div', { style: { fontSize: '12px', color: '#334155' }, children: ['PAN: ', invoice.companyPan || 'AABCA9988C'] }),
-              jsx('div', { style: { fontSize: '12px', color: '#64748b', marginTop: '4px', lineHeight: 1.4 }, children: invoice.companyAddress || 'Thomas St, Madurai, TN, India' })
+              jsx('div', { style: { fontSize: '15px', fontWeight: '700', color: '#0f172a' }, children: invoice.companyName || '—' }),
+              jsxs('div', { style: { fontSize: '12px', color: '#334155', marginTop: '3px' }, children: ['GSTIN: ', jsx('b', { children: invoice.companyGst || '—' })] }),
+              jsxs('div', { style: { fontSize: '12px', color: '#334155' }, children: ['PAN: ', invoice.companyPan || '—'] }),
+              jsx('div', { style: { fontSize: '12px', color: '#64748b', marginTop: '4px', lineHeight: 1.4 }, children: invoice.companyAddress || '—' })
             ]
           })
         ]
@@ -462,7 +224,7 @@ function PrintableInvoiceDoc({ invoice }) {
                         invoice.title && jsx('small', { style: { color: '#64748b', fontSize: '11px' }, children: invoice.title })
                       ]
                     }),
-                    jsx('td', { style: { textAlign: 'center', fontFamily: 'monospace', fontSize: '12px' }, children: item.hsn || invoice.hsn || '998314' }),
+                    jsx('td', { style: { textAlign: 'center', fontFamily: 'monospace', fontSize: '12px' }, children: item.hsn || invoice.hsn || '—' }),
                     jsx('td', { style: { textAlign: 'right' }, children: fmtINR(item.price) }),
                     jsx('td', { style: { textAlign: 'center' }, children: item.qty || 1 }),
                     jsx('td', { style: { textAlign: 'right', fontWeight: '700' }, children: fmtINR(item.total || item.price * (item.qty || 1)) })
@@ -491,9 +253,9 @@ function PrintableInvoiceDoc({ invoice }) {
                   jsxs('div', {
                     style: { fontSize: '12px', color: '#334155', lineHeight: 1.6, background: '#ffffff', padding: '12px 16px', borderRadius: '8px', border: '1px solid #e2e8f0' },
                     children: [
-                      jsxs('div', { children: [jsx('b', { children: invoice.bankDetails?.bankName || 'HDFC Bank' }), ' | A/c: ', jsx('span', { style: { fontFamily: 'monospace', fontWeight: '600' }, children: invoice.bankDetails?.accountNumber || '50200088192831' })] }),
-                      jsxs('div', { children: ['IFSC: ', jsx('span', { style: { fontFamily: 'monospace' }, children: invoice.bankDetails?.ifsc || 'HDFC0000240' }), ' | Current Account'] }),
-                      jsxs('div', { children: ['UPI / VPA: ', jsx('b', { style: { color: '#4d33b6' }, children: invoice.bankDetails?.upiId || 'aedentek@hdfcbank' })] }),
+                      jsxs('div', { children: [jsx('b', { children: invoice.bankDetails?.bankName || '—' }), ' | A/c: ', jsx('span', { style: { fontFamily: 'monospace', fontWeight: '600' }, children: invoice.bankDetails?.accountNumber || '—' })] }),
+                      jsxs('div', { children: ['IFSC: ', jsx('span', { style: { fontFamily: 'monospace' }, children: invoice.bankDetails?.ifsc || '—' }), invoice.bankDetails?.accountType ? ` | ${invoice.bankDetails.accountType}` : ''] }),
+                      jsxs('div', { children: ['UPI / VPA: ', jsx('b', { style: { color: '#4d33b6' }, children: invoice.bankDetails?.upiId || '—' })] }),
                       invoice.lutNumber && jsxs('div', { style: { color: '#059669', fontWeight: '600', marginTop: '4px' }, children: ['LUT Ref: ', invoice.lutNumber] }),
                       invoice.paymentRef && jsxs('div', { style: { color: '#2563eb', fontSize: '11px', marginTop: '4px' }, children: ['Settlement: ', invoice.paymentRef] })
                     ]
@@ -564,15 +326,15 @@ function PrintableInvoiceDoc({ invoice }) {
                   jsxs('div', {
                     className: 'printable-seal-badge',
                     children: [
-                      jsx('span', { children: 'AEDENTEK' }),
+                      jsx('span', { children: (invoice.companyName || 'ISSUER').split(/\s+/)[0].toUpperCase() }),
                       jsx('span', { style: { fontSize: '7px' }, children: 'DIGITAL SEAL' }),
                       jsx('span', { children: 'VERIFIED' })
                     ]
                   }),
                   jsxs('div', {
                     children: [
-                      jsx('div', { style: { fontSize: '11px', color: '#64748b' }, children: `For ${invoice.companyName || 'AEDENTEK Cloud Solutions'}` }),
-                      jsx('div', { style: { fontSize: '14px', fontWeight: '700', color: '#0f172a', marginTop: '30px' }, children: invoice.signatoryName || 'Rahul Sen' }),
+                      jsx('div', { style: { fontSize: '11px', color: '#64748b' }, children: invoice.companyName ? `For ${invoice.companyName}` : '' }),
+                      jsx('div', { style: { fontSize: '14px', fontWeight: '700', color: '#0f172a', marginTop: '30px' }, children: invoice.signatoryName || '—' }),
                       jsx('div', { style: { fontSize: '11px', color: '#64748b' }, children: invoice.signatoryDesignation || 'Authorised Signatory' })
                     ]
                   })
@@ -630,7 +392,7 @@ function PrintablePropagationDoc({ propagation, onConvert }) {
                 children: [
                   jsx('div', {
                     style: { fontSize: '20px', fontWeight: '800', letterSpacing: '-0.02em', color: '#ffffff' },
-                    children: propagation.companyName || 'AEDENTEK Cloud Solutions LLC'
+                    children: propagation.companyName || '—'
                   }),
                   jsx('div', {
                     style: { fontSize: '11px', color: '#94a3b8', marginTop: '2px' },
@@ -698,9 +460,9 @@ function PrintablePropagationDoc({ propagation, onConvert }) {
                 style: { fontSize: '11px', fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' },
                 children: 'COMMERCIAL ORIGINATOR:'
               }),
-              jsx('div', { style: { fontSize: '15px', fontWeight: '700', color: '#0f172a' }, children: propagation.companyName || 'AEDENTEK Cloud Solutions LLC' }),
-              jsxs('div', { style: { fontSize: '12px', color: '#334155', marginTop: '3px' }, children: ['GSTIN: ', jsx('b', { children: propagation.companyGst || '33AABCA9988C1Z4' })] }),
-              jsx('div', { style: { fontSize: '12px', color: '#64748b', marginTop: '4px' }, children: propagation.companyAddress || 'Thomas St, Madurai, TN, India' })
+              jsx('div', { style: { fontSize: '15px', fontWeight: '700', color: '#0f172a' }, children: propagation.companyName || '—' }),
+              jsxs('div', { style: { fontSize: '12px', color: '#334155', marginTop: '3px' }, children: ['GSTIN: ', jsx('b', { children: propagation.companyGst || '—' })] }),
+              jsx('div', { style: { fontSize: '12px', color: '#64748b', marginTop: '4px' }, children: propagation.companyAddress || '—' })
             ]
           })
         ]
@@ -783,15 +545,15 @@ function PrintablePropagationDoc({ propagation, onConvert }) {
                   jsxs('div', {
                     className: 'printable-seal-badge',
                     children: [
-                      jsx('span', { children: 'AEDENTEK' }),
+                      jsx('span', { children: (propagation.companyName || 'ISSUER').split(/\s+/)[0].toUpperCase() }),
                       jsx('span', { style: { fontSize: '7px' }, children: 'PROPOSAL SEAL' }),
                       jsx('span', { children: 'APPROVED' })
                     ]
                   }),
                   jsxs('div', {
                     children: [
-                      jsx('div', { style: { fontSize: '11px', color: '#64748b' }, children: `For ${propagation.companyName || 'AEDENTEK Cloud Solutions'}` }),
-                      jsx('div', { style: { fontSize: '14px', fontWeight: '700', color: '#0f172a', marginTop: '24px' }, children: propagation.signatoryName || 'Rahul Sen' }),
+                      jsx('div', { style: { fontSize: '11px', color: '#64748b' }, children: propagation.companyName ? `For ${propagation.companyName}` : '' }),
+                      jsx('div', { style: { fontSize: '14px', fontWeight: '700', color: '#0f172a', marginTop: '24px' }, children: propagation.signatoryName || '—' }),
                       jsx('div', { style: { fontSize: '11px', color: '#64748b' }, children: propagation.signatoryDesignation || 'Authorised Signatory' })
                     ]
                   })
@@ -915,9 +677,9 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
 
   // Open Payment Recording Modal
   const openPaymentModal = (invoice) => {
-    let enteredAmount = invoice.balance;
-    let paymentRef = 'REC-2026-0' + Math.floor(10 + Math.random() * 89);
-    let paymentMode = 'Bank Transfer (NEFT)';
+    let enteredAmount = '';
+    let paymentRef = '';
+    let paymentMode = '';
 
     const submitPayment = async () => {
       try {
@@ -967,7 +729,8 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                   jsx('input', {
                     className: 'input',
                     type: 'number',
-                    defaultValue: invoice.balance,
+                    defaultValue: '',
+                    placeholder: String(invoice.balance || 0),
                     onChange: e => { enteredAmount = Number(e.target.value); }
                   })
                 ]
@@ -978,7 +741,8 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                   jsx('span', { children: 'Payment Reference (UTR / Bank Ref) *' }),
                   jsx('input', {
                     className: 'input',
-                    defaultValue: paymentRef,
+                    defaultValue: '',
+                    placeholder: 'Enter UTR / bank reference',
                     onChange: e => { paymentRef = e.target.value; }
                   })
                 ]
@@ -988,10 +752,11 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                 children: [
                   jsx('span', { children: 'Payment Mode *' }),
                   jsxs('select', {
-                    className: 'input',
-                    defaultValue: paymentMode,
+                    className: 'select',
+                    defaultValue: '',
                     onChange: e => { paymentMode = e.target.value; },
                     children: [
+                      jsx('option', { value: '', children: 'Select payment mode…' }),
                       jsx('option', { value: 'Bank Transfer (NEFT/RTGS)', children: 'Bank Transfer (NEFT/RTGS)' }),
                       jsx('option', { value: 'UPI / Instant VPA', children: 'UPI / Instant VPA' }),
                       jsx('option', { value: 'International SWIFT Wire', children: 'International SWIFT Wire' }),
@@ -1228,7 +993,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                           }),
                           jsx('td', { style: { textAlign: 'center' }, children: jsx('b', { style: { fontFamily: 'monospace' }, children: inv.invoiceNumber }) }),
                           jsx('td', { style: { textAlign: 'center' }, children: jsx('b', { children: inv.clientName }) }),
-                          jsx('td', { style: { textAlign: 'center' }, children: jsx('span', { className: 'branch-pill', children: inv.branch || 'Bandra' }) }),
+                          jsx('td', { style: { textAlign: 'center' }, children: jsx('span', { className: 'branch-pill', children: inv.branch || '—' }) }),
                           jsx('td', { style: { textAlign: 'center', color: 'var(--muted)' }, children: fmtINR(inv.subtotal || inv.baseAmount) }),
                           jsx('td', {
                             style: { textAlign: 'center' },
@@ -1672,7 +1437,7 @@ jsxs('div', {
                             })
                           }),
                           jsx('td', { style: { textAlign: 'center' }, children: jsx('b', { children: prop.clientName }) }),
-                          jsx('td', { style: { textAlign: 'center' }, children: jsx('span', { className: 'branch-pill', children: prop.branch || 'Bandra' }) }),
+                          jsx('td', { style: { textAlign: 'center' }, children: jsx('span', { className: 'branch-pill', children: prop.branch || '—' }) }),
                           jsx('td', { style: { maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center' }, children: prop.title }),
                           jsx('td', { style: { textAlign: 'center', fontWeight: '700', color: 'var(--text)' }, children: fmtINR(prop.total ?? prop.totalAmount) }),
                           jsx('td', { style: { textAlign: 'center' }, children: renderStatusBadge(prop.status) }),
@@ -1725,7 +1490,7 @@ jsxs('div', {
 // ==========================================================================
 // 5. COMMISSIONS CALCULATOR VIEW (PRESERVED)
 // ==========================================================================
-const REP_EARNINGS = { u1: 742000, u2: 668500, u3: 512300, u4: 298400, u5: 96200, u6: 71800 };
+const REP_EARNINGS = {};
 function CommissionsView() {
   const state = useGlobalState();
   const scopeRef = useScopeRef();
@@ -1860,6 +1625,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   const [senders, setSenders] = useState([]);
   const [banks, setBanks] = useState([]);
   const [slabs, setSlabs] = useState([]);
+  const [clientProjects, setClientProjects] = useState([]);
   const [dfltRate, setDfltRate] = useState(null);
   const [nextNo, setNextNo] = useState('');
   const [saving, setSaving] = useState(false);
@@ -1873,36 +1639,35 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   const [f, setF] = useState(() => {
     const inv = invoice || {};
     const bd = inv.bankDetails || {};
-    const cat = inv.gstCategory || 'B2B';
-    const due = new Date(); due.setDate(due.getDate() + 30);
+    const cat = inv.gstCategory || '';
     return {
       clientMode: inv.clientId ? 'registered' : (editing ? 'manual' : (inv.clientMode || 'registered')),
       clientId: inv.clientId || '',
-      crmBranch: inv.branch || initBr,
+      crmBranch: inv.branch || '',
       clientName: inv.clientName || '', clientEmail: inv.clientEmail || '', clientPhone: inv.clientPhone || '',
       buyerGstin: inv.buyerGstin || '', buyerPan: inv.buyerPan || '', buyerAddress: inv.buyerAddress || '',
       projectName: inv.projectName || '',
       title: inv.title || '',
-      issueDate: inv.issueDate || ymd(new Date()),
-      dueDate: inv.dueDate || ymd(due),
-      gstOption: cat === 'B2B' ? 'B2B' : cat === 'B2C' ? 'B2C' : 'NOGST',
-      regime: inv.gstType === 'CGST+SGST' ? 'INTRA' : 'INTER',
-      hsn: inv.hsn || '998314',
+      issueDate: inv.issueDate || '',
+      dueDate: inv.dueDate || '',
+      gstOption: editing ? (cat === 'B2B' ? 'B2B' : cat === 'B2C' ? 'B2C' : 'NOGST') : '',
+      regime: editing ? (inv.gstType === 'CGST+SGST' ? 'INTRA' : (inv.gstType === 'IGST' ? 'INTER' : '')) : '',
+      hsn: inv.hsn || '',
       items: Array.isArray(inv.items) && inv.items.length
-        ? inv.items.map((it) => ({ description: it.description || '', price: it.price, qty: it.qty, hsn: it.hsn || inv.hsn || '998314' }))
-        : [{ description: '', price: '', qty: 1, hsn: '998314' }],
-      discountType: inv.discountType || 'none', discountValue: inv.discountValue ? String(inv.discountValue) : '',
+        ? inv.items.map((it) => ({ description: it.description || '', price: it.price, qty: it.qty, hsn: it.hsn || inv.hsn || '' }))
+        : [{ description: '', price: '', qty: '', hsn: '' }],
+      discountType: editing ? (inv.discountType || 'none') : '', discountValue: inv.discountValue ? String(inv.discountValue) : '',
       companyName: inv.companyName || '', companyTagline: inv.companyTagline || '', companyContactPerson: inv.companyContactPerson || '',
       companyEmail: inv.companyEmail || '', companyPhone: inv.companyPhone || '', companyGst: inv.companyGst || '', companyPan: inv.companyPan || '',
       companyAddress: inv.companyAddress || '', companyLogo: inv.companyLogo || '',
-      bankName: bd.bankName || '', accountName: bd.accountName || '', accountType: bd.accountType || 'Current', accountNumber: bd.accountNumber || '',
+      bankName: bd.bankName || '', accountName: bd.accountName || '', accountType: bd.accountType || '', accountNumber: bd.accountNumber || '',
       ifsc: bd.ifsc || '', branch: bd.branch || '', upiId: bd.upiId || '', bankAddress: bd.bankAddress || '', qrCode: bd.qrCode || '',
-      signatoryName: inv.signatoryName || '', signatoryDesignation: inv.signatoryDesignation || 'Authorised Signatory', signatorySeal: inv.signatorySeal || ''
+      signatoryName: inv.signatoryName || '', signatoryDesignation: inv.signatoryDesignation || '', signatorySeal: inv.signatorySeal || ''
     };
   });
   const set = (patch) => setF((p) => ({ ...p, ...patch }));
   const setItem = (i, k, v) => setF((p) => ({ ...p, items: p.items.map((it, idx) => (idx === i ? { ...it, [k]: v } : it)) }));
-  const addItem = () => setF((p) => ({ ...p, items: [...p.items, { description: '', price: '', qty: 1, hsn: p.hsn || '998314' }] }));
+  const addItem = () => setF((p) => ({ ...p, items: [...p.items, { description: '', price: '', qty: '', hsn: p.hsn || '' }] }));
   const removeItem = (i) => setF((p) => (p.items.length > 1 ? { ...p, items: p.items.filter((_, idx) => idx !== i) } : p));
 
   // ---- load clients, profiles, slabs and defaults ----
@@ -1948,10 +1713,10 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   }, []);
 
   // ---- derived values ----
-  const noGst = f.gstOption === 'NOGST';
-  const gstCategory = noGst ? (invoice && invoice.gstCategory === 'Export LUT' ? 'Export LUT' : 'N/A') : f.gstOption;
+  const noGst = !f.gstOption || f.gstOption === 'NOGST';
+  const gstCategory = f.gstOption === 'NOGST' ? (invoice && invoice.gstCategory === 'Export LUT' ? 'Export LUT' : 'N/A') : (f.gstOption || 'N/A');
   const gstType = noGst ? (gstCategory === 'Export LUT' ? 'Export LUT' : 'Exempted') : (f.regime === 'INTRA' ? 'CGST+SGST' : 'IGST');
-  const gstRate = noGst ? 0 : (editing ? (Number(invoice.gstRate) > 0 ? Number(invoice.gstRate) : (dfltRate || 18)) : (dfltRate || 18));
+  const gstRate = noGst ? 0 : (editing ? (Number(invoice.gstRate) > 0 ? Number(invoice.gstRate) : (dfltRate || 0)) : (dfltRate || 0));
   const lineTotal = (it) => (Number(it.price) || 0) * (Number(it.qty) || 0);
   const subtotal = f.items.reduce((s, it) => s + lineTotal(it), 0);
   const dVal = Number(f.discountValue) || 0;
@@ -1961,7 +1726,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   const gstAmount = Math.round((taxable * gstRate) / 100);
   const totalAmount = taxable + gstAmount;
   const fmt2 = (n) => (Math.round(n * 100) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-  const regimeLabel = noGst ? 'No GST' : (f.regime === 'INTRA' ? 'CGST+SGST' : 'IGST');
+  const regimeLabel = !f.gstOption ? 'Select GST' : (noGst ? 'No GST' : (f.regime === 'INTRA' ? 'CGST+SGST' : (f.regime === 'INTER' ? 'IGST' : 'Select regime')));
 
   // ---- registered client / profile pickers ----
   const pickClient = (id) => {
@@ -1974,9 +1739,27 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     });
   };
   const selectedClient = clients.find((x) => (x.clientId || x._id) === f.clientId);
+  useEffect(() => {
+    if (!f.clientId) { setClientProjects([]); return undefined; }
+    let alive = true;
+    const localProjs = (selectedClient && Array.isArray(selectedClient.projects)) ? selectedClient.projects : [];
+    setClientProjects(localProjs);
+    const loadProjects = async () => {
+      try {
+        const res = await fetch(`/api/clients/${encodeURIComponent(f.clientId)}/lists/projects`);
+        const json = await res.json();
+        if (alive && res.ok && Array.isArray(json?.data)) {
+          setClientProjects(json.data);
+        }
+      } catch {}
+    };
+    loadProjects();
+    window.addEventListener('focus', loadProjects);
+    return () => { alive = false; window.removeEventListener('focus', loadProjects); };
+  }, [f.clientId, clients.length]);
   const pickSender = (id) => {
     setSenderSel(id);
-    if (id === '__manual') { set({ companyName: '', companyTagline: '', companyContactPerson: '', companyEmail: '', companyPhone: '', companyGst: '', companyPan: '', companyAddress: '', companyLogo: '', signatoryName: '', signatoryDesignation: 'Authorised Signatory', signatorySeal: '' }); return; }
+    if (id === '__manual') { set({ companyName: '', companyTagline: '', companyContactPerson: '', companyEmail: '', companyPhone: '', companyGst: '', companyPan: '', companyAddress: '', companyLogo: '', signatoryName: '', signatoryDesignation: '', signatorySeal: '' }); return; }
     const s = senders.find((x) => x._id === id); if (!s) return; const d = s.data || {};
     set({ companyName: d.companyName || '', companyTagline: d.companyTagline || '', companyContactPerson: d.companyContactPerson || '', companyEmail: d.companyEmail || '',
       companyPhone: d.companyPhone || '', companyGst: d.companyGst || '', companyPan: d.companyPan || '', companyAddress: d.companyAddress || '', companyLogo: d.companyLogo || '',
@@ -1984,9 +1767,9 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   };
   const pickBank = (id) => {
     setBankSel(id);
-    if (id === '__manual') { set({ bankName: '', accountName: '', accountType: 'Current', accountNumber: '', ifsc: '', branch: '', upiId: '', bankAddress: '', qrCode: '' }); return; }
+    if (id === '__manual') { set({ bankName: '', accountName: '', accountType: '', accountNumber: '', ifsc: '', branch: '', upiId: '', bankAddress: '', qrCode: '' }); return; }
     const b = banks.find((x) => x._id === id); if (!b) return; const d = b.data || {};
-    set({ bankName: d.bankName || '', accountName: d.accountName || '', accountType: d.accountType || 'Current', accountNumber: d.accountNumber || '', ifsc: d.ifsc || '',
+    set({ bankName: d.bankName || '', accountName: d.accountName || '', accountType: d.accountType || '', accountNumber: d.accountNumber || '', ifsc: d.ifsc || '',
       branch: d.branch || '', upiId: d.upiId || '', bankAddress: d.bankAddress || '', qrCode: d.qrCode || '' });
   };
 
@@ -1998,6 +1781,8 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     if (brErr) return err(brErr);
     if (!f.issueDate || !f.dueDate) return err('Issue date and due date are required');
     if (f.dueDate < f.issueDate) return err('Due date cannot be earlier than the issue date');
+    if (!f.gstOption) return err('Select a GST invoicing option');
+    if ((f.gstOption === 'B2B' || f.gstOption === 'B2C') && !f.regime) return err('Select a tax regime / type');
     if (f.gstOption === 'B2B' && !f.buyerGstin.trim()) return err('Buyer GSTIN is required for a B2B invoice');
     if (f.buyerGstin.trim() && !IB_GSTIN_RX.test(f.buyerGstin.trim().toUpperCase())) return err('Buyer GSTIN must be a valid 15-character GSTIN');
     if (f.buyerPan.trim() && !IB_PAN_RX.test(f.buyerPan.trim().toUpperCase())) return err('Buyer PAN must be a valid 10-character PAN');
@@ -2011,7 +1796,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     if (f.companyEmail.trim() && !IB_EMAIL_RX.test(f.companyEmail.trim())) return coErr('Company email is not valid');
     if (f.companyGst.trim() && !IB_GSTIN_RX.test(f.companyGst.trim().toUpperCase())) return coErr('Company GSTIN must be a valid 15-character GSTIN');
     if (f.companyPan.trim() && !IB_PAN_RX.test(f.companyPan.trim().toUpperCase())) return coErr('Company PAN must be a valid 10-character PAN');
-    if (f.discountType !== 'none') {
+    if (f.discountType === 'percent' || f.discountType === 'flat') {
       if (f.discountValue === '' || !(Number(f.discountValue) >= 0)) return err('Enter a valid discount value');
       if (f.discountType === 'percent' && Number(f.discountValue) > 100) return err('Discount percentage cannot exceed 100');
     }
@@ -2021,10 +1806,10 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     const gst = Math.round(((sub - discountAmount) * gstRate) / 100);
     const common = {
       clientMode: f.clientMode, clientId: f.clientMode === 'registered' ? f.clientId : '', clientName: f.clientName.trim(), clientEmail: f.clientEmail.trim(), clientPhone: f.clientPhone.trim(),
-      branch: brCheck.branch || f.crmBranch.trim(),
+      branch: f.crmBranch.trim(),
       buyerGstin: f.buyerGstin.trim().toUpperCase(), buyerPan: f.buyerPan.trim().toUpperCase(), buyerAddress: f.buyerAddress.trim(), projectName: f.projectName,
       title: f.title.trim() || (items[0] && items[0].description) || 'Invoice', issueDate: f.issueDate, dueDate: f.dueDate, gstCategory, gstType, hsn: f.hsn, items,
-      discountType: f.discountType, discountValue: f.discountType === 'none' ? 0 : Number(f.discountValue) || 0,
+      discountType: (f.discountType === 'percent' || f.discountType === 'flat') ? f.discountType : 'none', discountValue: (f.discountType === 'percent' || f.discountType === 'flat') ? (Number(f.discountValue) || 0) : 0,
       companyName: f.companyName.trim(), companyTagline: f.companyTagline.trim(), companyContactPerson: f.companyContactPerson.trim(), companyEmail: f.companyEmail.trim(),
       companyPhone: f.companyPhone.trim(), companyGst: f.companyGst.trim().toUpperCase(), companyPan: f.companyPan.trim().toUpperCase(), companyAddress: f.companyAddress.trim(), companyLogo: f.companyLogo,
       signatoryName: f.signatoryName.trim(), signatoryDesignation: f.signatoryDesignation.trim(), signatorySeal: f.signatorySeal,
@@ -2063,7 +1848,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   // ---- tiny field helpers ----
   const fld = (label, node, cls, required) => jsxs('label', { className: 'field ' + (cls || ''), children: [jsx('span', { children: required ? label + ' *' : label }), node] });
   const inp = (key, ph, extra) => jsx('input', Object.assign({ className: 'input', value: f[key], placeholder: ph || '', onChange: (e) => set({ [key]: e.target.value }) }, extra || {}));
-  const sel = (key, opts, onChange) => jsx('select', { className: 'select', value: f[key], onChange: onChange || ((e) => set({ [key]: e.target.value })), children: opts.map(([v, l]) => jsx('option', { value: v, children: l }, v)) });
+  const sel = (key, opts, onChange) => jsx('select', { className: 'select', value: f[key], onChange: onChange || ((e) => set({ [key]: e.target.value })), children: [jsx('option', { value: '', children: 'Select…' }, '__none'), ...opts.map(([v, l]) => jsx('option', { value: v, children: l }, v))] });
   const card = (title, sub, icon, right, children, ck) => jsxs('section', { className: ck ? 'ivb-sub is-collapsible' + (openSec[ck] ? ' is-open' : '') : 'ivb-card', children: [
     jsxs('div', { className: 'ivb-card__head', onClick: ck ? (e) => { if (!e.target.closest('select,label,.ivb-pick,button')) toggleSec(ck); } : undefined, children: [
       jsx('span', { className: 'ivb-card__ico', children: jsx(Icon, { name: icon }) }),
@@ -2091,7 +1876,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
         ? jsxs(Fragment, { children: [
             jsxs('div', { className: 'ivb-grid ivb-grid--2', children: [
               fld('Billed client', jsx('select', { className: 'select', value: f.clientId, onChange: (e) => pickClient(e.target.value), children: [jsx('option', { value: '', key: '__', children: 'Select billed client...' }), ...clients.map((c) => jsx('option', { value: c.clientId || c._id, key: c._id, children: c.company || c.name }))] }), '', true),
-              fld('Associated client project', jsx('select', { className: 'select', value: f.projectName, onChange: (e) => set({ projectName: e.target.value }), children: [jsx('option', { value: '', key: '__', children: 'General retainer / direct account invoice' }), ...((selectedClient && selectedClient.projects) || []).map((p) => jsx('option', { value: p.title, key: p.id || p.title, children: p.title }))] }))
+              fld('Associated client project', jsx('select', { className: 'select', value: f.projectName, onChange: (e) => set({ projectName: e.target.value }), children: [jsx('option', { value: '', key: '__', children: 'General retainer / direct account invoice' }), ...(clientProjects || []).map((p) => jsx('option', { value: p.title, key: p.id || p.title, children: p.title }))] }))
             ] }),
             jsx('div', { className: 'ivb-hint', children: selectedClient
               ? `${selectedClient.company || selectedClient.name} · GSTIN ${selectedClient.gstNumber || 'not on file'} · ${selectedClient.email || 'no email'} · ${selectedClient.phone || 'no phone'}`
@@ -2106,23 +1891,18 @@ function InvoiceBuilderPage({ invoice, onClose }) {
             fld('Billing address', inp('buyerAddress', 'Full billing address'), 'ivb-span-3')
           ] })
     ] })),
-    // 2. invoice details
-    card('Invoice details', null, 'receipt', null, jsxs('div', { className: 'ivb-grid ivb-grid--3', children: [
+    // 2. invoice details (includes GST invoicing option + conditional Tax regime / type)
+    card('Invoice details', null, 'receipt', jsx('span', { className: 'ivb-badge', children: !f.gstOption ? 'Select GST option' : (f.gstOption === 'NOGST' ? 'Bill of supply · 0% tax' : `${f.gstOption} tax invoice${f.gstOption === 'B2B' ? ' (ITC eligible)' : ''}`) }), jsxs('div', { className: 'ivb-grid ivb-grid--2', children: [
       fld('Invoice number', jsxs('div', { className: 'ivb-auto', children: [jsx('input', { className: 'input', value: invoice ? invoice.invoiceNumber : (nextNo || 'Generating...'), disabled: true }), jsx('i', { children: 'Auto' })] }), '', true),
+      jsx(BranchSelectField, { value: f.crmBranch, onChange: (e) => set({ crmBranch: e.target.value }) }),
       fld('Invoice issue date', inp('issueDate', '', { type: 'date' }), '', true),
       fld('Payment due date', inp('dueDate', '', { type: 'date' }), '', true),
-      jsx(BranchSelectField, { value: f.crmBranch, onChange: (e) => set({ crmBranch: e.target.value }) })
+      fld('GST invoicing option', sel('gstOption', [['B2B', 'B2B (Business to Business)'], ['B2C', 'B2C (Business to Consumer)'], ['NOGST', 'Without GST']]), '', true),
+      (f.gstOption === 'B2B' || f.gstOption === 'B2C')
+        ? fld('Tax regime / type', sel('regime', [['INTRA', 'Intra-State (CGST + SGST)'], ['INTER', 'Inter-State (IGST - 100% Integrated Tax)']]), '', true)
+        : null
     ] })),
     ] }),
-    // 3. GST option
-    card('GST invoicing option', null, 'finance', jsx('span', { className: 'ivb-badge', children: noGst ? 'Bill of supply · 0% tax' : `${f.gstOption} tax invoice${f.gstOption === 'B2B' ? ' (ITC eligible)' : ''}` }), jsxs('div', { className: 'ivb-stack ivb-stack--tight', children: [
-      jsxs('div', { className: 'ivb-opts ivb-opts--3', children: [
-        opt(f.gstOption === 'B2B', 'B2B (Business to Business)', 'Registered business client with GSTIN. Buyer is eligible for Input Tax Credit (ITC).', 'Tax invoice · ITC eligible', 'good', () => set({ gstOption: 'B2B' })),
-        opt(f.gstOption === 'B2C', 'B2C (Business to Consumer)', 'Unregistered retail end-consumer or individual client. Marked as URP (ITC not applicable).', 'Tax invoice · Retail URP', 'good', () => set({ gstOption: 'B2C' })),
-        opt(noGst, 'Without GST', 'Generates bill of supply / commercial invoice with 0% tax and LUT / exemption note.', 'Bill of supply · 0% tax', 'warn', () => set({ gstOption: 'NOGST' }))
-      ] }),
-      fld('Tax regime / type', sel('regime', [['INTRA', 'Intra-State (CGST + SGST)'], ['INTER', 'Inter-State (IGST - 100% Integrated Tax)']]), '', true),
-    ] })),
     // 4. line items
     card('Line items & pricing (tabular entry)', null, 'receipt', jsx('button', { type: 'button', className: 'btn btn--sm', onClick: addItem, children: [jsx(Icon, { name: 'plus' }), ' Add row'] }), [jsx('div', { className: 'ivb-table-wrap', children: jsxs('table', { className: 'ivb-table', children: [
       jsx('thead', { children: jsxs('tr', { children: ['S NO', 'Description *', 'Price (₹) *', 'Qty', ...(noGst ? [] : ['HSN', 'GST %', ...(f.regime === 'INTRA' ? ['CGST (₹)', 'SGST (₹)'] : ['IGST (₹)'])]), 'Total', ''].map((h, i) => jsx('th', { children: h }, i)) }) }),
@@ -2144,8 +1924,8 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       jsxs('div', { className: 'ivb-disc', children: [
         jsx('span', { children: 'Discount' }),
         jsxs('div', { className: 'ivb-disc__ctl', children: [
-          jsx('select', { className: 'select', 'aria-label': 'Discount type', value: f.discountType, onChange: (e) => set({ discountType: e.target.value, discountValue: e.target.value === 'none' ? '' : f.discountValue }), children: [['none', 'None'], ['percent', 'Percent (%)'], ['flat', 'Flat (₹)']].map(([v, l]) => jsx('option', { value: v, children: l }, v)) }),
-          f.discountType !== 'none' ? jsx('input', { className: 'input ivb-num', type: 'number', min: 0, max: f.discountType === 'percent' ? 100 : undefined, step: 'any', placeholder: f.discountType === 'percent' ? '0 %' : '0.00', 'aria-label': 'Discount value', value: f.discountValue, onChange: (e) => set({ discountValue: e.target.value }) }) : null
+          jsx('select', { className: 'select', 'aria-label': 'Discount type', value: f.discountType, onChange: (e) => set({ discountType: e.target.value, discountValue: (e.target.value === 'percent' || e.target.value === 'flat') ? f.discountValue : '' }), children: [['', 'Select…'], ['none', 'None'], ['percent', 'Percent (%)'], ['flat', 'Flat (₹)']].map(([v, l]) => jsx('option', { value: v, children: l }, v || '__none')) }),
+          (f.discountType === 'percent' || f.discountType === 'flat') ? jsx('input', { className: 'input ivb-num', type: 'number', min: 0, max: f.discountType === 'percent' ? 100 : undefined, step: 'any', placeholder: f.discountType === 'percent' ? '0 %' : '0.00', 'aria-label': 'Discount value', value: f.discountValue, onChange: (e) => set({ discountValue: e.target.value }) }) : null
         ] })
       ] }),
       discountAmount > 0 ? jsxs('div', { className: 'ivb-totals__disc', children: [jsx('span', { children: f.discountType === 'percent' ? `Discount (${dVal}%)` : 'Discount' }), jsx('b', { children: '− ₹' + fmt2(discountAmount) })] }) : null,
@@ -2234,11 +2014,13 @@ function InvoicePageLayout({ modalProps, draft, onBack, tb }) {
         children: [
           field('Invoice title *', jsx('input', { className: 'input', value: tb.title, placeholder: 'e.g. Core System Engineering', onChange: (e) => tb.setTitle(e.target.value) }), 'inv-tb__f--wide'),
           field('GST classification', jsxs('select', { className: 'select', value: tb.gstCategory, onChange: (e) => tb.onCategory(e.target.value), children: [
+            jsx('option', { value: '', children: 'Select…' }),
             jsx('option', { value: 'B2B', children: 'B2B (Registered Supply)' }),
             jsx('option', { value: 'B2C', children: 'B2C (Consumer Retail)' }),
             jsx('option', { value: 'Export LUT', children: 'Export LUT (0%)' })
           ] })),
           field('GST regime', jsxs('select', { className: 'select', value: tb.gstType, disabled: tb.gstCategory === 'Export LUT', onChange: (e) => tb.setGstType(e.target.value), children: [
+            jsx('option', { value: '', children: 'Select…' }),
             jsx('option', { value: 'CGST+SGST', children: 'CGST + SGST (Intra-State)' }),
             jsx('option', { value: 'IGST', children: 'IGST (Inter-State)' }),
             jsx('option', { value: 'Export LUT', children: 'Export LUT (0%)' })
@@ -2256,23 +2038,18 @@ function InvoicePageLayout({ modalProps, draft, onBack, tb }) {
 function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
   const editing = Boolean(invoice);
   const { activeBranch, defaultBranch } = useBranch();
-  const [branch, setBranch] = useState(() => (invoice && invoice.branch) || (activeBranch && activeBranch !== 'All Branches' ? activeBranch : (defaultBranch || '')));
+  const [branch, setBranch] = useState(() => (invoice && invoice.branch) || '');
   const [clientName, setClientName] = useState(invoice ? invoice.clientName || '' : '');
   const [title, setTitle] = useState(invoice ? invoice.title || '' : '');
-  const [gstCategory, setGstCategory] = useState(invoice ? invoice.gstCategory || 'B2B' : 'B2B');
-  const [gstType, setGstType] = useState(invoice ? invoice.gstType || 'CGST+SGST' : 'CGST+SGST');
+  const [gstCategory, setGstCategory] = useState(invoice ? invoice.gstCategory || '' : '');
+  const [gstType, setGstType] = useState(invoice ? invoice.gstType || '' : '');
   const [buyerGstin, setBuyerGstin] = useState(invoice ? invoice.buyerGstin || '' : '');
-  const [hsn, setHsn] = useState(invoice ? invoice.hsn || '998314' : '998314');
-  const [dueDate, setDueDate] = useState(() => {
-    if (invoice && invoice.dueDate) return invoice.dueDate;
-    const d = new Date();
-    d.setDate(d.getDate() + 30);
-    return d.toISOString().split('T')[0];
-  });
+  const [hsn, setHsn] = useState(invoice ? invoice.hsn || '' : '');
+  const [dueDate, setDueDate] = useState(() => (invoice && invoice.dueDate ? invoice.dueDate : ''));
   const [items, setItems] = useState(() =>
     invoice && Array.isArray(invoice.items) && invoice.items.length
-      ? invoice.items.map((it) => ({ description: it.description || '', hsn: it.hsn || '998314', price: it.price, qty: it.qty }))
-      : [{ description: '', hsn: '998314', price: '', qty: 1 }]
+      ? invoice.items.map((it) => ({ description: it.description || '', hsn: it.hsn || '', price: it.price, qty: it.qty }))
+      : [{ description: '', hsn: '', price: '', qty: '' }]
   );
   const [submitting, setSubmitting] = useState(false);
 
@@ -2294,7 +2071,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
     })();
     return () => { alive = false; };
   }, []);
-  const gstRate = gstCategory === 'Export LUT' ? 0 : (editing ? (Number(invoice.gstRate) > 0 ? Number(invoice.gstRate) : 18) : (defaultRate || 18));
+  const gstRate = gstCategory === 'Export LUT' ? 0 : (editing ? (Number(invoice.gstRate) > 0 ? Number(invoice.gstRate) : 0) : (defaultRate || 0));
   const gstAmount = Math.round((subtotal * gstRate) / 100);
   const totalAmount = subtotal + gstAmount;
 
@@ -2318,7 +2095,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
   };
 
   const addItem = () => {
-    setItems(prev => [...prev, { description: '', hsn: hsn || '998314', price: '', qty: 1 }]);
+    setItems(prev => [...prev, { description: '', hsn: hsn || '', price: '', qty: 1 }]);
   };
 
   const removeItem = (index) => {
@@ -2339,6 +2116,18 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
     }
     if (!title.trim()) {
       toast('Please enter the invoice title', { icon: 'alert' });
+      return;
+    }
+    if (!gstCategory) {
+      toast('Please select GST classification', { icon: 'alert' });
+      return;
+    }
+    if (gstCategory !== 'Export LUT' && !gstType) {
+      toast('Please select GST regime', { icon: 'alert' });
+      return;
+    }
+    if (!dueDate) {
+      toast('Please select due date', { icon: 'alert' });
       return;
     }
     const validItems = items.filter(it => it.description.trim() || Number(it.price) > 0);
@@ -2363,7 +2152,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editing ? {
           clientName: clientName.trim(),
-          branch: brCheck.branch || branch.trim(),
+          branch: branch.trim(),
           title: title.trim(),
           hsn,
           gstCategory,
@@ -2373,7 +2162,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
           items: formattedItems
         } : {
           clientName: clientName.trim(),
-          branch: brCheck.branch || branch.trim(),
+          branch: branch.trim(),
           title: title.trim(),
           hsn,
           gstCategory,
@@ -2464,6 +2253,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
                     value: gstCategory,
                     onChange: e => handleCategoryChange(e.target.value),
                     children: [
+                      jsx('option', { value: '', children: 'Select classification…' }),
                       jsx('option', { value: 'B2B', children: 'B2B (Registered Supply)' }),
                       jsx('option', { value: 'B2C', children: 'B2C (Consumer Retail)' }),
                       jsx('option', { value: 'Export LUT', children: 'Export LUT (Zero-Rated 0%)' })
@@ -2481,6 +2271,7 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
                     disabled: gstCategory === 'Export LUT',
                     onChange: e => setGstType(e.target.value),
                     children: [
+                      jsx('option', { value: '', children: 'Select tax type…' }),
                       jsx('option', { value: 'CGST+SGST', children: 'CGST (9%) + SGST (9%) — Intra-State' }),
                       jsx('option', { value: 'IGST', children: 'IGST (18%) — Inter-State' }),
                       jsx('option', { value: 'Export LUT', children: 'Export LUT (0% Zero-Rated)' })
@@ -2704,21 +2495,16 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
 function CreatePropagationModal({ onClose, onSuccess, propagation }) {
   const editing = !!propagation;
   const { activeBranch, defaultBranch } = useBranch();
-  const [branch, setBranch] = useState(() => (editing && propagation.branch) || (activeBranch && activeBranch !== 'All Branches' ? activeBranch : (defaultBranch || '')));
+  const [branch, setBranch] = useState(() => (editing && propagation.branch) || '');
   const [clientName, setClientName] = useState(editing ? propagation.clientName || '' : '');
   const [title, setTitle] = useState(editing ? propagation.title || '' : '');
-  const [validUntil, setValidUntil] = useState(() => {
-    if (editing && propagation.validUntil) return String(propagation.validUntil).slice(0, 10);
-    const d = new Date();
-    d.setDate(d.getDate() + 30);
-    return d.toISOString().split('T')[0];
-  });
+  const [validUntil, setValidUntil] = useState(() => (editing && propagation.validUntil ? String(propagation.validUntil).slice(0, 10) : ''));
   const [items, setItems] = useState(() =>
     editing && Array.isArray(propagation.items) && propagation.items.length
-      ? propagation.items.map((it) => ({ description: it.description || '', rate: it.rate ?? '', qty: it.qty ?? it.quantity ?? 1 }))
-      : [{ description: '', rate: '', qty: 1 }]
+      ? propagation.items.map((it) => ({ description: it.description || '', rate: it.rate ?? '', qty: it.qty ?? it.quantity ?? '' }))
+      : [{ description: '', rate: '', qty: '' }]
   );
-  const [status, setStatus] = useState(editing ? propagation.status || 'Draft' : 'Sent');
+  const [status, setStatus] = useState(editing ? propagation.status || '' : '');
   const [notes, setNotes] = useState(editing ? propagation.notes || '' : '');
   const [submitting, setSubmitting] = useState(false);
 
@@ -2753,7 +2539,11 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
       return;
     }
     if (!title.trim()) {
-      toast('Please enter the scope / project title', { icon: 'alert' });
+      toast('Please enter scope / project title', { icon: 'alert' });
+      return;
+    }
+    if (!validUntil) {
+      toast('Please select validity date', { icon: 'alert' });
       return;
     }
     const validItems = items.filter(it => it.description.trim() || Number(it.rate) > 0);
@@ -2776,12 +2566,12 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           clientName: clientName.trim(),
-          branch: brCheck.branch || branch.trim(),
+          branch: branch.trim(),
           title: title.trim(),
           validUntil,
           subtotal,
           total: subtotal,
-          status,
+          status: status || '',
           items: formattedItems,
           notes: notes.trim()
         })
@@ -2863,7 +2653,7 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
             className: 'field',
             children: [
               jsx('span', { children: 'Status' }),
-              jsx('select', { className: 'select', id: 'prop-status', value: status, onChange: e => setStatus(e.target.value), children: ['Draft', 'Sent', 'Accepted', 'Declined'].map(v => jsx('option', { value: v, children: v }, v)) })
+              jsx('select', { className: 'select', id: 'prop-status', value: status, onChange: e => setStatus(e.target.value), children: [jsx('option', { value: '', children: 'Select status…' }), ...['Draft', 'Sent', 'Accepted', 'Declined'].map(v => jsx('option', { value: v, children: v }, v))] })
             ]
           }) : null,
           jsxs('div', {
@@ -3015,9 +2805,9 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
   const [newRate, setNewRate] = useState({
     hsnCode: '',
     gstRate: '',
-    taxType: 'Standard',
+    taxType: '',
     serviceName: '',
-    status: 'Active',
+    status: '',
     isDefault: false
   });
 
@@ -3347,7 +3137,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       if (data.success) {
         toast(editingId ? 'GST slab updated' : 'Statutory GST Slab created', { icon: 'check' });
         setSlabModal(null);
-        setNewRate({ hsnCode: '', gstRate: '', taxType: 'Standard', serviceName: '', status: 'Active', isDefault: false });
+        setNewRate({ hsnCode: '', gstRate: '', taxType: '', serviceName: '', status: '', isDefault: false });
         const gRes = await fetch('/api/gst-rates');
         const gData = await gRes.json();
         if (gData.data) setGstRates(gData.data);
@@ -3437,9 +3227,10 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                     jsx('span', { children: 'Profile Status' }),
                     jsxs('select', {
                       className: 'input',
-                      value: curSender.status || 'Active',
+                      value: curSender.status || '',
                       onChange: e => updateField('invoiceSender', 'status', e.target.value),
                       children: [
+                        jsx('option', { value: '', children: 'Select status…' }),
                         jsx('option', { value: 'Active', children: 'Active Profile' }),
                         jsx('option', { value: 'Secondary', children: 'Secondary Profile' })
                       ]
@@ -3652,9 +3443,10 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                     jsx('span', { children: 'Account Type *' }),
                     jsxs('select', {
                       className: 'input',
-                      value: curBank.accountType || 'Current',
+                      value: curBank.accountType || '',
                       onChange: e => updateField('bankDetails', 'accountType', e.target.value),
                       children: [
+                        jsx('option', { value: '', children: 'Select account type…' }),
                         jsx('option', { value: 'Current', children: 'Current Account' }),
                         jsx('option', { value: 'Savings', children: 'Savings Account' })
                       ]
@@ -3710,9 +3502,10 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                     jsx('span', { children: 'Settlement Account Status' }),
                     jsxs('select', {
                       className: 'input',
-                      value: curBank.status || 'Active',
+                      value: curBank.status || '',
                       onChange: e => updateField('bankDetails', 'status', e.target.value),
                       children: [
+                        jsx('option', { value: '', children: 'Select status…' }),
                         jsx('option', { value: 'Active', children: 'Active Primary' }),
                         jsx('option', { value: 'Secondary', children: 'Secondary Account' })
                       ]
@@ -3847,9 +3640,10 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                     jsx('span', { children: 'Default Tax Regime' }),
                     jsxs('select', {
                       className: 'input',
-                      value: curGst.defaultTaxType || 'CGST+SGST',
+                      value: curGst.defaultTaxType || '',
                       onChange: e => updateField('gstSettings', 'defaultTaxType', e.target.value),
                       children: [
+                        jsx('option', { value: '', children: 'Select default tax regime…' }),
                         jsx('option', { value: 'CGST+SGST', children: 'CGST (9%) + SGST (9%) — Intra-State' }),
                         jsx('option', { value: 'IGST', children: 'IGST (18%) — Inter-State' }),
                         jsx('option', { value: 'Export LUT', children: 'Export LUT (0% Zero-Rated)' })
@@ -3896,7 +3690,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
           tools: jsx('button', {
             type: 'button',
             className: 'btn btn--sm btn--primary',
-            onClick: () => { setNewRate({ hsnCode: '', gstRate: '', taxType: 'Standard', serviceName: '', status: 'Active', isDefault: false }); setSlabModal({ id: null }); },
+            onClick: () => { setNewRate({ hsnCode: '', gstRate: '', taxType: '', serviceName: '', status: '', isDefault: false }); setSlabModal({ id: null }); },
             children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Slab'] })
           }),
           flush: true,
@@ -4665,7 +4459,7 @@ function RetailInvoiceSheet({ invoice, template, kind }) {
                       }),
                       jsx("div", {
                         style: { fontSize: "8.5px", fontWeight: "800", color: tc("#e5252a"), letterSpacing: "0.14em", textTransform: "uppercase", marginTop: "3px" },
-                        children: "SMART CLOUD · DIGITAL SOLUTIONS"
+                        children: invoice.companyTagline || ""
                       })
                     ]
                   })
@@ -5182,7 +4976,7 @@ function FintechInvoiceSheet({ invoice, template, kind }) {
             jsxs('div', { style: { marginTop: '5px', fontSize: '10.5px', fontFamily: 'monospace', lineHeight: 1.45, color: '#475569' }, children: [
               docNum ? jsxs('div', { children: ['Voucher: ', jsx('b', { style: { color: '#0f172a' }, children: (isInv && !docNum.startsWith('#') ? '#' + docNum : docNum) })] }) : null,
               dateStr ? jsxs('div', { children: ['Value Date: ', jsx('b', { style: { color: '#0f172a' }, children: dateStr })] }) : null,
-              dueStr ? jsxs('div', { children: ['Maturity: ', jsx('b', { style: { color: '#0f172a' }, children: dueStr + ' (NET 5)' })] }) : null
+              dueStr ? jsxs('div', { children: ['Due Date: ', jsx('b', { style: { color: '#0f172a' }, children: dueStr })] }) : null
             ] })
           ] })
         ]
@@ -5231,9 +5025,9 @@ function FintechInvoiceSheet({ invoice, template, kind }) {
             jsx('div', { style: { fontSize: '9px', fontWeight: '800', letterSpacing: '0.08em', textTransform: 'uppercase', padding: '2px 8px', borderRadius: '4px', background: '#0f172a', color: '#ffffff', display: 'inline-block', marginBottom: '6px' }, children: 'CLEARING MANDATE' }),
             jsx('div', { style: { fontSize: '12.5px', fontWeight: '700', color: '#0f172a', marginBottom: '4px' }, children: 'Interbank RTGS / NEFT / UPI' }),
             jsxs('div', { style: { fontSize: '11px', color: '#475569', lineHeight: 1.45, fontFamily: 'monospace' }, children: [
-              jsxs('div', { children: ['Regime: ', jsx('b', { children: 'Export LUT (Zero-Rated)' })] }),
-              jsxs('div', { children: ['State Code: ', jsx('b', { children: '33 (Tamil Nadu)' })] }),
-              jsxs('div', { children: ['Audit: ', jsx('span', { style: { color: '#059669', fontWeight: '700' }, children: 'SHA256 VERIFIED' })] })
+              jsxs('div', { children: ['Regime: ', jsx('b', { children: invoice.gstType || invoice.gstCategory || '—' })] }),
+              jsxs('div', { children: ['State Code: ', jsx('b', { children: invoice.companyGst ? String(invoice.companyGst).slice(0, 2) : '—' })] }),
+              jsxs('div', { children: ['Status: ', jsx('span', { style: { color: '#059669', fontWeight: '700' }, children: invoice.status || '—' })] })
             ] })
           ] })
         ]
@@ -5361,7 +5155,7 @@ function FintechInvoiceSheet({ invoice, template, kind }) {
                         : jsx('span', { style: { border: '1px dashed #cbd5e1', borderRadius: '4px', padding: '2px 8px', fontSize: '9px', fontWeight: '700', letterSpacing: '0.08em', color: '#94a3b8', textTransform: 'uppercase' }, children: 'SIGNATURE' })
                     }),
                 jsx('div', { style: { fontSize: '12px', fontWeight: '800', color: '#0f172a' }, children: invoice.signatoryName || '—' }),
-                jsx('div', { style: { fontSize: '9.5px', fontWeight: '700', color: tc('#4d33b6'), fontFamily: 'monospace' }, children: 'Treasury Clearing Officer · Authorised Signatory' })
+                jsx('div', { style: { fontSize: '9.5px', fontWeight: '700', color: tc('#4d33b6'), fontFamily: 'monospace' }, children: invoice.signatoryDesignation || 'Authorised Signatory' })
               ] })
             ]
           })
@@ -5374,7 +5168,7 @@ function FintechInvoiceSheet({ invoice, template, kind }) {
         style: { background: '#0f172a', color: '#ffffff', padding: '12px 40px', marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'monospace' },
         children: [
           jsxs('div', { style: { display: 'flex', gap: '16px', color: '#cbd5e1' }, children: [
-            jsx('span', { children: 'Local jurisdiction' }),
+            jsx('span', { children: invoice.branch || '—' }),
             jsx('span', { children: '·' }),
             jsx('span', { children: 'Statutory E-Invoice Instrument' }),
             jsx('span', { children: '·' }),

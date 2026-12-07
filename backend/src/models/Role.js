@@ -3,12 +3,23 @@ import mongoose from 'mongoose';
 const roleSchema = new mongoose.Schema({
   name: { type: String, required: true, unique: true, trim: true },
   slug: { type: String, required: true, unique: true, lowercase: true, index: true },
-  description: { type: String, default: '' },
+  key: { type: String, lowercase: true, trim: true, index: true },
   baseRole: { type: String, enum: ['Admin', 'Manager', 'Staff'], default: 'Staff' },
   isSystem: { type: Boolean, default: false },
+  isActive: { type: Boolean, default: true, index: true },
   status: { type: String, enum: ['Active', 'Inactive'], default: 'Active', index: true },
   color: { type: String, enum: ['primary', 'cobalt', 'teal', 'amber', 'good', 'slate'], default: 'primary' },
+  accessScope: { type: String, enum: ['global', 'branch'], default: 'global', index: true },
+  branches: { type: [String], default: ['All Branches'], index: true },
+  branchUniversalAccess: { type: Boolean, default: true },
+  hasFullAccess: { type: Boolean, default: false },
+  permissionTokens: { type: [String], default: [] },
+  access: { type: mongoose.Schema.Types.Mixed, default: {} },
   allowedPages: { type: [String], default: [] },
+  allowedClientSections: {
+    type: [String],
+    default: ['General', 'Websites', 'Social', 'Credentials', 'Projects', 'Invoices', 'Payments', 'Billing', 'Documents']
+  },
   permissions: {
     workspace: {
       read: { type: Boolean, default: true },
@@ -51,7 +62,7 @@ const roleSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-roleSchema.pre('validate', function (next) {
+roleSchema.pre('validate', async function (next) {
   if (this.name && !this.slug) {
     this.slug = String(this.name)
       .trim()
@@ -59,6 +70,45 @@ roleSchema.pre('validate', function (next) {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
   }
+  if (!this.key && this.name) {
+    const base = String(this.name)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '') || 'role';
+    let candidate = base;
+    let i = 2;
+    while (await mongoose.models.Role.exists({ key: candidate, _id: { $ne: this._id } })) {
+      candidate = `${base}${i}`;
+      i += 1;
+    }
+    this.key = candidate;
+  }
+  // Keep status and isActive synchronized
+  if (this.isModified('isActive') && !this.isModified('status')) {
+    this.status = this.isActive ? 'Active' : 'Inactive';
+  } else if (this.isModified('status') && !this.isModified('isActive')) {
+    this.isActive = this.status !== 'Inactive';
+  } else {
+    this.isActive = this.status !== 'Inactive';
+  }
+  // Keep accessScope aligned with branches
+  const brs = Array.isArray(this.branches) ? this.branches : [];
+  if (!brs.length || brs.some((b) => /^all(\s+branches)?$/i.test(String(b || '')))) {
+    this.accessScope = 'global';
+  } else {
+    this.accessScope = 'branch';
+  }
+  next();
+});
+
+roleSchema.pre('save', function (next) {
+  const tokens = new Set(Array.isArray(this.permissionTokens) ? this.permissionTokens : []);
+  if (this.hasFullAccess) {
+    tokens.add('*');
+  } else {
+    tokens.delete('*');
+  }
+  this.permissionTokens = [...tokens];
   next();
 });
 

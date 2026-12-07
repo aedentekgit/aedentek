@@ -20,10 +20,10 @@ const syncExpenseJournal = async (expense) => {
   const cashCode = CASH_ACCOUNT_FOR_MODE[expense.paymentMode] || '1020';
   await replaceJournalForSource('Expenses', expense._id.toString(), {
     date: expense.date,
-    description: `Expense — ${expense.title}`,
+    description: `Expense — ${expense.name}`,
     sourceModule: 'Expenses',
     sourceId: expense._id.toString(),
-    reference: expense.title,
+    reference: expense.name,
     branch: expense.branch,
     lines: [
       { accountCode, debit: expense.amount, credit: 0 },
@@ -45,7 +45,7 @@ export const getAllExpenses = async (req, res, next) => {
     }
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
-      query.$or = [{ title: rx }, { description: rx }, { notes: rx }, { category: rx }];
+      query.$or = [{ name: rx }, { description: rx }, { notes: rx }, { category: rx }];
     }
 
     const expenses = await Expense.find(query).sort({ date: -1 });
@@ -77,8 +77,8 @@ export const getAllExpenses = async (req, res, next) => {
 export const createExpense = async (req, res, next) => {
   try {
     const body = req.body || {};
-    if (!body.title || !String(body.title).trim()) {
-      return res.status(400).json({ success: false, message: 'Expense title is required' });
+    if (!body.name || !String(body.name).trim()) {
+      return res.status(400).json({ success: false, message: 'Expense name is required' });
     }
     if (!body.category) {
       return res.status(400).json({ success: false, message: 'Expense category is required' });
@@ -107,7 +107,7 @@ export const createExpense = async (req, res, next) => {
 
     return res.status(201).json({
       success: true,
-      message: `Expense "${expense.title}" recorded successfully`,
+      message: `Expense "${expense.name}" recorded successfully`,
       data: expense
     });
   } catch (error) {
@@ -128,12 +128,12 @@ export const updateExpense = async (req, res, next) => {
       }
       req.body.branch = branchRes.branch;
     }
-    const allowed = ['title', 'description', 'category', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
+    const allowed = ['name', 'description', 'category', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
     for (const field of allowed) {
       if (req.body?.[field] !== undefined) expense[field] = req.body[field];
     }
-    if (!String(expense.title || '').trim()) {
-      return res.status(400).json({ success: false, message: 'Expense title is required' });
+    if (!String(expense.name || '').trim()) {
+      return res.status(400).json({ success: false, message: 'Expense name is required' });
     }
     if (!String(expense.category || '').trim()) {
       return res.status(400).json({ success: false, message: 'Expense category is required' });
@@ -148,7 +148,7 @@ export const updateExpense = async (req, res, next) => {
     await syncExpenseJournal(expense);
     return res.status(200).json({
       success: true,
-      message: `Expense "${expense.title}" updated successfully`,
+      message: `Expense "${expense.name}" updated successfully`,
       data: expense
     });
   } catch (error) {
@@ -166,7 +166,7 @@ export const deleteExpense = async (req, res, next) => {
     await Expense.findByIdAndDelete(expense._id);
     return res.status(200).json({
       success: true,
-      message: `Expense "${expense.title}" deleted successfully`,
+      message: `Expense "${expense.name}" deleted successfully`,
       data: { id: expense._id }
     });
   } catch (error) {

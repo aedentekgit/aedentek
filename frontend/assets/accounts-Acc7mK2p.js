@@ -828,10 +828,9 @@ function validateAcctBranch(branch) {
   return store.validate(branch || 'All Branches', { allowAll: true });
 }
 
-/** Theme-styled branch dropdown fed by the HR branch master. */
+/** Theme-styled branch dropdown fed by the HR branch master (starts unselected unless value is provided). */
 function BranchSelect({ value, onChange }) {
   const [list, setList] = useState([]);
-  const [defaultBranch, setDefaultBranch] = useState('');
   const { branchParam: gBranch } = useGlobalBranch();
   useEffect(() => {
     let alive = true;
@@ -839,25 +838,23 @@ function BranchSelect({ value, onChange }) {
       const payload = res.data || {};
       if (alive && res.ok && payload.success && Array.isArray(payload.data)) {
         setList(payload.data);
-        const preferred = gBranch || payload.defaultBranch;
-        if (preferred) {
-          setDefaultBranch(preferred);
-          if (!value && onChange) onChange(preferred);
-        }
       }
     });
     return () => {
       alive = false;
     };
   }, [gBranch]);
-  const current = value || defaultBranch || 'All Branches';
+  const current = value !== undefined && value !== null ? value : '';
   const options = ['All Branches', ...list];
-  if (options.indexOf(current) < 0) options.push(current);
+  if (current && options.indexOf(current) < 0) options.push(current);
   return jsx(
     'select',
     withChildren(
       { className: 'select', value: current, onChange: (ev) => onChange(ev.target.value) },
-      options.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+      [
+        jsx('option', { value: '', key: '__none', children: 'Select branch…' }),
+        ...options.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+      ]
     )
   );
 }
@@ -1264,8 +1261,8 @@ const EXPENSE_CATEGORY_CONFIG = {
     code: v.code.trim(),
     name: v.name.trim(),
     description: v.description.trim(),
-    accountCode: v.accountCode.trim() || '5000',
-    branch: v.branch.trim() || 'All Branches',
+    accountCode: v.accountCode.trim(),
+    branch: v.branch.trim(),
     status: v.status
   }),
   kpis: (k) => [
@@ -1313,7 +1310,7 @@ const ASSET_CATEGORY_CONFIG = {
     code: v.code.trim(),
     name: v.name.trim(),
     description: v.description.trim(),
-    branch: v.branch.trim() || 'All Branches',
+    branch: v.branch.trim(),
     status: v.status
   }),
   kpis: (k) => [
@@ -1382,23 +1379,26 @@ function DashboardPage() {
 
   const revSpark = useMemo(() => {
     const vals = trends.map((t) => Math.max(0, Number(t.income || 0)));
-    return vals.length >= 2 ? vals : [24000, 32000, 90000, 22000, 22200, 162316];
+    return vals;
   }, [trends]);
 
   const expSpark = useMemo(() => {
     const vals = trends.map((t) => Math.max(0, Number(t.expense || 0)));
-    return vals.length >= 2 ? vals : [18000, 26000, 48000, 84000, 227800, 290700];
+    return vals;
   }, [trends]);
 
-  const treasurySpark = useMemo(() => [950000, 1020000, 1140000, 1220000, 1285000, 1300000], []);
+  const treasurySpark = useMemo(() => {
+    if (!trends.length) return [];
+    let running = Number(k.cashBalance || 0) + Number(k.bankBalance || 0);
+    return trends.map((t) => Math.max(0, running + Number(t.income || 0) - Number(t.expense || 0)));
+  }, [trends, k.cashBalance, k.bankBalance]);
 
   const netSpark = useMemo(() => {
     const vals = nets.map((n) => Number(n || 0));
-    return vals.length >= 2 ? vals : [-4000, 14000, 90000, 22000, -205600, -217460];
+    return vals;
   }, [nets]);
 
   const chartLabels = useMemo(() => {
-    if (!trends.length) return ['Aug 26', 'Sep 26', 'Oct 26', 'Nov 26'];
     return trends.map((t) => periodLabel(t.period));
   }, [trends]);
 
@@ -1446,8 +1446,7 @@ function DashboardPage() {
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
-                  jsx('span', { children: `Receivables: ${fmtINR(k.totalReceivables)}` }),
-                  jsx(Delta, { v: 14.8 })
+                  jsx('span', { children: `Receivables: ${fmtINR(k.totalReceivables)}` })
                 ]
               })
             ]
@@ -1470,8 +1469,7 @@ function DashboardPage() {
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
-                  jsx('span', { children: `${mix.length || 5} active ledger heads` }),
-                  jsx(Delta, { v: -3.2 })
+                  jsx('span', { children: `${mix.length} active ledger heads` })
                 ]
               })
             ]
@@ -1494,8 +1492,7 @@ function DashboardPage() {
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
-                  jsx('span', { children: `Cash ${fmtAxisINR(k.cashBalance)} · Bank ${fmtAxisINR(k.bankBalance)}` }),
-                  jsx(Delta, { v: 5.4 })
+                  jsx('span', { children: `Cash ${fmtAxisINR(k.cashBalance)} · Bank ${fmtAxisINR(k.bankBalance)}` })
                 ]
               })
             ]
@@ -1523,7 +1520,7 @@ function DashboardPage() {
               jsxs('span', {
                 className: 'kpi__foot',
                 children: [
-                  jsx('span', { children: 'Fiscal Year 2026' }),
+                  jsx('span', { children: globalRange?.label || 'All time' }),
                   jsx(StatusPill, {
                     tone: netMargin >= 0 ? 'good' : 'warn',
                     children: netMargin >= 0 ? 'Surplus' : 'Deficit'
@@ -1866,12 +1863,12 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
     }
     return {
       customer: invoice.customer || '',
-      invoiceDate: invoice.invoiceDate || todayISO(),
+      invoiceDate: invoice.invoiceDate || '',
       dueDate: invoice.dueDate || '',
-      paymentTerms: invoice.paymentTerms || 'Net 30',
-      paymentMode: invoice.paymentMode || 'Cash',
-      status: invoice.status || 'Approved',
-      branch: invoice.branch || 'All Branches',
+      paymentTerms: invoice.paymentTerms || '',
+      paymentMode: invoice.paymentMode || '',
+      status: invoice.status || '',
+      branch: invoice.branch || '',
       notes: invoice.notes || '',
       discount: Number(invoice.discount || 0),
       tax: Number(invoice.tax || 0),
@@ -1927,7 +1924,7 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
       paymentTerms: values.paymentTerms,
       paymentMode: values.paymentMode,
       status: values.status,
-      branch: values.branch.trim() || 'All Branches',
+      branch: values.branch.trim(),
       notes: values.notes,
       attachments: values.attachments || [],
       discount: toNum(values.discount),
@@ -2001,17 +1998,17 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
               jsx(AcctField, { label: 'Payment terms', children: jsx(
                 'select', withChildren(
                 { className: 'select', value: values.paymentTerms, onChange: (ev) => setValue('paymentTerms', ev.target.value) }, 
-                SALES_PAYMENT_TERMS.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select terms…' }), ...SALES_PAYMENT_TERMS.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Payment mode', children: jsx(
                 'select', withChildren(
                 { className: 'select', value: values.paymentMode, onChange: (ev) => setValue('paymentMode', ev.target.value) }, 
-                SALES_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select mode…' }), ...SALES_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Status', children: jsx(
                 'select', withChildren(
                 { className: 'select', value: values.status, onChange: (ev) => setValue('status', ev.target.value) }, 
-                SALES_STATUSES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select status…' }), ...SALES_STATUSES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Branch', children: jsx(BranchSelect, { value: values.branch, onChange: (v) => setValue('branch', v) }) })
             ]
@@ -2155,7 +2152,7 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
 
 function SalesPaymentDrawer({ invoice, onDone }) {
   const [amount, setAmount] = useState(String(Number(invoice.outstandingAmount || 0).toFixed(2)));
-  const [paymentMode, setPaymentMode] = useState(invoice.paymentMode || 'Cash');
+  const [paymentMode, setPaymentMode] = useState(invoice.paymentMode || '');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -2165,6 +2162,10 @@ function SalesPaymentDrawer({ invoice, onDone }) {
     const value = Number(amount);
     if (!(value > 0)) {
       toast('Payment amount must be greater than zero', { icon: 'x' });
+      return;
+    }
+    if (!paymentMode) {
+      toast('Select payment mode', { icon: 'x' });
       return;
     }
     setSaving(true);
@@ -2215,7 +2216,10 @@ function SalesPaymentDrawer({ invoice, onDone }) {
           jsx(AcctField, { label: 'Payment mode', children: jsx(
             'select', withChildren(
             { className: 'select', value: paymentMode, onChange: (ev) => setPaymentMode(ev.target.value) }, 
-            SALES_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+            [
+              jsx('option', { value: '', key: '__none', children: 'Select payment mode…' }),
+              ...SALES_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+            ]
           )) }),
           jsx(AcctField, { label: 'Notes', children: jsx('textarea', {
             className: 'textarea',
@@ -2240,8 +2244,8 @@ function InvoicePrintDoc({ invoice }) {
         children: [
           jsxs('div', {
             children: [
-              jsx('b', { children: 'Tessly CRM' }),
-              jsx('small', { children: invoice.branch || 'All Branches' })
+              jsx('b', { children: (typeof window !== 'undefined' && (window.__tesslyBranding?.siteName || window.__tesslyBranding?.companyName)) || 'CRM' }),
+              jsx('small', { children: invoice.branch || '—' })
             ]
           }),
           jsxs('div', {
@@ -2478,13 +2482,13 @@ function SalesPage() {
 function ExpenseDrawer({ expense, categories, onDone }) {
   const editing = Boolean(expense);
   const [values, setValues] = useState(() => ({
-    title: expense ? expense.title || '' : '',
+    name: expense ? expense.name || '' : '',
     description: expense ? expense.description || '' : '',
-    category: expense ? expense.category || '' : (categories && categories[0] ? categories[0].name : ''),
+    category: expense ? expense.category || '' : '',
     amount: expense ? (expense.amount != null ? expense.amount : '') : '',
-    paymentMode: expense ? expense.paymentMode || '' : 'Cash',
+    paymentMode: expense ? expense.paymentMode || '' : '',
     branch: expense ? expense.branch || '' : '',
-    date: expense ? expense.date || '' : new Date().toISOString().slice(0, 10),
+    date: expense ? expense.date || '' : '',
     notes: expense ? expense.notes || '' : '',
     attachments: expense ? expense.attachments || [] : []
   }));
@@ -2495,8 +2499,8 @@ function ExpenseDrawer({ expense, categories, onDone }) {
   const submit = async (ev) => {
     ev.preventDefault();
     if (saving) return;
-    if (!values.title.trim()) {
-      toast('Expense title is required', { icon: 'x' });
+    if (!values.name.trim()) {
+      toast('Expense name is required', { icon: 'x' });
       return;
     }
     if (!values.category) {
@@ -2518,12 +2522,12 @@ function ExpenseDrawer({ expense, categories, onDone }) {
     const res = await apiFetch(url, {
       method: editing ? 'PUT' : 'POST',
       body: JSON.stringify({
-        title: values.title.trim(),
+        name: values.name.trim(),
         description: values.description.trim(),
         category: values.category,
         amount: toNum(values.amount),
         paymentMode: values.paymentMode,
-        branch: values.branch.trim() || 'All Branches',
+        branch: values.branch.trim(),
         date: values.date,
         notes: values.notes.trim(),
         attachments: values.attachments || []
@@ -2540,7 +2544,7 @@ function ExpenseDrawer({ expense, categories, onDone }) {
   };
 
   return jsxs(ModalDrawer, {
-    title: editing ? `Edit ${expense.title}` : 'Add expense',
+    title: editing ? `Edit ${expense.name}` : 'Add expense',
     sub: editing ? 'The ledger entry is reversed and reposted on save.' : 'Record an operating spend against a category.',
     foot: jsxs(Fragment, {
       children: [
@@ -2561,11 +2565,11 @@ function ExpenseDrawer({ expense, categories, onDone }) {
       children: jsxs('div', {
         className: 'form-grid',
         children: [
-          jsx(AcctField, { label: 'Title', required: true, children: jsx('input', {
+          jsx(AcctField, { label: 'Name', required: true, children: jsx('input', {
             className: 'input',
-            value: values.title,
+            value: values.name,
             placeholder: 'Monthly rent',
-            onChange: (ev) => setValue('title', ev.target.value)
+            onChange: (ev) => setValue('name', ev.target.value)
           }) }),
           jsx(AcctField, { label: 'Description', children: jsx('input', {
             className: 'input',
@@ -2577,7 +2581,7 @@ function ExpenseDrawer({ expense, categories, onDone }) {
             'select', withChildren(
             { className: 'select', value: values.category, onChange: (ev) => setValue('category', ev.target.value) }, 
             categories.length
-              ? categories.map((c) => jsx('option', { value: c.name, key: c._id, children: c.name }))
+              ? [jsx('option', { value: '', key: '__none', children: 'Select category…' }), ...categories.map((c) => jsx('option', { value: c.name, key: c._id, children: c.name }))]
               : [jsx('option', { value: '', key: '__none', children: 'No categories yet' })]
           )) }),
           jsx(AcctField, { label: 'Amount', required: true, children: jsx('input', {
@@ -2598,7 +2602,7 @@ function ExpenseDrawer({ expense, categories, onDone }) {
           jsx(AcctField, { className: 'span-2', label: 'Payment mode', children: jsx(
             'select', withChildren(
             { className: 'select', value: values.paymentMode, onChange: (ev) => setValue('paymentMode', ev.target.value) }, 
-            EXPENSE_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+            [jsx('option', { value: '', key: '__none', children: 'Select payment mode…' }), ...EXPENSE_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
           )) }),
           jsx(AcctField, { className: 'span-2', label: 'Notes', children: jsx('textarea', {
             className: 'textarea',
@@ -2620,7 +2624,7 @@ function ExpenseDrawer({ expense, categories, onDone }) {
 
 function ExpenseViewDrawer({ expense, onEdit }) {
   const rows = [
-    ['Title', expense.title],
+    ['Name', expense.name],
     ['Description', expense.description],
     ['Category', expense.category],
     ['Amount', fmtINR(expense.amount)],
@@ -2630,7 +2634,7 @@ function ExpenseViewDrawer({ expense, onEdit }) {
     ['Notes', expense.notes]
   ];
   return jsx(ModalDrawer, {
-    title: expense.title || 'Expense',
+    title: expense.name || 'Expense',
     sub: 'Expense details',
     foot: jsxs(Fragment, {
       children: [
@@ -2707,7 +2711,7 @@ function ExpensesPage() {
           children: [
             jsx(AcctToolbar, {
               children: [
-                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search title, description, notes…' }),
+                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, description, notes…' }),
                 jsx(
                   'select', withChildren(
                   {
@@ -2743,7 +2747,7 @@ function ExpensesPage() {
             loading
               ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the expense ledger.' })
               : jsx(AcctTable, {
-                  head: ['Date', 'Title', 'Description', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
+                  head: ['Date', 'Name', 'Description', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
                   rows: visible,
                   paged,
                   emptyIcon: 'card',
@@ -2755,7 +2759,7 @@ function ExpensesPage() {
                       key: row._id,
                       children: [
                         jsx('td', { children: shortDate(row.date) }),
-                        jsx('td', { children: jsx('b', { children: asText(row.title) }) }),
+                        jsx('td', { children: jsx('b', { children: asText(row.name) }) }),
                         jsx('td', { children: asText(row.description) }),
                         jsx('td', { children: asText(row.category) }),
                         jsx('td', { children: asText(row.paymentMode) }),
@@ -2786,7 +2790,7 @@ function ExpensesPage() {
                                   runDelete({
                                     url: `/api/accounts/expenses/${row._id}`,
                                     entity: 'expense',
-                                    label: row.title,
+                                    label: row.name,
                                     anchor: ev.currentTarget,
                                     onDone: reload
                                   })
@@ -2828,7 +2832,7 @@ function InwardExpenseViewDrawer({ row, onBack }) {
         ['Notes', raw.notes]
       ]
     : [
-        ['Title', raw.title],
+        ['Name', raw.name],
         ['Category', raw.category],
         ['Date', shortDate(raw.date)],
         ['Payment mode', raw.paymentMode],
@@ -2856,7 +2860,7 @@ function InwardExpenseViewDrawer({ row, onBack }) {
     });
 
   return jsxs(ModalDrawer, {
-    title: isInward ? `Stock inward ${raw.inwardNumber || ''}` : asText(raw.title),
+    title: isInward ? `Stock inward ${raw.inwardNumber || ''}` : asText(raw.name),
     sub: isInward ? 'Read-only view of this procurement record.' : 'Read-only view of this expense.',
     foot: jsxs(Fragment, {
       children: [
@@ -2933,7 +2937,7 @@ function InwardExpenseViewDrawer({ row, onBack }) {
   });
 }
 
-// Group records that share a title (expenses) or supplier (inward) into one collection row.
+// Group records that share a name (expenses) or supplier (inward) into one collection row.
 function groupInexRows(list, keyOf) {
   const map = new Map();
   for (const r of list) {
@@ -2956,7 +2960,7 @@ function InexGroupDrawer({ kind, label, rows }) {
   const open = (row) => openDrawer(jsx(InwardExpenseViewDrawer, { row, onBack: () => openDrawer(jsx(InexGroupDrawer, { kind, label, rows })) }));
   return jsxs(ModalDrawer, {
     title: asText(label),
-    sub: `${rows.length} ${isInward ? 'stock inward record' : 'entr'}${isInward ? (rows.length === 1 ? '' : 's') : (rows.length === 1 ? 'y' : 'ies')} grouped under this ${isInward ? 'supplier' : 'title'}.`,
+    sub: `${rows.length} ${isInward ? 'stock inward record' : 'entr'}${isInward ? (rows.length === 1 ? '' : 's') : (rows.length === 1 ? 'y' : 'ies')} grouped under this ${isInward ? 'supplier' : 'name'}.`,
     foot: jsx('button', { type: 'button', className: 'btn btn--primary', onClick: closeDrawer, children: 'Close' }),
     children: jsxs('div', {
       className: 'acct-stack',
@@ -2966,7 +2970,7 @@ function InexGroupDrawer({ kind, label, rows }) {
           title: 'Collection summary',
           children: jsxs('div', {
             children: [
-              jsx(PreviewRow, { label: isInward ? 'Supplier' : 'Title', value: asText(label) }),
+              jsx(PreviewRow, { label: isInward ? 'Supplier' : 'Name', value: asText(label) }),
               jsx(PreviewRow, { label: 'Entries', value: String(rows.length) }),
               jsx(PreviewRow, { label: 'Total amount', value: fmtINR(total) }),
               isInward ? jsx(PreviewRow, { label: 'Balance due', value: fmtINR(due) }) : null
@@ -3113,7 +3117,7 @@ function InwardExpensesPage() {
   });
 
   const expenseTable = jsx(AcctTable, {
-    head: ['Date', 'Title', 'Payment', 'Amount', 'Actions'],
+    head: ['Date', 'Name', 'Payment', 'Amount', 'Actions'],
     rows: expenseGroups,
     emptyIcon: 'card',
     emptyTitle: filtered ? 'No matching expenses' : 'No expenses yet',
@@ -3192,7 +3196,7 @@ function InwardExpensesPage() {
             children: jsxs('div', {
               'data-side': 'expense',
               children: [
-                sideHead('Expense', `${expenseGroups.length} title${expenseGroups.length === 1 ? '' : 's'} · ${expenses.length} entr${expenses.length === 1 ? 'y' : 'ies'}`, fmtINR(sum(expenses, 'amount'))),
+                sideHead('Expense', `${expenseGroups.length} name${expenseGroups.length === 1 ? '' : 's'} · ${expenses.length} entr${expenses.length === 1 ? 'y' : 'ies'}`, fmtINR(sum(expenses, 'amount'))),
                 loading
                   ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching expenses.' })
                   : expenseTable
@@ -3300,7 +3304,7 @@ function EmiDrawer({ emi, onDone }) {
     interestRate: emi ? emi.interestRate : '',
     startDate: emi ? emi.startDate || '' : '',
     emiDate: emi ? (emi.emiDate || emi.startDate || '') : '',
-    paidCount: emi ? emi.paidCount || 0 : 0,
+    paidCount: emi ? emi.paidCount ?? '' : '',
     initialPayment: emi ? emi.initialPayment || 0 : '',
     processingCharges: emi ? emi.processingCharges || 0 : '',
     transactionFee: emi ? emi.transactionFee || 0 : '',
@@ -3350,7 +3354,7 @@ function EmiDrawer({ emi, onDone }) {
         initialPayment: toNum(values.initialPayment),
         processingCharges: toNum(values.processingCharges),
         transactionFee: toNum(values.transactionFee),
-        branch: (values.branch || '').trim() || 'All Branches',
+        branch: (values.branch || '').trim(),
         notes: values.notes.trim(),
         attachments: values.attachments || []
       })
@@ -3758,7 +3762,7 @@ function CreditNoteDrawer({ note, onDone }) {
               jsx(AcctField, { label: 'Reason', children: jsx(
                 'select', withChildren(
                 { className: 'select', value: values.reason, onChange: (ev) => setValue('reason', ev.target.value) }, 
-                CREDIT_REASONS.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select reason…' }), ...CREDIT_REASONS.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Settlement method', children: jsx(
                 'select', withChildren(
@@ -3767,17 +3771,17 @@ function CreditNoteDrawer({ note, onDone }) {
                   value: values.settlementMethod,
                   onChange: (ev) => setValue('settlementMethod', ev.target.value)
                 }, 
-                SETTLEMENT_METHODS.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select method…' }), ...SETTLEMENT_METHODS.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Payment mode', children: jsx(
                 'select', withChildren(
                 { className: 'select', value: values.paymentMode, onChange: (ev) => setValue('paymentMode', ev.target.value) }, 
-                SALES_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select mode…' }), ...SALES_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Status', children: jsx(
                 'select', withChildren(
                 { className: 'select', value: values.status, onChange: (ev) => setValue('status', ev.target.value) }, 
-                CREDIT_STATUSES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select status…' }), ...CREDIT_STATUSES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Branch', children: jsx(BranchSelect, { value: values.branch, onChange: (v) => setValue('branch', v) }) })
             ]
@@ -4154,7 +4158,7 @@ function AssetDrawer({ asset, categories, onDone }) {
       paymentType: values.paymentType,
       paymentMode: values.paymentMode,
       status: values.status,
-      branch: values.branch.trim() || 'All Branches',
+      branch: values.branch.trim(),
       notes: values.notes.trim(),
       attachments: values.attachments || []
     };
@@ -4217,7 +4221,7 @@ function AssetDrawer({ asset, categories, onDone }) {
                 'select', withChildren(
                 { className: 'select', value: values.category, onChange: (ev) => setValue('category', ev.target.value) }, 
                 categories.length
-                  ? categories.map((c) => jsx('option', { value: c.name, key: c._id, children: c.name }))
+                  ? [jsx('option', { value: '', key: '__none', children: 'Select category…' }), ...categories.map((c) => jsx('option', { value: c.name, key: c._id, children: c.name }))]
                   : [jsx('option', { value: '', key: '__none', children: 'No categories yet' })]
               )) }),
               jsx(AcctField, { label: 'Quantity', children: jsx('input', {
@@ -4257,17 +4261,17 @@ function AssetDrawer({ asset, categories, onDone }) {
               jsx(AcctField, { label: 'Payment type', children: jsx(
                 'select', withChildren(
                 { className: 'select', value: values.paymentType, onChange: (ev) => setValue('paymentType', ev.target.value) }, 
-                ASSET_PAYMENT_TYPES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select payment type…' }), ...ASSET_PAYMENT_TYPES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Payment mode', children: jsx(
                 'select', withChildren(
                 { className: 'select', value: values.paymentMode, onChange: (ev) => setValue('paymentMode', ev.target.value) }, 
-                SALES_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select mode…' }), ...SALES_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Status', children: jsx(
                 'select', withChildren(
                 { className: 'select', value: values.status, onChange: (ev) => setValue('status', ev.target.value) }, 
-                ASSET_STATUSES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select status…' }), ...ASSET_STATUSES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Branch', children: jsx(BranchSelect, { value: values.branch, onChange: (v) => setValue('branch', v) }) })
             ]
@@ -4282,7 +4286,7 @@ function AssetDrawer({ asset, categories, onDone }) {
                   value: values.depreciationMethod,
                   onChange: (ev) => setValue('depreciationMethod', ev.target.value)
                 }, 
-                DEPRECIATION_METHODS.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                [jsx('option', { value: '', key: '__none', children: 'Select method…' }), ...DEPRECIATION_METHODS.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Useful life (years)', children: jsx('input', {
                 className: 'input',
@@ -4604,15 +4608,15 @@ function AdjustmentEntryPage() {
 
   const resetForm = () => {
     setValues({
-      date: todayISO(),
-      entryType: 'Journal Voucher',
+      date: '',
+      entryType: '',
       referenceNumber: '',
       narration: '',
       debitAccount: '',
       creditAccount: '',
-      amount: 0,
-      status: 'Draft',
-      branch: 'All Branches',
+      amount: '',
+      status: '',
+      branch: '',
       attachments: []
     });
     setEditingId(null);
@@ -4620,15 +4624,15 @@ function AdjustmentEntryPage() {
 
   const startEdit = (row) => {
     setValues({
-      date: row.date || todayISO(),
-      entryType: row.entryType || 'Journal Voucher',
+      date: row.date || '',
+      entryType: row.entryType || '',
       referenceNumber: row.referenceNumber || '',
       narration: row.narration || '',
       debitAccount: row.debitAccount || '',
       creditAccount: row.creditAccount || '',
       amount: Number(row.amount || 0),
-      status: row.status || 'Draft',
-      branch: row.branch || 'All Branches',
+      status: row.status || '',
+      branch: row.branch || '',
       attachments: row.attachments || []
     });
     setEditingId(row._id);
@@ -4768,7 +4772,7 @@ function AdjustmentEntryPage() {
                     jsx(AcctField, { label: 'Entry type', children: jsx(
                       'select', withChildren(
                       { className: 'select', value: values.entryType, onChange: (ev) => setValue('entryType', ev.target.value) }, 
-                      JV_ENTRY_TYPES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+                      [jsx('option', { value: '', key: '__none', children: 'Select entry type…' }), ...JV_ENTRY_TYPES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
                     )) }),
                     jsx(AcctField, { label: 'Reference number', children: jsx('input', {
                       className: 'input',
@@ -4779,9 +4783,9 @@ function AdjustmentEntryPage() {
                     jsx(AcctField, { label: 'Status', children: jsx(
                       'select', withChildren(
                       { className: 'select', value: values.status, onChange: (ev) => setValue('status', ev.target.value) }, 
-                      JV_STATUSES.filter((s) => s !== 'Posted' && s !== 'Reversed').map((opt) =>
+                      [jsx('option', { value: '', key: '__none', children: 'Select status…' }), ...JV_STATUSES.filter((s) => s !== 'Posted' && s !== 'Reversed').map((opt) =>
                         jsx('option', { value: opt, key: opt, children: opt })
-                      )
+                      )]
                     )) }),
                     jsx(AcctField, { className: 'span-2', label: 'Narration', required: true, children: jsx('textarea', {
                       className: 'textarea',

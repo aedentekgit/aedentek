@@ -1,4 +1,5 @@
 import ProjectStage from '../models/ProjectStage.js';
+import { demoSeedEnabled } from '../utils/demoSeed.js';
 
 export const SEED_PROJECT_STAGES = [
   { name: 'Requirement Analysis', description: 'Scope, requirements and sign-off', sequence: 1, status: 'Active' },
@@ -14,7 +15,7 @@ const collation = { locale: 'en', strength: 2 };
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const ensureSeeded = async () => {
-  if ((await ProjectStage.countDocuments()) === 0) await ProjectStage.insertMany(SEED_PROJECT_STAGES);
+  if (demoSeedEnabled() && (await ProjectStage.countDocuments()) === 0) await ProjectStage.insertMany(SEED_PROJECT_STAGES);
 };
 
 // GET /api/project-stages?status=Active&q=

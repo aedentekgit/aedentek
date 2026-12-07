@@ -95,7 +95,7 @@ async function runAuthTests() {
     assert.strictEqual(adminLoginRes.status, 200, 'Admin login must return 200 OK');
     assert(adminLoginRes.data.success, 'Response must indicate success: true');
     assert(adminLoginRes.data.token, 'Response must include signed JWT token');
-    assert.strictEqual(adminLoginRes.data.user.role, 'Admin', 'User role must be Admin');
+    assert.strictEqual(adminLoginRes.data.user.role, 'Super Admin', 'User role must be Super Admin');
     adminToken = adminLoginRes.data.token;
 
     // Verify cryptographic signature of JWT

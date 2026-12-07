@@ -1,0 +1,62 @@
+{
+  "passed": 8,
+  "failed": 0,
+  "results": [
+    {
+      "id": "TC-CS-01",
+      "moduleName": "Roles Table & Super Admin Sections",
+      "detail": "CLIENT SECTIONS shows All 9; Super Admin inline checkboxes & All/Clear are enabled and enforce >= 1 validation in UI + API",
+      "status": "PASS",
+      "actual": "{\"tc01\":{\"ths\":[\"S NO\",\"ROLE\",\"SCOPE\",\"BRANCHES\",\"CLIENT SECTIONS\",\"ALLOWED PAGES\",\"USERS\",\"STATUS\",\"ACTIONS\"],\"saSecPill\":\"All 9\"},\"saModalSecs\":{\"separatePanels\":0,\"isInsideMatrix\":true,\"countText\":\"9 / 9\",\"hasSelectAll\":true,\"hasClearAll\":true,\"checkboxCount\":9,\"allCheckedAndEnabled\":true},\"saClearedCount\":\"0 / 9\",\"saBlockedInUi\":true,\"saApiStatus\":400,\"saApiMsg\":\"Select at least 1 Client header section (0 / 9 selected).\",\"saRestoredCount\":\"9 / 9\"}"
+    },
+    {
+      "id": "TC-CS-02",
+      "moduleName": "Conditional Display & Min-1 Validation",
+      "detail": "Compact list hides when Clients unchecked (API allows 0 sections without Clients), shows at 0 / 9 when checked, blocks 0-section submit (UI + API 400)",
+      "status": "PASS",
+      "actual": "{\"hiddenInitially\":true,\"initialModalState\":{\"countText\":\"0 / 9\",\"checked\":0},\"hiddenWhenNoClients\":true,\"visibleWhenClientsOn\":true,\"blockedUiModalOpen\":true,\"badRoleApiStatus\":400,\"noClientsStatus\":201,\"badMsg\":\"Select at least 1 Client header section (0 / 9 selected).\"}"
+    },
+    {
+      "id": "TC-CS-03",
+      "moduleName": "Save Subset Client Sections (2 / 9)",
+      "detail": "Live counter updates to 2 / 9 inline, saves role, and Roles table shows 2 / 9 badge",
+      "status": "PASS",
+      "actual": "{\"twoSecText\":\"2 / 9\",\"savedTableCheck\":{\"modalClosed\":true,\"countBadge\":\"2 / 9\"},\"savedSections\":[\"Websites\",\"Projects\"]}"
+    },
+    {
+      "id": "TC-CS-04",
+      "moduleName": "Client Directory KPI Restriction",
+      "detail": "Auth session carries 2/9 Client sections and Client Directory masks Billed/Due as Restricted",
+      "status": "PASS",
+      "actual": "{\"loginAllowedSections\":[\"Websites\",\"Projects\"],\"billedKpiText\":\"Portfolio Gross BilledRestrictedInvoices section restricted\",\"rowText\":\"1CLI-001CSecClient 149679 Pvt LtdEnterpriseAedentekLead 149679——RestrictedRestrictedActive\"}"
+    },
+    {
+      "id": "TC-CS-05",
+      "moduleName": "Client 360 Header Tabs & KPI Masking",
+      "detail": "Shows only [Websites, Projects] tabs, selects Websites first, and masks restricted KPI totals",
+      "status": "PASS",
+      "actual": "{\"tabs\":[\"Websites\",\"Projects\"],\"activeTab\":\"Websites\",\"invKpi\":\"Total InvoicedRestrictedInvoices section restricted\",\"payKpi\":\"Total PaidRestrictedPayments section restricted\",\"dueKpi\":\"Balance DueRestrictedRequires Invoices & Payments access\",\"genKpi\":\"Account LeadRestrictedGeneral section restrictedEnterprise\",\"secPill\":\"2 / 9 sections\",\"hasSecCount\":true}"
+    },
+    {
+      "id": "TC-CS-06",
+      "moduleName": "Backend API Client Section Restrictions",
+      "detail": "Permitted sections return 200 & data; restricted sections return 403 CLIENT_SECTION_RESTRICTED and stripped/null KPIs on GET /:id",
+      "status": "PASS",
+      "actual": "{\"mainStatus\":200,\"webLen\":1,\"projLen\":1,\"credLen\":0,\"fin\":{\"totalBilled\":null,\"totalPaid\":null,\"totalOutstanding\":null},\"statuses\":{\"listWeb\":200,\"listProj\":200,\"listCred\":403,\"listInv\":403,\"listPay\":403,\"getBill\":403,\"postDoc\":403}}"
+    },
+    {
+      "id": "TC-CS-07",
+      "moduleName": "Dynamic Role Expansion (4 / 9)",
+      "detail": "Expanding role to [Websites, Projects, Invoices, Payments] unlocks tabs, live INR KPIs & /lists/invoices (200)",
+      "status": "PASS",
+      "actual": "{\"unlockedCheck\":{\"tabs\":[\"Websites\",\"Projects\",\"Invoices\",\"Payments\"],\"invKpi\":\"Total Invoiced₹ 50,000Gross Billed\",\"payKpi\":\"Total Paid₹ 20,0000 settlementsReconciled\",\"dueKpi\":\"Balance Due₹ 30,000Unsettled ExposureDebt Warning\",\"genKpi\":\"Account LeadRestrictedGeneral section restrictedEnterprise\",\"secPill\":\"4 / 9 sections\",\"hasSecCount\":true},\"invAfterStatus\":200}"
+    },
+    {
+      "id": "TC-CS-JS-01",
+      "moduleName": "Runtime Console Check",
+      "detail": "Zero uncaught pageerrors during Roles & Client Section testing",
+      "status": "PASS",
+      "actual": ""
+    }
+  ]
+}

@@ -58,7 +58,7 @@ async function run() {
     await page.keyboard.sendCharacter(SEED_USERS.Admin.email);
     await page.focus('input[autocomplete="current-password"]');
     await page.keyboard.sendCharacter(SEED_USERS.Admin.password);
-    await page.evaluate(() => document.querySelector('.lg-submit').click());
+    await page.evaluate(() => (document.querySelector('.lg-submit, button.submit-btn, button[type="submit"]')).click());
     await page.waitForFunction(() => !location.pathname.startsWith('/login'), { timeout: 15000 }).catch(() => {});
     await sleep(1200);
 

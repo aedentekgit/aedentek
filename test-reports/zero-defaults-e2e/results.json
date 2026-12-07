@@ -1,0 +1,195 @@
+{
+  "passed": 27,
+  "failed": 0,
+  "results": [
+    {
+      "id": "TC-ZD-FIN-01",
+      "moduleName": "Create Tax Invoice",
+      "detail": "All dropdowns & inputs start unselected/empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-FIN-02",
+      "moduleName": "Create Propagation",
+      "detail": "All dropdowns, date & qty start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-CLI-01",
+      "moduleName": "Add New Client Wizard",
+      "detail": "Zero default dropdowns/inputs & no demo auto-fill button",
+      "status": "PASS",
+      "actual": "hasDemoBtn=false nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-CLI-02",
+      "moduleName": "Service Type Master",
+      "detail": "Status dropdown & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-CLI-03",
+      "moduleName": "Project Stage Master",
+      "detail": "Status dropdown & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-ACC-01",
+      "moduleName": "Expense Category",
+      "detail": "All dropdowns (\"Select…\") & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-ACC-02",
+      "moduleName": "Asset Category",
+      "detail": "All dropdowns (\"Select…\") & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-ACC-03",
+      "moduleName": "Inward Invoice",
+      "detail": "All dropdowns (\"Select…\") & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-ACC-04",
+      "moduleName": "Expense Drawer",
+      "detail": "All dropdowns (\"Select…\") & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-ACC-05",
+      "moduleName": "EMI Plan Drawer",
+      "detail": "All dropdowns (\"Select…\") & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-ACC-06",
+      "moduleName": "Credit Note Drawer",
+      "detail": "All dropdowns (\"Select…\") & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-ACC-07",
+      "moduleName": "Asset Drawer",
+      "detail": "All dropdowns (\"Select…\") & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-ACC-08",
+      "moduleName": "Adjustment Entry",
+      "detail": "All dropdowns & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-HR-01",
+      "moduleName": "Branches Master",
+      "detail": "All dropdowns & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-HR-02",
+      "moduleName": "Leave Types Master",
+      "detail": "All dropdowns & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-HR-03",
+      "moduleName": "Shifts Master",
+      "detail": "All dropdowns & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-HR-04",
+      "moduleName": "Add Employee Form",
+      "detail": "Branch, Status, Employment Type, Login Role & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-HR-05",
+      "moduleName": "Log Attendance",
+      "detail": "Employee, Status dropdowns & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-HR-06",
+      "moduleName": "Generate Offer Letter",
+      "detail": "Template, Branch, Status, Department, Dates & CTC start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-HR-07",
+      "moduleName": "New Role Modal",
+      "detail": "Status dropdown & text inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-HR-08",
+      "moduleName": "New Login Modal",
+      "detail": "Access Role, Branch dropdowns & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-WS-01",
+      "moduleName": "New Deal Modal",
+      "detail": "Stage, Product Line, Contact, Branch & Date start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-WS-02",
+      "moduleName": "New Task Modal",
+      "detail": "Kind, Contact, Branch, Due & Time start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-WS-03",
+      "moduleName": "New Sequence Modal",
+      "detail": "Owner, Branch dropdowns & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-WS-04",
+      "moduleName": "Invite Teammate Modal",
+      "detail": "Role, Branch dropdowns & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-WS-05",
+      "moduleName": "Support Ticket Form",
+      "detail": "Topic, Branch dropdowns & inputs start empty",
+      "status": "PASS",
+      "actual": "nonEmptySel=[] nonEmptyInp=[]"
+    },
+    {
+      "id": "TC-ZD-JS-01",
+      "moduleName": "Runtime Console Check",
+      "detail": "Zero uncaught pageerrors across all routes",
+      "status": "PASS",
+      "actual": ""
+    }
+  ]
+}

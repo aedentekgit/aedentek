@@ -107,6 +107,14 @@ router.post('/login', async (req, res) => {
 
     const role = normalizeRole(user.role || user.accessLevel);
     const policy = await resolveRolePolicy(role);
+    if (policy.inactive) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden',
+        code: 'ROLE_INACTIVE',
+        message: `Role '${policy.role}' is currently inactive. Contact your administrator.`
+      });
+    }
     const token = generateToken(user);
 
     // Set HTTP-only session cookie
@@ -123,13 +131,21 @@ router.post('/login', async (req, res) => {
         email: user.email,
         name: user.name || user.username,
         phone: user.phone || '',
-        branch: user.branch || 'Bandra',
+        branch: user.branch || '',
         passwordChangedAt: user.passwordChangedAt || null,
         lastLogin: user.lastLogin || null,
         role: policy.role,
+        roleKey: policy.roleKey,
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
+        accessScope: policy.accessScope || 'global',
+        branchUniversalAccess: policy.branchUniversalAccess !== false,
+        hasFullAccess: Boolean(policy.hasFullAccess),
+        isSuperAdmin: Boolean(policy.isSuperAdmin),
+        access: policy.access || {},
         allowedPages: policy.allowedPages,
+        allowedClientSections: policy.allowedClientSections || [],
+        allowedBranches: policy.allowedBranches || ['All Branches'],
         permissions: policy.permissions
       }
     });
@@ -275,13 +291,22 @@ router.post('/refresh', async (req, res) => {
 
     const role = normalizeRole((dbUser && (dbUser.role || dbUser.accessLevel)) || decoded.role || decoded.accessLevel);
     const policy = await resolveRolePolicy(role);
+    if (policy.inactive) {
+      res.clearCookie('tessly_jwt');
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden',
+        code: 'ROLE_INACTIVE',
+        message: `Role '${policy.role}' is currently inactive.`
+      });
+    }
     const renewedUser = {
       _id: (dbUser && dbUser._id) || decoded.id || 'u1',
       username: (dbUser && dbUser.username) || decoded.username || 'user',
       name: (dbUser && dbUser.name) || decoded.name || 'User',
       email: (dbUser && dbUser.email) || decoded.email || '',
       phone: (dbUser && dbUser.phone) || decoded.phone || '',
-      branch: (dbUser && dbUser.branch) || decoded.branch || 'Bandra',
+      branch: (dbUser && dbUser.branch) || decoded.branch || '',
       role: policy.role,
       accessLevel: policy.role,
       authKey: (dbUser && dbUser.authKey) || decoded.ak
@@ -303,11 +328,19 @@ router.post('/refresh', async (req, res) => {
         email: renewedUser.email,
         name: renewedUser.name,
         phone: renewedUser.phone || '',
-        branch: renewedUser.branch || 'Bandra',
+        branch: renewedUser.branch || '',
         role: policy.role,
+        roleKey: policy.roleKey,
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
+        accessScope: policy.accessScope || 'global',
+        branchUniversalAccess: policy.branchUniversalAccess !== false,
+        hasFullAccess: Boolean(policy.hasFullAccess),
+        isSuperAdmin: Boolean(policy.isSuperAdmin),
+        access: policy.access || {},
         allowedPages: policy.allowedPages,
+        allowedClientSections: policy.allowedClientSections || [],
+        allowedBranches: policy.allowedBranches || ['All Branches'],
         permissions: policy.permissions
       }
     });
@@ -348,14 +381,23 @@ const handleSessionInfo = (req, res) => {
       name: user.name,
       email: user.email || '',
       phone: user.phone || '',
-      branch: user.branch || 'Bandra',
+      branch: user.branch || '',
       passwordChangedAt: user.passwordChangedAt || null,
       lastLogin: user.lastLogin || null,
       role: role,
+      roleKey: user.roleKey || role.toLowerCase().replace(/[^a-z0-9]/g, ''),
       accessLevel: role,
+      isCustomRole: Boolean(user.isCustomRole),
+      accessScope: user.accessScope || 'global',
+      branchUniversalAccess: user.branchUniversalAccess !== false,
+      hasFullAccess: Boolean(user.hasFullAccess),
+      isSuperAdmin: Boolean(user.isSuperAdmin),
+      access: user.access || {},
       tokenValidated: !!user.tokenValidated,
       authKeyValid: !!user.tokenValidated,
       allowedPages: user.allowedPages || ROLE_ALLOWED_PAGES[role] || ROLE_ALLOWED_PAGES[ROLES.STAFF],
+      allowedClientSections: user.allowedClientSections || [],
+      allowedBranches: user.allowedBranches || ['All Branches'],
       permissions: user.permissions || RBAC_PERMISSIONS[role]
     }
   });
@@ -483,13 +525,14 @@ const handleProfileUpdate = async (req, res) => {
         name: dbUser.name,
         email: dbUser.email,
         phone: dbUser.phone || '',
-        branch: dbUser.branch || 'Bandra',
+        branch: dbUser.branch || '',
         passwordChangedAt: dbUser.passwordChangedAt || null,
         lastLogin: dbUser.lastLogin || null,
         role: policy.role,
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
         allowedPages: policy.allowedPages,
+        allowedBranches: policy.allowedBranches || ['All Branches'],
         permissions: policy.permissions
       }
     });

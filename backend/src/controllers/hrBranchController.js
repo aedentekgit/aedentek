@@ -19,6 +19,7 @@ import JournalEntry from '../models/accounts/JournalEntry.js';
 import JournalVoucher from '../models/accounts/JournalVoucher.js';
 import BankAccount from '../models/accounts/BankAccount.js';
 import BankTransfer from '../models/accounts/BankTransfer.js';
+import Role from '../models/Role.js';
 import { safeContains } from '../utils/hrCrud.js';
 import { omitFields } from '../middleware/sanitize.js';
 
@@ -40,7 +41,7 @@ export const getAllBranches = async (req, res, next) => {
     if (req.query.status) query.status = req.query.status;
     if (req.query.q) {
       const rx = safeContains(req.query.q);
-      query.$or = [{ name: rx }, { code: rx }, { city: rx }, { manager: rx }];
+      query.$or = [{ name: rx }, { city: rx }, { address: rx }, { manager: rx }];
     }
     const docs = await Branch.find(query).sort({ name: 1 });
     const all = req.query.status || req.query.q ? await Branch.find() : docs;
@@ -125,7 +126,14 @@ export const updateBranch = async (req, res, next) => {
         WorkspacePerson, WorkspaceCompany, SalesInvoice, Expense, Emi,
         Asset, CreditNote, JournalEntry, JournalVoucher, BankAccount, BankTransfer
       ];
-      await Promise.all(cascadeModels.map((M) => M.updateMany({ branch: oldName }, { branch: doc.name })));
+      await Promise.all([
+        ...cascadeModels.map((M) => M.updateMany({ branch: oldName }, { branch: doc.name })),
+        Role.updateMany(
+          { branches: oldName },
+          { $set: { 'branches.$[el]': doc.name } },
+          { arrayFilters: [{ el: oldName }] }
+        )
+      ]);
     }
     return res.status(200).json({ success: true, message: `${ENTITY} updated successfully`, data: doc });
   } catch (error) {

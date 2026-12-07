@@ -1,4 +1,5 @@
 import ServiceType from '../models/ServiceType.js';
+import { demoSeedEnabled } from '../utils/demoSeed.js';
 
 export const SEED_SERVICE_TYPES = [
   { name: 'AWS Cloud', code: 'AWS', description: 'Amazon Web Services consoles and IAM users', status: 'Active' },
@@ -11,7 +12,7 @@ export const SEED_SERVICE_TYPES = [
 ];
 
 const ensureSeeded = async () => {
-  if ((await ServiceType.countDocuments()) === 0) await ServiceType.insertMany(SEED_SERVICE_TYPES);
+  if (demoSeedEnabled() && (await ServiceType.countDocuments()) === 0) await ServiceType.insertMany(SEED_SERVICE_TYPES);
 };
 
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -169,7 +169,7 @@ async function runTests() {
     check(dupCode.status === 400, 'A duplicate expense category code is rejected');
 
     const expense = await request('POST', '/api/accounts/expenses', {
-      title: `${TAG} Repair`, category: `${TAG} Category`, amount: 5000,
+      name: `${TAG} Repair`, category: `${TAG} Category`, amount: 5000,
       paymentMode: 'Bank Transfer', branch: 'Bandra', date: '2026-11-05', notes: 'test'
     });
     check(expense.status === 201, 'POST expenses records an expense');
@@ -179,14 +179,14 @@ async function runTests() {
     check(expGl?.lines.find((l) => l.accountCode === '1020')?.credit === 5000, 'GL credits the bank account for a bank-paid expense');
 
     const cashExpense = await request('POST', '/api/accounts/expenses', {
-      title: `${TAG} Cash Expense`, category: `${TAG} Category`, amount: 100,
+      name: `${TAG} Cash Expense`, category: `${TAG} Category`, amount: 100,
       paymentMode: 'Cash', branch: 'Bandra', date: '2026-11-06'
     });
     const cashGl = await JournalEntry.findOne({ sourceModule: 'Expenses', sourceId: cashExpense.body.data._id.toString() });
     check(cashGl?.lines.find((l) => l.accountCode === '1010')?.credit === 100, 'A cash-paid expense credits Cash on Hand');
 
     const zeroAmount = await request('POST', '/api/accounts/expenses', {
-      title: `${TAG} Zero`, category: `${TAG} Category`, amount: 0, date: '2026-11-07'
+      name: `${TAG} Zero`, category: `${TAG} Category`, amount: 0, date: '2026-11-07'
     });
     check(zeroAmount.status === 400, 'An expense of zero amount is rejected');
 
@@ -452,7 +452,7 @@ async function runTests() {
     await JournalVoucher.deleteMany({ narration: new RegExp(TAG) });
     await JournalVoucher.deleteMany({ narration: /Reversal of/ });
     await SalesInvoice.deleteMany({ customer: new RegExp(TAG) });
-    await Expense.deleteMany({ title: new RegExp(TAG) });
+    await Expense.deleteMany({ name: new RegExp(TAG) });
     await ExpenseCategory.deleteMany({ code: new RegExp(`EXP-${TAG}`) });
     await StockInward.deleteMany({ supplier: new RegExp(TAG) });
     await Asset.deleteMany({ assetName: new RegExp(TAG) });

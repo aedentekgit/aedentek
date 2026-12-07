@@ -7,6 +7,7 @@ import PayrollAdjustment from '../models/PayrollAdjustment.js';
 import OfferLetterTemplate from '../models/OfferLetterTemplate.js';
 import OfferLetter from '../models/OfferLetter.js';
 import { toPeriodKey } from './hrEngine.js';
+import { demoSeedEnabled } from './demoSeed.js';
 
 export const SEED_SHIFTS = [
   {
@@ -52,12 +53,12 @@ export const SEED_SHIFTS = [
 ];
 
 export const SEED_LEAVE_TYPES = [
-  { name: 'Casual Leave', code: 'CL', monthlyQuota: 1.5, annualQuota: 12, paid: true, branch: 'All Branches', status: 'Active' },
-  { name: 'Sick Leave', code: 'SL', monthlyQuota: 1, annualQuota: 12, paid: true, branch: 'All Branches', status: 'Active' },
-  { name: 'Annual Privilege Leave', code: 'APL', monthlyQuota: 1.5, annualQuota: 18, paid: true, branch: 'All Branches', status: 'Active' },
-  { name: 'Maternity Leave', code: 'ML', monthlyQuota: 0, annualQuota: 182, paid: true, branch: 'All Branches', status: 'Active' },
-  { name: 'Bereavement Leave', code: 'BL', monthlyQuota: 0, annualQuota: 5, paid: true, branch: 'All Branches', status: 'Active' },
-  { name: 'Unpaid Leave', code: 'UL', monthlyQuota: 0, annualQuota: 0, paid: false, branch: 'All Branches', status: 'Active' }
+  { name: 'Casual Leave', monthlyQuota: 1.5, annualQuota: 12, paid: true, branch: 'All Branches', status: 'Active' },
+  { name: 'Sick Leave', monthlyQuota: 1, annualQuota: 12, paid: true, branch: 'All Branches', status: 'Active' },
+  { name: 'Annual Privilege Leave', monthlyQuota: 1.5, annualQuota: 18, paid: true, branch: 'All Branches', status: 'Active' },
+  { name: 'Maternity Leave', monthlyQuota: 0, annualQuota: 182, paid: true, branch: 'All Branches', status: 'Active' },
+  { name: 'Bereavement Leave', monthlyQuota: 0, annualQuota: 5, paid: true, branch: 'All Branches', status: 'Active' },
+  { name: 'Unpaid Leave', monthlyQuota: 0, annualQuota: 0, paid: false, branch: 'All Branches', status: 'Active' }
 ];
 
 export const SEED_STAFF = [
@@ -146,12 +147,14 @@ export const SEED_STAFF = [
  * when a collection is completely empty, so restart never overwrites real data.
  */
 export const SEED_BRANCHES = [
-  { name: 'Bandra', code: 'BA', city: 'Mumbai', address: 'Linking Road, Bandra West', manager: '', status: 'Active', isDefault: true },
-  { name: 'Andheri', code: 'AN', city: 'Mumbai', address: 'Veera Desai Road, Andheri West', manager: '', status: 'Active', isDefault: false }
+  { name: 'Bandra', city: 'Mumbai', address: 'Linking Road, Bandra West', manager: '', status: 'Active', isDefault: true },
+  { name: 'Andheri', city: 'Mumbai', address: 'Veera Desai Road, Andheri West', manager: '', status: 'Active', isDefault: false }
 ];
 
 export const seedHrData = async () => {
   try {
+    if (!demoSeedEnabled()) return;
+
     if ((await Branch.countDocuments()) === 0) {
       await Branch.insertMany(SEED_BRANCHES);
       console.log(`[Seed] Seeded ${SEED_BRANCHES.length} branches.`);

@@ -391,7 +391,7 @@ try {
 
   await run('8. Accounts modules enforce active-branch validation and scope KPIs by ?branch=', async () => {
     const expBad = await request('POST', '/api/accounts/expenses', {
-      title: 'Invalid Exp', category: 'Rent', amount: 1000, date: '2026-12-02', branch: tempBranchName
+      name: 'Invalid Exp', category: 'Rent', amount: 1000, date: '2026-12-02', branch: tempBranchName
     }, adminTok);
     assert.equal(expBad.status, 400, 'POST /api/accounts/expenses rejects inactive branch');
 
@@ -417,10 +417,10 @@ try {
 
     // Create two expenses in Bandra & Andheri and check branch-scoped KPIs
     const expBRes = await request('POST', '/api/accounts/expenses', {
-      title: `ScopeExpB-${stamp}`, category: 'Office Supplies', amount: 1234, date: '2026-12-02', branch: 'Bandra', paymentMode: 'Cash'
+      name: `ScopeExpB-${stamp}`, category: 'Office Supplies', amount: 1234, date: '2026-12-02', branch: 'Bandra', paymentMode: 'Cash'
     }, adminTok);
     const expARes = await request('POST', '/api/accounts/expenses', {
-      title: `ScopeExpA-${stamp}`, category: 'Office Supplies', amount: 5678, date: '2026-12-02', branch: 'Andheri', paymentMode: 'Cash'
+      name: `ScopeExpA-${stamp}`, category: 'Office Supplies', amount: 5678, date: '2026-12-02', branch: 'Andheri', paymentMode: 'Cash'
     }, adminTok);
     assert.equal(expBRes.status, 201);
     assert.equal(expARes.status, 201);
@@ -434,6 +434,74 @@ try {
 
     await request('DELETE', `/api/accounts/expenses/${expBRes.data.data._id}`, null, adminTok);
     await request('DELETE', `/api/accounts/expenses/${expARes.data.data._id}`, null, adminTok);
+  });
+
+  await run('9. Roles & Access (/api/roles) enforces active-branch validation, branch filtering, and branch rename cascade', async () => {
+    const roleBadInact = await request('POST', '/api/roles', {
+      name: `BadInactRole-${stamp}`,
+      branches: [tempBranchName],
+      allowedPages: ['/today']
+    }, adminTok);
+    assert.equal(roleBadInact.status, 400, 'POST /api/roles rejects inactive branch');
+
+    const roleBadUnknown = await request('POST', '/api/roles', {
+      name: `BadUnkRole-${stamp}`,
+      branches: ['MissingBranch999'],
+      allowedPages: ['/today']
+    }, adminTok);
+    assert.equal(roleBadUnknown.status, 400, 'POST /api/roles rejects unknown branch');
+
+    const roleEmptyBr = await request('POST', '/api/roles', {
+      name: `EmptyBrRole-${stamp}`,
+      branches: [],
+      allowedPages: ['/today']
+    }, adminTok);
+    assert.equal(roleEmptyBr.status, 400, 'POST /api/roles rejects empty branches array');
+
+    const roleBandra = await request('POST', '/api/roles', {
+      name: `BandraAuditor-${stamp}`,
+      branches: ['Bandra'],
+      allowedPages: ['/today', '/accounts', '/profile']
+    }, adminTok);
+    assert.equal(roleBandra.status, 201, `POST /api/roles with valid branch failed: ${JSON.stringify(roleBandra.data)}`);
+    const roleBandraId = roleBandra.data.data._id;
+    assert.deepEqual(roleBandra.data.data.branches, ['Bandra']);
+
+    const roleRenamedBr = await request('POST', '/api/roles', {
+      name: `CustomBranchRole-${stamp}`,
+      branches: [renamedCustomName],
+      allowedPages: ['/today', '/deals', '/profile']
+    }, adminTok);
+    assert.equal(roleRenamedBr.status, 201);
+    const roleCustomId = roleRenamedBr.data.data._id;
+
+    // Filter by Bandra -> includes BandraAuditor + All Branches system roles, excludes CustomBranchRole
+    const listBandra = await request('GET', '/api/roles?branch=Bandra', null, adminTok);
+    assert.equal(listBandra.status, 200);
+    assert.ok(Array.isArray(listBandra.data.branchCatalog) && listBandra.data.branchCatalog.length >= 2);
+    assert.ok(listBandra.data.data.some((r) => r._id === roleBandraId));
+    assert.ok(!listBandra.data.data.some((r) => r._id === roleCustomId));
+
+    // Filter by Andheri -> excludes both BandraAuditor and CustomBranchRole, includes All Branches system roles
+    const listAndheri = await request('GET', '/api/roles?branch=Andheri', null, adminTok);
+    assert.equal(listAndheri.status, 200);
+    assert.ok(!listAndheri.data.data.some((r) => r._id === roleBandraId));
+    assert.ok(listAndheri.data.data.some((r) => r.slug === 'admin'));
+
+    // Admin role branches stay locked to ['All Branches']
+    const admUpd = await request('PUT', '/api/roles/admin', { branches: ['Bandra'] }, adminTok);
+    assert.equal(admUpd.status, 200);
+    assert.deepEqual(admUpd.data.data.branches, ['All Branches']);
+
+    // Branch rename cascades into Role.branches
+    const renAgain = await request('PUT', `/api/hr/branches/${customBranchId}`, { name: `${renamedCustomName}-2` }, adminTok);
+    assert.equal(renAgain.status, 200);
+    const roleCheck = await request('GET', `/api/roles/${roleCustomId}`, null, adminTok);
+    assert.equal(roleCheck.status, 200);
+    assert.deepEqual(roleCheck.data.data.branches, [`${renamedCustomName}-2`]);
+
+    await request('DELETE', `/api/roles/${roleBandraId}`, null, adminTok);
+    await request('DELETE', `/api/roles/${roleCustomId}`, null, adminTok);
   });
 
   console.log(`\nALL ${results.length} GLOBAL BRANCH VALIDATION TESTS PASSED.`);

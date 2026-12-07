@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { attachmentSubSchema } from './attachmentSchema.js';
 
 const expenseSchema = new mongoose.Schema({
-  title: { type: String, required: true, trim: true },
+  name: { type: String, required: true, trim: true },
   description: { type: String, default: '', trim: true },
   category: { type: String, required: true, index: true },
   amount: { type: Number, required: true, min: 0.01 },
@@ -18,4 +18,23 @@ const expenseSchema = new mongoose.Schema({
   attachments: { type: [attachmentSubSchema], default: [] }
 }, { timestamps: true });
 
-export default mongoose.model('AcctExpense', expenseSchema);
+const AcctExpense = mongoose.model('AcctExpense', expenseSchema);
+
+export const migrateExpenseTitleToName = async () => {
+  const col = AcctExpense.collection;
+  // Rename `title` -> `name` on any legacy documents that don't yet have `name`
+  const renamed = await col.updateMany(
+    { title: { $exists: true }, $or: [{ name: { $exists: false } }, { name: null }, { name: '' }] },
+    { $rename: { title: 'name' } }
+  );
+  // Remove leftover `title` field on any documents that already have `name`
+  const cleaned = await col.updateMany(
+    { title: { $exists: true }, name: { $exists: true } },
+    { $unset: { title: '' } }
+  );
+  if (renamed.modifiedCount || cleaned.modifiedCount) {
+    console.log(`[Migration] AcctExpense title -> name: renamed=${renamed.modifiedCount}, cleaned=${cleaned.modifiedCount}`);
+  }
+};
+
+export default AcctExpense;

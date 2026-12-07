@@ -16,7 +16,7 @@ const userSchema = new mongoose.Schema({
   name: { type: String, default: '' },
   email: { type: String, default: '', index: true },
   phone: { type: String, default: '' },
-  branch: { type: String, default: 'Bandra', trim: true, index: true },
+  branch: { type: String, default: '', trim: true, index: true },
   active: { type: Boolean, default: true },
   lastLogin: { type: Date, default: null },
   passwordChangedAt: { type: Date, default: null }

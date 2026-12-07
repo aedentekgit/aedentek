@@ -1,22 +1,20 @@
 <!doctype html>
-<!-- Tessly — the sales desk of a stone and tile studio — © 2026 Calder & Moss Surfaces -->
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Tessly — the sales desk of a stone and tile studio</title>
-  <meta name="description" content="Tessly is the client and deals desk of Calder &amp; Moss Surfaces, a stone, tile and terrazzo supplier: client files with every touchpoint, a deal board you drag, a forecast ladder, specification projects, invoices and commissions, outreach sequences, an inbox, a calendar, playbooks, the team's quotas, reports, settings and help — light and dark, fully animated." />
-  <!-- Installable web app: "Add to Home Screen" opens Tessly full-screen, without Safari's bars -->
+  <title>CRM Workspace</title>
+  <meta name="description" content="CRM Workspace — Clients, deals, projects, invoices, accounts, and team operations." />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Tessly" />
+  <meta name="apple-mobile-web-app-title" content="CRM Workspace" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="/icons/tessly-icon.svg" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Tessly — the sales desk of a stone and tile studio" />
-  <meta property="og:description" content="Clients, deals, projects, invoices and outreach for a surfaces studio, in one animated CRM." />
+  <meta property="og:title" content="CRM Workspace" />
+  <meta property="og:description" content="Clients, deals, projects, invoices, accounts, and team operations." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -37,6 +35,10 @@
 
           // Pre-paint theme color & font tokens
           var tc = JSON.parse(localStorage.getItem('tessly:theme-config') || 'null') || {};
+          var bc = JSON.parse(localStorage.getItem('tessly:brand-config') || 'null') || {};
+          if (bc && (bc.siteName || bc.companyName)) {
+            document.title = bc.siteName || bc.companyName;
+          }
           var pCol = tc.primaryColor || '#7627c4';
           var sCol = tc.secondaryColor || '#4d33b6';
           var hFont = tc.headerFont || 'Plus Jakarta Sans';
@@ -279,6 +281,13 @@
         width: 100% !important;
         box-sizing: border-box !important;
       }
+    }
+    .rbac-hide {
+      display: none !important;
+    }
+    [data-rbac-locked="1"] {
+      opacity: 0.55;
+      cursor: not-allowed !important;
     }
   </style>
 </head>

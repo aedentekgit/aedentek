@@ -9,6 +9,15 @@ import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Role from '../models/Role.js';
 import RevokedToken from '../models/RevokedToken.js';
+import {
+  ADMIN_ONLY_PAGES,
+  READ_ONLY_PAGES,
+  SHARED_MASTER_PAGES,
+  OWN_SCOPABLE_PAGES,
+  ALL_CATALOG_PATHS,
+  CLIENT_SECTION_IDS,
+  normalizeClientSections
+} from '../config/pages.js';
 
 // Deployed environments must provide their own secret: the fallback below is public (it is in this file).
 if (!process.env.JWT_SECRET && ['production', 'staging'].includes(process.env.NODE_ENV)) {
@@ -93,7 +102,7 @@ export const ROLE_ALLOWED_PAGES = {
     '/hr/attendance', '/hr/leave', '/hr/salary', '/hr/advances', '/hr/adjustments', '/hr/payroll',
     '/masters', '/hr/branches', '/hr/shifts', '/hr/leave-types', '/hr/roles', '/hr/offer-letter-templates',
     '/clients/service-types', '/clients/project-stages', '/accounts/expense-categories', '/accounts/asset-categories',
-    '/team', '/library', '/settings', '/profile', '/support'
+    '/team', '/hr/logins', '/library', '/settings', '/profile', '/support'
   ],
   [ROLES.MANAGER]: [
     '/today', '/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach',
@@ -107,44 +116,180 @@ export const ROLE_ALLOWED_PAGES = {
 };
 
 /**
- * Normalizes built-in role inputs to PascalCase while preserving custom role names verbatim
+ * Normalizes built-in role inputs while preserving Branch Admin & custom role names verbatim
  */
 export const normalizeRole = (rawRole) => {
   if (!rawRole || typeof rawRole !== 'string') return ROLES.STAFF;
   const trimmed = rawRole.trim();
   if (!trimmed) return ROLES.STAFF;
   const lower = trimmed.toLowerCase();
+  if (lower === 'branch admin' || lower === 'branchadmin') return 'Branch Admin';
   if (lower === 'admin' || lower === 'administrator' || lower === 'superadmin' || lower === 'super admin') return ROLES.ADMIN;
   if (lower === 'manager' || lower === 'branch manager' || lower === 'coordinator') return ROLES.MANAGER;
   if (lower === 'staff') return ROLES.STAFF;
   return trimmed;
 };
 
+export const hasFullAccessGrant = (subject) => {
+  if (!subject) return false;
+  if (subject.hasFullAccess === true) return true;
+  if (Array.isArray(subject.permissionTokens) && subject.permissionTokens.includes('*')) return true;
+  const r = String(subject.role || subject.name || '').trim().toLowerCase();
+  const k = String(subject.roleKey || subject.key || subject.slug || '').trim().toLowerCase();
+  return r === 'admin' || r === 'super admin' || k === 'admin' || k === 'branchadmin';
+};
+
+export const isSuperAdminUser = (user) => {
+  if (!user) return false;
+  if (!hasFullAccessGrant(user)) return false;
+  const k = String(user.roleKey || user.key || user.slug || '').trim().toLowerCase();
+  const r = String(user.role || user.name || '').trim().toLowerCase();
+  if (k === 'branchadmin' || r === 'branch admin') return false;
+  if (k && k !== 'admin') return false;
+  if (!k && r !== 'admin' && r !== 'super admin' && r !== 'superadmin') return false;
+  if (user.isCustomRole) return false;
+  if (user.accessScope === 'branch') return false;
+  const brs = Array.isArray(user.allowedBranches) ? user.allowedBranches : (Array.isArray(user.branches) ? user.branches : []);
+  if (brs.length > 0 && !brs.some((b) => /^all(\s+branches)?$/i.test(String(b || '')))) return false;
+  return true;
+};
+
 /**
- * Resolves live allowedPages & permissions for any built-in or custom role from MongoDB,
- * falling back to static defaults when DB is unavailable or no custom doc exists.
+ * Authoritative Page-Wise Action Resolution Order:
+ * 1. Inactive user or inactive role -> Deny
+ * 2. Admin-only pages (/settings, /hr/roles) -> Super Admin only
+ * 3. Shared master pages -> non-Super Admins only view (when granted), never edit/delete
+ * 4. Read-only pages (/today) -> edit/delete always denied
+ * 5. Explicit role.access[page] entry (Always wins, even when hasFullAccess === true)
+ * 6. Universal full access fallback (hasFullAccess / Super Admin)
+ * 7. Legacy allowedPages fallback
+ */
+export const pageAccess = (user, page, action = 'view') => {
+  if (!user || user.active === false || user.roleInactive) return false;
+  const p = String(page || '').trim();
+  if (!p) return false;
+
+  const isSA = isSuperAdminUser(user);
+  if (ADMIN_ONLY_PAGES.has(p)) return isSA;
+  if (READ_ONLY_PAGES.has(p) && (action === 'edit' || action === 'delete')) return false;
+  if (SHARED_MASTER_PAGES.has(p) && action !== 'view' && !isSA) return false;
+
+  const accessMap = user.access && typeof user.access === 'object' ? user.access : null;
+  const entry = accessMap ? accessMap[p] : null;
+  if (entry && typeof entry === 'object') {
+    if (action !== 'view' && !entry.view) return false;
+    if (action === 'own') return OWN_SCOPABLE_PAGES.has(p) ? Boolean(entry.own) : false;
+    return Boolean(entry[action]);
+  }
+
+  if (isSA || hasFullAccessGrant(user)) {
+    return action !== 'own';
+  }
+
+  const pages = Array.isArray(user.allowedPages) ? user.allowedPages : [];
+  if (!pages.includes(p)) return false;
+  if (action === 'view') return true;
+  if (action === 'own') {
+    return OWN_SCOPABLE_PAGES.has(p) && user.accessScope === 'branch' && user.branchUniversalAccess === false;
+  }
+  if (action === 'edit') return true;
+  if (action === 'delete') {
+    const r = String(user.role || '').toLowerCase();
+    if (r === 'manager') {
+      return ['/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach'].includes(p);
+    }
+    return false;
+  }
+  return false;
+};
+
+export const isPageOwnOnly = (user, page) => {
+  if (!user || isSuperAdminUser(user)) return false;
+  if (!OWN_SCOPABLE_PAGES.has(page)) return false;
+  const entry = user.access && typeof user.access === 'object' ? user.access[page] : null;
+  if (entry && typeof entry.own === 'boolean') return entry.own;
+  return user.accessScope === 'branch' && user.branchUniversalAccess === false;
+};
+
+/**
+ * Resolves live policy (allowedPages, access matrix, branch scope, full-access flags) from MongoDB,
+ * falling back to static defaults when DB is unavailable or no role doc exists.
  */
 export const resolveRolePolicy = async (roleName) => {
   const role = normalizeRole(roleName);
   const fallbackPages = ROLE_ALLOWED_PAGES[role] || ROLE_ALLOWED_PAGES[ROLES.STAFF];
   const fallbackPerms = RBAC_PERMISSIONS[role] || RBAC_PERMISSIONS[ROLES.STAFF];
+  const defaultKey = role.toLowerCase().replace(/[^a-z0-9]/g, '') || 'staff';
+  const defaultFull = role === ROLES.ADMIN;
+
   if (mongoose.connection.readyState !== 1) {
-    return { role, allowedPages: fallbackPages, permissions: fallbackPerms, isCustom: !ROLE_ALLOWED_PAGES[role] };
+    return {
+      role,
+      roleKey: defaultKey,
+      allowedPages: fallbackPages,
+      allowedBranches: ['All Branches'],
+      accessScope: 'global',
+      branchUniversalAccess: true,
+      hasFullAccess: defaultFull,
+      isSuperAdmin: defaultFull,
+      access: {},
+      allowedClientSections: [...CLIENT_SECTION_IDS],
+      permissions: fallbackPerms,
+      isCustom: !ROLE_ALLOWED_PAGES[role],
+      inactive: false
+    };
   }
   try {
     const escaped = role.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const doc = await Role.findOne({ name: new RegExp(`^${escaped}$`, 'i') }).lean();
-    if (doc && doc.status !== 'Inactive') {
+    const doc = await Role.findOne({
+      $or: [{ name: new RegExp(`^${escaped}$`, 'i') }, { key: role.toLowerCase() }]
+    }).lean();
+    if (doc) {
+      const inactive = doc.isActive === false || doc.status === 'Inactive';
+      const branches = Array.isArray(doc.branches) && doc.branches.length ? doc.branches : ['All Branches'];
+      const scope = doc.accessScope || (branches.some((b) => /^all(\s+branches)?$/i.test(String(b))) ? 'global' : 'branch');
+      const full = Boolean(doc.hasFullAccess || (Array.isArray(doc.permissionTokens) && doc.permissionTokens.includes('*')) || doc.slug === 'admin');
+      const sa = full && scope === 'global' && doc.key !== 'branchadmin' && String(doc.name).toLowerCase() !== 'branch admin';
+      const hasClientsInDoc = full || (Array.isArray(doc.allowedPages) && doc.allowedPages.includes('/clients'));
+      const hasExplicitSections = Array.isArray(doc.allowedClientSections) && doc.allowedClientSections.length > 0;
+      const clientSections = hasExplicitSections
+        ? normalizeClientSections(doc.allowedClientSections)
+        : (hasClientsInDoc ? [...CLIENT_SECTION_IDS] : []);
       return {
         role: doc.name,
+        roleKey: doc.key || doc.slug || defaultKey,
         allowedPages: Array.isArray(doc.allowedPages) && doc.allowedPages.length ? doc.allowedPages : fallbackPages,
+        allowedClientSections: clientSections,
+        allowedBranches: branches,
+        accessScope: scope,
+        branchUniversalAccess: doc.branchUniversalAccess !== false,
+        hasFullAccess: full,
+        permissionTokens: Array.isArray(doc.permissionTokens) ? doc.permissionTokens : (full ? ['*'] : []),
+        isSuperAdmin: sa,
+        access: doc.access && typeof doc.access === 'object' ? doc.access : {},
         permissions: doc.permissions || fallbackPerms,
         isCustom: !doc.isSystem,
-        baseRole: doc.baseRole || ROLES.STAFF
+        baseRole: doc.baseRole || ROLES.STAFF,
+        inactive
       };
     }
   } catch {}
-  return { role, allowedPages: fallbackPages, permissions: fallbackPerms, isCustom: !ROLE_ALLOWED_PAGES[role] };
+  return {
+    role,
+    roleKey: defaultKey,
+    allowedPages: fallbackPages,
+    allowedBranches: ['All Branches'],
+    accessScope: 'global',
+    branchUniversalAccess: true,
+    hasFullAccess: defaultFull,
+    permissionTokens: defaultFull ? ['*'] : [],
+    isSuperAdmin: defaultFull,
+    access: {},
+    allowedClientSections: [...CLIENT_SECTION_IDS],
+    permissions: fallbackPerms,
+    isCustom: !ROLE_ALLOWED_PAGES[role],
+    inactive: false
+  };
 };
 
 /**
@@ -334,6 +479,16 @@ export const authenticateUser = async (req, res, next) => {
 
   const policy = await resolveRolePolicy(detectedRole);
 
+  if (policy.inactive) {
+    res.clearCookie('tessly_jwt');
+    return res.status(403).json({
+      success: false,
+      error: 'Forbidden',
+      code: 'ROLE_INACTIVE',
+      message: `Access denied: Role '${policy.role}' is currently inactive.`
+    });
+  }
+
   req.user = {
     id: userId,
     username: userUsername,
@@ -344,11 +499,20 @@ export const authenticateUser = async (req, res, next) => {
     passwordChangedAt: typeof passwordChangedAt !== 'undefined' ? passwordChangedAt : null,
     lastLogin: typeof lastLogin !== 'undefined' ? lastLogin : null,
     role: policy.role,
+    roleKey: policy.roleKey,
     accessLevel: policy.role,
     isCustomRole: Boolean(policy.isCustom),
+    accessScope: policy.accessScope || 'global',
+    branchUniversalAccess: policy.branchUniversalAccess !== false,
+    hasFullAccess: Boolean(policy.hasFullAccess),
+    permissionTokens: policy.permissionTokens || [],
+    isSuperAdmin: Boolean(policy.isSuperAdmin),
+    access: policy.access || {},
     tokenValidated: tokenValidated,
     authKeyValid: tokenValidated,
     allowedPages: policy.allowedPages,
+    allowedClientSections: Array.isArray(policy.allowedClientSections) ? policy.allowedClientSections : [...CLIENT_SECTION_IDS],
+    allowedBranches: policy.allowedBranches || ['All Branches'],
     permissions: policy.permissions
   };
 
@@ -356,49 +520,148 @@ export const authenticateUser = async (req, res, next) => {
 };
 
 /**
- * Checks whether a custom role's DB-configured allowedPages / permissions authorize a given API path.
+ * Maps an incoming API request to `{ page, action }` for page/action-level RBAC checks.
+ */
+export function resolveEndpointPageAction(req) {
+  const path = String(req.originalUrl || req.url || '').split('?')[0].toLowerCase();
+  const method = String(req.method || 'GET').toUpperCase();
+  const action = method === 'DELETE' ? 'delete' : (method === 'GET' || method === 'HEAD' ? 'view' : 'edit');
+
+  if (path.startsWith('/api/roles/options') || path.startsWith('/api/roles/active')) {
+    return { page: null, action: 'view' };
+  }
+  if (path.startsWith('/api/roles')) return { page: '/hr/roles', action };
+  if (path.startsWith('/api/settings/preferences')) return { page: null, action: 'view' };
+  if (path.startsWith('/api/settings')) {
+    if (method === 'GET' && !path.includes('smtp') && !path.includes('msg91') && !path.includes('otp') && !path.includes('firebase')) {
+      return { page: null, action: 'view' };
+    }
+    return { page: '/settings', action };
+  }
+  if (path.startsWith('/api/gst-rates')) return { page: '/finance/settings', action };
+  if (path.startsWith('/api/invoices') || path.startsWith('/api/propagations')) return { page: '/finance', action };
+  if (path.startsWith('/api/accounts/expense-categories')) return { page: '/accounts/expense-categories', action };
+  if (path.startsWith('/api/accounts/asset-categories')) return { page: '/accounts/asset-categories', action };
+  if (path.startsWith('/api/accounts')) return { page: '/accounts', action };
+  if (path.startsWith('/api/service-types')) return { page: '/clients/service-types', action };
+  if (path.startsWith('/api/project-stages')) return { page: '/clients/project-stages', action };
+  if (path.startsWith('/api/clients')) return { page: '/clients', action };
+  if (path.startsWith('/api/staff')) return { page: '/hr/staff', action };
+  if (path.startsWith('/api/hr/offer-letter-templates')) return { page: '/hr/offer-letter-templates', action };
+  if (path.startsWith('/api/hr/offer-letters')) return { page: '/hr/offer-letters', action };
+  if (path.startsWith('/api/hr/logins')) return { page: '/hr/logins', action };
+  if (path.startsWith('/api/hr/staff-attendance')) return { page: '/hr/attendance', action };
+  if (path.startsWith('/api/hr/leave-types')) return { page: '/hr/leave-types', action };
+  if (path.startsWith('/api/hr/leave')) return { page: '/hr/leave', action };
+  if (path.startsWith('/api/hr/branches/options')) return { page: null, action: 'view' };
+  if (path.startsWith('/api/hr/branches')) return { page: '/hr/branches', action };
+  if (path.startsWith('/api/hr/shifts')) return { page: '/hr/shifts', action };
+  if (path.startsWith('/api/salary-structures')) return { page: '/hr/salary', action };
+  if (path.startsWith('/api/hr/advances')) return { page: '/hr/advances', action };
+  if (path.startsWith('/api/hr/adjustments')) return { page: '/hr/adjustments', action };
+  if (path.startsWith('/api/hr/payroll')) return { page: '/hr/payroll', action };
+  if (path.startsWith('/api/workspace/dashboard')) return { page: '/today', action: 'view' };
+  if (path.startsWith('/api/deals')) return { page: '/deals', action };
+  if (path.startsWith('/api/projects')) return { page: '/projects', action };
+  if (path.startsWith('/api/inbox')) return { page: '/inbox', action };
+  if (path.startsWith('/api/calendar/tasks')) return { page: '/calendar', action };
+  if (path.startsWith('/api/outreach')) return { page: '/outreach', action };
+  if (path.startsWith('/api/playbooks')) return { page: '/library', action };
+  if (path.startsWith('/api/support')) return { page: '/support', action };
+  if (path.startsWith('/api/team')) return { page: '/team', action };
+  return { page: null, action };
+}
+
+/**
+ * Checks whether a custom role's DB-configured access / allowedPages authorize a given API path & method.
  */
 function customRoleAllowsEndpoint(req, user) {
-  const pages = new Set(Array.isArray(user?.allowedPages) ? user.allowedPages : []);
-  const perms = user?.permissions || {};
+  const { page, action } = resolveEndpointPageAction(req);
   const path = String(req.originalUrl || req.url || '').split('?')[0].toLowerCase();
 
-  if (path.startsWith('/api/roles/options')) return pages.has('/hr/staff') || pages.has('/hr/roles');
-  if (path.startsWith('/api/roles')) return pages.has('/hr/roles');
-  if (path.startsWith('/api/settings/preferences')) return pages.size > 0;
-  if (path.startsWith('/api/settings')) return Boolean(perms.settings?.write || pages.has('/settings'));
-  if (path.startsWith('/api/gst-rates')) return pages.has('/finance/settings');
-  if (path.startsWith('/api/invoices') || path.startsWith('/api/propagations')) return pages.has('/finance') || Boolean(perms.finance?.read);
-  if (path.startsWith('/api/accounts/expense-categories')) return pages.has('/accounts/expense-categories');
-  if (path.startsWith('/api/accounts/asset-categories')) return pages.has('/accounts/asset-categories');
-  if (path.startsWith('/api/accounts')) return pages.has('/accounts') || Boolean(perms.accounts?.read);
-  if (path.startsWith('/api/service-types')) return pages.has('/clients/service-types');
-  if (path.startsWith('/api/project-stages')) return pages.has('/clients/project-stages');
-  if (path.startsWith('/api/staff')) return pages.has('/hr/staff');
-  if (path.startsWith('/api/hr/offer-letter-templates')) return pages.has('/hr/offer-letter-templates') || pages.has('/hr/offer-letters') || pages.has('/hr/roles');
-  if (path.startsWith('/api/hr/offer-letters')) return pages.has('/hr/offer-letters');
-  if (path.startsWith('/api/hr/staff-attendance')) return pages.has('/hr/attendance');
-  if (path.startsWith('/api/hr/leave-types')) return pages.has('/hr/leave-types') || (req.method === 'GET' && pages.has('/hr/leave'));
-  if (path.startsWith('/api/hr/leave')) return pages.has('/hr/leave');
-  if (path.startsWith('/api/hr/branches')) return pages.has('/hr/branches');
-  if (path.startsWith('/api/hr/shifts')) return pages.has('/hr/shifts');
-  if (path.startsWith('/api/salary-structures')) return pages.has('/hr/salary');
-  if (path.startsWith('/api/hr/advances')) return pages.has('/hr/advances');
-  if (path.startsWith('/api/hr/adjustments')) return pages.has('/hr/adjustments');
-  if (path.startsWith('/api/hr/payroll')) return pages.has('/hr/payroll');
-  if (path.startsWith('/api/workspace/reset')) return false;
-  if (path.startsWith('/api/workspace/bootstrap') || path.startsWith('/api/notices')) return pages.size > 0;
-  if (path.startsWith('/api/workspace/')) return pages.has('/clients') || pages.has('/today') || pages.has('/deals');
-  if (path.startsWith('/api/deals')) return pages.has('/deals') || pages.has('/today');
-  if (path.startsWith('/api/projects')) return pages.has('/projects');
-  if (path.startsWith('/api/inbox')) return pages.has('/inbox');
-  if (path.startsWith('/api/calendar/tasks')) return pages.has('/calendar') || pages.has('/today');
-  if (path.startsWith('/api/outreach')) return pages.has('/outreach');
-  if (path.startsWith('/api/playbooks')) return pages.has('/library');
-  if (path.startsWith('/api/support')) return pages.has('/support');
-  if (path.startsWith('/api/team')) return pages.has('/team') && (req.method === 'GET' || Boolean(perms.team?.write));
+  if (path.startsWith('/api/roles/options') || path.startsWith('/api/roles/active')) {
+    return pageAccess(user, '/hr/staff', 'view') || pageAccess(user, '/hr/roles', 'view');
+  }
+  if (path.startsWith('/api/settings/preferences')) return (user.allowedPages || []).length > 0;
+  if (path.startsWith('/api/hr/offer-letter-templates')) {
+    return pageAccess(user, '/hr/offer-letter-templates', action) ||
+      (action === 'view' && pageAccess(user, '/hr/offer-letters', 'view'));
+  }
+  if (path.startsWith('/api/hr/leave-types') && action === 'view' && pageAccess(user, '/hr/leave', 'view')) {
+    return true;
+  }
+  if (path.startsWith('/api/workspace/reset')) return isSuperAdminUser(user);
+  if (path.startsWith('/api/workspace/bootstrap') || path.startsWith('/api/notices')) {
+    return (user.allowedPages || []).length > 0;
+  }
+  if (path.startsWith('/api/workspace/')) {
+    return pageAccess(user, '/clients', action) || pageAccess(user, '/today', 'view') || pageAccess(user, '/deals', action);
+  }
+  if (page) {
+    return pageAccess(user, page, action);
+  }
   return false;
 }
+
+export const requireSuperAdmin = async (req, res, next) => {
+  if (!req.user) {
+    await authenticateUser(req, res, () => {});
+    if (res.headersSent) return;
+  }
+  if (isSuperAdminUser(req.user)) return next();
+  return res.status(403).json({
+    success: false,
+    error: 'Forbidden',
+    code: 'SUPER_ADMIN_REQUIRED',
+    message: 'Super Admin privileges are required for this action.'
+  });
+};
+
+export const clientSectionAllowed = (user, sectionId) => {
+  if (!user) return false;
+  if (!pageAccess(user, '/clients', 'view')) return false;
+  const list = Array.isArray(user.allowedClientSections)
+    ? user.allowedClientSections
+    : CLIENT_SECTION_IDS;
+  const target = String(sectionId || '').trim().toLowerCase();
+  return list.some((s) => String(s || '').trim().toLowerCase() === target);
+};
+
+export const checkClientSection = (sectionId) => async (req, res, next) => {
+  if (!req.user) {
+    await authenticateUser(req, res, () => {});
+    if (res.headersSent) return;
+  }
+  if (clientSectionAllowed(req.user, sectionId)) return next();
+  return res.status(403).json({
+    success: false,
+    error: 'Forbidden',
+    code: 'CLIENT_SECTION_RESTRICTED',
+    section: sectionId,
+    message: `Access restricted: Role '${req.user?.role}' does not have access to the '${sectionId}' Client section.`
+  });
+};
+
+export const checkPage = (page, forcedAction = null) => {
+  return async (req, res, next) => {
+    if (!req.user) {
+      await authenticateUser(req, res, () => {});
+      if (res.headersSent) return;
+    }
+    const method = String(req.method || 'GET').toUpperCase();
+    const action = forcedAction || (method === 'DELETE' ? 'delete' : (method === 'GET' || method === 'HEAD' ? 'view' : 'edit'));
+    if (pageAccess(req.user, page, action)) return next();
+    return res.status(403).json({
+      success: false,
+      error: 'Forbidden',
+      code: 'RBAC_ACCESS_RESTRICTED',
+      message: `Access restricted: Role '${req.user?.role}' lacks '${action}' permission for ${page}.`,
+      requiredPage: page,
+      requiredAction: action,
+      currentRole: req.user?.role
+    });
+  };
+};
 
 /**
  * Role-Based Access Control middleware generator
@@ -413,9 +676,57 @@ export const requireRole = (allowedRoles = []) => {
     }
 
     const currentRole = req.user?.role || ROLES.STAFF;
+    const { page, action } = resolveEndpointPageAction(req);
 
-    // Admin has super-privilege access across all modules
-    if (currentRole === ROLES.ADMIN) {
+    // True Super Admin has unrestricted access across all modules
+    if (isSuperAdminUser(req.user)) {
+      return next();
+    }
+
+    // Admin-only & shared-master write gates block Branch Admin and all non-Super Admins
+    if (page && ADMIN_ONLY_PAGES.has(page)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden',
+        code: 'RBAC_ACCESS_RESTRICTED',
+        message: `Access restricted: '${currentRole}' cannot access ${page} (Super Admin only).`,
+        currentRole
+      });
+    }
+    if (page && SHARED_MASTER_PAGES.has(page) && action !== 'view') {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden',
+        code: 'SHARED_MASTER_READ_ONLY',
+        message: `Access restricted: Shared master '${page}' can only be modified by a Super Admin.`,
+        currentRole
+      });
+    }
+
+    // If the role has an explicit per-page matrix entry for this endpoint, it ALWAYS wins
+    if (page && req.user?.access && req.user.access[page]) {
+      if (pageAccess(req.user, page, action)) return next();
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden',
+        code: 'RBAC_ACCESS_RESTRICTED',
+        message: `Access restricted: Role '${currentRole}' lacks '${action}' permission for ${page}.`,
+        currentRole,
+        endpoint: req.originalUrl || req.url,
+        method: req.method
+      });
+    }
+
+    // Full-access non-super-admin (e.g. Branch Admin) passes non-admin-only endpoints
+    if (hasFullAccessGrant(req.user)) {
+      if (page && READ_ONLY_PAGES.has(page) && action !== 'view') {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden',
+          code: 'READ_ONLY_PAGE',
+          message: `Page ${page} is read-only.`
+        });
+      }
       return next();
     }
 

@@ -1,8 +1,8 @@
 {
-  "ranAt": "2026-11-23T20:17:48.979Z",
-  "total": 9,
-  "passed": 9,
-  "failed": 0,
+  "ranAt": "2026-12-06T14:25:48.023Z",
+  "total": 8,
+  "passed": 7,
+  "failed": 1,
   "results": [
     {
       "id": "PRP-01",
@@ -47,16 +47,11 @@
       "status": "PASS"
     },
     {
-      "id": "AG-01",
-      "feature": "Agreement calculator",
-      "name": "five equal stat tiles in one row + a labelled progress card (no stray background band)",
-      "status": "PASS"
-    },
-    {
-      "id": "GEN-01",
-      "feature": "Console health",
-      "name": "no JavaScript errors were raised during the run",
-      "status": "PASS"
+      "id": "FATAL",
+      "feature": "Harness",
+      "name": "run aborted",
+      "status": "FAIL",
+      "error": "No element found for selector: #wz-next"
     }
   ]
 }
