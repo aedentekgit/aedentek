@@ -1522,6 +1522,43 @@ function renderStaffField(key, ctx) {
                   staff && staff.bloodGroup
                 );
               }
+              if (key === 'role') {
+                const selectedBranch = (snap && snap.branch !== undefined)
+                  ? snap.branch
+                  : (staff && staff.branch ? staff.branch : '');
+                const allRoleOpts = Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [];
+                const activeRoleNames = (selectedBranch
+                  ? allRoleOpts.filter((r) => isRoleAvailableForBranch(r, selectedBranch))
+                  : allRoleOpts
+                ).map((r) => r.name).filter(Boolean);
+                const curVal = (snap && snap.role !== undefined)
+                  ? snap.role
+                  : (staff && staff.role ? displayRoleName(staff.role, allRoleOpts) : '');
+                const opts = curVal && !activeRoleNames.includes(curVal)
+                  ? [curVal, ...activeRoleNames]
+                  : activeRoleNames;
+                return jsx(
+                  HrField,
+                  { key, label: 'Role' },
+                  jsx(
+                    'select',
+                    {
+                      className: 'select',
+                      name: 'role',
+                      'data-testid': 'staff-employment-role-select',
+                      value: curVal,
+                      onChange: (ev) => {
+                        const val = ev.target.value;
+                        if (setSnap) setSnap((prev) => ({ ...prev, role: val }));
+                      }
+                    },
+                    [
+                      jsx('option', { value: '', key: '__none', children: 'Select role' }),
+                      ...opts.map((rn) => jsx('option', { value: rn, key: rn, children: rn }))
+                    ]
+                  )
+                );
+              }
               if (key === 'accessLevel') {
                 const selectedBranch = (snap && snap.branch !== undefined)
                   ? snap.branch
