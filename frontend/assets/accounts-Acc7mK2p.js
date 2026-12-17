@@ -2517,12 +2517,13 @@ function SalesPage() {
  * Expenses
  * ------------------------------------------------------------------ */
 
-function ExpenseDrawer({ expense, categories, clients: initialClients, onDone }) {
+function ExpenseDrawer({ expense, categories, clients: initialClients, employees: initialEmployees, onDone }) {
   const editing = Boolean(expense);
   const { branchParam: gBranch } = useGlobalBranch();
   const [clientList, setClientList] = useState(() => (Array.isArray(initialClients) ? initialClients : []));
+  const [employeeList, setEmployeeList] = useState(() => (Array.isArray(initialEmployees) ? initialEmployees : []));
   const [clientsTick, setClientsTick] = useState(0);
-  useLiveSync(() => setClientsTick((n) => n + 1), ['clients', 'branches']);
+  useLiveSync(() => setClientsTick((n) => n + 1), ['clients', 'staff', 'branches', 'accounts']);
   useEffect(() => {
     let alive = true;
     const qs = gBranch ? `?limit=500&branch=${encodeURIComponent(gBranch)}` : '?limit=500';
@@ -2531,14 +2532,24 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
       const rows = res?.data?.data;
       if (res.ok && Array.isArray(rows)) setClientList(rows);
     });
+    const empQs = gBranch ? `?branch=${encodeURIComponent(gBranch)}` : '';
+    apiFetch(`/api/accounts/employee-options${empQs}`).then((res) => {
+      if (!alive) return;
+      const rows = res?.data?.data;
+      if (res.ok && Array.isArray(rows)) setEmployeeList(rows);
+    });
     return () => { alive = false; };
   }, [gBranch, clientsTick]);
 
+  const initialType = expense && ['Client', 'Employee'].includes(expense.expenseType) ? expense.expenseType : 'Normal';
   const [values, setValues] = useState(() => ({
     name: expense ? expense.name || '' : '',
-    expenseType: expense && expense.expenseType === 'Client' ? 'Client' : 'Normal',
+    expenseType: initialType,
     clientId: expense ? expense.clientId || '' : '',
     clientName: expense ? expense.clientName || '' : '',
+    staffId: expense ? expense.staffId || '' : '',
+    staffName: expense ? expense.staffName || '' : '',
+    staffRole: expense ? expense.staffRole || '' : '',
     category: expense ? expense.category || '' : '',
     amount: expense ? (expense.amount != null ? expense.amount : '') : '',
     paymentMode: expense ? expense.paymentMode || '' : '',
@@ -2552,10 +2563,12 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
   const setValue = (name, value) => setValues((prev) => ({ ...prev, [name]: value }));
 
   const onTypeChange = (nextType) => {
+    const resolvedType = ['Client', 'Employee'].includes(nextType) ? nextType : 'Normal';
     setValues((prev) => ({
       ...prev,
-      expenseType: nextType === 'Client' ? 'Client' : 'Normal',
-      ...(nextType === 'Client' ? {} : { clientId: '', clientName: '' })
+      expenseType: resolvedType,
+      ...(resolvedType === 'Client' ? {} : { clientId: '', clientName: '' }),
+      ...(resolvedType === 'Employee' ? {} : { staffId: '', staffName: '', staffRole: '' })
     }));
   };
 
@@ -2565,6 +2578,16 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
       ...prev,
       clientId: cid,
       clientName: matched ? (matched.company || matched.name || '') : ''
+    }));
+  };
+
+  const onEmployeeChange = (sid) => {
+    const matched = employeeList.find((e) => String(e._id || e.staffCode || '') === String(sid));
+    setValues((prev) => ({
+      ...prev,
+      staffId: sid,
+      staffName: matched ? (matched.name || '') : '',
+      staffRole: matched ? (matched.role || '') : ''
     }));
   };
 
@@ -2583,6 +2606,10 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
       toast('Please select a client for a client expense', { icon: 'x' });
       return;
     }
+    if (values.expenseType === 'Employee' && !String(values.staffId || '').trim() && !String(values.staffName || '').trim()) {
+      toast('Please select an employee for an employee expense', { icon: 'x' });
+      return;
+    }
     if (!(Number(values.amount) > 0)) {
       toast('Expense amount must be greater than zero', { icon: 'x' });
       return;
@@ -2596,13 +2623,17 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
     setSaving(true);
     const url = editing ? `/api/accounts/expenses/${expense._id}` : '/api/accounts/expenses';
     const isClientExp = values.expenseType === 'Client';
+    const isEmpExp = values.expenseType === 'Employee';
     const res = await apiFetch(url, {
       method: editing ? 'PUT' : 'POST',
       body: JSON.stringify({
         name: values.name.trim(),
-        expenseType: isClientExp ? 'Client' : 'Normal',
+        expenseType: isClientExp ? 'Client' : isEmpExp ? 'Employee' : 'Normal',
         clientId: isClientExp ? String(values.clientId || '').trim() : '',
         clientName: isClientExp ? String(values.clientName || '').trim() : '',
+        staffId: isEmpExp ? String(values.staffId || '').trim() : '',
+        staffName: isEmpExp ? String(values.staffName || '').trim() : '',
+        staffRole: isEmpExp ? String(values.staffRole || '').trim() : '',
         category: values.category,
         amount: toNum(values.amount),
         paymentMode: values.paymentMode,
@@ -2649,7 +2680,8 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
             { className: 'select', 'aria-label': 'Expense type', value: values.expenseType, onChange: (ev) => onTypeChange(ev.target.value) },
             [
               jsx('option', { value: 'Normal', key: 'Normal', children: 'Normal' }),
-              jsx('option', { value: 'Client', key: 'Client', children: 'Client' })
+              jsx('option', { value: 'Client', key: 'Client', children: 'Client' }),
+              jsx('option', { value: 'Employee', key: 'Employee', children: 'Employee' })
             ]
           )) }),
           values.expenseType === 'Client'
@@ -2671,8 +2703,28 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
                   ];
                 })()
               )) })
+            : values.expenseType === 'Employee'
+            ? jsx(AcctField, { label: 'Employee', required: true, children: jsx(
+                'select', withChildren(
+                { className: 'select', 'aria-label': 'Employee', value: values.staffId, onChange: (ev) => onEmployeeChange(ev.target.value) },
+                (() => {
+                  const opts = employeeList.map((emp) => {
+                    const sid = String(emp._id || emp.staffCode || '');
+                    const label = emp.role ? `${emp.name} (${emp.role})` : emp.name;
+                    return jsx('option', { value: sid, key: sid, children: label });
+                  });
+                  if (values.staffId && !employeeList.some((emp) => String(emp._id || emp.staffCode || '') === String(values.staffId))) {
+                    const fallbackLabel = values.staffRole ? `${values.staffName || values.staffId} (${values.staffRole})` : (values.staffName || values.staffId);
+                    opts.push(jsx('option', { value: values.staffId, key: '__cur_emp', children: fallbackLabel }));
+                  }
+                  return [
+                    jsx('option', { value: '', key: '__none_emp', children: employeeList.length ? 'Select employee…' : 'No employees available' }),
+                    ...opts
+                  ];
+                })()
+              )) })
             : null,
-          jsx(AcctField, { className: values.expenseType === 'Client' ? 'span-2' : undefined, label: 'Name', required: true, children: jsx('input', {
+          jsx(AcctField, { className: (values.expenseType === 'Client' || values.expenseType === 'Employee') ? 'span-2' : undefined, label: 'Name', required: true, children: jsx('input', {
             className: 'input',
             value: values.name,
             placeholder: 'Monthly rent',
@@ -2724,9 +2776,11 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
 }
 
 function ExpenseViewDrawer({ expense, onEdit }) {
+  const empLabel = expense.staffRole ? `${expense.staffName || expense.staffId || '—'} (${expense.staffRole})` : (expense.staffName || expense.staffId || '—');
   const rows = [
-    ['Type', expense.expenseType === 'Client' ? 'Client' : 'Normal'],
+    ['Type', ['Client', 'Employee'].includes(expense.expenseType) ? expense.expenseType : 'Normal'],
     ...(expense.expenseType === 'Client' ? [['Client', expense.clientName || expense.clientId || '—']] : []),
+    ...(expense.expenseType === 'Employee' ? [['Employee', empLabel]] : []),
     ['Name', expense.name],
     ['Category', expense.category],
     ['Amount', fmtINR(expense.amount)],
@@ -2814,7 +2868,7 @@ function ExpensesPage() {
           children: [
             jsx(AcctToolbar, {
               children: [
-                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, client, category…' }),
+                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, client, employee, category…' }),
                 jsx(
                   'select', withChildren(
                   {
@@ -2823,7 +2877,7 @@ function ExpensesPage() {
                     'aria-label': 'Filter by expense type',
                     onChange: (ev) => setExpenseTypeFilter(ev.target.value)
                   },
-                  ['All', 'Normal', 'Client'].map((opt) => jsx('option', { value: opt, key: opt, children: opt === 'All' ? 'All types' : opt }))
+                  ['All', 'Normal', 'Client', 'Employee'].map((opt) => jsx('option', { value: opt, key: opt, children: opt === 'All' ? 'All types' : opt }))
                 )),
                 jsx(
                   'select', withChildren(
@@ -2860,7 +2914,7 @@ function ExpensesPage() {
             loading
               ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the expense ledger.' })
               : jsx(AcctTable, {
-                  head: ['Date', 'Name', 'Type / Client', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
+                  head: ['Date', 'Name', 'Type / Party', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
                   rows: visible,
                   paged,
                   emptyIcon: 'card',
@@ -2878,6 +2932,12 @@ function ExpensesPage() {
                             ? jsxs('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }, children: [
                                 jsx(StatusPill, { kind: 'cobalt', children: 'Client' }),
                                 jsx('small', { style: { color: 'var(--text)', fontWeight: 600 }, children: asText(row.clientName || row.clientId) })
+                              ] })
+                            : row.expenseType === 'Employee'
+                            ? jsxs('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }, children: [
+                                jsx(StatusPill, { kind: 'teal', children: 'Employee' }),
+                                jsx('small', { style: { color: 'var(--text)', fontWeight: 600 }, children: asText(row.staffName || row.staffId) }),
+                                row.staffRole ? jsx('small', { style: { color: 'var(--muted)', fontSize: '11px' }, children: asText(row.staffRole) }) : null
                               ] })
                             : jsx(StatusPill, { kind: 'slate', children: 'Normal' })
                         }),

@@ -5,12 +5,21 @@ import { branchScopeMongoFilter, canUserAccessBranch } from '../../utils/branchH
 
 const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
+const resolveExpensePartyLabel = (e) => {
+  if (e.expenseType === 'Client') return e.clientName || '';
+  if (e.expenseType === 'Employee') {
+    if (!e.staffName) return '';
+    return e.staffRole ? `${e.staffName} (${e.staffRole})` : e.staffName;
+  }
+  return '';
+};
+
 const fromExpense = (e) => ({
   _id: e._id.toString(),
   kind: 'Expense',
-  expenseType: e.expenseType === 'Client' ? 'Client' : 'Normal',
+  expenseType: ['Normal', 'Client', 'Employee'].includes(e.expenseType) ? e.expenseType : 'Normal',
   reference: e.name,
-  party: e.expenseType === 'Client' ? (e.clientName || '') : '',
+  party: resolveExpensePartyLabel(e),
   date: e.date,
   category: e.category,
   branch: e.branch,

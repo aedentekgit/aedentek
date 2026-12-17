@@ -6,12 +6,15 @@ const expenseSchema = new mongoose.Schema({
   description: { type: String, default: '', trim: true },
   expenseType: {
     type: String,
-    enum: ['Normal', 'Client'],
+    enum: ['Normal', 'Client', 'Employee'],
     default: 'Normal',
     index: true
   },
   clientId: { type: String, default: '', trim: true, index: true },
   clientName: { type: String, default: '', trim: true },
+  staffId: { type: String, default: '', trim: true, index: true },
+  staffName: { type: String, default: '', trim: true },
+  staffRole: { type: String, default: '', trim: true },
   category: { type: String, required: true, index: true },
   amount: { type: Number, required: true, min: 0.01 },
   paymentMode: {

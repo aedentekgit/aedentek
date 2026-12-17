@@ -9,7 +9,7 @@ import {
   getAllCreditNotes, createCreditNote, updateCreditNote, deleteCreditNote, applyCreditNote
 } from '../controllers/accounts/acctSalesController.js';
 import {
-  getAllExpenses, createExpense, updateExpense, deleteExpense,
+  getEmployeeExpenseOptions, getAllExpenses, createExpense, updateExpense, deleteExpense,
   getAllExpenseCategories, createExpenseCategory, updateExpenseCategory, deleteExpenseCategory,
   getAllStockInwards, getStockInwardById, createStockInward, updateStockInward, deleteStockInward
 } from '../controllers/accounts/acctOpsController.js';
@@ -65,6 +65,7 @@ router.post('/credit-notes/:id/apply', applyCreditNote);
 router.get('/inward-expenses', getInwardExpenses);
 
 // --- 3. Expenses ------------------------------------------------------------
+router.get('/employee-options', getEmployeeExpenseOptions);
 router.get('/expenses', getAllExpenses);
 router.post('/expenses', createExpense);
 router.put('/expenses/:id', updateExpense);

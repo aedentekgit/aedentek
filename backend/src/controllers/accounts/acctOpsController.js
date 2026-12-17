@@ -2,6 +2,7 @@ import Expense from '../../models/accounts/Expense.js';
 import ExpenseCategory from '../../models/accounts/ExpenseCategory.js';
 import StockInward from '../../models/accounts/StockInward.js';
 import Client from '../../models/Client.js';
+import Staff from '../../models/Staff.js';
 import {
   postJournal, replaceJournalForSource, removeJournalForSource,
   nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2
@@ -40,9 +41,94 @@ const syncExpenseJournal = async (expense) => {
   });
 };
 
+const VALID_EXPENSE_TYPES = ['Normal', 'Client', 'Employee'];
+const normalizeExpenseType = (val) => (VALID_EXPENSE_TYPES.includes(val) ? val : 'Normal');
+
+const formatStaffDisplayName = (s) =>
+  String(s?.name || [s?.firstName, s?.middleName, s?.lastName].filter(Boolean).join(' ') || '').trim();
+
+/** Resolves client or employee metadata for an expense and clears unrelated party fields. */
+const resolveExpenseParty = async ({ expenseType, clientId, clientName, staffId, staffName, staffRole }) => {
+  const empty = { clientId: '', clientName: '', staffId: '', staffName: '', staffRole: '' };
+  if (expenseType === 'Client') {
+    const rawCid = String(clientId || '').trim();
+    const rawCname = String(clientName || '').trim();
+    if (!rawCid && !rawCname) {
+      return { error: 'Please select a client for a client expense' };
+    }
+    if (rawCid) {
+      const isObjId = /^[0-9a-fA-F]{24}$/.test(rawCid);
+      const clientDoc = await Client.findOne(isObjId ? { $or: [{ clientId: rawCid }, { _id: rawCid }] } : { clientId: rawCid });
+      if (!clientDoc && !rawCname) {
+        return { error: 'Selected client was not found' };
+      }
+      return {
+        ...empty,
+        clientId: clientDoc ? (clientDoc.clientId || clientDoc._id.toString()) : rawCid,
+        clientName: clientDoc ? (clientDoc.company || clientDoc.name || rawCname) : rawCname
+      };
+    }
+    return { ...empty, clientName: rawCname };
+  }
+  if (expenseType === 'Employee') {
+    const rawSid = String(staffId || '').trim();
+    const rawSname = String(staffName || '').trim();
+    const rawSrole = String(staffRole || '').trim();
+    if (!rawSid && !rawSname) {
+      return { error: 'Please select an employee for an employee expense' };
+    }
+    if (rawSid) {
+      const isObjId = /^[0-9a-fA-F]{24}$/.test(rawSid);
+      const staffDoc = await Staff.findOne(
+        isObjId
+          ? { $or: [{ _id: rawSid }, { staffCode: rawSid }, { employeeCode: rawSid }] }
+          : { $or: [{ staffCode: rawSid }, { employeeCode: rawSid }] }
+      );
+      if (!staffDoc && !rawSname) {
+        return { error: 'Selected employee was not found' };
+      }
+      return {
+        ...empty,
+        staffId: staffDoc ? staffDoc._id.toString() : rawSid,
+        staffName: staffDoc ? (formatStaffDisplayName(staffDoc) || rawSname) : rawSname,
+        staffRole: staffDoc ? String(staffDoc.role || rawSrole || '').trim() : rawSrole
+      };
+    }
+    return { ...empty, staffName: rawSname, staffRole: rawSrole };
+  }
+  return empty;
+};
+
+/** Returns active branch-scoped employees with their role for Expense dropdowns. */
+export const getEmployeeExpenseOptions = async (req, res, next) => {
+  try {
+    const brCheck = branchScopeMongoFilter(req.user, req.query.branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({ success: true, message: 'Employee options retrieved successfully', data: [] });
+    }
+    const query = { status: 'Active' };
+    if (brCheck.filter) query.branch = brCheck.filter;
+    const docs = await Staff.find(query)
+      .select('firstName middleName lastName name role staffCode employeeCode branch status')
+      .sort({ name: 1, firstName: 1 })
+      .lean();
+    const data = docs.map((s) => ({
+      _id: String(s._id),
+      staffCode: s.staffCode || s.employeeCode || '',
+      name: formatStaffDisplayName(s),
+      role: String(s.role || 'Staff').trim(),
+      branch: s.branch || '',
+      status: s.status || 'Active'
+    })).filter((s) => s.name);
+    return res.status(200).json({ success: true, message: 'Employee options retrieved successfully', data });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const getAllExpenses = async (req, res, next) => {
   try {
-    const { category, branch, q, from, to, expenseType, clientId } = req.query;
+    const { category, branch, q, from, to, expenseType, clientId, staffId } = req.query;
     const brCheck = branchScopeMongoFilter(req.user, branch);
     if (brCheck.unauthorized) {
       return res.status(200).json({
@@ -54,10 +140,11 @@ export const getAllExpenses = async (req, res, next) => {
     }
     const query = {};
     if (category && category !== 'All') query.category = category;
-    if (expenseType && ['Normal', 'Client'].includes(expenseType)) {
-      query.expenseType = expenseType === 'Normal' ? { $in: ['Normal', null, ''] } : 'Client';
+    if (expenseType && VALID_EXPENSE_TYPES.includes(expenseType)) {
+      query.expenseType = expenseType === 'Normal' ? { $in: ['Normal', null, ''] } : expenseType;
     }
     if (clientId && String(clientId).trim()) query.clientId = String(clientId).trim();
+    if (staffId && String(staffId).trim()) query.staffId = String(staffId).trim();
     if (brCheck.filter) query.branch = brCheck.filter;
     if (from || to) {
       query.date = {};
@@ -66,7 +153,10 @@ export const getAllExpenses = async (req, res, next) => {
     }
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
-      query.$or = [{ name: rx }, { description: rx }, { notes: rx }, { category: rx }, { clientName: rx }];
+      query.$or = [
+        { name: rx }, { description: rx }, { notes: rx }, { category: rx },
+        { clientName: rx }, { staffName: rx }, { staffRole: rx }
+      ];
     }
 
     const expenses = await Expense.find(query).sort({ date: -1 });
@@ -122,34 +212,24 @@ export const createExpense = async (req, res, next) => {
       return denyBranchAccess(res, req, body.branch, 'expense');
     }
 
-    const expenseType = body.expenseType === 'Client' ? 'Client' : 'Normal';
-    let resolvedClientId = '';
-    let resolvedClientName = '';
-    if (expenseType === 'Client') {
-      const rawCid = String(body.clientId || '').trim();
-      const rawCname = String(body.clientName || '').trim();
-      if (!rawCid && !rawCname) {
-        return res.status(400).json({ success: false, message: 'Please select a client for a client expense' });
-      }
-      if (rawCid) {
-        const isObjId = /^[0-9a-fA-F]{24}$/.test(rawCid);
-        const clientDoc = await Client.findOne(isObjId ? { $or: [{ clientId: rawCid }, { _id: rawCid }] } : { clientId: rawCid });
-        if (!clientDoc && !rawCname) {
-          return res.status(400).json({ success: false, message: 'Selected client was not found' });
-        }
-        resolvedClientId = clientDoc ? (clientDoc.clientId || clientDoc._id.toString()) : rawCid;
-        resolvedClientName = clientDoc ? (clientDoc.company || clientDoc.name || rawCname) : rawCname;
-      } else {
-        resolvedClientName = rawCname;
-      }
+    const expenseType = normalizeExpenseType(body.expenseType);
+    const party = await resolveExpenseParty({
+      expenseType,
+      clientId: body.clientId,
+      clientName: body.clientName,
+      staffId: body.staffId,
+      staffName: body.staffName,
+      staffRole: body.staffRole
+    });
+    if (party.error) {
+      return res.status(400).json({ success: false, message: party.error });
     }
 
     const category = await ExpenseCategory.findOne({ name: body.category });
     const expense = await Expense.create({
       ...body,
       expenseType,
-      clientId: resolvedClientId,
-      clientName: resolvedClientName,
+      ...party,
       accountCode: body.accountCode || category?.accountCode || '5000'
     });
     await syncExpenseJournal(expense);
@@ -183,33 +263,23 @@ export const updateExpense = async (req, res, next) => {
       }
       req.body.branch = branchRes.branch;
     }
-    const allowed = ['name', 'description', 'expenseType', 'clientId', 'clientName', 'category', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
+    const allowed = ['name', 'description', 'expenseType', 'clientId', 'clientName', 'staffId', 'staffName', 'staffRole', 'category', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
     for (const field of allowed) {
       if (req.body?.[field] !== undefined) expense[field] = req.body[field];
     }
-    expense.expenseType = expense.expenseType === 'Client' ? 'Client' : 'Normal';
-    if (expense.expenseType === 'Client') {
-      const rawCid = String(expense.clientId || '').trim();
-      const rawCname = String(expense.clientName || '').trim();
-      if (!rawCid && !rawCname) {
-        return res.status(400).json({ success: false, message: 'Please select a client for a client expense' });
-      }
-      if (rawCid) {
-        const isObjId = /^[0-9a-fA-F]{24}$/.test(rawCid);
-        const clientDoc = await Client.findOne(isObjId ? { $or: [{ clientId: rawCid }, { _id: rawCid }] } : { clientId: rawCid });
-        if (!clientDoc && !rawCname) {
-          return res.status(400).json({ success: false, message: 'Selected client was not found' });
-        }
-        expense.clientId = clientDoc ? (clientDoc.clientId || clientDoc._id.toString()) : rawCid;
-        expense.clientName = clientDoc ? (clientDoc.company || clientDoc.name || rawCname) : rawCname;
-      } else {
-        expense.clientId = '';
-        expense.clientName = rawCname;
-      }
-    } else {
-      expense.clientId = '';
-      expense.clientName = '';
+    expense.expenseType = normalizeExpenseType(expense.expenseType);
+    const party = await resolveExpenseParty({
+      expenseType: expense.expenseType,
+      clientId: expense.clientId,
+      clientName: expense.clientName,
+      staffId: expense.staffId,
+      staffName: expense.staffName,
+      staffRole: expense.staffRole
+    });
+    if (party.error) {
+      return res.status(400).json({ success: false, message: party.error });
     }
+    Object.assign(expense, party);
     if (!String(expense.name || '').trim()) {
       return res.status(400).json({ success: false, message: 'Expense name is required' });
     }
