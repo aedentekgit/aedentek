@@ -118,16 +118,34 @@ try {
   assert.ok(!optMgr.data.data.some((e) => e._id === String(staffB._id)), 'Manager must not see other branch staff');
   console.log('✓ [PASS] 1. GET /api/accounts/employee-options returns staff with role & branch scope');
 
-  // 2. Missing employee returns 400
+  // 2. Normal validation requires name; Client & Employee accept purpose-only (and reject missing purpose)
+  const badNorm = await req('POST', '/api/accounts/expenses', {
+    purpose: 'Missing Name', expenseType: 'Normal', category: catName, amount: 500, branch: branchA, date: '2026-12-17'
+  }, adminTok);
+  assert.equal(badNorm.status, 400);
+
+  const okNorm = await req('POST', '/api/accounts/expenses', {
+    name: `TNEB-${stamp}`, purpose: 'Office electricity', expenseType: 'Normal', category: catName, amount: 750, branch: branchA, date: '2026-12-17'
+  }, adminTok);
+  assert.equal(okNorm.status, 201);
+  cleanup.expenses.push(okNorm.data.data._id);
+  assert.equal(okNorm.data.data.name, `TNEB-${stamp}`);
+  assert.equal(okNorm.data.data.purpose, 'Office electricity');
+
   const badEmp = await req('POST', '/api/accounts/expenses', {
-    name: 'Missing Staff Exp', expenseType: 'Employee', category: catName, amount: 500, branch: branchA, date: '2026-12-17'
+    purpose: 'Missing Staff', expenseType: 'Employee', category: catName, amount: 500, branch: branchA, date: '2026-12-17'
   }, adminTok);
   assert.equal(badEmp.status, 400);
-  console.log('✓ [PASS] 2. Employee expense without staff selection rejected (400)');
 
-  // 3. Create Employee expense resolves staffName & staffRole
+  const badEmpPurpose = await req('POST', '/api/accounts/expenses', {
+    expenseType: 'Employee', staffId: String(staffA._id), category: catName, amount: 500, branch: branchA, date: '2026-12-17'
+  }, adminTok);
+  assert.equal(badEmpPurpose.status, 400);
+  console.log('✓ [PASS] 2. Normal requires Name+Purpose; Employee requires Staff+Purpose (400 when missing)');
+
+  // 3. Create Employee expense with Purpose ONLY (no Name input) resolves staffName & staffRole
   const empExp = await req('POST', '/api/accounts/expenses', {
-    name: `Onsite Travel ${stamp}`, expenseType: 'Employee', staffId: String(staffA._id),
+    purpose: `Onsite Travel ${stamp}`, expenseType: 'Employee', staffId: String(staffA._id),
     category: catName, amount: 1850, branch: branchA, paymentMode: 'UPI', date: '2026-12-17'
   }, adminTok);
   assert.equal(empExp.status, 201, JSON.stringify(empExp.data));
@@ -137,8 +155,9 @@ try {
   assert.equal(created.staffId, String(staffA._id));
   assert.equal(created.staffName, 'Kiran Rao');
   assert.equal(created.staffRole, 'Lead Developer');
+  assert.equal(created.purpose, `Onsite Travel ${stamp}`);
   assert.equal(created.clientId, '');
-  console.log('✓ [PASS] 3. Employee expense created with resolved staffName & staffRole');
+  console.log('✓ [PASS] 3. Employee expense created via Purpose-only with resolved staffName & staffRole');
 
   // 4. Filter by expenseType=Employee, staffId, role query (?q=), and inward-expenses party
   const byType = await req('GET', `/api/accounts/expenses?expenseType=Employee&staffId=${staffA._id}`, null, adminTok);
@@ -179,10 +198,12 @@ try {
   assert.equal(backToEmp.data.data.staffRole, 'UI Designer');
 
   const toNormal = await req('PUT', `/api/accounts/expenses/${created._id}`, {
-    expenseType: 'Normal'
+    expenseType: 'Normal', name: `Vendor-${stamp}`, purpose: `Normal Purpose ${stamp}`
   }, adminTok);
   assert.equal(toNormal.status, 200);
   assert.equal(toNormal.data.data.expenseType, 'Normal');
+  assert.equal(toNormal.data.data.name, `Vendor-${stamp}`);
+  assert.equal(toNormal.data.data.purpose, `Normal Purpose ${stamp}`);
   assert.equal(toNormal.data.data.staffId, '');
   assert.equal(toNormal.data.data.staffName, '');
   assert.equal(toNormal.data.data.staffRole, '');

@@ -2543,7 +2543,8 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
 
   const initialType = expense && ['Client', 'Employee'].includes(expense.expenseType) ? expense.expenseType : 'Normal';
   const [values, setValues] = useState(() => ({
-    name: expense ? expense.name || '' : '',
+    name: expense && initialType === 'Normal' ? (expense.name || '') : '',
+    purpose: expense ? (expense.purpose || (initialType !== 'Normal' ? (expense.name || '') : '')) : '',
     expenseType: initialType,
     clientId: expense ? expense.clientId || '' : '',
     clientName: expense ? expense.clientName || '' : '',
@@ -2567,6 +2568,7 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
     setValues((prev) => ({
       ...prev,
       expenseType: resolvedType,
+      ...(resolvedType === 'Normal' ? {} : { name: '' }),
       ...(resolvedType === 'Client' ? {} : { clientId: '', clientName: '' }),
       ...(resolvedType === 'Employee' ? {} : { staffId: '', staffName: '', staffRole: '' })
     }));
@@ -2594,12 +2596,8 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
   const submit = async (ev) => {
     ev.preventDefault();
     if (saving) return;
-    if (!values.name.trim()) {
+    if (values.expenseType === 'Normal' && !values.name.trim()) {
       toast('Expense name is required', { icon: 'x' });
-      return;
-    }
-    if (!values.category) {
-      toast('Expense category is required', { icon: 'x' });
       return;
     }
     if (values.expenseType === 'Client' && !String(values.clientId || '').trim() && !String(values.clientName || '').trim()) {
@@ -2608,6 +2606,14 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
     }
     if (values.expenseType === 'Employee' && !String(values.staffId || '').trim() && !String(values.staffName || '').trim()) {
       toast('Please select an employee for an employee expense', { icon: 'x' });
+      return;
+    }
+    if (!values.purpose.trim()) {
+      toast('Expense purpose is required', { icon: 'x' });
+      return;
+    }
+    if (!values.category) {
+      toast('Expense category is required', { icon: 'x' });
       return;
     }
     if (!(Number(values.amount) > 0)) {
@@ -2624,10 +2630,12 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
     const url = editing ? `/api/accounts/expenses/${expense._id}` : '/api/accounts/expenses';
     const isClientExp = values.expenseType === 'Client';
     const isEmpExp = values.expenseType === 'Employee';
+    const cleanPurpose = values.purpose.trim();
     const res = await apiFetch(url, {
       method: editing ? 'PUT' : 'POST',
       body: JSON.stringify({
-        name: values.name.trim(),
+        name: values.expenseType === 'Normal' ? values.name.trim() : '',
+        purpose: cleanPurpose,
         expenseType: isClientExp ? 'Client' : isEmpExp ? 'Employee' : 'Normal',
         clientId: isClientExp ? String(values.clientId || '').trim() : '',
         clientName: isClientExp ? String(values.clientName || '').trim() : '',
@@ -2723,12 +2731,23 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
                   ];
                 })()
               )) })
-            : null,
-          jsx(AcctField, { className: (values.expenseType === 'Client' || values.expenseType === 'Employee') ? 'span-2' : undefined, label: 'Name', required: true, children: jsx('input', {
+            : jsx(AcctField, { label: 'Name', required: true, children: jsx('input', {
+                className: 'input',
+                'aria-label': 'Name',
+                value: values.name,
+                placeholder: 'e.g. YES Connect, TNEB',
+                onChange: (ev) => setValue('name', ev.target.value)
+              }) }),
+          jsx(AcctField, { className: 'span-2', label: 'Purpose', required: true, children: jsx('input', {
             className: 'input',
-            value: values.name,
-            placeholder: 'Monthly rent',
-            onChange: (ev) => setValue('name', ev.target.value)
+            'aria-label': 'Purpose',
+            value: values.purpose,
+            placeholder: values.expenseType === 'Employee'
+              ? 'e.g. Travel allowance, Bonus, Reimbursement'
+              : values.expenseType === 'Client'
+              ? 'e.g. App Development, Hosting renewal'
+              : 'e.g. Monthly rent, Internet renewal',
+            onChange: (ev) => setValue('purpose', ev.target.value)
           }) }),
           jsx(AcctField, { label: 'Category', required: true, children: jsx(
             'select', withChildren(
@@ -2777,11 +2796,13 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
 
 function ExpenseViewDrawer({ expense, onEdit }) {
   const empLabel = expense.staffRole ? `${expense.staffName || expense.staffId || '—'} (${expense.staffRole})` : (expense.staffName || expense.staffId || '—');
+  const expType = ['Client', 'Employee'].includes(expense.expenseType) ? expense.expenseType : 'Normal';
   const rows = [
-    ['Type', ['Client', 'Employee'].includes(expense.expenseType) ? expense.expenseType : 'Normal'],
-    ...(expense.expenseType === 'Client' ? [['Client', expense.clientName || expense.clientId || '—']] : []),
-    ...(expense.expenseType === 'Employee' ? [['Employee', empLabel]] : []),
-    ['Name', expense.name],
+    ['Type', expType],
+    ...(expType === 'Normal' ? [['Name', expense.name]] : []),
+    ...(expType === 'Client' ? [['Client', expense.clientName || expense.clientId || '—']] : []),
+    ...(expType === 'Employee' ? [['Employee', empLabel]] : []),
+    ['Purpose', expType === 'Normal' ? (expense.purpose || '—') : (expense.purpose || expense.name || '—')],
     ['Category', expense.category],
     ['Amount', fmtINR(expense.amount)],
     ['Date', expense.date],
@@ -2790,7 +2811,7 @@ function ExpenseViewDrawer({ expense, onEdit }) {
     ['Notes', expense.notes]
   ];
   return jsx(ModalDrawer, {
-    title: expense.name || 'Expense',
+    title: (expType === 'Normal' ? expense.name : (expense.purpose || expense.name)) || 'Expense',
     sub: 'Expense details',
     foot: jsxs(Fragment, {
       children: [
@@ -2868,7 +2889,7 @@ function ExpensesPage() {
           children: [
             jsx(AcctToolbar, {
               children: [
-                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, client, employee, category…' }),
+                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, purpose, client, employee, category…' }),
                 jsx(
                   'select', withChildren(
                   {
@@ -2914,33 +2935,38 @@ function ExpensesPage() {
             loading
               ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the expense ledger.' })
               : jsx(AcctTable, {
-                  head: ['Date', 'Name', 'Type / Party', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
+                  head: ['Date', 'Type', 'Name', 'Purpose', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
                   rows: visible,
                   paged,
                   emptyIcon: 'card',
                   emptyTitle: query || category !== 'All' || expenseTypeFilter !== 'All' ? 'No matching expenses' : 'No expenses yet',
                   emptyText: 'Record the first operating expense to get started.',
-                  renderRow: (row) =>
-                    jsx('tr', {
+                  renderRow: (row) => {
+                    const rowType = ['Client', 'Employee'].includes(row.expenseType) ? row.expenseType : 'Normal';
+                    const displayPurpose = rowType === 'Normal' ? (row.purpose || '') : (row.purpose || row.name || '');
+                    return jsx('tr', {
                       'data-row': '',
                       key: row._id,
                       children: [
                         jsx('td', { children: shortDate(row.date) }),
-                        jsx('td', { children: jsx('b', { children: asText(row.name) }) }),
                         jsx('td', {
-                          children: row.expenseType === 'Client'
-                            ? jsxs('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }, children: [
-                                jsx(StatusPill, { kind: 'cobalt', children: 'Client' }),
-                                jsx('small', { style: { color: 'var(--text)', fontWeight: 600 }, children: asText(row.clientName || row.clientId) })
-                              ] })
-                            : row.expenseType === 'Employee'
-                            ? jsxs('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }, children: [
-                                jsx(StatusPill, { kind: 'teal', children: 'Employee' }),
-                                jsx('small', { style: { color: 'var(--text)', fontWeight: 600 }, children: asText(row.staffName || row.staffId) }),
-                                row.staffRole ? jsx('small', { style: { color: 'var(--muted)', fontSize: '11px' }, children: asText(row.staffRole) }) : null
-                              ] })
+                          children: rowType === 'Client'
+                            ? jsx(StatusPill, { kind: 'cobalt', children: 'Client' })
+                            : rowType === 'Employee'
+                            ? jsx(StatusPill, { kind: 'teal', children: 'Employee' })
                             : jsx(StatusPill, { kind: 'slate', children: 'Normal' })
                         }),
+                        jsx('td', {
+                          children: rowType === 'Client'
+                            ? jsx('b', { children: asText(row.clientName || row.clientId) })
+                            : rowType === 'Employee'
+                            ? jsxs('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }, children: [
+                                jsx('b', { children: asText(row.staffName || row.staffId) }),
+                                row.staffRole ? jsx('small', { style: { color: 'var(--muted)', fontSize: '11px' }, children: asText(row.staffRole) }) : null
+                              ] })
+                            : jsx('b', { children: asText(row.name) })
+                        }),
+                        jsx('td', { children: asText(displayPurpose) }),
                         jsx('td', { children: asText(row.category) }),
                         jsx('td', { children: asText(row.paymentMode) }),
                         jsx('td', { children: asText(row.branch) }),
@@ -2970,7 +2996,7 @@ function ExpensesPage() {
                                   runDelete({
                                     url: `/api/accounts/expenses/${row._id}`,
                                     entity: 'expense',
-                                    label: row.name,
+                                    label: row.purpose || row.name,
                                     anchor: ev.currentTarget,
                                     onDone: reload
                                   })
@@ -2979,7 +3005,8 @@ function ExpensesPage() {
                           })
                         })
                       ]
-                    })
+                    });
+                  }
                 })
           ]
         })

@@ -2475,7 +2475,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                           children: [
                             jsx('th', { className: 'col-sno', children: 'S NO' }),
                             jsx('th', { children: 'Date' }),
-                            jsx('th', { children: 'Name' }),
+                            jsx('th', { children: 'Purpose' }),
                             jsx('th', { children: 'Category' }),
                             jsx('th', { children: 'Payment Mode' }),
                             jsx('th', { children: 'Branch' }),
@@ -2492,7 +2492,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                             children: [
                               jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill ${__i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: __i + 1 }) }),
                               jsx('td', { children: ex.date || '—' }),
-                              jsx('td', { children: jsx('b', { children: ex.name || '—' }) }),
+                              jsx('td', { children: jsx('b', { children: ex.purpose || ex.name || '—' }) }),
                               jsx('td', { children: jsx(StatusPill, { kind: 'cobalt', children: ex.category || '—' }) }),
                               jsx('td', { children: ex.paymentMode || '—' }),
                               jsx('td', { children: ex.branch || '—' }),
@@ -3265,7 +3265,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
       // MODAL: View Client Expense Details
       viewExpense &&
         jsx(ModalShell, {
-          title: viewExpense.name || 'Expense Details',
+          title: viewExpense.purpose || viewExpense.name || 'Expense Details',
           onClose: () => setViewExpense(null),
           width: 480,
           children: jsxs('div', {
@@ -3276,7 +3276,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                 children: [
                   ['Type', viewExpense.expenseType || 'Client'],
                   ['Client', viewExpense.clientName || client.company || client.name || '—'],
-                  ['Name', viewExpense.name || '—'],
+                  ['Purpose', viewExpense.purpose || viewExpense.name || '—'],
                   ['Category', viewExpense.category || '—'],
                   ['Amount', fmtINR(viewExpense.amount || 0)],
                   ['Date', viewExpense.date || '—'],

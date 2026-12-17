@@ -682,7 +682,7 @@ export const fetchClientExpenses = async (client, reqUser, { q = '', category = 
   if (search) {
     const rx = new RegExp(escapeRegex(search), 'i');
     filtered = filtered.filter((e) =>
-      [e.name, e.category, e.paymentMode, e.branch, e.notes, e.clientName].some((v) => rx.test(String(v || '')))
+      [e.purpose, e.name, e.category, e.paymentMode, e.branch, e.notes, e.clientName].some((v) => rx.test(String(v || '')))
     );
   }
   const filteredAmount = Math.round(filtered.reduce((s, e) => s + (Number(e.amount) || 0), 0) * 100) / 100;

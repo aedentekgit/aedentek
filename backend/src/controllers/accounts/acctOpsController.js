@@ -154,7 +154,7 @@ export const getAllExpenses = async (req, res, next) => {
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
       query.$or = [
-        { name: rx }, { description: rx }, { notes: rx }, { category: rx },
+        { name: rx }, { purpose: rx }, { description: rx }, { notes: rx }, { category: rx },
         { clientName: rx }, { staffName: rx }, { staffRole: rx }
       ];
     }
@@ -185,11 +185,26 @@ export const getAllExpenses = async (req, res, next) => {
   }
 };
 
+/** Resolves name & purpose uniformly across Normal (Name + Purpose) and Client/Employee (Purpose only). */
+const resolveExpenseNameAndPurpose = (expenseType, rawName, rawPurpose) => {
+  const cleanName = String(rawName || '').trim();
+  const cleanPurpose = String(rawPurpose || '').trim();
+  if (expenseType === 'Normal') {
+    if (!cleanName) return { error: 'Expense name is required' };
+    return { name: cleanName, purpose: cleanPurpose };
+  }
+  const purpose = cleanPurpose || cleanName;
+  if (!purpose) return { error: 'Expense purpose is required' };
+  return { name: purpose, purpose };
+};
+
 export const createExpense = async (req, res, next) => {
   try {
     const body = req.body || {};
-    if (!body.name || !String(body.name).trim()) {
-      return res.status(400).json({ success: false, message: 'Expense name is required' });
+    const expenseType = normalizeExpenseType(body.expenseType);
+    const titleInfo = resolveExpenseNameAndPurpose(expenseType, body.name, body.purpose);
+    if (titleInfo.error) {
+      return res.status(400).json({ success: false, message: titleInfo.error });
     }
     if (!body.category) {
       return res.status(400).json({ success: false, message: 'Expense category is required' });
@@ -212,7 +227,6 @@ export const createExpense = async (req, res, next) => {
       return denyBranchAccess(res, req, body.branch, 'expense');
     }
 
-    const expenseType = normalizeExpenseType(body.expenseType);
     const party = await resolveExpenseParty({
       expenseType,
       clientId: body.clientId,
@@ -229,6 +243,8 @@ export const createExpense = async (req, res, next) => {
     const expense = await Expense.create({
       ...body,
       expenseType,
+      name: titleInfo.name,
+      purpose: titleInfo.purpose,
       ...party,
       accountCode: body.accountCode || category?.accountCode || '5000'
     });
@@ -236,7 +252,7 @@ export const createExpense = async (req, res, next) => {
 
     return res.status(201).json({
       success: true,
-      message: `Expense "${expense.name}" recorded successfully`,
+      message: `Expense "${expense.purpose || expense.name}" recorded successfully`,
       data: expense
     });
   } catch (error) {
@@ -263,7 +279,7 @@ export const updateExpense = async (req, res, next) => {
       }
       req.body.branch = branchRes.branch;
     }
-    const allowed = ['name', 'description', 'expenseType', 'clientId', 'clientName', 'staffId', 'staffName', 'staffRole', 'category', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
+    const allowed = ['name', 'purpose', 'description', 'expenseType', 'clientId', 'clientName', 'staffId', 'staffName', 'staffRole', 'category', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
     for (const field of allowed) {
       if (req.body?.[field] !== undefined) expense[field] = req.body[field];
     }
@@ -280,9 +296,16 @@ export const updateExpense = async (req, res, next) => {
       return res.status(400).json({ success: false, message: party.error });
     }
     Object.assign(expense, party);
-    if (!String(expense.name || '').trim()) {
-      return res.status(400).json({ success: false, message: 'Expense name is required' });
+    const titleInfo = resolveExpenseNameAndPurpose(
+      expense.expenseType,
+      req.body?.name !== undefined ? req.body.name : expense.name,
+      req.body?.purpose !== undefined ? req.body.purpose : expense.purpose
+    );
+    if (titleInfo.error) {
+      return res.status(400).json({ success: false, message: titleInfo.error });
     }
+    expense.name = titleInfo.name;
+    expense.purpose = titleInfo.purpose;
     if (!String(expense.category || '').trim()) {
       return res.status(400).json({ success: false, message: 'Expense category is required' });
     }
@@ -296,7 +319,7 @@ export const updateExpense = async (req, res, next) => {
     await syncExpenseJournal(expense);
     return res.status(200).json({
       success: true,
-      message: `Expense "${expense.name}" updated successfully`,
+      message: `Expense "${expense.purpose || expense.name}" updated successfully`,
       data: expense
     });
   } catch (error) {

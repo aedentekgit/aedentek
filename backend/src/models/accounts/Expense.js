@@ -3,6 +3,7 @@ import { attachmentSubSchema } from './attachmentSchema.js';
 
 const expenseSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
+  purpose: { type: String, default: '', trim: true },
   description: { type: String, default: '', trim: true },
   expenseType: {
     type: String,
