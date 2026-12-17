@@ -3,7 +3,14 @@ import Invoice from '../models/Invoice.js';
 import { livePropagations } from '../utils/seedFinance.js';
 import { syncFinanceInvoiceJournal } from './invoiceController.js';
 import { omitFields } from '../middleware/sanitize.js';
-import { validateBranchSelection, parseBranchQueryFilter } from '../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 import { getOrInitSettings } from './settingsController.js';
 import { demoSeedEnabled } from '../utils/demoSeed.js';
 
@@ -56,10 +63,13 @@ export const generateNextPropagationNumber = async () => {
 export const getPropagations = async (req, res, next) => {
   try {
     const { q, status } = req.query;
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    const brCheck = branchScopeMongoFilter(req.user, req.query.branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({ success: true, count: 0, data: [] });
+    }
     const query = {};
     if (status && status !== 'all' && status !== 'All') query.status = new RegExp(`^${String(status).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    if (branchFilter) query.branch = new RegExp(`^${String(branchFilter).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (q && String(q).trim()) {
       const rx = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ propagationNumber: rx }, { clientName: rx }, { title: rx }, { branch: rx }];
@@ -81,6 +91,9 @@ export const getPropagationById = async (req, res, next) => {
     const propagation = await Propagation.findById(req.params.id);
     if (!propagation) {
       return res.status(404).json({ success: false, message: 'Propagation not found' });
+    }
+    if (!canUserAccessBranch(req.user, propagation.branch)) {
+      return denyBranchAccess(res, req, propagation.branch, 'propagation');
     }
     res.status(200).json({ success: true, data: propagation });
   } catch (error) {
@@ -105,9 +118,12 @@ export const createPropagation = async (req, res, next) => {
       });
     }
 
-    const branchRes = await validateBranchSelection(payload.branch, { allowAll: false, defaultToPrimary: true });
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, payload.branch), { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
     payload.branch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, payload.branch)) {
+      return denyBranchAccess(res, req, payload.branch, 'propagation');
+    }
 
     const propagation = new Propagation(payload);
     const saved = await propagation.save();
@@ -129,6 +145,9 @@ export const updatePropagation = async (req, res, next) => {
     if (!propagation) {
       return res.status(404).json({ success: false, message: 'Propagation not found' });
     }
+    if (!canUserAccessBranch(req.user, propagation.branch)) {
+      return denyBranchAccess(res, req, propagation.branch, 'propagation');
+    }
 
     const body = req.body || {};
     if ('clientName' in body && !String(body.clientName || '').trim()) {
@@ -143,6 +162,9 @@ export const updatePropagation = async (req, res, next) => {
     if (body.branch !== undefined) {
       const branchRes = await validateBranchSelection(body.branch, { allowAll: false, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'propagation');
+      }
       body.branch = branchRes.branch;
     }
     Object.assign(propagation, omitFields(body, ['propagationNumber']));
@@ -161,10 +183,14 @@ export const updatePropagation = async (req, res, next) => {
 // DELETE /api/propagations/:id
 export const deletePropagation = async (req, res, next) => {
   try {
-    const propagation = await Propagation.findByIdAndDelete(req.params.id);
-    if (!propagation) {
+    const existing = await Propagation.findById(req.params.id);
+    if (!existing) {
       return res.status(404).json({ success: false, message: 'Propagation not found' });
     }
+    if (!canUserAccessBranch(req.user, existing.branch)) {
+      return denyBranchAccess(res, req, existing.branch, 'propagation');
+    }
+    await Propagation.findByIdAndDelete(req.params.id);
 
     res.status(200).json({
       success: true,
@@ -182,6 +208,9 @@ export const convertPropagationToInvoice = async (req, res, next) => {
     const propagation = await Propagation.findById(req.params.id);
     if (!propagation) {
       return res.status(404).json({ success: false, message: 'Propagation not found' });
+    }
+    if (!canUserAccessBranch(req.user, propagation.branch)) {
+      return denyBranchAccess(res, req, propagation.branch, 'propagation');
     }
 
     // Idempotency: if already converted, return existing invoice
@@ -201,11 +230,11 @@ export const convertPropagationToInvoice = async (req, res, next) => {
     const nextInvoiceNumber = await generateNextInvoiceNumber();
     const sysSettings = await getOrInitSettings().catch(() => null);
     const gstCfg = sysSettings?.gstSettings || {};
-    const defaultHsn = String(gstCfg.defaultHsn || '').trim() || (demoSeedEnabled() ? '998314' : '');
+    const defaultHsn = String(gstCfg.defaultHsn || '').trim();
     const defaultGstRate = Number.isFinite(Number(gstCfg.defaultGstRate)) && gstCfg.defaultGstRate !== null
       ? Number(gstCfg.defaultGstRate)
-      : (demoSeedEnabled() ? 18 : 0);
-    const defaultTaxType = String(gstCfg.defaultTaxType || '').trim() || (demoSeedEnabled() ? 'CGST+SGST' : '');
+      : 0;
+    const defaultTaxType = String(gstCfg.defaultTaxType || '').trim();
 
     // Map items from propagation
     const invoiceItems = (propagation.items || []).map((item, index) => ({

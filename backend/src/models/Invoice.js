@@ -82,6 +82,8 @@ const invoiceSchema = new mongoose.Schema(
     signatoryName: { type: String, default: '' },
     signatoryDesignation: { type: String, default: '' },
     signatorySeal: { type: String, default: '' },
+    senderProfileId: { type: String, default: '' },
+    bankProfileId: { type: String, default: '' },
     bankDetails: {
       bankName: { type: String, default: '' },
       accountName: { type: String, default: '' },

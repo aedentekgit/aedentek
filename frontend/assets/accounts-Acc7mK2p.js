@@ -560,7 +560,7 @@ function useDateRange() {
 
 function useGlobalBranch() {
   const store = typeof window !== 'undefined' ? window.TesslyBranch : null;
-  const [st, setSt] = useState(() => (store ? store.get() : { activeBranch: 'All Branches', defaultBranch: '' }));
+  const [st, setSt] = useState(() => (store ? store.snapshot() : { activeBranch: 'All Branches', defaultBranch: '' }));
   useEffect(() => (store ? store.subscribe(setSt) : undefined), [store]);
   const branchParam = st.activeBranch && st.activeBranch !== 'All Branches' ? st.activeBranch : '';
   return { activeBranch: st.activeBranch || 'All Branches', branchParam, defaultBranch: st.defaultBranch || '' };

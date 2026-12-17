@@ -967,16 +967,16 @@
 
 /* Only the printable document is emitted when printing. */
 @media print {
-  body * {
+  body.acct-printing * {
     visibility: hidden;
   }
 
-  .acct-print-area,
-  .acct-print-area * {
+  body.acct-printing .acct-print-area,
+  body.acct-printing .acct-print-area * {
     visibility: visible;
   }
 
-  .acct-print-area {
+  body.acct-printing .acct-print-area {
     position: absolute;
     inset: 0;
     border: 0;

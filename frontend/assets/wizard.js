@@ -16,25 +16,7 @@ const jsxs = runtime.jsxs;
 const MODE_KEY = 'tessly:formMode';
 
 export function useFormMode() {
-  const [mode, setModeState] = useState(() => {
-    const srv = typeof window !== 'undefined' && window.__tlPreferences && window.__tlPreferences.formMode;
-    if (srv === 'all' || srv === 'wizard') return srv;
-    try { return localStorage.getItem(MODE_KEY) === 'all' ? 'all' : 'wizard'; } catch (e) { return 'wizard'; }
-  });
-  useEffect(() => {
-    const onPrefs = (ev) => {
-      const m = ev?.detail?.formMode;
-      if (m === 'all' || m === 'wizard') setModeState(m);
-    };
-    window.addEventListener('tessly:preferences-loaded', onPrefs);
-    return () => window.removeEventListener('tessly:preferences-loaded', onPrefs);
-  }, []);
-  const setMode = (m) => {
-    setModeState(m);
-    try { localStorage.setItem(MODE_KEY, m); } catch (e) {}
-    if (window.__tlSavePreferences) window.__tlSavePreferences({ formMode: m });
-  };
-  return [mode, setMode];
+  return ['all', () => {}];
 }
 
 /** A tinted sub-panel inside a step: small-caps label + content. */
@@ -88,7 +70,8 @@ export function FormWizard({
   onNext, onCancel, submitLabel, saving, extraActions, titleBadge, headerExtra, errors, onJumpError
 }) {
   const last = steps.length - 1;
-  const wizard = mode === 'wizard';
+  const wizard = false;
+  const effectiveMode = 'all';
   useLayoutEffect(() => {
     const v = typeof title === 'string' ? title : '';
     if (!v) return;
@@ -127,15 +110,8 @@ export function FormWizard({
             });
   return jsxs('div', {
     className: 'wz',
-    'data-wz-mode': mode,
-    // Enter inside a text field moves to the next step (validated) instead of submitting early
-    onKeyDown: (e) => {
-      const t = e.target;
-      if (wizard && e.key === 'Enter' && step < last && t && t.tagName === 'INPUT' && !['checkbox', 'file', 'radio', 'button', 'submit'].includes(t.type)) {
-        e.preventDefault();
-        onNext(step + 1);
-      }
-    },
+    'data-wz-mode': effectiveMode,
+    onKeyDown: (e) => {},
     children: [
       jsxs('div', {
         className: 'wz-top',
@@ -148,40 +124,10 @@ export function FormWizard({
               jsxs('div', { children: [jsxs('h2', { className: 'wz-top__title', children: [title, titleBadge ? jsx('span', { className: 'wz-top__badge', children: titleBadge }) : null] }), jsx('p', { className: 'wz-top__sub', children: subtitle })] })
             ]
           }),
-          jsxs('div', {
+          headerExtra ? jsxs('div', {
             className: 'wz-top__r',
-            children: [
-wizard ? jsxs('div', {
-            className: 'wz-steps',
-            role: 'tablist',
-            children: [
-              jsxs('span', { className: 'wz-sr', 'aria-live': 'polite', children: [`STEP ${step + 1} OF ${steps.length}: `, jsx('em', { id: 'wz-step-title', children: steps[step].title }), jsx('span', { id: 'wz-pct', children: `${pct}% Completed` })] }),
-              ...steps.map((s, i) =>
-                jsxs('button', {
-                  type: 'button',
-                  className: 'wz-step' + (i === step ? ' is-current' : i < step ? ' is-done' : ''),
-                  'data-wz-step': i + 1,
-                  onClick: () => goto(i),
-                  children: [
-                    jsx('span', { className: 'wz-step__n', children: i < step ? jsx(Icon, { name: 'check' }) : String(i + 1).padStart(2, '0') }),
-                    jsxs('span', { className: 'wz-step__t', children: [jsx('b', { children: s.label })] })
-                  ]
-                }, s.id)
-              )
-            ]
-          }) : null,
-          headerExtra || null,
-          jsxs('div', {
-            className: 'wz-modes',
-            role: 'group',
-            'aria-label': 'Form layout',
-            children: [
-              jsx('button', { type: 'button', id: 'wz-mode-wizard', className: 'wz-modes__btn' + (wizard ? ' is-on' : ''), onClick: () => setMode('wizard'), children: 'Wizard Mode' }),
-              jsx('button', { type: 'button', id: 'wz-mode-all', className: 'wz-modes__btn' + (!wizard ? ' is-on' : ''), onClick: () => setMode('all'), children: 'All-In-One Form' })
-            ]
-          })
-            ]
-          })
+            children: [headerExtra]
+          }) : null
         ]
       }),
       jsxs('div', {

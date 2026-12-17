@@ -13,6 +13,7 @@ import {
   createDeal,
   updateDeal,
   deleteDeal,
+  deleteProject,
   listProjects,
   getProject,
   createProject,
@@ -73,6 +74,7 @@ router.post('/projects', requireRole(ALL_ROLES), createProject);
 router.get('/projects/:id', requireRole(ALL_ROLES), getProject);
 router.patch('/projects/:id', requireRole(ALL_ROLES), updateProject);
 router.put('/projects/:id', requireRole(ALL_ROLES), updateProject);
+router.delete('/projects/:id', requireRole(ALL_ROLES), deleteProject);
 
 // Inbox
 router.get('/inbox', requireRole(ALL_ROLES), listThreads);

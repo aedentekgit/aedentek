@@ -142,6 +142,56 @@ export function canUserAccessBranch(user, recordBranch) {
   return allowed.some((ab) => ab.toLowerCase() === b.toLowerCase());
 }
 
+/** Strict branch check for mutations/branch-owned records: disallows 'All Branches' & other branches for branch-scoped users. */
+export function canUserWriteBranch(user, targetBranch) {
+  const allowed = userAllowedBranches(user);
+  if (!allowed) return true;
+  const b = String(targetBranch || '').trim();
+  if (!b || /^all(\s+branches)?$/i.test(b)) return false;
+  return allowed.some((ab) => ab.toLowerCase() === b.toLowerCase());
+}
+
+/** When a branch-scoped user creates a record without specifying a branch, default to their first allowed branch. */
+export function resolveScopedWriteBranch(user, requestedBranch) {
+  const raw = String(requestedBranch ?? '').trim();
+  if (raw) return raw;
+  const allowed = userAllowedBranches(user);
+  return allowed && allowed.length ? allowed[0] : requestedBranch;
+}
+
+/**
+ * Builds a case-insensitive Mongoose branch condition for both single-branch and multi-branch restricted users.
+ * Returns `{ unauthorized, filter, scope }`.
+ */
+export function branchScopeMongoFilter(user, requestedBranch, { includeAllBranchesDocs = false } = {}) {
+  const scope = resolveUserBranchScope(user, requestedBranch);
+  if (scope.unauthorized) return { unauthorized: true, filter: null, scope };
+  const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (scope.filterBranch) {
+    const rx = new RegExp(`^${esc(scope.filterBranch)}$`, 'i');
+    return {
+      unauthorized: false,
+      filter: includeAllBranchesDocs ? { $in: [rx, /^All Branches$/i] } : rx,
+      scope
+    };
+  }
+  if (Array.isArray(scope.allowed) && scope.allowed.length) {
+    const rxs = scope.allowed.map((b) => new RegExp(`^${esc(b)}$`, 'i'));
+    if (includeAllBranchesDocs) rxs.push(/^All Branches$/i);
+    return { unauthorized: false, filter: { $in: rxs }, scope };
+  }
+  return { unauthorized: false, filter: null, scope };
+}
+
+export function denyBranchAccess(res, req, targetBranch, entityLabel = 'record') {
+  return res.status(403).json({
+    success: false,
+    error: 'Forbidden',
+    code: 'BRANCH_ACCESS_DENIED',
+    message: `Access restricted: Role '${req.user?.role}' cannot access or modify ${entityLabel} in branch '${targetBranch || 'unassigned'}'.`
+  });
+}
+
 /** Idempotent startup migration: ensures any pre-existing CRM documents have a valid branch field. */
 export async function backfillMissingBranches() {
   const defaultDoc = await Branch.findOne({ status: 'Active' }).sort({ isDefault: -1, name: 1 }).lean();

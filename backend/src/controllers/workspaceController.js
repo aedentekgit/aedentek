@@ -21,7 +21,17 @@ import {
 } from '../models/Workspace.js';
 import { seedWorkspaceData, SEED_DASHBOARD_METRICS } from '../utils/seedWorkspace.js';
 import { demoSeedEnabled } from '../utils/demoSeed.js';
-import { validateBranchSelection, parseBranchQueryFilter, matchesBranch, resolveUserBranchScope, canUserAccessBranch } from '../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  parseBranchQueryFilter,
+  matchesBranch,
+  resolveUserBranchScope,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  branchScopeMongoFilter,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 import { isPageOwnOnly } from '../middleware/rbac.js';
 
 const TONES = ['cobalt', 'slate', 'amber', 'teal', 'citron', 'sky'];
@@ -134,7 +144,7 @@ async function computeDashboardAnalytics({ deals, users, meId, metricDocs }) {
   const targetSeries = cleanMetrics.map((m) => Number(m.targetRevenue) || 0);
 
   const ytdPriorWon = cleanMetrics.reduce((sum, m) => sum + (Number(m.ytdPriorWon) || 0), 0);
-  const meUser = users.find((u) => u.id === meId) || users[0] || { id: 'u1', quota: 0 };
+  const meUser = users.find((u) => u.id === meId) || users[0] || { id: '', quota: 0 };
   const curYrStart = `${todayStr().slice(0, 4)}-01-01`;
   const myYtdDealsWon = wonDeals
     .filter((d) => d.owner === meUser.id && String(d.close || '') >= curYrStart)
@@ -244,7 +254,7 @@ export async function getMergedWorkspaceState(req) {
         passwordChangedAt: u.passwordChangedAt || null,
         lastLogin: u.lastLogin || null,
         region: 'National',
-        branch: u.branch || 'Bandra',
+        branch: u.branch || '',
         quota: 0,
         tone: TONES[users.length % TONES.length],
         status: 'online'
@@ -263,7 +273,7 @@ export async function getMergedWorkspaceState(req) {
       name: cname,
       kind: c.category || 'Enterprise',
       city: c.city || 'Headquarters',
-      branch: c.branch || 'Bandra',
+      branch: c.branch || '',
       size: c.status || 'Active',
       site: c.website || '',
       tone: 'cobalt'
@@ -277,7 +287,7 @@ export async function getMergedWorkspaceState(req) {
     no: inv.invoiceNumber || `INV-${String(inv._id).slice(-4)}`,
     companyId: inv.clientId || '',
     companyName: inv.clientName || '',
-    branch: inv.branch || 'Bandra',
+    branch: inv.branch || '',
     issued: inv.issueDate || '',
     due: inv.dueDate || '',
     status: String(inv.status || 'draft').toLowerCase(),
@@ -366,11 +376,17 @@ export const getWorkspaceDashboard = async (req, res, next) => {
       }
     }
     const meId = await resolveCurrentMemberId(req, users);
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    let deals = buildCleanList(dealDocs);
-    if (branchFilter) deals = deals.filter((d) => matchesBranch(d.branch, branchFilter));
+    const brScope = resolveUserBranchScope(req.user, req.query.branch);
+    if (brScope.unauthorized) {
+      return denyBranchAccess(res, req, req.query.branch, 'workspace dashboard');
+    }
+    let deals = buildCleanList(dealDocs).filter((d) => canUserAccessBranch(req.user, d.branch));
+    if (brScope.filterBranch) deals = deals.filter((d) => matchesBranch(d.branch, brScope.filterBranch));
+    if (isPageOwnOnly(req.user, '/deals')) {
+      deals = deals.filter((d) => matchesUserOwner(d.owner, req.user));
+    }
     const dashboard = await computeDashboardAnalytics({ deals, users, meId, metricDocs });
-    res.json({ success: true, data: { ...dashboard, activeBranch: branchFilter || 'All Branches' } });
+    res.json({ success: true, data: { ...dashboard, activeBranch: brScope.filterBranch || (brScope.restricted ? brScope.allowedBranches.join(', ') : 'All Branches') } });
   } catch (err) {
     next(err);
   }
@@ -410,9 +426,13 @@ export const createWorkspacePerson = async (req, res, next) => {
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email).trim())) {
       return res.status(400).json({ success: false, message: 'Valid email is required' });
     }
-    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    const requestedBranch = resolveScopedWriteBranch(req.user, branch);
+    const branchRes = await validateBranchSelection(requestedBranch, { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
+      return denyBranchAccess(res, req, branchRes.branch, 'client');
     }
 
     let resolvedCompanyId = String(companyId || '').trim();
@@ -438,6 +458,9 @@ export const createWorkspacePerson = async (req, res, next) => {
 
     const coDoc = createdCompany || await WorkspaceCompany.findOne({ id: resolvedCompanyId }).lean();
     const resolvedBranch = branch ? branchRes.branch : (coDoc?.branch || branchRes.branch);
+    if (!canUserWriteBranch(req.user, resolvedBranch)) {
+      return denyBranchAccess(res, req, resolvedBranch, 'client');
+    }
     const peopleCount = await WorkspacePerson.countDocuments();
     const personId = req.body.id ? String(req.body.id) : genId('p');
 
@@ -475,9 +498,13 @@ export const createWorkspacePerson = async (req, res, next) => {
 
 export const deleteWorkspacePerson = async (req, res, next) => {
   try {
-    const deleted = await WorkspacePerson.findOneAndDelete({ id: req.params.id });
-    if (!deleted) return res.status(404).json({ success: false, message: 'Person not found' });
-    res.json({ success: true, data: deleted.toJSON() });
+    const existing = await WorkspacePerson.findOne({ id: req.params.id });
+    if (!existing) return res.status(404).json({ success: false, message: 'Person not found' });
+    if (!canUserAccessBranch(req.user, existing.branch)) {
+      return denyBranchAccess(res, req, existing.branch, 'person');
+    }
+    await WorkspacePerson.deleteOne({ id: req.params.id });
+    res.json({ success: true, data: existing.toJSON() });
   } catch (err) {
     next(err);
   }
@@ -486,11 +513,14 @@ export const deleteWorkspacePerson = async (req, res, next) => {
 // ---------- TOUCHPOINTS ----------
 export const listTouches = async (req, res, next) => {
   try {
+    const scopeCheck = branchScopeMongoFilter(req.user, req.query.branch);
+    if (scopeCheck.unauthorized) {
+      return denyBranchAccess(res, req, req.query.branch, 'touchpoints');
+    }
     const filter = {};
+    if (scopeCheck.filter) filter.branch = scopeCheck.filter;
     if (req.query.contactId) filter.contactId = String(req.query.contactId);
     if (req.query.dealId) filter.dealId = String(req.query.dealId);
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
     const list = await Touchpoint.find(filter).sort({ at: -1, time: -1 });
     res.json({ success: true, data: list.map((d) => d.toJSON()) });
   } catch (err) {
@@ -505,8 +535,15 @@ export const createTouch = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'contactId and title are required' });
     }
     const person = await WorkspacePerson.findOne({ id: String(contactId) });
-    const branchRes = await validateBranchSelection(branch || person?.branch, { allowAll: false, defaultToPrimary: true });
+    if (person && !canUserAccessBranch(req.user, person.branch)) {
+      return denyBranchAccess(res, req, person.branch, 'person');
+    }
+    const requestedBranch = resolveScopedWriteBranch(req.user, branch || person?.branch);
+    const branchRes = await validateBranchSelection(requestedBranch, { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
+      return denyBranchAccess(res, req, branchRes.branch, 'touchpoint');
+    }
     const at = todayStr();
     const time = nowTimeStr();
     const touch = await Touchpoint.create({
@@ -516,7 +553,7 @@ export const createTouch = async (req, res, next) => {
       at,
       time,
       title: String(title).trim(),
-      by: String(by || req.user?.id || 'u1'),
+      by: String(by || req.user?.id || ''),
       dealId: String(dealId || ''),
       branch: branchRes.branch
     });
@@ -773,6 +810,15 @@ export const getProject = async (req, res, next) => {
   try {
     const project = await WorkspaceProject.findOne({ id: req.params.id });
     if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
+    if (!canUserAccessBranch(req.user, project.branch)) {
+      return denyBranchAccess(res, req, project.branch, 'project');
+    }
+    if (isPageOwnOnly(req.user, '/projects')) {
+      const tokens = await resolveOwnerTokens(req);
+      if (!isOwnWorkspaceDoc(project, tokens)) {
+        return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only view your own projects.' });
+      }
+    }
     res.json({ success: true, data: project.toJSON() });
   } catch (err) {
     next(err);
@@ -788,8 +834,12 @@ export const createProject = async (req, res, next) => {
     if (!PROJECT_STAGES.includes(stage)) {
       return res.status(400).json({ success: false, message: 'Invalid project stage' });
     }
-    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    const requestedBranch = resolveScopedWriteBranch(req.user, branch);
+    const branchRes = await validateBranchSelection(requestedBranch, { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
+      return denyBranchAccess(res, req, branchRes.branch, 'project');
+    }
     const proj = await WorkspaceProject.create({
       id: req.body.id ? String(req.body.id) : genId('j'),
       name: String(name).trim(),
@@ -814,15 +864,47 @@ export const createProject = async (req, res, next) => {
   }
 };
 
+export const deleteProject = async (req, res, next) => {
+  try {
+    const proj = await WorkspaceProject.findOne({ id: req.params.id });
+    if (!proj) return res.status(404).json({ success: false, message: 'Project not found' });
+    if (!canUserAccessBranch(req.user, proj.branch)) {
+      return denyBranchAccess(res, req, proj.branch, 'project');
+    }
+    if (isPageOwnOnly(req.user, '/projects')) {
+      const tokens = await resolveOwnerTokens(req);
+      if (!isOwnWorkspaceDoc(proj, tokens)) {
+        return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only delete your own projects.' });
+      }
+    }
+    await WorkspaceProject.deleteOne({ _id: proj._id });
+    res.json({ success: true, data: proj.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const updateProject = async (req, res, next) => {
   try {
     const proj = await WorkspaceProject.findOne({ id: req.params.id });
     if (!proj) return res.status(404).json({ success: false, message: 'Project not found' });
+    if (!canUserAccessBranch(req.user, proj.branch)) {
+      return denyBranchAccess(res, req, proj.branch, 'project');
+    }
+    if (isPageOwnOnly(req.user, '/projects')) {
+      const tokens = await resolveOwnerTokens(req);
+      if (!isOwnWorkspaceDoc(proj, tokens)) {
+        return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only modify your own projects.' });
+      }
+    }
 
     const { stage, progress, name, site, end, branch } = req.body || {};
     if (branch !== undefined) {
       const branchRes = await validateBranchSelection(branch, { allowAll: false, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'project');
+      }
       proj.branch = branchRes.branch;
     }
     if (stage !== undefined) {
@@ -852,10 +934,11 @@ export const updateProject = async (req, res, next) => {
 // ---------- INBOX ----------
 export const listThreads = async (req, res, next) => {
   try {
-    const filter = {};
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    const threads = await InboxThread.find(filter);
+    const scopeCheck = branchScopeMongoFilter(req.user, req.query.branch);
+    if (scopeCheck.unauthorized) {
+      return denyBranchAccess(res, req, req.query.branch, 'inbox threads');
+    }
+    const threads = await InboxThread.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {});
     res.json({ success: true, data: threads.map((t) => t.toJSON()) });
   } catch (err) {
     next(err);
@@ -866,6 +949,9 @@ export const getThread = async (req, res, next) => {
   try {
     const thread = await InboxThread.findOne({ id: req.params.id });
     if (!thread) return res.status(404).json({ success: false, message: 'Conversation not found' });
+    if (!canUserAccessBranch(req.user, thread.branch)) {
+      return denyBranchAccess(res, req, thread.branch, 'conversation');
+    }
     res.json({ success: true, data: thread.toJSON() });
   } catch (err) {
     next(err);
@@ -876,6 +962,9 @@ export const updateThread = async (req, res, next) => {
   try {
     const thread = await InboxThread.findOne({ id: req.params.id });
     if (!thread) return res.status(404).json({ success: false, message: 'Conversation not found' });
+    if (!canUserAccessBranch(req.user, thread.branch)) {
+      return denyBranchAccess(res, req, thread.branch, 'conversation');
+    }
 
     const { unread, starred, archived } = req.body || {};
     if (typeof unread === 'number' && unread >= 0) {
@@ -907,12 +996,16 @@ export const appendThreadMessage = async (req, res, next) => {
       at: String(at || todayStr()),
       time: String(time || nowTimeStr())
     };
+    const existing = await InboxThread.findOne({ id: req.params.id });
+    if (!existing) return res.status(404).json({ success: false, message: 'Conversation not found' });
+    if (!canUserAccessBranch(req.user, existing.branch)) {
+      return denyBranchAccess(res, req, existing.branch, 'conversation');
+    }
     const thread = await InboxThread.findOneAndUpdate(
       { id: req.params.id },
       { $push: { messages: msg } },
       { new: true }
     );
-    if (!thread) return res.status(404).json({ success: false, message: 'Conversation not found' });
     res.status(201).json({ success: true, data: thread.toJSON(), message: msg });
   } catch (err) {
     next(err);
@@ -947,8 +1040,12 @@ export const createTask = async (req, res, next) => {
     if (!due || !String(due).trim()) {
       return res.status(400).json({ success: false, message: 'Due date is required' });
     }
-    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    const requestedBranch = resolveScopedWriteBranch(req.user, branch);
+    const branchRes = await validateBranchSelection(requestedBranch, { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
+      return denyBranchAccess(res, req, branchRes.branch, 'task');
+    }
     const task = await CalendarTask.create({
       id: req.body.id ? String(req.body.id) : genId('k'),
       title: String(title).trim(),
@@ -971,11 +1068,23 @@ export const updateTask = async (req, res, next) => {
   try {
     const task = await CalendarTask.findOne({ id: req.params.id });
     if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
+    if (!canUserAccessBranch(req.user, task.branch)) {
+      return denyBranchAccess(res, req, task.branch, 'task');
+    }
+    if (isPageOwnOnly(req.user, '/calendar')) {
+      const tokens = await resolveOwnerTokens(req);
+      if (!isOwnWorkspaceDoc(task, tokens)) {
+        return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only modify your own tasks.' });
+      }
+    }
 
     const { done, due, time, title, kind, branch } = req.body || {};
     if (branch !== undefined) {
       const branchRes = await validateBranchSelection(branch, { allowAll: false, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'task');
+      }
       task.branch = branchRes.branch;
     }
     if (typeof done === 'boolean') task.done = done;
@@ -994,8 +1103,18 @@ export const updateTask = async (req, res, next) => {
 
 export const deleteTask = async (req, res, next) => {
   try {
-    const task = await CalendarTask.findOneAndDelete({ id: req.params.id });
+    const task = await CalendarTask.findOne({ id: req.params.id });
     if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
+    if (!canUserAccessBranch(req.user, task.branch)) {
+      return denyBranchAccess(res, req, task.branch, 'task');
+    }
+    if (isPageOwnOnly(req.user, '/calendar')) {
+      const tokens = await resolveOwnerTokens(req);
+      if (!isOwnWorkspaceDoc(task, tokens)) {
+        return res.status(403).json({ success: false, code: 'OWN_ONLY_RESTRICTED', message: 'Access restricted: you can only delete your own tasks.' });
+      }
+    }
+    await CalendarTask.deleteOne({ id: req.params.id });
     res.json({ success: true, data: task.toJSON() });
   } catch (err) {
     next(err);
@@ -1005,10 +1124,11 @@ export const deleteTask = async (req, res, next) => {
 // ---------- OUTREACH: SEQUENCES & TEMPLATES ----------
 export const listSequences = async (req, res, next) => {
   try {
-    const filter = {};
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    const seqs = await OutreachSequence.find(filter);
+    const scopeCheck = branchScopeMongoFilter(req.user, req.query.branch, { includeAllBranchesDocs: true });
+    if (scopeCheck.unauthorized) {
+      return denyBranchAccess(res, req, req.query.branch, 'sequences');
+    }
+    const seqs = await OutreachSequence.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {});
     res.json({ success: true, data: seqs.map((s) => s.toJSON()) });
   } catch (err) {
     next(err);
@@ -1021,8 +1141,12 @@ export const createSequence = async (req, res, next) => {
     if (!name || !String(name).trim() || !audience || !String(audience).trim()) {
       return res.status(400).json({ success: false, message: 'Sequence name and audience are required' });
     }
-    const branchRes = await validateBranchSelection(branch, { allowAll: true, defaultToPrimary: true });
+    const requestedBranch = resolveScopedWriteBranch(req.user, branch);
+    const branchRes = await validateBranchSelection(requestedBranch, { allowAll: true, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
+      return denyBranchAccess(res, req, branchRes.branch, 'sequence');
+    }
     const count = await OutreachSequence.countDocuments();
     const seq = await OutreachSequence.create({
       id: req.body.id ? String(req.body.id) : genId('s'),
@@ -1047,11 +1171,17 @@ export const updateSequence = async (req, res, next) => {
   try {
     const seq = await OutreachSequence.findOne({ id: req.params.id });
     if (!seq) return res.status(404).json({ success: false, message: 'Sequence not found' });
+    if (!canUserAccessBranch(req.user, seq.branch)) {
+      return denyBranchAccess(res, req, seq.branch, 'sequence');
+    }
 
     const { name, audience, active, steps, owner, branch } = req.body || {};
     if (branch !== undefined) {
       const branchRes = await validateBranchSelection(branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'sequence');
+      }
       seq.branch = branchRes.branch;
     }
     if (name !== undefined && String(name).trim()) seq.name = String(name).trim();
@@ -1075,8 +1205,12 @@ export const updateSequence = async (req, res, next) => {
 
 export const deleteSequence = async (req, res, next) => {
   try {
-    const seq = await OutreachSequence.findOneAndDelete({ id: req.params.id });
+    const seq = await OutreachSequence.findOne({ id: req.params.id });
     if (!seq) return res.status(404).json({ success: false, message: 'Sequence not found' });
+    if (!canUserAccessBranch(req.user, seq.branch)) {
+      return denyBranchAccess(res, req, seq.branch, 'sequence');
+    }
+    await OutreachSequence.deleteOne({ id: req.params.id });
     res.json({ success: true, data: seq.toJSON() });
   } catch (err) {
     next(err);
@@ -1085,11 +1219,12 @@ export const deleteSequence = async (req, res, next) => {
 
 export const listTemplates = async (req, res, next) => {
   try {
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    let list = await OutreachTemplate.find();
-    let out = list.map((t) => t.toJSON());
-    if (branchFilter) out = out.filter((t) => matchesBranch(t.branch, branchFilter));
-    res.json({ success: true, data: out });
+    const scopeCheck = branchScopeMongoFilter(req.user, req.query.branch, { includeAllBranchesDocs: true });
+    if (scopeCheck.unauthorized) {
+      return denyBranchAccess(res, req, req.query.branch, 'templates');
+    }
+    const list = await OutreachTemplate.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {});
+    res.json({ success: true, data: list.map((t) => t.toJSON()) });
   } catch (err) {
     next(err);
   }
@@ -1101,8 +1236,12 @@ export const createTemplate = async (req, res, next) => {
     if (!name || !String(name).trim() || !subject || !String(subject).trim() || !body || !String(body).trim()) {
       return res.status(400).json({ success: false, message: 'Template name, subject, and body are required' });
     }
-    const branchRes = await validateBranchSelection(branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    const requestedBranch = resolveScopedWriteBranch(req.user, branch);
+    const branchRes = await validateBranchSelection(requestedBranch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
+      return denyBranchAccess(res, req, branchRes.branch, 'template');
+    }
     const tpl = await OutreachTemplate.create({
       id: req.body.id ? String(req.body.id) : genId('tp'),
       name: String(name).trim(),
@@ -1124,11 +1263,17 @@ export const updateTemplate = async (req, res, next) => {
   try {
     const tpl = await OutreachTemplate.findOne({ id: req.params.id });
     if (!tpl) return res.status(404).json({ success: false, message: 'Template not found' });
+    if (!canUserAccessBranch(req.user, tpl.branch)) {
+      return denyBranchAccess(res, req, tpl.branch, 'template');
+    }
 
     const { name, category, subject, body, uses, replyRate, branch } = req.body || {};
     if (branch !== undefined) {
       const branchRes = await validateBranchSelection(branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'template');
+      }
       tpl.branch = branchRes.branch;
     }
     if (name !== undefined && String(name).trim()) tpl.name = String(name).trim();
@@ -1148,8 +1293,12 @@ export const updateTemplate = async (req, res, next) => {
 
 export const deleteTemplate = async (req, res, next) => {
   try {
-    const tpl = await OutreachTemplate.findOneAndDelete({ id: req.params.id });
+    const tpl = await OutreachTemplate.findOne({ id: req.params.id });
     if (!tpl) return res.status(404).json({ success: false, message: 'Template not found' });
+    if (!canUserAccessBranch(req.user, tpl.branch)) {
+      return denyBranchAccess(res, req, tpl.branch, 'template');
+    }
+    await OutreachTemplate.deleteOne({ id: req.params.id });
     res.json({ success: true, data: tpl.toJSON() });
   } catch (err) {
     next(err);
@@ -1159,11 +1308,12 @@ export const deleteTemplate = async (req, res, next) => {
 // ---------- PLAYBOOKS ----------
 export const listPlaybooks = async (req, res, next) => {
   try {
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    const list = await Playbook.find();
-    let out = list.map((b) => b.toJSON());
-    if (branchFilter) out = out.filter((b) => matchesBranch(b.branch, branchFilter));
-    res.json({ success: true, data: out });
+    const scopeCheck = branchScopeMongoFilter(req.user, req.query.branch, { includeAllBranchesDocs: true });
+    if (scopeCheck.unauthorized) {
+      return denyBranchAccess(res, req, req.query.branch, 'playbooks');
+    }
+    const list = await Playbook.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {});
+    res.json({ success: true, data: list.map((b) => b.toJSON()) });
   } catch (err) {
     next(err);
   }
@@ -1173,11 +1323,17 @@ export const updatePlaybook = async (req, res, next) => {
   try {
     const book = await Playbook.findOne({ id: req.params.id });
     if (!book) return res.status(404).json({ success: false, message: 'Playbook not found' });
+    if (!canUserAccessBranch(req.user, book.branch)) {
+      return denyBranchAccess(res, req, book.branch, 'playbook');
+    }
 
     const { saved, progress, branch } = req.body || {};
     if (branch !== undefined) {
       const branchRes = await validateBranchSelection(branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'playbook');
+      }
       book.branch = branchRes.branch;
     }
     if (typeof saved === 'boolean') book.saved = saved;
@@ -1195,10 +1351,11 @@ export const updatePlaybook = async (req, res, next) => {
 // ---------- SUPPORT TICKETS ----------
 export const listTickets = async (req, res, next) => {
   try {
-    const filter = {};
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    if (branchFilter) filter.branch = new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    const list = await SupportTicket.find(filter).sort({ createdAt: -1 });
+    const scopeCheck = branchScopeMongoFilter(req.user, req.query.branch);
+    if (scopeCheck.unauthorized) {
+      return denyBranchAccess(res, req, req.query.branch, 'support tickets');
+    }
+    const list = await SupportTicket.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {}).sort({ createdAt: -1 });
     res.json({ success: true, data: list.map((t) => t.toJSON()) });
   } catch (err) {
     next(err);
@@ -1211,8 +1368,12 @@ export const createTicket = async (req, res, next) => {
     if (!subject || !String(subject).trim() || !body || !String(body).trim()) {
       return res.status(400).json({ success: false, message: 'Ticket subject and message are required' });
     }
-    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    const requestedBranch = resolveScopedWriteBranch(req.user, branch);
+    const branchRes = await validateBranchSelection(requestedBranch, { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
+      return denyBranchAccess(res, req, branchRes.branch, 'support ticket');
+    }
     const ticket = await SupportTicket.create({
       id: genId('tk'),
       topic: String(topic || ''),
@@ -1233,10 +1394,16 @@ export const updateTicket = async (req, res, next) => {
   try {
     const ticket = await SupportTicket.findOne({ id: req.params.id });
     if (!ticket) return res.status(404).json({ success: false, message: 'Ticket not found' });
+    if (!canUserAccessBranch(req.user, ticket.branch)) {
+      return denyBranchAccess(res, req, ticket.branch, 'support ticket');
+    }
     const { status, branch } = req.body || {};
     if (branch !== undefined) {
       const branchRes = await validateBranchSelection(branch, { allowAll: false, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'support ticket');
+      }
       ticket.branch = branchRes.branch;
     }
     if (status !== undefined) {
@@ -1255,8 +1422,12 @@ export const updateTicket = async (req, res, next) => {
 // ---------- TEAM ----------
 export const listTeam = async (req, res, next) => {
   try {
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
-    const memberFilter = branchFilter ? { branch: new RegExp(`^${branchFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } : {};
+    const scopeCheck = branchScopeMongoFilter(req.user, req.query.branch);
+    if (scopeCheck.unauthorized) {
+      return denyBranchAccess(res, req, req.query.branch, 'team members');
+    }
+    const memberFilter = scopeCheck.filter ? { branch: scopeCheck.filter } : {};
+    const branchFilter = scopeCheck.scope.filterBranch;
     const [members, dbUsers, deals, touches] = await Promise.all([
       TeamMember.find(memberFilter).lean(),
       User.find({ active: true }).select('-password -authKey').lean(),
@@ -1266,7 +1437,8 @@ export const listTeam = async (req, res, next) => {
 
     const merged = buildCleanList(members);
     for (const u of dbUsers) {
-      const br = u.branch || 'Bandra';
+      const br = u.branch || '';
+      if (!canUserAccessBranch(req.user, br)) continue;
       if (branchFilter && !matchesBranch(br, branchFilter)) continue;
       const email = String(u.email || '').toLowerCase().trim();
       const matched = merged.find((m) => (email && String(m.email || '').toLowerCase() === email) || m.id === String(u._id));
@@ -1330,8 +1502,12 @@ export const inviteTeamMember = async (req, res, next) => {
     if (!cleanEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
       return res.status(400).json({ success: false, message: 'Valid work email is required' });
     }
-    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    const requestedBranch = resolveScopedWriteBranch(req.user, branch);
+    const branchRes = await validateBranchSelection(requestedBranch, { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
+      return denyBranchAccess(res, req, branchRes.branch, 'team member');
+    }
 
     const exists = await TeamMember.findOne({ email: cleanEmail });
     if (exists) {
@@ -1363,10 +1539,16 @@ export const updateTeamMember = async (req, res, next) => {
   try {
     const member = await TeamMember.findOne({ id: req.params.id });
     if (!member) return res.status(404).json({ success: false, message: 'Team member not found' });
+    if (!canUserAccessBranch(req.user, member.branch)) {
+      return denyBranchAccess(res, req, member.branch, 'team member');
+    }
     const { role, region, branch, quota, status } = req.body || {};
     if (branch !== undefined) {
       const branchRes = await validateBranchSelection(branch, { allowAll: false, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'team member');
+      }
       member.branch = branchRes.branch;
     }
     if (role !== undefined) member.role = String(role);
@@ -1382,9 +1564,13 @@ export const updateTeamMember = async (req, res, next) => {
 
 export const deleteTeamMember = async (req, res, next) => {
   try {
-    const deleted = await TeamMember.findOneAndDelete({ id: req.params.id });
-    if (!deleted) return res.status(404).json({ success: false, message: 'Team member not found' });
-    res.json({ success: true, data: deleted.toJSON() });
+    const member = await TeamMember.findOne({ id: req.params.id });
+    if (!member) return res.status(404).json({ success: false, message: 'Team member not found' });
+    if (!canUserAccessBranch(req.user, member.branch)) {
+      return denyBranchAccess(res, req, member.branch, 'team member');
+    }
+    await TeamMember.deleteOne({ id: req.params.id });
+    res.json({ success: true, data: member.toJSON() });
   } catch (err) {
     next(err);
   }

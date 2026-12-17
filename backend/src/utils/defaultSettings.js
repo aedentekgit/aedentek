@@ -129,7 +129,7 @@ export const cleanNonStaticSettings = {
     country: "IN",
     activeBranch: "All Branches",
     themeMode: "light",
-    formMode: "wizard",
+    formMode: "all",
     dateRange: {
       mode: "all",
       from: "",

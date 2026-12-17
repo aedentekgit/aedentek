@@ -101,9 +101,9 @@
   <script src="/assets/responsive.js?v=20261203b"></script>
   <link rel="modulepreload" crossorigin href="/assets/ui-D4_WaMI9.js">
   <link rel="stylesheet" crossorigin href="/assets/index-B3aW9d7K.css">
-  <link rel="stylesheet" crossorigin href="/assets/signin-styles.css">
+  <link rel="stylesheet" crossorigin href="/assets/signin-styles.css?v=20261217d">
   <link rel="stylesheet" href="/assets/glassy-login-v3.css">
-  <link rel="stylesheet" crossorigin href="/assets/responsive.css?v=20261204f">
+  <link rel="stylesheet" crossorigin href="/assets/responsive.css?v=20261217d">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -136,6 +136,8 @@
     /* 4) Date / month / time calendar indicator + popups */
     input[type="date"], input[type="month"], input[type="time"], input[type="datetime-local"]{ color-scheme: inherit; }
     input::-webkit-calendar-picker-indicator{ cursor: pointer; opacity: .8; }
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="month"]::-webkit-calendar-picker-indicator{ pointer-events: none; }
     :root[data-theme="dark"] input::-webkit-calendar-picker-indicator{ filter: invert(1); }
 
     /* ====================================================================
@@ -288,6 +290,77 @@
     [data-rbac-locked="1"] {
       opacity: 0.55;
       cursor: not-allowed !important;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      html body a.skip,
+      html body .skip,
+      html body nav.tabbar,
+      html body nav.tabbar.tabbar--v5,
+      html body .tabbar,
+      html body .msheet {
+        display: none !important;
+        visibility: hidden !important;
+      }
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .main {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+      }
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .side,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .top,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__head,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__foot,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .scrim,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .backdrop,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .tstack,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .toast {
+        display: none !important;
+      }
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__body,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__body > *,
+      #printable-invoice-doc,
+      #printable-offer-letter-doc,
+      #printable-propagation-doc {
+        zoom: 1 !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        height: auto !important;
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      html body .drawer #printable-invoice-doc .spec-sheet,
+      html body .drawer #printable-offer-letter-doc .spec-sheet,
+      html body .drawer #printable-propagation-doc .spec-sheet,
+      html body .drawer .spec-sheet,
+      html body #printable-invoice-doc .spec-sheet,
+      html body #printable-offer-letter-doc .spec-sheet,
+      html body #printable-propagation-doc .spec-sheet,
+      html body .spec-sheet {
+        zoom: 1 !important;
+        transform: none !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: 100vh !important;
+        height: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
     }
   </style>
 </head>

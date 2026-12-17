@@ -5,7 +5,14 @@ import {
   postJournal, replaceJournalForSource, removeJournalForSource, reverseJournalEntry,
   nextEntryNumber, CASH_ACCOUNT_FOR_MODE, annualDepreciation, bookValue, round2
 } from '../../utils/accountsEngine.js';
-import { validateBranchSelection } from '../../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  branchScopeMongoFilter,
+  denyBranchAccess
+} from '../../utils/branchHelper.js';
 
 const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
@@ -32,18 +39,21 @@ const syncAssetJournal = async (asset) => {
 export const getAllAssets = async (req, res, next) => {
   try {
     const { category, status, branch, q } = req.query;
+    const scopeCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
+    if (scopeCheck.unauthorized) {
+      return denyBranchAccess(res, req, branch, 'assets');
+    }
     const query = {};
+    if (scopeCheck.filter) query.branch = scopeCheck.filter;
     if (category && category !== 'All') query.category = category;
     if (status && status !== 'All') query.status = status;
-    if (branch && branch !== 'All Branches') query.branch = branch;
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
       query.$or = [{ assetId: rx }, { assetName: rx }, { location: rx }];
     }
 
     const assets = await Asset.find(query).sort({ createdAt: -1 });
-    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
-    const all = await Asset.find(kpiFilter);
+    const all = await Asset.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {});
 
     return res.status(200).json({
       success: true,
@@ -82,9 +92,13 @@ export const createAsset = async (req, res, next) => {
         return res.status(400).json({ success: false, message: `Asset ID ${body.assetId} already exists` });
       }
     }
-    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    const requestedBranch = resolveScopedWriteBranch(req.user, body.branch);
+    const branchRes = await validateBranchSelection(requestedBranch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
+      return denyBranchAccess(res, req, branchRes.branch, 'asset');
     }
     body.branch = branchRes.branch;
 
@@ -110,10 +124,16 @@ export const updateAsset = async (req, res, next) => {
     if (!asset) {
       return res.status(404).json({ success: false, message: 'Asset not found' });
     }
+    if (!canUserAccessBranch(req.user, asset.branch)) {
+      return denyBranchAccess(res, req, asset.branch, 'asset');
+    }
     if (req.body?.branch !== undefined) {
       const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) {
         return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'asset');
       }
       req.body.branch = branchRes.branch;
     }
@@ -146,6 +166,9 @@ export const deleteAsset = async (req, res, next) => {
     if (!asset) {
       return res.status(404).json({ success: false, message: 'Asset not found' });
     }
+    if (!canUserAccessBranch(req.user, asset.branch)) {
+      return denyBranchAccess(res, req, asset.branch, 'asset');
+    }
     await removeJournalForSource('Assets', asset._id.toString());
     await removeJournalForSource('AssetDepreciation', asset._id.toString(), { sourceIdPrefix: true });
     await Asset.findByIdAndDelete(asset._id);
@@ -168,6 +191,9 @@ export const depreciateAsset = async (req, res, next) => {
     const asset = await Asset.findById(req.params.id);
     if (!asset) {
       return res.status(404).json({ success: false, message: 'Asset not found' });
+    }
+    if (!canUserAccessBranch(req.user, asset.branch)) {
+      return denyBranchAccess(res, req, asset.branch, 'asset');
     }
     if (asset.status === 'Disposed' || asset.status === 'Sold') {
       return res.status(409).json({ success: false, message: `A ${asset.status.toLowerCase()} asset cannot be depreciated` });
@@ -324,17 +350,20 @@ export const deleteAssetCategory = async (req, res, next) => {
 export const getAllJournalVouchers = async (req, res, next) => {
   try {
     const { status, branch, q } = req.query;
+    const scopeCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
+    if (scopeCheck.unauthorized) {
+      return denyBranchAccess(res, req, branch, 'journal vouchers');
+    }
     const query = {};
+    if (scopeCheck.filter) query.branch = scopeCheck.filter;
     if (status && status !== 'All') query.status = status;
-    if (branch && branch !== 'All Branches') query.branch = branch;
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
       query.$or = [{ entryNumber: rx }, { narration: rx }, { referenceNumber: rx }];
     }
 
     const vouchers = await JournalVoucher.find(query).sort({ createdAt: -1 });
-    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
-    const all = await JournalVoucher.find(kpiFilter);
+    const all = await JournalVoucher.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {});
 
     return res.status(200).json({
       success: true,
@@ -370,9 +399,13 @@ export const createJournalVoucher = async (req, res, next) => {
     if (!body.date) {
       return res.status(400).json({ success: false, message: 'Entry date is required' });
     }
-    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    const requestedBranch = resolveScopedWriteBranch(req.user, body.branch);
+    const branchRes = await validateBranchSelection(requestedBranch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
+    }
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
+      return denyBranchAccess(res, req, branchRes.branch, 'journal voucher');
     }
     body.branch = branchRes.branch;
 
@@ -394,6 +427,9 @@ export const updateJournalVoucher = async (req, res, next) => {
     if (!voucher) {
       return res.status(404).json({ success: false, message: 'Journal voucher not found' });
     }
+    if (!canUserAccessBranch(req.user, voucher.branch)) {
+      return denyBranchAccess(res, req, voucher.branch, 'journal voucher');
+    }
     if (voucher.status === 'Posted') {
       return res.status(409).json({
         success: false,
@@ -404,6 +440,9 @@ export const updateJournalVoucher = async (req, res, next) => {
       const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) {
         return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'journal voucher');
       }
       req.body.branch = branchRes.branch;
     }
@@ -427,6 +466,9 @@ export const deleteJournalVoucher = async (req, res, next) => {
     const voucher = await JournalVoucher.findById(req.params.id);
     if (!voucher) {
       return res.status(404).json({ success: false, message: 'Journal voucher not found' });
+    }
+    if (!canUserAccessBranch(req.user, voucher.branch)) {
+      return denyBranchAccess(res, req, voucher.branch, 'journal voucher');
     }
     if (voucher.status === 'Posted') {
       return res.status(409).json({
@@ -454,6 +496,9 @@ export const postJournalVoucher = async (req, res, next) => {
     const voucher = await JournalVoucher.findById(req.params.id);
     if (!voucher) {
       return res.status(404).json({ success: false, message: 'Journal voucher not found' });
+    }
+    if (!canUserAccessBranch(req.user, voucher.branch)) {
+      return denyBranchAccess(res, req, voucher.branch, 'journal voucher');
     }
     if (voucher.status === 'Posted') {
       return res.status(409).json({ success: false, message: 'This journal voucher is already posted' });
@@ -498,6 +543,9 @@ export const reverseJournalVoucher = async (req, res, next) => {
     const voucher = await JournalVoucher.findById(req.params.id);
     if (!voucher) {
       return res.status(404).json({ success: false, message: 'Journal voucher not found' });
+    }
+    if (!canUserAccessBranch(req.user, voucher.branch)) {
+      return denyBranchAccess(res, req, voucher.branch, 'journal voucher');
     }
     if (voucher.status === 'Reversed') {
       return res.status(409).json({ success: false, message: 'This journal voucher is already reversed' });

@@ -1,6 +1,7 @@
 import Expense from '../../models/accounts/Expense.js';
 import StockInward from '../../models/accounts/StockInward.js';
 import { round2 } from '../../utils/accountsEngine.js';
+import { branchScopeMongoFilter, canUserAccessBranch } from '../../utils/branchHelper.js';
 
 const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
@@ -50,12 +51,23 @@ const fromInward = (i) => {
 export const getInwardExpenses = async (req, res, next) => {
   try {
     const { type, category, branch, q, from, to } = req.query;
-    const [expenses, inwards] = await Promise.all([Expense.find(), StockInward.find()]);
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Inward and expense records retrieved successfully',
+        data: [],
+        kpis: { totalRecords: 0, expenseCount: 0, inwardCount: 0, totalExpenses: 0, totalInward: 0, totalSpend: 0, payable: 0 }
+      });
+    }
+    const [expenses, inwards] = await Promise.all([
+      Expense.find(brCheck.filter ? { branch: brCheck.filter } : {}),
+      StockInward.find(brCheck.filter ? { branch: brCheck.filter } : {})
+    ]);
 
-    let rows = [...expenses.map(fromExpense), ...inwards.map(fromInward)];
+    let rows = [...expenses.map(fromExpense), ...inwards.map(fromInward)].filter((r) => canUserAccessBranch(req.user, r.branch));
     if (type === 'Inward' || type === 'Expense') rows = rows.filter((r) => r.kind === type);
     if (category && category !== 'All') rows = rows.filter((r) => r.category === category);
-    if (branch && branch !== 'All Branches') rows = rows.filter((r) => r.branch === branch);
     if (from) rows = rows.filter((r) => String(r.date || '') >= from);
     if (to) rows = rows.filter((r) => String(r.date || '') <= to);
     if (q && q.trim()) {

@@ -1,15 +1,7 @@
 import ProjectStage from '../models/ProjectStage.js';
 import { demoSeedEnabled } from '../utils/demoSeed.js';
 
-export const SEED_PROJECT_STAGES = [
-  { name: 'Requirement Analysis', description: 'Scope, requirements and sign-off', sequence: 1, status: 'Active' },
-  { name: 'Design', description: 'UI / UX and solution design', sequence: 2, status: 'Active' },
-  { name: 'Development', description: 'Build and integration', sequence: 3, status: 'Active' },
-  { name: 'Testing', description: 'QA and user acceptance', sequence: 4, status: 'Active' },
-  { name: 'Deployment', description: 'Go-live and release', sequence: 5, status: 'Active' },
-  { name: 'Handover', description: 'Documentation and client handover', sequence: 6, status: 'Active' },
-  { name: 'Support & Maintenance', description: 'Post go-live support', sequence: 7, status: 'Inactive' }
-];
+export const SEED_PROJECT_STAGES = [];
 
 const collation = { locale: 'en', strength: 2 };
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

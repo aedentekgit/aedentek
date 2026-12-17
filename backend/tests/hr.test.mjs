@@ -403,6 +403,10 @@ async function runTests() {
     const dupRun = await request('POST', '/api/hr/payroll/run', { period: '2026-11', branch: 'TestBranch' });
     check(dupRun.status === 409, 'a payroll run cannot be duplicated for the same period and branch');
 
+    // "All Branches" overlaps every branch run for the period, so it must be refused (no records are created).
+    const overlapRun = await request('POST', '/api/hr/payroll/run', { period: '2026-11', branch: 'All Branches' });
+    check(overlapRun.status === 409, 'an All Branches payroll run is refused when a branch run already exists for the period');
+
     const advanceAfterRun = await SalaryAdvance.findById(advId);
     check(advanceAfterRun.recovered > 0, 'the advance recovered amount is persisted on the advance');
     check(advanceAfterRun.balance === round2(10000 - advanceAfterRun.recovered), 'the advance balance tracks the recovery');
@@ -417,8 +421,11 @@ async function runTests() {
     const runGet = await request('GET', `/api/hr/payroll/${run._id}`);
     check(runGet.status === 200 && runGet.body.data.payslips.length > 0, 'GET /api/hr/payroll/:id returns the run with its payslips');
 
+    const blockedDelete = await request('DELETE', `/api/hr/payroll/${run._id}`);
+    check(blockedDelete.status === 409, 'a Paid payroll run cannot be deleted');
+    await PayrollRun.updateOne({ _id: run._id }, { status: 'Draft' });
     const deletedRun = await request('DELETE', `/api/hr/payroll/${run._id}`);
-    check(deletedRun.status === 200, 'DELETE /api/hr/payroll/:id removes the run');
+    check(deletedRun.status === 200, 'DELETE /api/hr/payroll/:id removes a Draft run');
     const advanceAfterDelete = await SalaryAdvance.findById(advId);
     check(advanceAfterDelete.recovered === 0, 'deleting a payroll run reverses the advance recovery');
     check(advanceAfterDelete.balance === 10000, 'deleting a payroll run restores the advance balance');

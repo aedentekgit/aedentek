@@ -1,7 +1,7 @@
 {
-  "name": "Tessly — Calder & Moss Sales",
-  "short_name": "Tessly",
-  "description": "Clients, deals, projects, invoices and outreach for Calder & Moss Surfaces.",
+  "name": "Aedentek CRM",
+  "short_name": "Aedentek CRM",
+  "description": "Clients, deals, projects, invoices, accounts, HR and outreach CRM.",
   "start_url": "/today",
   "scope": "/",
   "display": "standalone",

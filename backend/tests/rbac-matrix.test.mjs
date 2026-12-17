@@ -96,15 +96,19 @@ async function runTests() {
     assert.equal(adminLogin.status, 200, 'Admin login must succeed');
     const adminTok = adminLogin.data.token || adminLogin.data.authKey;
     assert.equal(adminLogin.data.user.isSuperAdmin, true, 'Admin must have isSuperAdmin=true');
+    const optRes = await request('GET', '/api/hr/branches/options', null, adminTok);
+    const branchesList = Array.isArray(optRes.data?.data) ? optRes.data.data : [];
+    const primaryBranch = branchesList.find((b) => /^bandra$/i.test(b)) || branchesList[0] || 'Bandra';
+    const altBranch = branchesList.find((b) => b.toLowerCase() !== primaryBranch.toLowerCase()) || 'Chennai';
 
-    // Create Super Admin test client & deal in two distinct branches ('Andheri', 'Bandra')
+    // Create Super Admin test client & deal in two distinct active branches
     const andheriClient = await request('POST', '/api/clients', {
-      company: `RBAC Andheri Co ${stamp}`,
-      name: 'Andheri Owner',
-      email: `andheri.${stamp}@example.com`,
+      company: `RBAC AltBranch Co ${stamp}`,
+      name: 'AltBranch Owner',
+      email: `altbr.${stamp}@example.com`,
       phone: '9820011101',
       category: 'Enterprise',
-      branch: 'Andheri'
+      branch: altBranch
     }, adminTok);
     assert.equal(andheriClient.status, 201);
     cleanup.clients.push(andheriClient.data.data._id);
@@ -163,7 +167,7 @@ async function runTests() {
       assert.equal(clRes.status, 200);
       const companies = (clRes.data.data || []).map((c) => c.company);
       assert(companies.includes(`RBAC Bandra Co ${stamp}`), 'Branch Admin sees own branch client');
-      assert(!companies.includes(`RBAC Andheri Co ${stamp}`), 'Branch Admin must NOT see other branch client');
+      assert(!companies.includes(`RBAC AltBranch Co ${stamp}`), 'Branch Admin must NOT see other branch client');
 
       const accRes = await request('GET', '/api/accounts/dashboard', null, baTok);
       assert.equal(accRes.status, 200, 'Branch Admin allowed on accounts');
@@ -208,7 +212,7 @@ async function runTests() {
         password: pw,
         role: rName,
         accessLevel: rName,
-        branch: 'Andheri',
+        branch: altBranch,
         active: true
       });
       cleanup.users.push(u._id);
@@ -268,7 +272,7 @@ async function runTests() {
         password: pw,
         role: rName,
         accessLevel: rName,
-        branch: 'Andheri',
+        branch: altBranch,
         active: true
       });
       cleanup.users.push(u._id);
@@ -281,7 +285,7 @@ async function runTests() {
       const clView = await request('GET', '/api/clients', null, tok);
       assert.equal(clView.status, 200, 'Client view allowed');
 
-      const clCreateBlocked = await request('POST', '/api/clients', { company: 'Denied Co', branch: 'Andheri' }, tok);
+      const clCreateBlocked = await request('POST', '/api/clients', { company: 'Denied Co', branch: altBranch }, tok);
       assert.equal(clCreateBlocked.status, 403, 'Client edit:false must block POST /api/clients');
 
       const clDelBlocked = await request('DELETE', `/api/clients/${andheriClient.data.data._id}`, null, tok);
@@ -289,7 +293,7 @@ async function runTests() {
 
       const dlView = await request('GET', '/api/deals', null, tok);
       assert.equal(dlView.status, 200, 'Deal view allowed');
-      const dlPostBlocked = await request('POST', '/api/deals', { title: 'Denied Deal', branch: 'Andheri', value: 100 }, tok);
+      const dlPostBlocked = await request('POST', '/api/deals', { title: 'Denied Deal', branch: altBranch, value: 100 }, tok);
       assert.equal(dlPostBlocked.status, 403, 'Deal edit:false must block POST /api/deals');
     });
 
@@ -299,7 +303,7 @@ async function runTests() {
       const rCreate = await request('POST', '/api/roles', {
         name: rName,
         accessScope: 'branch',
-        branches: ['Andheri'],
+        branches: [altBranch],
         branchUniversalAccess: false,
         access: {
           '/today': { view: true, edit: false, delete: false, own: true },
@@ -318,7 +322,7 @@ async function runTests() {
         password: pw,
         role: rName,
         accessLevel: rName,
-        branch: 'Andheri',
+        branch: altBranch,
         active: true
       });
       const uB = await User.create({
@@ -328,7 +332,7 @@ async function runTests() {
         password: pw,
         role: rName,
         accessLevel: rName,
-        branch: 'Andheri',
+        branch: altBranch,
         active: true
       });
       cleanup.users.push(uA._id, uB._id);
@@ -336,14 +340,14 @@ async function runTests() {
       const tokA = (await loginAs(uA.username, pw)).data.token;
       const tokB = (await loginAs(uB.username, pw)).data.token;
 
-      const dA = await request('POST', '/api/deals', { title: `Alpha Deal ${stamp}`, stage: 'qualify', value: 1000, branch: 'Andheri' }, tokA);
-      const dB = await request('POST', '/api/deals', { title: `Beta Deal ${stamp}`, stage: 'qualify', value: 2000, branch: 'Andheri' }, tokB);
+      const dA = await request('POST', '/api/deals', { title: `Alpha Deal ${stamp}`, stage: 'qualify', value: 1000, branch: altBranch }, tokA);
+      const dB = await request('POST', '/api/deals', { title: `Beta Deal ${stamp}`, stage: 'qualify', value: 2000, branch: altBranch }, tokB);
       assert.equal(dA.status, 201);
       assert.equal(dB.status, 201);
       cleanup.deals.push(dA.data.data._id, dB.data.data._id);
 
-      const cA = await request('POST', '/api/clients', { company: `Alpha Client ${stamp}`, name: `Alpha Contact`, phone: '9820012301', category: 'Enterprise', branch: 'Andheri', email: `a${stamp}@ex.com` }, tokA);
-      const cB = await request('POST', '/api/clients', { company: `Beta Client ${stamp}`, name: `Beta Contact`, phone: '9820012302', category: 'Enterprise', branch: 'Andheri', email: `b${stamp}@ex.com` }, tokB);
+      const cA = await request('POST', '/api/clients', { company: `Alpha Client ${stamp}`, name: `Alpha Contact`, phone: '9820012301', category: 'Enterprise', branch: altBranch, email: `a${stamp}@ex.com` }, tokA);
+      const cB = await request('POST', '/api/clients', { company: `Beta Client ${stamp}`, name: `Beta Contact`, phone: '9820012302', category: 'Enterprise', branch: altBranch, email: `b${stamp}@ex.com` }, tokB);
       assert.equal(cA.status, 201, `cA failed: ${JSON.stringify(cA.data)}`);
       assert.equal(cB.status, 201, `cB failed: ${JSON.stringify(cB.data)}`);
       cleanup.clients.push(cA.data.data._id, cB.data.data._id);
@@ -438,7 +442,7 @@ async function runTests() {
         password: pw,
         role: rName,
         accessLevel: rName,
-        branch: 'Andheri',
+        branch: altBranch,
         active: true
       });
       cleanup.users.push(u._id);

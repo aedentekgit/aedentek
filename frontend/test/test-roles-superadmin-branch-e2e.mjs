@@ -159,16 +159,16 @@ try {
   await page.click('[data-testid="scope-branch"]');
   await sleep(200);
   const afterSwitchBranch = await page.evaluate(() => {
-    const statusEl = document.querySelector('.rl-modal select[name="roleStatus"]');
-    const branchEl = document.querySelector('[data-testid="branch-dropdown-trigger"]');
-    const sRect = statusEl?.getBoundingClientRect();
+    const scopeHeadEl = document.querySelector('.rl-scope-panel__head');
+    const branchEl = document.querySelector('.rl-scope-panel [data-testid="branch-dropdown-trigger"]');
+    const hRect = scopeHeadEl?.getBoundingClientRect();
     const bRect = branchEl?.getBoundingClientRect();
     return {
       branchActive: document.querySelector('[data-testid="scope-branch"]')?.classList.contains('is-on') || false,
       branchDdVisible: Boolean(branchEl),
       placeholderText: branchEl?.textContent?.trim() || '',
       noColorSwatches: !document.querySelector('.rl-swatches') && !(document.querySelector('.rl-identity-card')?.textContent || '').includes('Badge Color'),
-      branchAlignedWithStatusRow: Boolean(sRect && bRect && Math.abs(sRect.top - bRect.top) <= 6)
+      branchBelowScopeHead: Boolean(hRect && bRect && bRect.top >= hRect.bottom - 2)
     };
   });
 
@@ -247,7 +247,7 @@ try {
       afterSwitchBranch.branchActive &&
       afterSwitchBranch.branchDdVisible &&
       afterSwitchBranch.noColorSwatches &&
-      afterSwitchBranch.branchAlignedWithStatusRow &&
+      afterSwitchBranch.branchBelowScopeHead &&
       afterSwitchBranch.placeholderText.includes('Select allowed branch') &&
       !ddOptions.hasAllOption &&
       ddOptions.opts.includes(branchA) &&

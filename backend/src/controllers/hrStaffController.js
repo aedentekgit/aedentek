@@ -7,7 +7,13 @@ import PayrollRun from '../models/PayrollRun.js';
 import { hashBcrypt } from '../utils/password.js';
 import { safeContains } from '../utils/hrCrud.js';
 import { normalizeRole, resolveRolePolicy, isSuperAdminUser, ROLES } from '../middleware/rbac.js';
-import { validateBranchSelection } from '../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 import Role from '../models/Role.js';
 import { roleAssignDenial, roleBranchesDenial, roleSupportsBranch } from './roleController.js';
 
@@ -117,7 +123,7 @@ const syncUserAccount = async (staff, rawPassword = null) => {
   const payload = {
     username,
     email,
-    branch: staff.branch || 'Bandra',
+    branch: staff.branch || '',
     role: normalizedRole,
     accessLevel: normalizedRole,
     staffRef: staff._id,
@@ -152,8 +158,17 @@ const syncUserAccount = async (staff, rawPassword = null) => {
 export const getAllStaff = async (req, res, next) => {
   try {
     const { branch, department, status, q } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Staff retrieved successfully',
+        data: [],
+        kpis: { totalStaff: 0, activeStaff: 0, onLeave: 0, trainers: 0, branches: [] }
+      });
+    }
     const query = {};
-    if (branch && branch !== 'All Branches') query.branch = branch;
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (department && department !== 'All') query.department = department;
     if (status && status !== 'All') query.status = status;
     if (q && q.trim()) {
@@ -162,7 +177,7 @@ export const getAllStaff = async (req, res, next) => {
     }
 
     const staff = await Staff.find(query).sort({ createdAt: -1 });
-    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const kpiFilter = brCheck.filter ? { branch: brCheck.filter } : {};
     const all = await Staff.find(kpiFilter);
     const trainers = all.filter((s) => s.role === 'Trainer' || s.department === 'Trainers');
 
@@ -188,11 +203,11 @@ export const getAllStaff = async (req, res, next) => {
 // ---------------------------------------------------------------------------
 export const getStaffBranches = async (req, res, next) => {
   try {
-    const branches = await Staff.distinct('branch');
+    const branches = (await Staff.distinct('branch')).filter((b) => b && canUserAccessBranch(req.user, b));
     return res.status(200).json({
       success: true,
       message: 'Branches retrieved successfully',
-      data: branches.filter(Boolean).sort()
+      data: branches.sort()
     });
   } catch (error) {
     return next(error);
@@ -219,6 +234,9 @@ export const getStaffById = async (req, res, next) => {
     }
     if (!staff) {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
+    }
+    if (!canUserAccessBranch(req.user, staff.branch)) {
+      return denyBranchAccess(res, req, staff.branch, 'staff record');
     }
 
     const prevPolicy = await resolveRolePolicy(normalizeRole(staff.accessLevel || 'Staff'));
@@ -257,6 +275,9 @@ export const createStaff = async (req, res, next) => {
       return res.status(400).json({ success: false, message: branchRes.message });
     }
     body.branch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, body.branch)) {
+      return denyBranchAccess(res, req, body.branch, 'staff record');
+    }
     if (!body.joiningDate) {
       return res.status(400).json({ success: false, message: 'Joining date is required' });
     }
@@ -380,6 +401,9 @@ export const updateStaff = async (req, res, next) => {
     if (!staff) {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
     }
+    if (!canUserAccessBranch(req.user, staff.branch)) {
+      return denyBranchAccess(res, req, staff.branch, 'staff record');
+    }
 
     const prevPolicy = await resolveRolePolicy(normalizeRole(staff.accessLevel || 'Staff'));
     if (prevPolicy.isSuperAdmin && !isSuperAdminUser(req.user)) {
@@ -399,6 +423,9 @@ export const updateStaff = async (req, res, next) => {
         return res.status(400).json({ success: false, message: branchRes.message });
       }
       body.branch = branchRes.branch;
+      if (!canUserWriteBranch(req.user, body.branch)) {
+        return denyBranchAccess(res, req, body.branch, 'staff record');
+      }
     }
 
     if (body.biometricId && body.biometricId !== staff.biometricId) {
@@ -538,6 +565,9 @@ export const deleteStaff = async (req, res, next) => {
     }
     if (!staff) {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
+    }
+    if (!canUserAccessBranch(req.user, staff.branch)) {
+      return denyBranchAccess(res, req, staff.branch, 'staff record');
     }
 
     const prevPolicy = await resolveRolePolicy(normalizeRole(staff.accessLevel || 'Staff'));

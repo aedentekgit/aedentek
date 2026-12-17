@@ -30,6 +30,7 @@ const enforceHrBranch = async (body, existing, req, { allowAll = true, required 
 const leaveTypeCrud = buildCrud({
   Model: LeaveType,
   entity: 'Leave type',
+  branchScoped: 'shared',
   beforeSave: (body, existing, req) =>
     enforceHrBranch(body, existing, req, { allowAll: true, required: Boolean(existing && body?.branch !== undefined), defaultToPrimary: !existing, fallbackAll: true }),
   buildQuery: (req) => {
@@ -58,6 +59,7 @@ export const deleteLeaveType = leaveTypeCrud.remove;
 const shiftCrud = buildCrud({
   Model: Shift,
   entity: 'Shift',
+  branchScoped: 'shared',
   beforeSave: (body, existing, req) =>
     enforceHrBranch(body, existing, req, { allowAll: true, required: Boolean(existing && body?.branch !== undefined), defaultToPrimary: !existing, fallbackAll: true }),
   buildQuery: (req) => {
@@ -86,6 +88,7 @@ export const deleteShift = shiftCrud.remove;
 const salaryStructureCrud = buildCrud({
   Model: SalaryStructure,
   entity: 'Salary structure',
+  branchScoped: true,
   beforeSave: async (body, existing, req) => {
     if (!existing && !body.staffRef && !body.staffId) {
       throw Object.assign(new Error('Employee (staffRef or staffId) is required'), { statusCode: 400 });
@@ -134,6 +137,11 @@ export const deleteSalaryStructure = salaryStructureCrud.remove;
 const salaryAdvanceCrud = buildCrud({
   Model: SalaryAdvance,
   entity: 'Salary advance',
+  branchScoped: true,
+  resolveBranch: async (doc) => {
+    if (!doc?.staffRef) return '';
+    try { return (await Staff.findById(doc.staffRef).select('branch').lean())?.branch || ''; } catch { return ''; }
+  },
   buildQuery: async (req) => {
     const query = {};
     if (req.query.status) query.status = req.query.status;
@@ -164,6 +172,11 @@ export const deleteSalaryAdvance = salaryAdvanceCrud.remove;
 const payrollAdjustmentCrud = buildCrud({
   Model: PayrollAdjustment,
   entity: 'Payroll adjustment',
+  branchScoped: true,
+  resolveBranch: async (doc) => {
+    if (!doc?.staffRef) return '';
+    try { return (await Staff.findById(doc.staffRef).select('branch').lean())?.branch || ''; } catch { return ''; }
+  },
   buildQuery: async (req) => {
     const query = {};
     if (req.query.period) query.period = req.query.period;

@@ -1,7 +1,14 @@
 import Emi from '../../models/accounts/Emi.js';
 import { nextEntryNumber, round2 } from '../../utils/accountsEngine.js';
 import { computeEmi, progressOf, validateEmiInput } from '../../utils/emiEngine.js';
-import { validateBranchSelection } from '../../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../../utils/branchHelper.js';
 
 const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
@@ -45,14 +52,23 @@ const badRequest = (res, errors) =>
 export const getAllEmis = async (req, res, next) => {
   try {
     const { category, status, branch, q } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'EMI plans retrieved successfully',
+        data: [],
+        kpis: { totalPlans: 0, activeEmis: 0, monthlyOutflow: 0, totalCharges: 0, outstanding: 0 }
+      });
+    }
     const query = {};
     if (category && category !== 'All') query.category = category;
-    if (branch && branch !== 'All Branches') query.branch = branch;
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
       query.$or = [{ emiNumber: rx }, { productName: rx }, { category: rx }];
     }
-    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const kpiFilter = brCheck.filter ? { branch: brCheck.filter } : {};
     const [docs, all] = await Promise.all([Emi.find(query).sort({ createdAt: -1 }), Emi.find(kpiFilter)]);
     let data = docs.map(decorate);
     if (status && status !== 'All') data = data.filter((d) => d.status === status);
@@ -88,6 +104,7 @@ export const getEmiById = async (req, res, next) => {
   try {
     const doc = await Emi.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'EMI plan not found' });
+    if (!canUserAccessBranch(req.user, doc.branch)) return denyBranchAccess(res, req, doc.branch, 'EMI plan');
     const { schedule } = computeEmi(doc);
     return res.status(200).json({
       success: true,
@@ -101,9 +118,10 @@ export const getEmiById = async (req, res, next) => {
 
 export const createEmi = async (req, res, next) => {
   try {
-    const rawBranch = req.body?.branch;
+    const rawBranch = resolveScopedWriteBranch(req.user, req.body?.branch);
     const branchRes = await validateBranchSelection(rawBranch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+    if (!canUserWriteBranch(req.user, branchRes.branch)) return denyBranchAccess(res, req, branchRes.branch, 'EMI plan');
     const body = clean({ ...(req.body || {}), branch: branchRes.branch });
     const errors = validateEmiInput(body);
     if (errors.length) return badRequest(res, errors);
@@ -119,9 +137,11 @@ export const updateEmi = async (req, res, next) => {
   try {
     const doc = await Emi.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'EMI plan not found' });
+    if (!canUserAccessBranch(req.user, doc.branch)) return denyBranchAccess(res, req, doc.branch, 'EMI plan');
     if (req.body?.branch !== undefined) {
       const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      if (!canUserWriteBranch(req.user, branchRes.branch)) return denyBranchAccess(res, req, branchRes.branch, 'EMI plan');
       req.body.branch = branchRes.branch;
     }
     const merged = clean(req.body, {
@@ -148,6 +168,7 @@ export const payEmi = async (req, res, next) => {
   try {
     const doc = await Emi.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'EMI plan not found' });
+    if (!canUserAccessBranch(req.user, doc.branch)) return denyBranchAccess(res, req, doc.branch, 'EMI plan');
     if (doc.paidCount >= doc.emiCount) {
       return res.status(409).json({ success: false, message: 'All EMIs for this plan are already paid' });
     }
@@ -161,8 +182,10 @@ export const payEmi = async (req, res, next) => {
 
 export const deleteEmi = async (req, res, next) => {
   try {
-    const doc = await Emi.findByIdAndDelete(req.params.id);
-    if (!doc) return res.status(404).json({ success: false, message: 'EMI plan not found' });
+    const existing = await Emi.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'EMI plan not found' });
+    if (!canUserAccessBranch(req.user, existing.branch)) return denyBranchAccess(res, req, existing.branch, 'EMI plan');
+    await Emi.findByIdAndDelete(req.params.id);
     return res.status(200).json({ success: true, message: 'EMI plan deleted successfully', data: { id: req.params.id } });
   } catch (error) {
     return next(error);

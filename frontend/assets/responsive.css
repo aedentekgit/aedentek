@@ -1500,3 +1500,37 @@ html body main.glv3-page {
     height: 15px !important;
   }
 }
+
+/* Print / Save as PDF: hide skip link, mobile bottom tabbar/sheets & responsive drawer chrome cleanly */
+@media print {
+  html body a.skip,
+  html body .skip,
+  html body nav.tabbar,
+  html body nav.tabbar.tabbar--v5,
+  html body .tabbar,
+  html body .msheet,
+  html body .side,
+  html body header.top,
+  html body .top,
+  html body .tstack,
+  html body .toast,
+  html body .scrim,
+  html body .backdrop {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  html body .drawer:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet),
+  html body .drawer:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__body,
+  html body #main:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) {
+    position: static !important;
+    inset: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+}

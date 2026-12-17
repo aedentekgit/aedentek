@@ -156,15 +156,30 @@
       dropdown.style.top = `${Math.max(MARGIN, Math.floor(topPx))}px`;
     })();
 
-    // The panel is position:fixed, so close it when the page scrolls or resizes underneath it.
-    const onScrollClose = (ev) => { if (!dropdown.contains(ev.target)) closeAll(); };
-    window.addEventListener('scroll', onScrollClose, true);
-    window.addEventListener('resize', closeAll);
+    // The panel is position:fixed, so close it when the underlying page actually scrolls the anchor away.
+    const anchorTop = rect.top;
+    const anchorLeft = rect.left;
+    const openedAt = performance.now();
+    const onScrollClose = (ev) => {
+      if (ev.target && dropdown.contains(ev.target)) return;
+      if (performance.now() - openedAt < 120) return;
+      const cur = select.getBoundingClientRect();
+      if (Math.abs(cur.top - anchorTop) < 3 && Math.abs(cur.left - anchorLeft) < 3) return;
+      closeAll();
+    };
+    requestAnimationFrame(() => {
+      if (activeDropdown === dropdown) {
+        window.addEventListener('scroll', onScrollClose, true);
+        window.addEventListener('resize', closeAll);
+      }
+    });
     dropdown._cleanupScroll = () => { window.removeEventListener('scroll', onScrollClose, true); window.removeEventListener('resize', closeAll); };
 
-    // Scroll selected into view
+    // Scroll selected item inside the panel without scrolling outer containers
     const selectedItem = dropdown.querySelector('.is-selected');
-    if (selectedItem) selectedItem.scrollIntoView({ block: 'nearest' });
+    if (selectedItem && dropdown.scrollHeight > dropdown.clientHeight) {
+      dropdown.scrollTop = Math.max(0, selectedItem.offsetTop - Math.floor((dropdown.clientHeight - selectedItem.offsetHeight) / 2));
+    }
 
     // Keyboard navigation
     function handleKeyDown(ev) {
@@ -215,27 +230,75 @@
     select.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  // Intercept click on native <select>
+  function resolveTargetSelect(target) {
+    if (!target || !target.closest) return null;
+    if (target.closest('.theme-dropdown')) return null;
+    const direct = target.closest('select');
+    if (direct) return direct;
+    const lbl = target.closest('label');
+    if (!lbl || target.closest('input, textarea, button, a')) return null;
+    const ctrl = lbl.control || (lbl.htmlFor ? document.getElementById(lbl.htmlFor) : null) || lbl.querySelector('select');
+    return ctrl && ctrl.tagName === 'SELECT' ? ctrl : null;
+  }
+
+  function isEligibleSelect(sel) {
+    return Boolean(sel && !sel.disabled && !sel.hasAttribute('multiple') && !(sel.size > 1));
+  }
+
+  function focusWithoutScroll(el) {
+    try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+  }
+
+  // Intercept pointerdown/mousedown/mouseup/click on native <select> AND its <label> title
   document.addEventListener('pointerdown', (ev) => {
-    const sel = ev.target.closest('select');
-    if (sel && !sel.disabled) {
-      // Check if clicking inside an active theme dropdown
-      if (ev.target.closest('.theme-dropdown')) return;
+    if (ev.target && ev.target.closest && (ev.target.closest('.theme-dropdown') || ev.target.closest('.theme-calendar'))) return;
+    const sel = resolveTargetSelect(ev.target);
+    if (isEligibleSelect(sel)) {
       ev.preventDefault();
       ev.stopPropagation();
-      sel.focus();
+      focusWithoutScroll(sel);
       openThemedSelect(sel);
-    } else if (!ev.target.closest('.theme-dropdown') && !ev.target.closest('.theme-calendar')) {
+    } else if (!isDateInput(ev.target) && !isMonth(ev.target)) {
       closeAll();
     }
   }, true);
 
-  // Close on outside scroll (except scrolling inside dropdown)
-  window.addEventListener('scroll', (ev) => {
-    if (activeDropdown && !activeDropdown.contains(ev.target)) {
-      closeAll();
+  ['mousedown', 'mouseup', 'click'].forEach((type) => {
+    document.addEventListener(type, (ev) => {
+      const sel = resolveTargetSelect(ev.target);
+      if (isEligibleSelect(sel)) {
+        ev.preventDefault();
+        if (type === 'click') {
+          ev.stopPropagation();
+          focusWithoutScroll(sel);
+          if (!activeDropdown) openThemedSelect(sel);
+        }
+      }
+    }, true);
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    if (activeDropdown) return;
+    const sel = ev.target && ev.target.tagName === 'SELECT' ? ev.target : null;
+    if (!isEligibleSelect(sel)) return;
+    if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'F4' || (ev.altKey && ev.key === 'ArrowDown')) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openThemedSelect(sel);
     }
-  }, { passive: true, capture: true });
+  }, true);
+
+  try {
+    if (typeof HTMLSelectElement !== 'undefined' && HTMLSelectElement.prototype && HTMLSelectElement.prototype.showPicker) {
+      const nativeSelectShow = HTMLSelectElement.prototype.showPicker;
+      HTMLSelectElement.prototype.showPicker = function () {
+        if (isEligibleSelect(this)) { openThemedSelect(this); return undefined; }
+        return nativeSelectShow.apply(this, arguments);
+      };
+    }
+  } catch (e) { /* ignore */ }
+
+  // Scroll closing for select dropdowns is handled per-instance in openThemedSelect via onScrollClose.
 
 
   // --- 2. THEME-BASED MONTHLY CALENDAR PICKER ---
@@ -340,7 +403,7 @@
 
   // Intercept month/calendar input clicks
   document.addEventListener('pointerdown', (ev) => {
-    const input = ev.target.closest('input[type="month"], input.month-picker, input[data-calendar="month"]');
+    const input = ev.target && ev.target.closest ? ev.target.closest('input[type="month"], input.month-picker, input[data-calendar="month"]') : null;
     if (input && !input.disabled && !input.readOnly) {
       ev.preventDefault();
       ev.stopPropagation();
@@ -354,6 +417,8 @@
   // block every other way of opening it (click on the picker icon, keyboard, showPicker()).
   const MONTH_SEL = 'input[type="month"], input.month-picker, input[data-calendar="month"]';
   const isMonth = (t) => t && t.closest && t.closest(MONTH_SEL);
+  const DATE_SEL = 'input[type="date"], input[data-calendar="date"]';
+  const isDateInput = (t) => t && t.closest && t.closest(DATE_SEL);
   ['mousedown', 'mouseup', 'click'].forEach((type) => {
     document.addEventListener(type, (ev) => {
       const input = isMonth(ev.target);
@@ -376,6 +441,7 @@
     if (nativeShow) {
       HTMLInputElement.prototype.showPicker = function () {
         if (this.type === 'month') { openMonthlyCalendar(this); return undefined; }
+        if (this.type === 'date') { openDateCalendar(this); return undefined; }
         return nativeShow.apply(this, arguments);
       };
     }
@@ -450,8 +516,10 @@
     else if (rect.bottom + 4 + h > window.innerHeight - 12) cal.style.top = `${Math.max(12, window.innerHeight - h - 12)}px`;
   }
 
+  // Date picker event interception (DATE_SEL / isDateInput defined above)
+
   document.addEventListener('pointerdown', (ev) => {
-    const input = ev.target.closest && ev.target.closest('input[type="date"]');
+    const input = isDateInput(ev.target);
     if (input && !input.disabled && !input.readOnly) {
       ev.preventDefault();
       ev.stopPropagation();
@@ -459,10 +527,27 @@
       openDateCalendar(input);
     }
   }, true);
+  ['mousedown', 'mouseup', 'click'].forEach((type) => {
+    document.addEventListener(type, (ev) => {
+      const input = isDateInput(ev.target);
+      if (input && !input.disabled && !input.readOnly) {
+        ev.preventDefault();
+        if (type === 'click') {
+          ev.stopPropagation();
+          input.focus();
+          if (!activeCalendar) openDateCalendar(input);
+        }
+      }
+    }, true);
+  });
   // block the native picker from keyboard / programmatic opening too
   document.addEventListener('keydown', (ev) => {
-    const input = ev.target && ev.target.matches && ev.target.matches('input[type="date"]') ? ev.target : null;
-    if (input && (ev.key === 'Enter' || ev.key === ' ' || (ev.altKey && ev.key === 'ArrowDown'))) { ev.preventDefault(); openDateCalendar(input); }
+    const input = ev.target && ev.target.matches && ev.target.matches(DATE_SEL) ? ev.target : null;
+    if (!input || input.disabled || input.readOnly) return;
+    if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'F4' || (ev.altKey && ev.key === 'ArrowDown')) {
+      ev.preventDefault();
+      openDateCalendar(input);
+    }
   }, true);
 
   // --- 3. STRICT NUMBER INPUT VALIDATION (ONLY NUMERIC DIGITS ALLOWED) ---

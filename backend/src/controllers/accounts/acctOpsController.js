@@ -5,7 +5,14 @@ import {
   postJournal, replaceJournalForSource, removeJournalForSource,
   nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2
 } from '../../utils/accountsEngine.js';
-import { validateBranchSelection } from '../../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../../utils/branchHelper.js';
 
 const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
@@ -35,9 +42,18 @@ const syncExpenseJournal = async (expense) => {
 export const getAllExpenses = async (req, res, next) => {
   try {
     const { category, branch, q, from, to } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Expenses retrieved successfully',
+        data: [],
+        kpis: { totalExpenses: 0, operatingOverhead: 0, topCategory: '—', topCategoryAmount: 0 }
+      });
+    }
     const query = {};
     if (category && category !== 'All') query.category = category;
-    if (branch && branch !== 'All Branches') query.branch = branch;
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (from || to) {
       query.date = {};
       if (from) query.date.$gte = from;
@@ -49,7 +65,7 @@ export const getAllExpenses = async (req, res, next) => {
     }
 
     const expenses = await Expense.find(query).sort({ date: -1 });
-    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const kpiFilter = brCheck.filter ? { branch: brCheck.filter } : {};
     const all = await Expense.find(kpiFilter);
     const total = round2(all.reduce((s, e) => s + (Number(e.amount) || 0), 0));
     const byCategory = new Map();
@@ -92,11 +108,14 @@ export const createExpense = async (req, res, next) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.date)) || Number.isNaN(Date.parse(body.date))) {
       return res.status(400).json({ success: false, message: 'Expense date must be a valid date (YYYY-MM-DD)' });
     }
-    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, body.branch), { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
     }
     body.branch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, body.branch)) {
+      return denyBranchAccess(res, req, body.branch, 'expense');
+    }
 
     const category = await ExpenseCategory.findOne({ name: body.category });
     const expense = await Expense.create({
@@ -121,10 +140,16 @@ export const updateExpense = async (req, res, next) => {
     if (!expense) {
       return res.status(404).json({ success: false, message: 'Expense not found' });
     }
+    if (!canUserAccessBranch(req.user, expense.branch)) {
+      return denyBranchAccess(res, req, expense.branch, 'expense');
+    }
     if (req.body?.branch !== undefined) {
       const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) {
         return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'expense');
       }
       req.body.branch = branchRes.branch;
     }
@@ -161,6 +186,9 @@ export const deleteExpense = async (req, res, next) => {
     const expense = await Expense.findById(req.params.id);
     if (!expense) {
       return res.status(404).json({ success: false, message: 'Expense not found' });
+    }
+    if (!canUserAccessBranch(req.user, expense.branch)) {
+      return denyBranchAccess(res, req, expense.branch, 'expense');
     }
     await removeJournalForSource('Expenses', expense._id.toString());
     await Expense.findByIdAndDelete(expense._id);
@@ -288,17 +316,26 @@ export const deleteExpenseCategory = async (req, res, next) => {
 export const getAllStockInwards = async (req, res, next) => {
   try {
     const { category, status, branch, q } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Stock inwards retrieved successfully',
+        data: [],
+        kpis: { totalInwards: 0, totalProcuredValue: 0, paidToSuppliers: 0, accountsPayable: 0 }
+      });
+    }
     const query = {};
     if (category && category !== 'All') query.category = category;
     if (status && status !== 'All') query.status = status;
-    if (branch && branch !== 'All Branches') query.branch = branch;
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
       query.$or = [{ inwardNumber: rx }, { supplier: rx }, { supplierInvoice: rx }];
     }
 
     const inwards = await StockInward.find(query).sort({ createdAt: -1 });
-    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const kpiFilter = brCheck.filter ? { branch: brCheck.filter } : {};
     const all = await StockInward.find(kpiFilter);
 
     return res.status(200).json({
@@ -322,6 +359,9 @@ export const getStockInwardById = async (req, res, next) => {
     const inward = await StockInward.findById(req.params.id);
     if (!inward) {
       return res.status(404).json({ success: false, message: 'Stock inward not found' });
+    }
+    if (!canUserAccessBranch(req.user, inward.branch)) {
+      return denyBranchAccess(res, req, inward.branch, 'stock inward');
     }
     return res.status(200).json({
       success: true,
@@ -366,11 +406,14 @@ export const createStockInward = async (req, res, next) => {
     if (badItem) {
       return res.status(400).json({ success: false, message: 'Every item needs a description and a quantity of at least 1' });
     }
-    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, body.branch), { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
     }
     body.branch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, body.branch)) {
+      return denyBranchAccess(res, req, body.branch, 'stock inward');
+    }
 
     const inwardNumber = await nextEntryNumber(StockInward, 'SI', 'inwardNumber');
     const inward = await StockInward.create({ ...body, inwardNumber });
@@ -392,10 +435,16 @@ export const updateStockInward = async (req, res, next) => {
     if (!inward) {
       return res.status(404).json({ success: false, message: 'Stock inward not found' });
     }
+    if (!canUserAccessBranch(req.user, inward.branch)) {
+      return denyBranchAccess(res, req, inward.branch, 'stock inward');
+    }
     if (req.body?.branch !== undefined) {
       const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) {
         return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'stock inward');
       }
       req.body.branch = branchRes.branch;
     }
@@ -420,6 +469,9 @@ export const deleteStockInward = async (req, res, next) => {
     const inward = await StockInward.findById(req.params.id);
     if (!inward) {
       return res.status(404).json({ success: false, message: 'Stock inward not found' });
+    }
+    if (!canUserAccessBranch(req.user, inward.branch)) {
+      return denyBranchAccess(res, req, inward.branch, 'stock inward');
     }
     await removeJournalForSource('StockInward', inward._id.toString());
     await StockInward.findByIdAndDelete(inward._id);

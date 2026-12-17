@@ -4,6 +4,12 @@ import Shift from '../models/Shift.js';
 import { resolvePunch, workingHoursBetween, toDateKey } from '../utils/hrEngine.js';
 import { safeContains as contains } from '../utils/hrCrud.js';
 import { qstr, escapeRegex } from '../middleware/sanitize.js';
+import {
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 
 /** Split an ISO timestamp into its date key and "HH:MM" time (UTC). */
 const splitTimestamp = (timestamp) => {
@@ -18,13 +24,22 @@ const splitTimestamp = (timestamp) => {
 export const getAllAttendance = async (req, res, next) => {
   try {
     const { status, staffId, branch } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Attendance records retrieved successfully',
+        data: [],
+        kpis: { totalLogs: 0, present: 0, late: 0, absent: 0, halfDay: 0, onLeave: 0, workingHours: '0h 0m' }
+      });
+    }
     const month = qstr(req.query.month);
     const q = qstr(req.query.q);
     const query = {};
     if (month) query.date = new RegExp(`^${escapeRegex(month)}`);
     if (status && status !== 'All') query.status = status;
     if (staffId) query.staffId = staffId;
-    if (branch && branch !== 'All Branches') query.branch = branch;
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (q && q.trim()) {
       const rx = contains(q.trim());
       query.$or = [{ staffName: rx }, { staffId: rx }, { role: rx }];
@@ -65,6 +80,9 @@ export const getAttendanceById = async (req, res, next) => {
     if (!record) {
       return res.status(404).json({ success: false, message: 'Attendance record not found' });
     }
+    if (!canUserAccessBranch(req.user, record.branch)) {
+      return denyBranchAccess(res, req, record.branch, 'attendance record');
+    }
     return res.status(200).json({
       success: true,
       message: 'Attendance record retrieved successfully',
@@ -95,6 +113,9 @@ export const createAttendance = async (req, res, next) => {
     const staff = await Staff.findById(body.staffRef);
     if (!staff) {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
+    }
+    if (!canUserWriteBranch(req.user, staff.branch)) {
+      return denyBranchAccess(res, req, staff.branch, 'attendance record');
     }
 
     const existing = await StaffAttendance.findOne({ staffRef: staff._id, date: body.date });
@@ -212,6 +233,9 @@ export const updateAttendance = async (req, res, next) => {
     if (!record) {
       return res.status(404).json({ success: false, message: 'Attendance record not found' });
     }
+    if (!canUserAccessBranch(req.user, record.branch)) {
+      return denyBranchAccess(res, req, record.branch, 'attendance record');
+    }
 
     const body = req.body || {};
     const valid = ['Present', 'Late', 'Absent', 'Half Day', 'On Leave'];
@@ -251,10 +275,14 @@ export const updateAttendance = async (req, res, next) => {
 // ---------------------------------------------------------------------------
 export const deleteAttendance = async (req, res, next) => {
   try {
-    const record = await StaffAttendance.findByIdAndDelete(req.params.id);
+    const record = await StaffAttendance.findById(req.params.id);
     if (!record) {
       return res.status(404).json({ success: false, message: 'Attendance record not found' });
     }
+    if (!canUserAccessBranch(req.user, record.branch)) {
+      return denyBranchAccess(res, req, record.branch, 'attendance record');
+    }
+    await StaffAttendance.findByIdAndDelete(req.params.id);
     return res.status(200).json({
       success: true,
       message: 'Attendance record deleted successfully',

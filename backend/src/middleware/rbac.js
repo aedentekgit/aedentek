@@ -732,6 +732,15 @@ export const requireRole = (allowedRoles = []) => {
 
     // Built-in role explicitly in allowed list
     if (allowedRoles.includes(currentRole)) {
+      if (action === 'delete' && page && !hasFullAccessGrant(req.user) && !pageAccess(req.user, page, 'delete')) {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden',
+          code: 'RBAC_ACCESS_RESTRICTED',
+          message: `Access restricted: Role '${currentRole}' lacks 'delete' permission for ${page}.`,
+          currentRole
+        });
+      }
       return next();
     }
 

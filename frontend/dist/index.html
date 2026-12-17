@@ -1,18 +1,23 @@
 <!doctype html>
-<!-- Tessly — the sales desk of a stone and tile studio — © 2026 Calder & Moss Surfaces -->
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tessly — the sales desk of a stone and tile studio</title>
-  <meta name="description" content="Tessly is the client and deals desk of Calder &amp; Moss Surfaces, a stone, tile and terrazzo supplier: client files with every touchpoint, a deal board you drag, a forecast ladder, specification projects, invoices and commissions, outreach sequences, an inbox, a calendar, playbooks, the team's quotas, reports, settings and help — light and dark, fully animated." />
-  <meta name="theme-color" content="#edf0f3" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>CRM Workspace</title>
+  <meta name="description" content="CRM Workspace — Clients, deals, projects, invoices, accounts, and team operations." />
+  <link rel="manifest" href="/assets/manifest-DL6XA17-.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CRM Workspace" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon-BZWDSUj7.png" />
+  <link rel="icon" type="image/svg+xml" href="/assets/tessly-icon-27y-uS7P.svg" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Tessly — the sales desk of a stone and tile studio" />
-  <meta property="og:description" content="Clients, deals, projects, invoices and outreach for a surfaces studio, in one animated CRM." />
+  <meta property="og:title" content="CRM Workspace" />
+  <meta property="og:description" content="Clients, deals, projects, invoices, accounts, and team operations." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
     /* Before first paint: the saved theme, typography and sidebar rail, so a reload never
        flashes the wrong colours, fonts or the wide sidebar. Under ?record the page
@@ -30,6 +35,10 @@
 
           // Pre-paint theme color & font tokens
           var tc = JSON.parse(localStorage.getItem('tessly:theme-config') || 'null') || {};
+          var bc = JSON.parse(localStorage.getItem('tessly:brand-config') || 'null') || {};
+          if (bc && (bc.siteName || bc.companyName)) {
+            document.title = bc.siteName || bc.companyName;
+          }
           var pCol = tc.primaryColor || '#7627c4';
           var sCol = tc.secondaryColor || '#4d33b6';
           var hFont = tc.headerFont || 'Plus Jakarta Sans';
@@ -51,8 +60,9 @@
           d.style.setProperty('--font', "var(--font-paragraph)");
         }
       } catch (e) {}
-      /* rail-on: the saved choice at 1280 and up, always between 761 and 1279 */
-      var rail = function () { var w = innerWidth; d.classList.toggle('rail-on', w > 760 && (w < 1280 || d.classList.contains('is-rail'))); };
+      /* rail-on: the saved choice at 1280 and up, always between 1025 and 1279.
+         Phones and tablets (<= 1024) use the bottom tab bar + slide-in drawer instead. */
+      var rail = function () { var w = innerWidth; d.classList.toggle('rail-on', w > 1024 && (w < 1280 || d.classList.contains('is-rail'))); };
       rail(); addEventListener('resize', rail); window.__rail = rail;
       if (!rec) setTimeout(function () { d.classList.add('failsafe'); }, 4000);
       
@@ -66,10 +76,28 @@
           history.replaceState(null, '', cleanRoute);
         } catch (e) {}
       }
+
+      // Opening the base URL or an unauthenticated route always redirects straight to /login.
+      // Auth tokens live in sessionStorage only so every new tab/window starts on the login page.
+      try {
+        ['tessly:authKey', 'tessly:jwt', 'tessly:token', 'tessly:tokenExp', 'tessly:role', 'tessly:me'].forEach(function (k) {
+          localStorage.removeItem(k);
+        });
+        var sTok = sessionStorage.getItem('tessly:authKey') || sessionStorage.getItem('tessly:jwt') || sessionStorage.getItem('tessly:token');
+        var sExp = parseInt(sessionStorage.getItem('tessly:tokenExp') || '0', 10) || 0;
+        var hasSess = !!(sTok && sExp > Date.now());
+        var curP = (location.pathname || '/').replace(/\/+$/, '') || '/';
+        if (curP === '/' || curP === '/index.html' || (!hasSess && curP !== '/login' && curP !== '/signin')) {
+          history.replaceState(null, '', '/login');
+        }
+      } catch (e) {}
     })(document.documentElement);
   </script>
   <script src="/assets/date-range.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/ui-D4_WaMI9-C7E8I0B5.js">
+  <script src="/assets/branch-context.js"></script>
+  <script src="/assets/sidebar-scroll-hint.js"></script>
+  <script src="/assets/responsive.js?v=20261203b"></script>
+  <link rel="modulepreload" crossorigin href="/assets/ui-D4_WaMI9-v7vWFQYq.js">
   <link rel="icon" href="/assets/favicon-BvtZ-r0E.ico" sizes="48x48">
   <link rel="icon" href="/assets/favicon-BtLzst_0.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon-D1Kk0PIP.png">
@@ -102,6 +130,8 @@
     /* 4) Date / month / time calendar indicator + popups */
     input[type="date"], input[type="month"], input[type="time"], input[type="datetime-local"]{ color-scheme: inherit; }
     input::-webkit-calendar-picker-indicator{ cursor: pointer; opacity: .8; }
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="month"]::-webkit-calendar-picker-indicator{ pointer-events: none; }
     :root[data-theme="dark"] input::-webkit-calendar-picker-indicator{ filter: invert(1); }
 
     /* ====================================================================
@@ -248,9 +278,87 @@
         box-sizing: border-box !important;
       }
     }
+    .rbac-hide {
+      display: none !important;
+    }
+    [data-rbac-locked="1"] {
+      opacity: 0.55;
+      cursor: not-allowed !important;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      html body a.skip,
+      html body .skip,
+      html body nav.tabbar,
+      html body nav.tabbar.tabbar--v5,
+      html body .tabbar,
+      html body .msheet {
+        display: none !important;
+        visibility: hidden !important;
+      }
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .main {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+      }
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .side,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .top,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__head,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__foot,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .scrim,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .backdrop,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .tstack,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .toast {
+        display: none !important;
+      }
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__body,
+      body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__body > *,
+      #printable-invoice-doc,
+      #printable-offer-letter-doc,
+      #printable-propagation-doc {
+        zoom: 1 !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        height: auto !important;
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      html body .drawer #printable-invoice-doc .spec-sheet,
+      html body .drawer #printable-offer-letter-doc .spec-sheet,
+      html body .drawer #printable-propagation-doc .spec-sheet,
+      html body .drawer .spec-sheet,
+      html body #printable-invoice-doc .spec-sheet,
+      html body #printable-offer-letter-doc .spec-sheet,
+      html body #printable-propagation-doc .spec-sheet,
+      html body .spec-sheet {
+        zoom: 1 !important;
+        transform: none !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: 100vh !important;
+        height: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
   </style>
-  <script type="module" crossorigin src="/assets/index-Su84o5OY.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-BC_0yVOM.css">
+  <script type="module" crossorigin src="/assets/index-DwJlsTNb.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-Djy9DgkZ.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>

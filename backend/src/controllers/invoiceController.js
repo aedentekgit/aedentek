@@ -10,7 +10,14 @@ import {
   CASH_ACCOUNT_FOR_MODE
 } from '../utils/accountsEngine.js';
 import { omitFields } from '../middleware/sanitize.js';
-import { validateBranchSelection, parseBranchQueryFilter } from '../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 import { demoSeedEnabled } from '../utils/demoSeed.js';
 
 /** Sync Finance Invoice with the General Ledger in Accounts */
@@ -59,10 +66,13 @@ export const syncFinanceInvoiceJournal = async (invoice) => {
 export const getInvoices = async (req, res, next) => {
   try {
     const { q, status } = req.query;
-    const branchFilter = parseBranchQueryFilter(req.query.branch);
+    const brCheck = branchScopeMongoFilter(req.user, req.query.branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({ success: true, count: 0, data: [] });
+    }
     const query = {};
     if (status && status !== 'all' && status !== 'All') query.status = new RegExp(`^${String(status).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    if (branchFilter) query.branch = new RegExp(`^${String(branchFilter).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (q && String(q).trim()) {
       const rx = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ invoiceNumber: rx }, { clientName: rx }, { title: rx }, { branch: rx }];
@@ -94,6 +104,9 @@ export const getInvoiceById = async (req, res, next) => {
     const invoice = await Invoice.findById(req.params.id);
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Invoice not found' });
+    }
+    if (!canUserAccessBranch(req.user, invoice.branch)) {
+      return denyBranchAccess(res, req, invoice.branch, 'invoice');
     }
     res.status(200).json({ success: true, data: invoice });
   } catch (error) {
@@ -136,9 +149,12 @@ export const createInvoice = async (req, res, next) => {
       });
     }
 
-    const branchRes = await validateBranchSelection(payload.branch, { allowAll: false, defaultToPrimary: true });
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, payload.branch), { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
     payload.branch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, payload.branch)) {
+      return denyBranchAccess(res, req, payload.branch, 'invoice');
+    }
 
     // New invoices snapshot the DEFAULT invoice-sender and bank profile (Settings) unless the caller
     // supplied its own values, so every new document carries the current defaults.
@@ -195,6 +211,9 @@ export const updateInvoice = async (req, res, next) => {
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Invoice not found' });
     }
+    if (!canUserAccessBranch(req.user, invoice.branch)) {
+      return denyBranchAccess(res, req, invoice.branch, 'invoice');
+    }
 
     const body = req.body || {};
     const bad = (message) => res.status(400).json({ success: false, message });
@@ -205,10 +224,14 @@ export const updateInvoice = async (req, res, next) => {
       'buyerAddress', 'hsn', 'notes', 'lutNumber', 'exemptionReason', 'status',
       'clientId', 'branch', 'clientMode', 'clientEmail', 'clientPhone', 'projectName',
       'companyName', 'companyTagline', 'companyContactPerson', 'companyEmail', 'companyPhone', 'companyGst', 'companyPan',
-      'companyAddress', 'companyLogo', 'signatoryName', 'signatoryDesignation', 'signatorySeal', 'discountType', 'discountValue'];
+      'companyAddress', 'companyLogo', 'signatoryName', 'signatoryDesignation', 'signatorySeal',
+      'senderProfileId', 'bankProfileId', 'discountType', 'discountValue'];
     if (body.branch !== undefined) {
       const branchRes = await validateBranchSelection(body.branch, { allowAll: false, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return bad(branchRes.message);
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'invoice');
+      }
       body.branch = branchRes.branch;
     }
     for (const key of editable) {
@@ -292,6 +315,9 @@ export const recordPayment = async (req, res, next) => {
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Invoice not found' });
     }
+    if (!canUserAccessBranch(req.user, invoice.branch)) {
+      return denyBranchAccess(res, req, invoice.branch, 'invoice');
+    }
 
     const amount = Number(req.body.amount || 0);
     if (amount <= 0) {
@@ -327,10 +353,14 @@ export const recordPayment = async (req, res, next) => {
 // DELETE /api/invoices/:id
 export const deleteInvoice = async (req, res, next) => {
   try {
-    const invoice = await Invoice.findByIdAndDelete(req.params.id);
-    if (!invoice) {
+    const existing = await Invoice.findById(req.params.id);
+    if (!existing) {
       return res.status(404).json({ success: false, message: 'Invoice not found' });
     }
+    if (!canUserAccessBranch(req.user, existing.branch)) {
+      return denyBranchAccess(res, req, existing.branch, 'invoice');
+    }
+    await Invoice.findByIdAndDelete(req.params.id);
     await removeJournalForSource('FinanceInvoice', req.params.id);
 
     res.status(200).json({

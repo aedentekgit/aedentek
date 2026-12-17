@@ -197,7 +197,7 @@ const preferencesSchema = new mongoose.Schema(
     country: { type: String, default: "IN" },
     activeBranch: { type: String, default: "All Branches" },
     themeMode: { type: String, enum: ["light", "dark", "system", ""], default: "light" },
-    formMode: { type: String, enum: ["wizard", "all", ""], default: "wizard" },
+    formMode: { type: String, enum: ["wizard", "all", ""], default: "all" },
     dateRange: {
       mode: { type: String, default: "all" },
       from: { type: String, default: "" },

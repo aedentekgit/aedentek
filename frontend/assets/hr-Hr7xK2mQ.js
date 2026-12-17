@@ -270,7 +270,7 @@ function branchOptions(list, current, withAll) {
 
 function useGlobalBranch() {
   const store = typeof window !== 'undefined' ? window.TesslyBranch : null;
-  const [st, setSt] = useState(() => (store ? store.get() : { activeBranch: 'All Branches', defaultBranch: '' }));
+  const [st, setSt] = useState(() => (store ? store.snapshot() : { activeBranch: 'All Branches', defaultBranch: '' }));
   useEffect(() => (store ? store.subscribe(setSt) : undefined), [store]);
   const branchParam = st.activeBranch && st.activeBranch !== 'All Branches' ? st.activeBranch : '';
   return { activeBranch: st.activeBranch || 'All Branches', branchParam, defaultBranch: st.defaultBranch || '' };
@@ -962,7 +962,7 @@ function GenericHrModule({ config }) {
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
-  const hasBranchScope = hasBranchField || config.endpoint === '/api/hr/advances' || config.endpoint === '/api/hr/adjustments';
+  const hasBranchScope = hasBranchField || config.endpoint === '/api/hr/advances' || config.endpoint === '/api/hr/adjustments' || config.endpoint === '/api/salary-structures';
   const paged = usePaged(config.endpoint, { q: query.trim(), ...(hasBranchScope && gBranch ? { branch: gBranch } : {}) });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
@@ -1598,7 +1598,7 @@ function renderStaffField(key, ctx) {
                 );
               }
               if (key === 'salutation') {
-                return staffSelect('salutation', 'Salutation', ['', 'Mr', 'Mrs', 'Ms', 'Dr'], staff && staff.salutation);
+                return staffSelect('salutation', 'Salutation', ['', 'Mr', 'Mrs', 'Ms', 'Dr'], isEdit ? (staff && staff.salutation ? staff.salutation : '') : 'Mr');
               }
               const numeric = STAFF_NUMERIC.indexOf(key) >= 0;
               const LABELS = { dob: 'Date of birth', ifscCode: 'IFSC code', iban: 'IBAN', biometricId: 'Biometric ID', hra: 'HRA' };
@@ -3744,7 +3744,7 @@ function OfferLettersPage() {
                 { label: "Candidate Full Name", required: true },
                 jsx("input", {
                   className: "input",
-                  placeholder: "e.g. Aditya Singhania",
+                  placeholder: "e.g. Full Name",
                   value: state.candidateName,
                   onChange: (e) => update("candidateName", e.target.value)
                 })
@@ -5109,6 +5109,7 @@ function RolesPage() {
   };
 
   const setScopeMode = (mode) => {
+    if (mode === 'global') setBranchMenuOpen(false);
     setModal((prev) => {
       if (!prev || isAdminRoot(prev) || isBranchAdminModal(prev)) return prev;
       if (mode === 'global') {
@@ -5722,7 +5723,7 @@ function RolesPage() {
                           className: 'rl-identity-card',
                           children: [
                             jsxs('div', {
-                              className: `form-grid form-grid--3 rl-meta-grid${modal.accessScope === 'branch' ? '' : ' rl-meta-grid--2'}`,
+                              className: 'form-grid form-grid--2 rl-meta-grid rl-meta-grid--2',
                               children: [
                                 jsxs('label', {
                                   className: 'field',
@@ -5756,86 +5757,7 @@ function RolesPage() {
                                       ]
                                     })
                                   ]
-                                }),
-                                modal.accessScope === 'branch'
-                                  ? jsxs('div', {
-                                      className: 'field',
-                                      ref: branchDdRef,
-                                      children: [
-                                        jsx('span', { children: 'Allowed Branches *' }),
-                                        jsxs('div', {
-                                          className: `rl-branch-dd${branchMenuOpen ? ' is-open' : ''}`,
-                                          children: [
-                                            jsxs('button', {
-                                              type: 'button',
-                                              className: 'select rl-branch-dd__trigger',
-                                              'data-testid': 'branch-dropdown-trigger',
-                                              disabled: isAdminRoot(modal),
-                                              'aria-haspopup': 'listbox',
-                                              'aria-expanded': branchMenuOpen,
-                                              onClick: () => !isAdminRoot(modal) && setBranchMenuOpen((o) => !o),
-                                              children: [
-                                                jsx('span', {
-                                                  className: 'rl-branch-dd__chips',
-                                                  children: modal.branches.size > 0 && !modal.branches.has('All Branches')
-                                                    ? [...modal.branches].filter((b) => !/^all/i.test(b)).map((bName) => {
-                                                        const code = branchCodeMap[String(bName).toLowerCase()] || toShortCode(bName, 'BR');
-                                                        return jsxs('span', {
-                                                          key: bName,
-                                                          className: 'rl-branch-dd__chip',
-                                                          children: [
-                                                            jsx('span', { className: 'rl-branch-pill__dot', children: code }),
-                                                            jsx('span', { children: bName })
-                                                          ]
-                                                        });
-                                                      })
-                                                    : jsx('span', { className: 'rl-branch-dd__ph', children: 'Select allowed branch(es)…' })
-                                                })
-                                              ]
-                                            }),
-                                            branchMenuOpen
-                                              ? jsx('div', {
-                                                  className: 'theme-dropdown rl-branch-dd__menu',
-                                                  role: 'listbox',
-                                                  'aria-multiselectable': 'true',
-                                                  children: activeBranches.length
-                                                    ? activeBranches.map((br) => {
-                                                        const isOn = modal.accessScope === 'branch' && !modal.branches.has('All Branches') && modal.branches.has(br.name);
-                                                        const code = (br.code || toShortCode(br.name, 'BR')).toUpperCase().slice(0, 3);
-                                                        return jsxs('button', {
-                                                          key: br.name,
-                                                          type: 'button',
-                                                          role: 'option',
-                                                          'aria-selected': isOn,
-                                                          'data-branch-opt': br.name,
-                                                          disabled: isAdminRoot(modal),
-                                                          className: `theme-dropdown-item rl-branch-dd__opt${isOn ? ' is-selected is-on' : ''}`,
-                                                          onClick: () => toggleBranchItem(br.name),
-                                                          children: [
-                                                            jsxs('span', {
-                                                              className: 'rl-branch-dd__opt-label',
-                                                              children: [
-                                                                jsx('span', { className: 'rl-branch-pill__dot', children: code }),
-                                                                jsx('span', { className: 'theme-dropdown-text', children: br.name })
-                                                              ]
-                                                            }),
-                                                            isOn
-                                                              ? jsx('span', {
-                                                                  className: 'theme-dropdown-check',
-                                                                  children: jsx(Icon, { name: 'check' })
-                                                                })
-                                                              : null
-                                                          ]
-                                                        });
-                                                      })
-                                                    : jsx('div', { className: 'muted', style: { padding: '8px 12px', fontSize: 12 }, children: 'No active branches available' })
-                                                })
-                                              : null
-                                          ]
-                                        })
-                                      ]
-                                    })
-                                  : null
+                                })
                               ]
                             })
                           ]
@@ -5895,6 +5817,88 @@ function RolesPage() {
                                 })
                               ]
                             }),
+                            modal.accessScope === 'branch'
+                              ? jsx('div', {
+                                  className: 'rl-scope-panel__branches',
+                                  children: jsxs('div', {
+                                    className: 'field rl-scope-panel__branch-field',
+                                    ref: branchDdRef,
+                                    children: [
+                                      jsx('span', { children: 'Allowed Branches *' }),
+                                      jsxs('div', {
+                                        className: `rl-branch-dd${branchMenuOpen ? ' is-open' : ''}`,
+                                        children: [
+                                          jsxs('button', {
+                                            type: 'button',
+                                            className: 'select rl-branch-dd__trigger',
+                                            'data-testid': 'branch-dropdown-trigger',
+                                            disabled: isAdminRoot(modal),
+                                            'aria-haspopup': 'listbox',
+                                            'aria-expanded': branchMenuOpen,
+                                            onClick: () => !isAdminRoot(modal) && setBranchMenuOpen((o) => !o),
+                                            children: [
+                                              jsx('span', {
+                                                className: 'rl-branch-dd__chips',
+                                                children: modal.branches.size > 0 && !modal.branches.has('All Branches')
+                                                  ? [...modal.branches].filter((b) => !/^all/i.test(b)).map((bName) => {
+                                                      const code = branchCodeMap[String(bName).toLowerCase()] || toShortCode(bName, 'BR');
+                                                      return jsxs('span', {
+                                                        key: bName,
+                                                        className: 'rl-branch-dd__chip',
+                                                        children: [
+                                                          jsx('span', { className: 'rl-branch-pill__dot', children: code }),
+                                                          jsx('span', { children: bName })
+                                                        ]
+                                                      });
+                                                    })
+                                                  : jsx('span', { className: 'rl-branch-dd__ph', children: 'Select allowed branch(es)…' })
+                                              })
+                                            ]
+                                          }),
+                                          branchMenuOpen
+                                            ? jsx('div', {
+                                                className: 'theme-dropdown rl-branch-dd__menu',
+                                                role: 'listbox',
+                                                'aria-multiselectable': 'true',
+                                                children: activeBranches.length
+                                                  ? activeBranches.map((br) => {
+                                                      const isOn = modal.accessScope === 'branch' && !modal.branches.has('All Branches') && modal.branches.has(br.name);
+                                                      const code = (br.code || toShortCode(br.name, 'BR')).toUpperCase().slice(0, 3);
+                                                      return jsxs('button', {
+                                                        key: br.name,
+                                                        type: 'button',
+                                                        role: 'option',
+                                                        'aria-selected': isOn,
+                                                        'data-branch-opt': br.name,
+                                                        disabled: isAdminRoot(modal),
+                                                        className: `theme-dropdown-item rl-branch-dd__opt${isOn ? ' is-selected is-on' : ''}`,
+                                                        onClick: () => toggleBranchItem(br.name),
+                                                        children: [
+                                                          jsxs('span', {
+                                                            className: 'rl-branch-dd__opt-label',
+                                                            children: [
+                                                              jsx('span', { className: 'rl-branch-pill__dot', children: code }),
+                                                              jsx('span', { className: 'theme-dropdown-text', children: br.name })
+                                                            ]
+                                                          }),
+                                                          isOn
+                                                            ? jsx('span', {
+                                                                className: 'theme-dropdown-check',
+                                                                children: jsx(Icon, { name: 'check' })
+                                                              })
+                                                            : null
+                                                        ]
+                                                      });
+                                                    })
+                                                  : jsx('div', { className: 'muted', style: { padding: '8px 12px', fontSize: 12 }, children: 'No active branches available' })
+                                              })
+                                            : null
+                                        ]
+                                      })
+                                    ]
+                                  })
+                                })
+                              : null,
                             jsxs('div', {
                               className: 'rl-toggle-cards',
                               children: [

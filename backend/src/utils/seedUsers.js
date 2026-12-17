@@ -13,33 +13,6 @@ export const SEED_USERS = [
     active: true
   },
   {
-    username: 'admin@gmail.com',
-    email: 'admin@gmail.com',
-    name: 'Admin',
-    role: 'Admin',
-    accessLevel: 'Admin',
-    password: hashBcrypt('admin123'),
-    active: true
-  },
-  {
-    username: 'ines.okafor',
-    email: 'ines@caldermoss.co',
-    name: 'Ines Okafor',
-    role: 'Admin',
-    accessLevel: 'Admin',
-    password: hashBcrypt('marble88'),
-    active: true
-  },
-  {
-    username: 'ines.okafor.aedentek',
-    email: 'ines.okafor@aedentek.com',
-    name: 'Ines Okafor',
-    role: 'Admin',
-    accessLevel: 'Admin',
-    password: hashBcrypt('password123'),
-    active: true
-  },
-  {
     username: 'manager',
     email: 'manager@tessly.local',
     name: 'Branch Manager',
@@ -49,45 +22,9 @@ export const SEED_USERS = [
     active: true
   },
   {
-    username: 'rahul.sen',
-    email: 'rahul.sen@aedentek.com',
-    name: 'Rahul Sen',
-    role: 'Manager',
-    accessLevel: 'Manager',
-    password: hashBcrypt('password123'),
-    active: true
-  },
-  {
     username: 'staff',
     email: 'staff@tessly.local',
     name: 'Frontline Staff',
-    role: 'Staff',
-    accessLevel: 'Staff',
-    password: hashBcrypt('password123'),
-    active: true
-  },
-  {
-    username: 'tomas.reyes',
-    email: 'tomas@caldermoss.co',
-    name: 'Tomás Reyes',
-    role: 'Staff',
-    accessLevel: 'Staff',
-    password: hashBcrypt('password123'),
-    active: true
-  },
-  {
-    username: 'priya.raman',
-    email: 'priya@caldermoss.co',
-    name: 'Priya Raman',
-    role: 'Staff',
-    accessLevel: 'Staff',
-    password: hashBcrypt('password123'),
-    active: true
-  },
-  {
-    username: 'aarav.nair',
-    email: 'aarav.nair@aedentek.com',
-    name: 'Aarav Nair',
     role: 'Staff',
     accessLevel: 'Staff',
     password: hashBcrypt('password123'),

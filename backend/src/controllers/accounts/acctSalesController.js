@@ -5,7 +5,14 @@ import {
   postJournal, replaceJournalForSource, removeJournalForSource,
   nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2
 } from '../../utils/accountsEngine.js';
-import { validateBranchSelection } from '../../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../../utils/branchHelper.js';
 
 /** Accounts that carry a General Ledger posting. */
 const POSTING_STATUSES = ['Approved', 'Sent', 'Partially Paid', 'Paid', 'Overdue'];
@@ -99,16 +106,25 @@ const resolveCostOfGoods = async (invoice) => {
 export const getAllSales = async (req, res, next) => {
   try {
     const { status, branch, q } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Sales invoices retrieved successfully',
+        data: [],
+        kpis: { totalInvoices: 0, totalSales: 0, collectedRevenue: 0, outstandingReceivables: 0 }
+      });
+    }
     const query = {};
     if (status && status !== 'All') query.status = status;
-    if (branch && branch !== 'All Branches') query.branch = branch;
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (q && q.trim()) {
       const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ invoiceNumber: rx }, { customer: rx }, { notes: rx }];
     }
 
     const invoices = await SalesInvoice.find(query).sort({ createdAt: -1 });
-    const allFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const allFilter = brCheck.filter ? { branch: brCheck.filter } : {};
     const all = await SalesInvoice.find(allFilter);
     const live = all.filter((i) => i.status !== 'Cancelled' && i.status !== 'Draft');
 
@@ -136,6 +152,9 @@ export const getSalesInvoiceById = async (req, res, next) => {
     const invoice = await SalesInvoice.findById(req.params.id);
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Sales invoice not found' });
+    }
+    if (!canUserAccessBranch(req.user, invoice.branch)) {
+      return denyBranchAccess(res, req, invoice.branch, 'sales invoice');
     }
     return res.status(200).json({
       success: true,
@@ -166,11 +185,14 @@ export const createSalesInvoice = async (req, res, next) => {
     if (badItem) {
       return res.status(400).json({ success: false, message: 'Every line item needs a product/service and a quantity of at least 1' });
     }
-    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, body.branch), { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
     }
     body.branch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, body.branch)) {
+      return denyBranchAccess(res, req, body.branch, 'sales invoice');
+    }
 
     const invoiceNumber = await nextEntryNumber(SalesInvoice, 'INV', 'invoiceNumber');
     const invoice = await SalesInvoice.create({ ...body, invoiceNumber });
@@ -196,6 +218,9 @@ export const updateSalesInvoice = async (req, res, next) => {
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Sales invoice not found' });
     }
+    if (!canUserAccessBranch(req.user, invoice.branch)) {
+      return denyBranchAccess(res, req, invoice.branch, 'sales invoice');
+    }
     if (invoice.status === 'Cancelled') {
       return res.status(409).json({ success: false, message: 'A cancelled invoice cannot be edited' });
     }
@@ -208,6 +233,9 @@ export const updateSalesInvoice = async (req, res, next) => {
       const branchRes = await validateBranchSelection(body.branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) {
         return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'sales invoice');
       }
       body.branch = branchRes.branch;
     }
@@ -246,6 +274,9 @@ export const deleteSalesInvoice = async (req, res, next) => {
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Sales invoice not found' });
     }
+    if (!canUserAccessBranch(req.user, invoice.branch)) {
+      return denyBranchAccess(res, req, invoice.branch, 'sales invoice');
+    }
     await removeJournalForSource('Sales', invoice._id.toString());
     await SalesInvoice.findByIdAndDelete(invoice._id);
     return res.status(200).json({
@@ -266,6 +297,9 @@ export const collectPayment = async (req, res, next) => {
     const invoice = await SalesInvoice.findById(req.params.id);
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Sales invoice not found' });
+    }
+    if (!canUserAccessBranch(req.user, invoice.branch)) {
+      return denyBranchAccess(res, req, invoice.branch, 'sales invoice');
     }
     if (invoice.status === 'Cancelled' || invoice.status === 'Draft') {
       return res.status(409).json({ success: false, message: `A ${invoice.status.toLowerCase()} invoice cannot collect payment` });
@@ -308,16 +342,25 @@ export const collectPayment = async (req, res, next) => {
 export const getAllCreditNotes = async (req, res, next) => {
   try {
     const { status, branch, q } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Credit notes retrieved successfully',
+        data: [],
+        kpis: { totalNotes: 0, totalCreditValue: 0, refundedCash: 0, appliedToInvoices: 0 }
+      });
+    }
     const query = {};
     if (status && status !== 'All') query.status = status;
-    if (branch && branch !== 'All Branches') query.branch = branch;
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (q && q.trim()) {
       const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ creditNoteNumber: rx }, { customer: rx }, { referenceInvoice: rx }];
     }
 
     const notes = await CreditNote.find(query).sort({ createdAt: -1 });
-    const all = await CreditNote.find();
+    const all = await CreditNote.find(brCheck.filter ? { branch: brCheck.filter } : {});
     const live = all.filter((c) => c.status !== 'Cancelled' && c.status !== 'Draft');
 
     return res.status(200).json({
@@ -348,11 +391,14 @@ export const createCreditNote = async (req, res, next) => {
     if (!Array.isArray(body.items) || !body.items.length) {
       return res.status(400).json({ success: false, message: 'At least one credit item is required' });
     }
-    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, body.branch), { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
     }
     body.branch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, body.branch)) {
+      return denyBranchAccess(res, req, body.branch, 'credit note');
+    }
 
     const creditNoteNumber = await nextEntryNumber(CreditNote, 'CN', 'creditNoteNumber');
     const note = await CreditNote.create({ ...body, creditNoteNumber });
@@ -394,6 +440,9 @@ export const applyCreditNote = async (req, res, next) => {
     const note = await CreditNote.findById(req.params.id);
     if (!note) {
       return res.status(404).json({ success: false, message: 'Credit note not found' });
+    }
+    if (!canUserAccessBranch(req.user, note.branch)) {
+      return denyBranchAccess(res, req, note.branch, 'credit note');
     }
     if (note.status === 'Applied' || note.status === 'Cancelled') {
       return res.status(409).json({ success: false, message: `This credit note is already ${note.status.toLowerCase()}` });
@@ -456,6 +505,9 @@ export const updateCreditNote = async (req, res, next) => {
     if (!note) {
       return res.status(404).json({ success: false, message: 'Credit note not found' });
     }
+    if (!canUserAccessBranch(req.user, note.branch)) {
+      return denyBranchAccess(res, req, note.branch, 'credit note');
+    }
     if (note.status === 'Applied' || note.status === 'Cancelled') {
       return res.status(409).json({ success: false, message: `An ${note.status.toLowerCase()} credit note cannot be edited` });
     }
@@ -463,6 +515,9 @@ export const updateCreditNote = async (req, res, next) => {
       const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) {
         return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'credit note');
       }
       req.body.branch = branchRes.branch;
     }
@@ -489,6 +544,9 @@ export const deleteCreditNote = async (req, res, next) => {
     const note = await CreditNote.findById(req.params.id);
     if (!note) {
       return res.status(404).json({ success: false, message: 'Credit note not found' });
+    }
+    if (!canUserAccessBranch(req.user, note.branch)) {
+      return denyBranchAccess(res, req, note.branch, 'credit note');
     }
     if (note.status === 'Applied') {
       return res.status(409).json({ success: false, message: 'An applied credit note cannot be deleted' });

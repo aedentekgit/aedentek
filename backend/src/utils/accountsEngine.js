@@ -8,6 +8,7 @@
  *   postJournal()  → GeneralLedger → Trial Balance / P&L / Balance Sheet / GL Book
  */
 import JournalEntry from '../models/accounts/JournalEntry.js';
+import { branchScopeMongoFilter, canUserAccessBranch } from './branchHelper.js';
 
 // ---------------------------------------------------------------------
 // Chart of Accounts
@@ -264,15 +265,18 @@ const branchFilter = (branch) => (entry) =>
 /**
  * Load the ledger for a date/branch window.
  */
-export const loadLedger = async ({ from, to, branch } = {}) => {
+export const loadLedger = async ({ from, to, branch, user } = {}) => {
   const query = {};
   if (from || to) {
     query.date = {};
     if (from) query.date.$gte = from;
     if (to) query.date.$lte = to;
   }
+  const brCheck = branchScopeMongoFilter(user, branch, { includeAllBranchesDocs: true });
+  if (brCheck.unauthorized) return [];
+  if (brCheck.filter) query.branch = brCheck.filter;
   const entries = await JournalEntry.find(query).sort({ date: 1, entryNumber: 1 });
-  return branch && branch !== 'All Branches' ? entries.filter(branchFilter(branch)) : entries;
+  return user ? entries.filter((e) => canUserAccessBranch(user, e.branch)) : (branch && branch !== 'All Branches' ? entries.filter(branchFilter(branch)) : entries);
 };
 
 // ---------------------------------------------------------------------

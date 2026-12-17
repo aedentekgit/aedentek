@@ -4,7 +4,14 @@ import JournalEntry from '../../models/accounts/JournalEntry.js';
 import {
   postJournal, removeJournalForSource, nextEntryNumber, round2
 } from '../../utils/accountsEngine.js';
-import { validateBranchSelection } from '../../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../../utils/branchHelper.js';
 
 const CASH_ACCOUNTS = ['1010', '1020'];
 
@@ -14,7 +21,17 @@ const CASH_ACCOUNTS = ['1010', '1020'];
 export const getBankingTransactions = async (req, res, next) => {
   try {
     const { branch, from, to, q } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Banking transactions retrieved successfully',
+        data: [],
+        kpis: { totalInflows: 0, totalOutflows: 0, netCashFlow: 0, cashBalance: 0, bankBalance: 0, transactionCount: 0 }
+      });
+    }
     const query = {};
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (from || to) {
       query.date = {};
       if (from) query.date.$gte = from;
@@ -22,9 +39,7 @@ export const getBankingTransactions = async (req, res, next) => {
     }
 
     const entries = await JournalEntry.find(query).sort({ date: 1, entryNumber: 1 });
-    const scoped = entries.filter((e) =>
-      !branch || branch === 'All Branches' || e.branch === branch
-    );
+    const scoped = entries.filter((e) => canUserAccessBranch(req.user, e.branch));
 
     let running = 0;
     const rows = [];
@@ -59,7 +74,7 @@ export const getBankingTransactions = async (req, res, next) => {
     const totalInflows = round2(filtered.reduce((s, r) => s + r.inflow, 0));
     const totalOutflows = round2(filtered.reduce((s, r) => s + r.outflow, 0));
 
-    const acctFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const acctFilter = brCheck.filter ? { branch: brCheck.filter } : {};
     const accounts = await BankAccount.find(acctFilter);
     const cashBalance = round2(accounts
       .filter((a) => a.accountType === 'Petty Cash')
@@ -92,7 +107,16 @@ export const getBankingTransactions = async (req, res, next) => {
 export const getAllBankAccounts = async (req, res, next) => {
   try {
     const branch = req.query.branch;
-    const filter = branch && branch !== 'All Branches' ? { branch } : {};
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Bank accounts retrieved successfully',
+        data: [],
+        kpis: { totalAccounts: 0, activeAccounts: 0, totalBalance: 0 }
+      });
+    }
+    const filter = brCheck.filter ? { branch: brCheck.filter } : {};
     const accounts = await BankAccount.find(filter).sort({ createdAt: 1 });
     return res.status(200).json({
       success: true,
@@ -118,11 +142,14 @@ export const createBankAccount = async (req, res, next) => {
     if (!body.accountNumber || !String(body.accountNumber).trim()) {
       return res.status(400).json({ success: false, message: 'Account number is required' });
     }
-    const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, body.branch), { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
     }
     body.branch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, body.branch)) {
+      return denyBranchAccess(res, req, body.branch, 'bank account');
+    }
     const account = await BankAccount.create(body);
     return res.status(201).json({
       success: true,
@@ -140,10 +167,16 @@ export const updateBankAccount = async (req, res, next) => {
     if (!account) {
       return res.status(404).json({ success: false, message: 'Bank account not found' });
     }
+    if (!canUserAccessBranch(req.user, account.branch)) {
+      return denyBranchAccess(res, req, account.branch, 'bank account');
+    }
     if (req.body?.branch !== undefined) {
       const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) {
         return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return denyBranchAccess(res, req, branchRes.branch, 'bank account');
       }
       req.body.branch = branchRes.branch;
     }
@@ -182,6 +215,9 @@ export const deleteBankAccount = async (req, res, next) => {
     if (!account) {
       return res.status(404).json({ success: false, message: 'Bank account not found' });
     }
+    if (!canUserAccessBranch(req.user, account.branch)) {
+      return denyBranchAccess(res, req, account.branch, 'bank account');
+    }
     const transfers = await BankTransfer.countDocuments({
       $or: [{ fromAccount: account._id }, { toAccount: account._id }],
       status: 'Completed'
@@ -209,8 +245,17 @@ export const deleteBankAccount = async (req, res, next) => {
 export const getAllBankTransfers = async (req, res, next) => {
   try {
     const { branch, q } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Bank transfers retrieved successfully',
+        data: [],
+        kpis: { total: 0, completed: 0, totalMoved: 0 }
+      });
+    }
     const query = {};
-    if (branch && branch !== 'All Branches') query.branch = branch;
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (q && q.trim()) {
       const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ transferNumber: rx }, { referenceNumber: rx }];
@@ -250,17 +295,26 @@ export const createBankTransfer = async (req, res, next) => {
     ]);
     if (!from) return res.status(404).json({ success: false, message: 'Source account not found' });
     if (!to) return res.status(404).json({ success: false, message: 'Destination account not found' });
+    if (!canUserAccessBranch(req.user, from.branch)) {
+      return denyBranchAccess(res, req, from.branch, 'source bank account');
+    }
+    if (!canUserAccessBranch(req.user, to.branch)) {
+      return denyBranchAccess(res, req, to.branch, 'destination bank account');
+    }
     if (from.currentBalance < body.amount) {
       return res.status(400).json({
         success: false,
         message: `Insufficient funds — "${from.accountName}" holds ${from.currentBalance}`
       });
     }
-    const branchRes = await validateBranchSelection(body.branch || from.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, body.branch || from.branch), { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
     }
     body.branch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, body.branch)) {
+      return denyBranchAccess(res, req, body.branch, 'bank transfer');
+    }
 
     const transferNumber = await nextEntryNumber(BankTransfer, 'TRF', 'transferNumber');
     const transfer = await BankTransfer.create({
@@ -307,6 +361,9 @@ export const deleteBankTransfer = async (req, res, next) => {
     const transfer = await BankTransfer.findById(req.params.id);
     if (!transfer) {
       return res.status(404).json({ success: false, message: 'Bank transfer not found' });
+    }
+    if (!canUserAccessBranch(req.user, transfer.branch)) {
+      return denyBranchAccess(res, req, transfer.branch, 'bank transfer');
     }
     if (transfer.status === 'Reversed') {
       return res.status(409).json({ success: false, message: 'This transfer is already reversed' });

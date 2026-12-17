@@ -587,7 +587,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
                       (0, w.jsx)('input', {
                         className: 'input',
                         value: curData.signatoryName || '',
-                        placeholder: 'e.g. Ines Okafor',
+                        placeholder: 'e.g. Authorized Signatory',
                         onChange: ev => updateField('invoiceSender', 'signatoryName', ev.target.value)
                       }),
                       (0, w.jsx)('small', { className: 'admin-field-desc', children: 'Name of corporate signatory for invoices' })
@@ -1556,7 +1556,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
                       (0, w.jsx)('input', {
                         className: 'input',
                         value: curData.mobileAppName || '',
-                        placeholder: 'Tessly Mobile Desk',
+                        placeholder: 'Mobile App Name',
                         onChange: ev => updateField('mobileapp', 'mobileAppName', ev.target.value)
                       }),
                       (0, w.jsx)('small', { className: 'admin-field-desc', children: 'Application display name' })

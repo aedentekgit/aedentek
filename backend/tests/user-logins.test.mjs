@@ -85,6 +85,8 @@ async function runTests() {
     assert.equal(admRes.status, 200);
     const adminTok = admRes.data.token;
     const adminId = admRes.data.user.id;
+    const optRes = await request('GET', '/api/hr/branches/options', null, adminTok);
+    const altBranch = (optRes.data.data || []).find((b) => b && b.toLowerCase() !== 'bandra') || 'Chennai';
 
     let createdLoginId = '';
     const testUser = `login_test_${stamp}`;
@@ -104,7 +106,7 @@ async function runTests() {
         email: `${testUser}@example.com`,
         password: initPw,
         accessLevel: 'Staff',
-        branch: 'Andheri'
+        branch: altBranch
       }, adminTok);
       assert.equal(cr.status, 201, `Create failed: ${JSON.stringify(cr.data)}`);
       createdLoginId = cr.data.data._id;
@@ -168,16 +170,16 @@ async function runTests() {
       const list = await request('GET', '/api/hr/logins', null, baTok);
       assert.equal(list.status, 200);
       const usernames = (list.data.data || []).map((u) => u.username);
-      assert(!usernames.includes(testUser), 'Branch Admin (Bandra) must NOT see Andheri login');
+      assert(!usernames.includes(testUser), `Branch Admin (Bandra) must NOT see ${altBranch} login`);
 
       const crossBranchCreate = await request('POST', '/api/hr/logins', {
         name: 'Blocked Cross',
         username: `cross_${stamp}`,
         password: initPw,
         accessLevel: 'Staff',
-        branch: 'Andheri'
+        branch: altBranch
       }, baTok);
-      assert.equal(crossBranchCreate.status, 403, 'Branch Admin blocked from creating login in Andheri');
+      assert.equal(crossBranchCreate.status, 403, `Branch Admin blocked from creating login in ${altBranch}`);
 
       const adminEsc = await request('POST', '/api/hr/logins', {
         name: 'Blocked Admin',

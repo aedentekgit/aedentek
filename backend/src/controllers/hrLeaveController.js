@@ -9,7 +9,13 @@ import {
   datesInPeriod
 } from '../utils/hrEngine.js';
 import { safeContains } from '../utils/hrCrud.js';
-import { validateBranchSelection } from '../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 
 /** Every date in an inclusive [fromDate, toDate] range. */
 const eachDate = (fromDate, toDate) => {
@@ -40,10 +46,19 @@ const usedPaidDays = async (staffRef, leaveTypeId, excludeId = null) => {
 export const getAllLeaveRequests = async (req, res, next) => {
   try {
     const { status, staffRef, branch, q } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Leave requests retrieved successfully',
+        data: [],
+        kpis: { pending: 0, approved: 0, rejected: 0 }
+      });
+    }
     const query = {};
     if (status && status !== 'All') query.status = status;
     if (staffRef) query.staffRef = staffRef;
-    if (branch && branch !== 'All Branches') query.branch = branch;
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (q && q.trim()) {
       const rx = safeContains(q.trim());
       query.$or = [{ staffName: rx }, { staffId: rx }, { leaveTypeName: rx }];
@@ -73,6 +88,10 @@ export const getAllLeaveRequests = async (req, res, next) => {
 export const getLeaveBalance = async (req, res, next) => {
   try {
     const { staffRef } = req.params;
+    const staffMember = await Staff.findById(staffRef).select('branch').lean();
+    if (staffMember && !canUserAccessBranch(req.user, staffMember.branch)) {
+      return denyBranchAccess(res, req, staffMember.branch, 'leave balance');
+    }
     const types = await LeaveType.find({ status: 'Active' }).sort({ name: 1 });
 
     const balances = [];
@@ -124,6 +143,9 @@ export const createLeaveRequest = async (req, res, next) => {
     if (!staff) {
       return res.status(404).json({ success: false, message: 'Staff member not found' });
     }
+    if (!canUserAccessBranch(req.user, staff.branch)) {
+      return denyBranchAccess(res, req, staff.branch, 'leave request');
+    }
     const leaveType = await LeaveType.findById(body.leaveType);
     if (!leaveType) {
       return res.status(404).json({ success: false, message: 'Leave type not found' });
@@ -139,6 +161,9 @@ export const createLeaveRequest = async (req, res, next) => {
         return res.status(400).json({ success: false, message: branchRes.message });
       }
       body.branch = branchRes.branch;
+    }
+    if (!canUserWriteBranch(req.user, body.branch || staff.branch)) {
+      return denyBranchAccess(res, req, body.branch || staff.branch, 'leave request');
     }
 
     const days = inclusiveDays(body.fromDate, body.toDate);
@@ -206,6 +231,9 @@ export const updateLeaveRequest = async (req, res, next) => {
     if (!request) {
       return res.status(404).json({ success: false, message: 'Leave request not found' });
     }
+    if (!canUserAccessBranch(req.user, request.branch)) {
+      return denyBranchAccess(res, req, request.branch, 'leave request');
+    }
     if (request.status !== 'Pending') {
       return res.status(409).json({
         success: false,
@@ -272,6 +300,9 @@ export const approveLeaveRequest = async (req, res, next) => {
     if (!request) {
       return res.status(404).json({ success: false, message: 'Leave request not found' });
     }
+    if (!canUserAccessBranch(req.user, request.branch)) {
+      return denyBranchAccess(res, req, request.branch, 'leave request');
+    }
     if (request.status !== 'Pending') {
       return res.status(409).json({
         success: false,
@@ -324,6 +355,9 @@ export const rejectLeaveRequest = async (req, res, next) => {
     if (!request) {
       return res.status(404).json({ success: false, message: 'Leave request not found' });
     }
+    if (!canUserAccessBranch(req.user, request.branch)) {
+      return denyBranchAccess(res, req, request.branch, 'leave request');
+    }
     if (request.status !== 'Pending') {
       return res.status(409).json({
         success: false,
@@ -362,6 +396,9 @@ export const deleteLeaveRequest = async (req, res, next) => {
     const request = await LeaveRequest.findById(req.params.id);
     if (!request) {
       return res.status(404).json({ success: false, message: 'Leave request not found' });
+    }
+    if (!canUserAccessBranch(req.user, request.branch)) {
+      return denyBranchAccess(res, req, request.branch, 'leave request');
     }
 
     const removed = await StaffAttendance.deleteMany({

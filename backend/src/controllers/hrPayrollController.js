@@ -18,7 +18,14 @@ import {
   datesInPeriod,
   toPeriodKey
 } from '../utils/hrEngine.js';
-import { validateBranchSelection } from '../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 
 /** Sync Payroll run with the General Ledger in Accounts */
 export const syncPayrollJournal = async (run) => {
@@ -74,9 +81,18 @@ const periodOf = (date) => String(date || '').slice(0, 7);
 export const getAllPayrollRuns = async (req, res, next) => {
   try {
     const { period, branch, status } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        message: 'Payroll runs retrieved successfully',
+        data: [],
+        kpis: { totalRuns: 0, draft: 0, finalized: 0, paid: 0, pendingLeaves: 0 }
+      });
+    }
     const query = {};
     if (period) query.period = period;
-    if (branch && branch !== 'All Branches') query.branch = branch;
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (status && status !== 'All') query.status = status;
 
     const runs = await PayrollRun.find(query).sort({ createdAt: -1 });
@@ -90,7 +106,7 @@ export const getAllPayrollRuns = async (req, res, next) => {
         fromDate: { $lte: periodDates[periodDates.length - 1] },
         toDate: { $gte: periodDates[0] }
       };
-      if (branch && branch !== 'All Branches') leaveQ.branch = branch;
+      if (brCheck.filter) leaveQ.branch = brCheck.filter;
       pendingLeaves = await LeaveRequest.countDocuments(leaveQ);
     }
 
@@ -122,6 +138,9 @@ export const getPayrollRunById = async (req, res, next) => {
     if (!run) {
       return res.status(404).json({ success: false, message: 'Payroll run not found' });
     }
+    if (!canUserAccessBranch(req.user, run.branch)) {
+      return denyBranchAccess(res, req, run.branch, 'payroll run');
+    }
     return res.status(200).json({
       success: true,
       message: 'Payroll run retrieved successfully',
@@ -139,7 +158,7 @@ export const runPayroll = async (req, res, next) => {
   try {
     const body = req.body || {};
     const period = body.period || toPeriodKey(new Date());
-    const branchRes = await validateBranchSelection(body.branch, {
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, body.branch), {
       allowAll: true,
       defaultToPrimary: true,
       fallbackAll: true,
@@ -149,6 +168,9 @@ export const runPayroll = async (req, res, next) => {
       return res.status(400).json({ success: false, message: branchRes.message });
     }
     const branch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, branch)) {
+      return denyBranchAccess(res, req, branch, 'payroll run');
+    }
     const autoReconcile = body.autoReconcile !== false;
 
     if (!/^\d{4}-\d{2}$/.test(period)) {
@@ -160,6 +182,18 @@ export const runPayroll = async (req, res, next) => {
       return res.status(409).json({
         success: false,
         message: `A payroll run for ${period} / ${branch} already exists`
+      });
+    }
+
+    // "All Branches" overlaps every branch-specific run for the same period, so
+    // running both would pay the same staff twice.
+    const overlap = branch === 'All Branches'
+      ? await PayrollRun.findOne({ period })
+      : await PayrollRun.findOne({ period, branch: 'All Branches' });
+    if (overlap) {
+      return res.status(409).json({
+        success: false,
+        message: `A payroll run for ${period} / ${overlap.branch} already covers this period`
       });
     }
 
@@ -257,6 +291,9 @@ export const finalizePayrollRun = async (req, res, next) => {
     if (!run) {
       return res.status(404).json({ success: false, message: 'Payroll run not found' });
     }
+    if (!canUserAccessBranch(req.user, run.branch)) {
+      return denyBranchAccess(res, req, run.branch, 'payroll run');
+    }
     if (run.status !== 'Draft') {
       return res.status(409).json({
         success: false,
@@ -286,6 +323,9 @@ export const markPayrollRunPaid = async (req, res, next) => {
     if (!run) {
       return res.status(404).json({ success: false, message: 'Payroll run not found' });
     }
+    if (!canUserAccessBranch(req.user, run.branch)) {
+      return denyBranchAccess(res, req, run.branch, 'payroll run');
+    }
     if (run.status === 'Paid') {
       return res.status(409).json({ success: false, message: 'This payroll run is already marked as paid' });
     }
@@ -311,6 +351,15 @@ export const deletePayrollRun = async (req, res, next) => {
     const run = await PayrollRun.findById(req.params.id);
     if (!run) {
       return res.status(404).json({ success: false, message: 'Payroll run not found' });
+    }
+    if (!canUserAccessBranch(req.user, run.branch)) {
+      return denyBranchAccess(res, req, run.branch, 'payroll run');
+    }
+    if (run.status !== 'Draft') {
+      return res.status(409).json({
+        success: false,
+        message: `A ${run.status} payroll run cannot be deleted. Only Draft runs can be removed.`
+      });
     }
 
     // Reversal — undo the advance recoveries this run applied so balances are

@@ -112,6 +112,8 @@ try {
   assert.equal(customBrRes.status, 201, `Failed creating active test branch: ${JSON.stringify(customBrRes.data)}`);
   const customBranchId = customBrRes.data.data._id;
   cleanup.branches.push(customBranchId);
+  const optRes = await request('GET', '/api/hr/branches/options', null, adminTok);
+  const altBranch = (optRes.data.data || []).find((b) => b && b.toLowerCase() !== 'bandra' && b !== activeCustomName && b !== renamedCustomName) || 'Chennai';
 
   await run('1. Global Settings activeBranch preference persists and rejects invalid/inactive branches', async () => {
     const rBad = await request('PUT', '/api/settings/preferences', { activeBranch: 'NoSuchBranch_999' }, adminTok);
@@ -120,9 +122,9 @@ try {
     const rInact = await request('PUT', '/api/settings/preferences', { activeBranch: tempBranchName }, adminTok);
     assert.equal(rInact.status, 400);
 
-    const rSet = await request('PUT', '/api/settings/preferences', { activeBranch: 'Andheri' }, adminTok);
+    const rSet = await request('PUT', '/api/settings/preferences', { activeBranch: altBranch }, adminTok);
     assert.equal(rSet.status, 200);
-    assert.equal(rSet.data.data.activeBranch, 'Andheri');
+    assert.equal(rSet.data.data.activeBranch, altBranch);
 
     const rReset = await request('PUT', '/api/settings/preferences', { activeBranch: 'All Branches' }, adminTok);
     assert.equal(rReset.status, 200);
@@ -313,16 +315,29 @@ try {
   });
 
   await run('7. Playbooks, Profile, HR Staff/Masters/Payroll/Offers enforce strict active-branch validation & filtering', async () => {
-    // Playbooks filter & update validation
-    const pbBad = await request('PATCH', '/api/playbooks/b1', { branch: tempBranchName }, adminTok);
+    // Playbooks filter & update validation (use existing or temporary playbook)
+    let pbListInit = await request('GET', '/api/playbooks', null, adminTok);
+    let pbTargetId = pbListInit.data?.data?.[0]?.id;
+    let tempPbCreated = false;
+    if (!pbTargetId) {
+      const { Playbook } = await import('../src/models/Workspace.js');
+      pbTargetId = `pb_${stamp}`;
+      await Playbook.create({ id: pbTargetId, title: `Temp Playbook ${stamp}`, tag: 'Test', branch: 'All Branches' });
+      tempPbCreated = true;
+    }
+    const pbBad = await request('PATCH', `/api/playbooks/${pbTargetId}`, { branch: tempBranchName }, adminTok);
     assert.equal(pbBad.status, 400, 'Playbook PATCH rejects inactive branch');
 
-    const pbUnknown = await request('PATCH', '/api/playbooks/b1', { branch: 'NonExistentBranch_999' }, adminTok);
+    const pbUnknown = await request('PATCH', `/api/playbooks/${pbTargetId}`, { branch: 'NonExistentBranch_999' }, adminTok);
     assert.equal(pbUnknown.status, 400, 'Playbook PATCH rejects unknown branch');
 
     const pbOrigRes = await request('GET', '/api/playbooks?branch=Bandra', null, adminTok);
     assert.equal(pbOrigRes.status, 200);
-    assert.ok(pbOrigRes.data.data.some((b) => b.id === 'b1' || b.branch === 'All Branches'));
+    assert.ok(pbOrigRes.data.data.some((b) => b.id === pbTargetId || b.branch === 'All Branches'));
+    if (tempPbCreated) {
+      const { Playbook } = await import('../src/models/Workspace.js');
+      await Playbook.deleteOne({ id: pbTargetId });
+    }
 
     // Profile (/api/auth/profile) rejects inactive/unknown/All Branches and persists active branch
     const meRes = await request('GET', '/api/auth/me', null, adminTok);
@@ -340,10 +355,10 @@ try {
     assert.equal(profAll.status, 400, 'Profile PUT rejects All Branches as home branch');
 
     const profOk = await request('PUT', '/api/auth/profile', {
-      name: origUser.name, username: origUser.username, email: origUser.email, branch: 'Andheri'
+      name: origUser.name, username: origUser.username, email: origUser.email, branch: altBranch
     }, adminTok);
     assert.equal(profOk.status, 200);
-    assert.equal(profOk.data.user.branch, 'Andheri');
+    assert.equal(profOk.data.user.branch, altBranch);
 
     await request('PUT', '/api/auth/profile', {
       name: origUser.name, username: origUser.username, email: origUser.email, branch: origUser.branch || 'Bandra'
@@ -361,14 +376,14 @@ try {
     assert.equal(hrBadShift.status, 400, 'POST /api/hr/shifts rejects inactive branch');
 
     const hrOkShift = await request('POST', '/api/hr/shifts', {
-      name: `Shift-${stamp}`, branch: 'Andheri', status: 'Active'
+      name: `Shift-${stamp}`, branch: altBranch, status: 'Active'
     }, adminTok);
     assert.equal(hrOkShift.status, 201);
     const shiftId = hrOkShift.data.data._id;
 
-    const shiftListAndheri = await request('GET', '/api/hr/shifts?branch=Andheri', null, adminTok);
-    assert.equal(shiftListAndheri.status, 200);
-    assert.ok(shiftListAndheri.data.data.some((s) => s._id === shiftId));
+    const shiftListAlt = await request('GET', `/api/hr/shifts?branch=${encodeURIComponent(altBranch)}`, null, adminTok);
+    assert.equal(shiftListAlt.status, 200);
+    assert.ok(shiftListAlt.data.data.some((s) => s._id === shiftId));
     const shiftListBandra = await request('GET', '/api/hr/shifts?branch=Bandra', null, adminTok);
     assert.ok(!shiftListBandra.data.data.some((s) => s._id === shiftId));
     await request('DELETE', `/api/hr/shifts/${shiftId}`, null, adminTok);
@@ -420,17 +435,17 @@ try {
       name: `ScopeExpB-${stamp}`, category: 'Office Supplies', amount: 1234, date: '2026-12-02', branch: 'Bandra', paymentMode: 'Cash'
     }, adminTok);
     const expARes = await request('POST', '/api/accounts/expenses', {
-      name: `ScopeExpA-${stamp}`, category: 'Office Supplies', amount: 5678, date: '2026-12-02', branch: 'Andheri', paymentMode: 'Cash'
+      name: `ScopeExpA-${stamp}`, category: 'Office Supplies', amount: 5678, date: '2026-12-02', branch: altBranch, paymentMode: 'Cash'
     }, adminTok);
     assert.equal(expBRes.status, 201);
     assert.equal(expARes.status, 201);
 
     const kpiB = await request('GET', '/api/accounts/expenses?branch=Bandra', null, adminTok);
-    const kpiA = await request('GET', '/api/accounts/expenses?branch=Andheri', null, adminTok);
+    const kpiA = await request('GET', `/api/accounts/expenses?branch=${encodeURIComponent(altBranch)}`, null, adminTok);
     const kpiAll = await request('GET', '/api/accounts/expenses', null, adminTok);
     assert.ok(kpiAll.data.kpis.totalExpenses >= kpiB.data.kpis.totalExpenses + kpiA.data.kpis.totalExpenses - 0.01);
     assert.ok(kpiB.data.data.every((e) => e.branch === 'Bandra'));
-    assert.ok(kpiA.data.data.every((e) => e.branch === 'Andheri'));
+    assert.ok(kpiA.data.data.every((e) => e.branch === altBranch));
 
     await request('DELETE', `/api/accounts/expenses/${expBRes.data.data._id}`, null, adminTok);
     await request('DELETE', `/api/accounts/expenses/${expARes.data.data._id}`, null, adminTok);
@@ -482,11 +497,11 @@ try {
     assert.ok(listBandra.data.data.some((r) => r._id === roleBandraId));
     assert.ok(!listBandra.data.data.some((r) => r._id === roleCustomId));
 
-    // Filter by Andheri -> excludes both BandraAuditor and CustomBranchRole, includes All Branches system roles
-    const listAndheri = await request('GET', '/api/roles?branch=Andheri', null, adminTok);
-    assert.equal(listAndheri.status, 200);
-    assert.ok(!listAndheri.data.data.some((r) => r._id === roleBandraId));
-    assert.ok(listAndheri.data.data.some((r) => r.slug === 'admin'));
+    // Filter by altBranch -> excludes both BandraAuditor and CustomBranchRole, includes All Branches system roles
+    const listAlt = await request('GET', `/api/roles?branch=${encodeURIComponent(altBranch)}`, null, adminTok);
+    assert.equal(listAlt.status, 200);
+    assert.ok(!listAlt.data.data.some((r) => r._id === roleBandraId));
+    assert.ok(listAlt.data.data.some((r) => r.slug === 'admin'));
 
     // Admin role branches stay locked to ['All Branches']
     const admUpd = await request('PUT', '/api/roles/admin', { branches: ['Bandra'] }, adminTok);

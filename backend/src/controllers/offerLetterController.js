@@ -1,7 +1,14 @@
 import OfferLetter from '../models/OfferLetter.js';
 import OfferLetterTemplate from '../models/OfferLetterTemplate.js';
 import { qstr, escapeRegex } from '../middleware/sanitize.js';
-import { validateBranchSelection } from '../utils/branchHelper.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 
 // Helper to compute salary breakdown from annual CTC & percentages
 function computeSalary(annualCtc, salaryStructure = {}) {
@@ -42,13 +49,24 @@ function fmtCurrency(amount) {
 export const getAllOfferLetters = async (req, res, next) => {
   try {
     const { q, status, branch, department, page = 1, limit = 50 } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch);
+    if (brCheck.unauthorized) {
+      return res.status(200).json({
+        success: true,
+        data: [],
+        total: 0,
+        page: Number(page),
+        limit: Number(limit),
+        kpis: { totalOffers: 0, draftCount: 0, sentCount: 0, acceptedCount: 0, declinedCount: 0, totalCtcCommitted: 0 }
+      });
+    }
     const filter = {};
 
     if (status && status !== 'All') {
       filter.status = status;
     }
-    if (branch && branch !== 'All Branches') {
-      filter.branch = branch;
+    if (brCheck.filter) {
+      filter.branch = brCheck.filter;
     }
     if (department && department !== 'All') {
       filter.department = department;
@@ -71,7 +89,7 @@ export const getAllOfferLetters = async (req, res, next) => {
     const total = await OfferLetter.countDocuments(filter);
 
     // Compute summary KPI counts (scoped to branch when active)
-    const kpiFilter = branch && branch !== 'All Branches' ? { branch } : {};
+    const kpiFilter = brCheck.filter ? { branch: brCheck.filter } : {};
     const allOffers = await OfferLetter.find(kpiFilter, 'status ctc');
     const totalOffers = allOffers.length;
     const draftCount = allOffers.filter((o) => o.status === 'Draft').length;
@@ -109,6 +127,9 @@ export const getOfferLetterById = async (req, res, next) => {
     if (!offer) {
       return res.status(404).json({ success: false, message: 'Offer letter not found' });
     }
+    if (!canUserAccessBranch(req.user, offer.branch)) {
+      return denyBranchAccess(res, req, offer.branch, 'offer letter');
+    }
     res.status(200).json({ success: true, data: offer });
   } catch (error) {
     next(error);
@@ -134,13 +155,14 @@ export const createOfferLetter = async (req, res, next) => {
       notes = ''
     } = req.body;
 
-    if (!candidateName || !candidateEmail || !position || !branch || !joiningDate || ctc === undefined) {
+    const targetBr = resolveScopedWriteBranch(req.user, branch);
+    if (!candidateName || !candidateEmail || !position || !targetBr || !joiningDate || ctc === undefined) {
       return res.status(400).json({
         success: false,
         message: 'Candidate Name, Email, Position, Branch, Joining Date, and Annual CTC are required'
       });
     }
-    const branchRes = await validateBranchSelection(branch, {
+    const branchRes = await validateBranchSelection(targetBr, {
       allowAll: false,
       required: true,
       defaultToPrimary: false,
@@ -150,6 +172,9 @@ export const createOfferLetter = async (req, res, next) => {
       return res.status(400).json({ success: false, message: branchRes.message });
     }
     const resolvedBranch = branchRes.branch;
+    if (!canUserWriteBranch(req.user, resolvedBranch)) {
+      return denyBranchAccess(res, req, resolvedBranch, 'offer letter');
+    }
 
     // Resolve template
     let template = null;
@@ -248,6 +273,9 @@ export const updateOfferLetter = async (req, res, next) => {
     if (!offer) {
       return res.status(404).json({ success: false, message: 'Offer letter not found' });
     }
+    if (!canUserAccessBranch(req.user, offer.branch)) {
+      return denyBranchAccess(res, req, offer.branch, 'offer letter');
+    }
 
     const {
       candidateName,
@@ -285,6 +313,9 @@ export const updateOfferLetter = async (req, res, next) => {
         return res.status(400).json({ success: false, message: branchRes.message });
       }
       offer.branch = branchRes.branch;
+      if (!canUserWriteBranch(req.user, offer.branch)) {
+        return denyBranchAccess(res, req, offer.branch, 'offer letter');
+      }
     }
     if (joiningDate) offer.joiningDate = joiningDate;
     if (expiryDate !== undefined) offer.expiryDate = expiryDate;
@@ -317,6 +348,9 @@ export const deleteOfferLetter = async (req, res, next) => {
     const offer = await OfferLetter.findById(req.params.id);
     if (!offer) {
       return res.status(404).json({ success: false, message: 'Offer letter not found' });
+    }
+    if (!canUserAccessBranch(req.user, offer.branch)) {
+      return denyBranchAccess(res, req, offer.branch, 'offer letter');
     }
 
     await OfferLetter.findByIdAndDelete(req.params.id);

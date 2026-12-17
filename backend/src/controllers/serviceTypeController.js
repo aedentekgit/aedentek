@@ -1,15 +1,7 @@
 import ServiceType from '../models/ServiceType.js';
 import { demoSeedEnabled } from '../utils/demoSeed.js';
 
-export const SEED_SERVICE_TYPES = [
-  { name: 'AWS Cloud', code: 'AWS', description: 'Amazon Web Services consoles and IAM users', status: 'Active' },
-  { name: 'MySQL', code: 'MYSQL', description: 'MySQL / Aurora database access', status: 'Active' },
-  { name: 'PostgreSQL', code: 'PG', description: 'PostgreSQL database access', status: 'Active' },
-  { name: 'GitHub', code: 'GIT', description: 'Source repositories and deployment keys', status: 'Active' },
-  { name: 'cPanel / Hosting', code: 'CPANEL', description: 'Shared hosting and cPanel logins', status: 'Active' },
-  { name: 'Custom API', code: 'API', description: 'Third-party API keys and tokens', status: 'Active' },
-  { name: 'Vimeo Video', code: 'VIMEO', description: 'Video streaming platform logins', status: 'Inactive' }
-];
+export const SEED_SERVICE_TYPES = [];
 
 const ensureSeeded = async () => {
   if (demoSeedEnabled() && (await ServiceType.countDocuments()) === 0) await ServiceType.insertMany(SEED_SERVICE_TYPES);
