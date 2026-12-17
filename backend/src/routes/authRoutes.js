@@ -5,7 +5,6 @@ import bcrypt from 'bcryptjs';
 import User, { generateAuthKey } from '../models/User.js';
 import { TeamMember } from '../models/Workspace.js';
 import { validateBranchSelection } from '../utils/branchHelper.js';
-import { loginBlockedFor, recordLoginFailure, recordLoginSuccess } from '../middleware/loginLimiter.js';
 import { ROLES, RBAC_PERMISSIONS, ROLE_ALLOWED_PAGES, generateToken, normalizeRole, resolveRolePolicy, JWT_SECRET, isTokenRevoked, revokeToken, SESSION_MAX_AGE_SECONDS } from '../middleware/rbac.js';
 
 const router = express.Router();
@@ -49,18 +48,6 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Brute-force protection: too many recent failures for this account/IP -> 429
-    const retryAfter = loginBlockedFor(req, identifier);
-    if (retryAfter > 0) {
-      res.set('Retry-After', String(retryAfter));
-      return res.status(429).json({
-        success: false,
-        error: 'Too Many Requests',
-        code: 'LOGIN_RATE_LIMITED',
-        message: `Too many failed sign-in attempts. Try again in ${Math.ceil(retryAfter / 60)} minute(s).`
-      });
-    }
-
     // Lookup user by email or username (case-insensitive)
     const escaped = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const rx = new RegExp(`^${escaped}$`, 'i');
@@ -69,7 +56,6 @@ router.post('/login', async (req, res) => {
     });
 
     if (!user) {
-      recordLoginFailure(req, identifier);
       return res.status(401).json({
         success: false,
         error: 'Unauthorized',
@@ -88,15 +74,12 @@ router.post('/login', async (req, res) => {
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      recordLoginFailure(req, identifier);
       return res.status(401).json({
         success: false,
         error: 'Unauthorized',
         message: 'Invalid username/email or password.'
       });
     }
-
-    recordLoginSuccess(req, identifier);
 
     // Ensure authKey exists and update last login timestamp
     if (!user.authKey) {

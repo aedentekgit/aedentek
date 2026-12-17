@@ -129,12 +129,10 @@ try {
     assert.equal(res.status, 401);
     assert.equal((await res.json()).code, 'SESSION_EXPIRED');
   });
-  await test('Repeated failed logins are throttled (429)', async () => {
-    const { resetLoginLimiter } = await import('../src/middleware/loginLimiter.js');
+  await test('Repeated failed logins are not rate-limited (always 401)', async () => {
     const codes = [];
     for (let i = 0; i < 6; i++) codes.push((await post('/api/auth/login', null, { identifier: 'manager', password: 'wrong-' + i })).status);
-    resetLoginLimiter();
-    assert.deepEqual(codes, [401, 401, 401, 401, 401, 429]);
+    assert.deepEqual(codes, [401, 401, 401, 401, 401, 401]);
   });
   await test('Uploads of active content are refused (415)', async () =>
     assert.equal((await post('/api/uploads', staff, { filename: 'x.html', data: 'PHNjcmlwdD4=' })).status, 415));
