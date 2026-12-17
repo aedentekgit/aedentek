@@ -2505,7 +2505,6 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
 
   const [values, setValues] = useState(() => ({
     name: expense ? expense.name || '' : '',
-    description: expense ? expense.description || '' : '',
     expenseType: expense && expense.expenseType === 'Client' ? 'Client' : 'Normal',
     clientId: expense ? expense.clientId || '' : '',
     clientName: expense ? expense.clientName || '' : '',
@@ -2570,7 +2569,6 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
       method: editing ? 'PUT' : 'POST',
       body: JSON.stringify({
         name: values.name.trim(),
-        description: values.description.trim(),
         expenseType: isClientExp ? 'Client' : 'Normal',
         clientId: isClientExp ? String(values.clientId || '').trim() : '',
         clientName: isClientExp ? String(values.clientName || '').trim() : '',
@@ -2615,18 +2613,6 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
       children: jsxs('div', {
         className: 'form-grid',
         children: [
-          jsx(AcctField, { label: 'Name', required: true, children: jsx('input', {
-            className: 'input',
-            value: values.name,
-            placeholder: 'Monthly rent',
-            onChange: (ev) => setValue('name', ev.target.value)
-          }) }),
-          jsx(AcctField, { label: 'Description', children: jsx('input', {
-            className: 'input',
-            value: values.description,
-            placeholder: 'What was this spend for?',
-            onChange: (ev) => setValue('description', ev.target.value)
-          }) }),
           jsx(AcctField, { label: 'Expense type', required: true, children: jsx(
             'select', withChildren(
             { className: 'select', 'aria-label': 'Expense type', value: values.expenseType, onChange: (ev) => onTypeChange(ev.target.value) },
@@ -2655,6 +2641,12 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
                 })()
               )) })
             : null,
+          jsx(AcctField, { className: values.expenseType === 'Client' ? 'span-2' : undefined, label: 'Name', required: true, children: jsx('input', {
+            className: 'input',
+            value: values.name,
+            placeholder: 'Monthly rent',
+            onChange: (ev) => setValue('name', ev.target.value)
+          }) }),
           jsx(AcctField, { label: 'Category', required: true, children: jsx(
             'select', withChildren(
             { className: 'select', value: values.category, onChange: (ev) => setValue('category', ev.target.value) }, 
@@ -2702,10 +2694,9 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, onDone })
 
 function ExpenseViewDrawer({ expense, onEdit }) {
   const rows = [
-    ['Name', expense.name],
-    ['Description', expense.description],
     ['Type', expense.expenseType === 'Client' ? 'Client' : 'Normal'],
     ...(expense.expenseType === 'Client' ? [['Client', expense.clientName || expense.clientId || '—']] : []),
+    ['Name', expense.name],
     ['Category', expense.category],
     ['Amount', fmtINR(expense.amount)],
     ['Date', expense.date],
@@ -2792,7 +2783,7 @@ function ExpensesPage() {
           children: [
             jsx(AcctToolbar, {
               children: [
-                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, client, description…' }),
+                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, client, category…' }),
                 jsx(
                   'select', withChildren(
                   {
@@ -2838,7 +2829,7 @@ function ExpensesPage() {
             loading
               ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the expense ledger.' })
               : jsx(AcctTable, {
-                  head: ['Date', 'Name', 'Type / Client', 'Description', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
+                  head: ['Date', 'Name', 'Type / Client', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
                   rows: visible,
                   paged,
                   emptyIcon: 'card',
@@ -2859,7 +2850,6 @@ function ExpensesPage() {
                               ] })
                             : jsx(StatusPill, { kind: 'slate', children: 'Normal' })
                         }),
-                        jsx('td', { children: asText(row.description) }),
                         jsx('td', { children: asText(row.category) }),
                         jsx('td', { children: asText(row.paymentMode) }),
                         jsx('td', { children: asText(row.branch) }),
