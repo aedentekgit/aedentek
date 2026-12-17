@@ -2,9 +2,12 @@ import mongoose from 'mongoose';
 import Client from '../models/Client.js';
 import ProjectStage from '../models/ProjectStage.js';
 import Invoice from '../models/Invoice.js';
+import Expense from '../models/accounts/Expense.js';
 import { paginateArray } from '../middleware/paginate.js';
 import { addMonths } from '../utils/emiEngine.js';
 import { clientSectionAllowed } from '../middleware/rbac.js';
+import { branchScopeMongoFilter, canUserAccessBranch } from '../utils/branchHelper.js';
+import { escapeRegex, qstr } from '../middleware/sanitize.js';
 
 const findClient = (id) => Client.findOne({
   $or: [{ clientId: id }, ...(String(id).match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])]
@@ -612,6 +615,7 @@ const LISTS = {
   projects: 'projects',
   invoices: 'invoices',
   payments: 'payments',
+  expenses: 'expenses',
   documents: 'documents',
   contacts: 'contacts',
   tickets: 'tickets',
@@ -626,10 +630,73 @@ const LIST_SECTION_MAP = {
   projects: 'Projects',
   invoices: 'Invoices',
   payments: 'Payments',
+  expenses: 'Expenses',
   documents: 'Documents',
   contacts: 'General',
   timeline: 'General',
   monthlySchedule: 'Billing'
+};
+
+export const fetchClientExpenses = async (client, reqUser, { q = '', category = '', branch = '' } = {}) => {
+  const idCandidates = [client.clientId, client._id ? client._id.toString() : ''].map((v) => String(v || '').trim()).filter(Boolean);
+  const nameCandidates = [client.company, client.name].map((v) => String(v || '').trim()).filter(Boolean);
+  const nameRxList = [...new Set(nameCandidates)].map((n) => new RegExp(`^${escapeRegex(n)}$`, 'i'));
+
+  const orClauses = [];
+  if (idCandidates.length) {
+    orClauses.push({ clientId: { $in: idCandidates } });
+  }
+  if (nameRxList.length) {
+    orClauses.push({
+      $and: [
+        { $or: [{ clientId: '' }, { clientId: null }, { clientId: { $exists: false } }] },
+        { clientName: { $in: nameRxList } }
+      ]
+    });
+  }
+  if (!orClauses.length) {
+    return { rows: [], kpis: { totalAmount: 0, count: 0, filteredAmount: 0, filteredCount: 0, categories: [] } };
+  }
+
+  const brCheck = branchScopeMongoFilter(reqUser, branch);
+  if (brCheck.unauthorized) {
+    return { rows: [], kpis: { totalAmount: 0, count: 0, filteredAmount: 0, filteredCount: 0, categories: [] } };
+  }
+
+  const baseFilter = {
+    expenseType: 'Client',
+    $or: orClauses,
+    ...(brCheck.filter ? { branch: brCheck.filter } : {})
+  };
+
+  const allDocs = await Expense.find(baseFilter).sort({ date: -1, createdAt: -1 }).lean();
+  const categories = [...new Set(allDocs.map((e) => e.category).filter(Boolean))].sort();
+  const totalAmount = Math.round(allDocs.reduce((s, e) => s + (Number(e.amount) || 0), 0) * 100) / 100;
+
+  let filtered = allDocs;
+  const catFilter = qstr(category);
+  if (catFilter && catFilter !== 'All') {
+    filtered = filtered.filter((e) => String(e.category || '').toLowerCase() === catFilter.toLowerCase());
+  }
+  const search = qstr(q);
+  if (search) {
+    const rx = new RegExp(escapeRegex(search), 'i');
+    filtered = filtered.filter((e) =>
+      [e.name, e.category, e.paymentMode, e.branch, e.notes, e.clientName].some((v) => rx.test(String(v || '')))
+    );
+  }
+  const filteredAmount = Math.round(filtered.reduce((s, e) => s + (Number(e.amount) || 0), 0) * 100) / 100;
+
+  return {
+    rows: filtered,
+    kpis: {
+      totalAmount,
+      count: allDocs.length,
+      filteredAmount,
+      filteredCount: filtered.length,
+      categories
+    }
+  };
 };
 
 export const mergeFinanceInvoicesForClient = async (client) => {
@@ -735,6 +802,17 @@ export const getClientList = async (req, res, next) => {
     }
     const client = await findClient(req.params.id);
     if (!client) return bad(res, 'Client not found', 404);
+    if (req.user && !canUserAccessBranch(req.user, client.branch)) {
+      return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: 'Access restricted: client belongs to another branch.' });
+    }
+    if (key === 'expenses') {
+      const expRes = await fetchClientExpenses(client, req.user, {
+        q: req.query.q,
+        category: req.query.category,
+        branch: req.query.branch
+      });
+      return res.json({ success: true, data: expRes.rows, total: expRes.rows.length, kpis: expRes.kpis });
+    }
     let rows = (client[key] || []).map((x) => (x.toObject ? x.toObject() : x));
     if (key === 'invoices') {
       try {

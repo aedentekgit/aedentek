@@ -84,7 +84,7 @@ const fmtINR = (val) => {
 const API_BASE = '/api/clients';
 // Client deletion is Admin-only (the API enforces it too); hide the controls for other roles.
 const isAdminUser = () => { try { const r = (sessionStorage.getItem('tessly:role') || localStorage.getItem('tessly:role') || '').trim().toLowerCase(); return r === 'admin' || r === 'super admin' || r === 'superadmin'; } catch (e) { return false; } };
-const ALL_CLIENT_SECTION_IDS = ['General', 'Websites', 'Social', 'Credentials', 'Projects', 'Invoices', 'Payments', 'Billing', 'Documents'];
+const ALL_CLIENT_SECTION_IDS = ['General', 'Websites', 'Social', 'Credentials', 'Projects', 'Invoices', 'Payments', 'Expenses', 'Billing', 'Documents'];
 const canClientSection = (secId, clientObj) => {
   if (clientObj && Array.isArray(clientObj.allowedClientSections) && clientObj.allowedClientSections.length) {
     return clientObj.allowedClientSections.some((s) => String(s || '').trim().toLowerCase() === String(secId || '').trim().toLowerCase());
@@ -844,6 +844,7 @@ function ClientDirectoryMaster({ openId }) {
 // -------------------------------------------------------------------------
 function Client360CommandCenter({ id }) {
   const scopeRef = useScopeRef();
+  const { activeBranch } = useBranch();
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(() => ALL_CLIENT_SECTION_IDS.find((s) => canClientSection(s)) || 'General');
@@ -854,6 +855,7 @@ function Client360CommandCenter({ id }) {
   const canSeeGeneral = allowedClientSections.includes('General');
   const canSeeInvoices = allowedClientSections.includes('Invoices');
   const canSeePayments = allowedClientSections.includes('Payments');
+  const canSeeExpenses = allowedClientSections.includes('Expenses');
   const canSeeDocuments = allowedClientSections.includes('Documents');
   useEffect(() => {
     if (!allowedClientSections.length) return;
@@ -876,6 +878,9 @@ function Client360CommandCenter({ id }) {
   const [formErr, setFormErr] = useState('');
   // --- Server-side paginated tables (10 per page) ---
   const [billStatus, setBillStatus] = useState('All');
+  const [expQuery, setExpQuery] = useState('');
+  const [expCategory, setExpCategory] = useState('All');
+  const [viewExpense, setViewExpense] = useState(null);
   const lists = {
     websites: usePaged(`${API_BASE}/${id}/lists/websites`, {}, { enabled: activeTab === 'Websites' && allowedClientSections.includes('Websites'), noun: 'domains' }),
     social: usePaged(`${API_BASE}/${id}/lists/social`, {}, { enabled: activeTab === 'Social' && allowedClientSections.includes('Social'), noun: 'channels' }),
@@ -883,6 +888,7 @@ function Client360CommandCenter({ id }) {
     projects: usePaged(`${API_BASE}/${id}/lists/projects`, {}, { enabled: activeTab === 'Projects' && allowedClientSections.includes('Projects'), noun: 'projects' }),
     invoices: usePaged(`${API_BASE}/${id}/lists/invoices`, { projectId: invProjFilter === 'all' ? '' : invProjFilter }, { enabled: activeTab === 'Invoices' && canSeeInvoices, noun: 'invoices' }),
     payments: usePaged(`${API_BASE}/${id}/lists/payments`, {}, { enabled: activeTab === 'Payments' && canSeePayments, noun: 'payments' }),
+    expenses: usePaged(`${API_BASE}/${id}/lists/expenses`, { q: expQuery.trim(), category: expCategory === 'All' ? '' : expCategory, branch: activeBranch && activeBranch !== 'All Branches' ? activeBranch : '' }, { enabled: activeTab === 'Expenses' && canSeeExpenses, noun: 'expenses' }),
     documents: usePaged(`${API_BASE}/${id}/lists/documents`, {}, { enabled: canSeeDocuments && (activeTab === 'Documents' || (activeTab === 'General' && canSeeGeneral)), noun: 'documents' })
   };
   const billing = usePaged(`${API_BASE}/${id}/billing`, { status: billStatus === 'All' ? '' : billStatus }, { enabled: activeTab === 'Billing' && allowedClientSections.includes('Billing'), noun: 'months' });
@@ -1434,6 +1440,7 @@ function Client360CommandCenter({ id }) {
     { id: 'Projects', label: 'Projects' },
     { id: 'Invoices', label: 'Invoices' },
     { id: 'Payments', label: 'Payments' },
+    { id: 'Expenses', label: 'Expenses' },
     { id: 'Billing', label: 'Monthly Billing' },
     { id: 'Documents', label: 'Contracts & Documents' },
   ];
@@ -2424,6 +2431,96 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
               })
         })),
 
+      // TAB 8: Client Expenses Ledger
+      activeTab === 'Expenses' &&
+        withPager(lists.expenses, (() => {
+          const expKpis = lists.expenses.kpis || { totalAmount: 0, count: 0, filteredAmount: 0, filteredCount: 0, categories: [] };
+          const expCats = Array.isArray(expKpis.categories) ? expKpis.categories : [];
+          return jsx(Card, {
+            title: 'Client Expenses',
+            sub: `Client-tagged operating expenses linked to ${client.company || client.name || 'this client'}. Showing ${expKpis.filteredCount || 0} expense${expKpis.filteredCount === 1 ? '' : 's'} · ${fmtINR(expKpis.filteredAmount || 0)}.`,
+            tools: jsxs('div', {
+              style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
+              children: [
+                jsxs('select', {
+                  className: 'select',
+                  id: 'client-exp-category',
+                  value: expCategory,
+                  onChange: (e) => setExpCategory(e.target.value),
+                  style: { height: 34, width: 170 },
+                  children: ['All', ...expCats].map((opt) => jsx('option', { value: opt, children: opt === 'All' ? 'All categories' : opt }, opt))
+                }),
+                jsx('a', {
+                  href: '/accounts/expenses',
+                  className: 'btn btn--sm btn--primary',
+                  children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Record Expense'] })
+                })
+              ]
+            }),
+            flush: true,
+            children: jsxs('div', {
+              children: [
+                jsx('div', {
+                  style: { padding: '0 18px 12px' },
+                  children: jsx(SearchInput, { id: 'client-exp-search', placeholder: 'Search expense, category, notes…', value: expQuery, onChange: setExpQuery })
+                }),
+                jsx('div', {
+                  className: 'table-wrap',
+                  children: jsxs('table', {
+                    className: 'table cd-table',
+                    id: 'client-exp-table',
+                    children: [
+                      jsx('thead', {
+                        children: jsxs('tr', {
+                          children: [
+                            jsx('th', { className: 'col-sno', children: 'S NO' }),
+                            jsx('th', { children: 'Date' }),
+                            jsx('th', { children: 'Name' }),
+                            jsx('th', { children: 'Category' }),
+                            jsx('th', { children: 'Payment Mode' }),
+                            jsx('th', { children: 'Branch' }),
+                            jsx('th', { children: 'Amount' }),
+                            jsx('th', { children: 'Notes' }),
+                            jsx('th', { style: { textAlign: 'right' }, children: 'View' })
+                          ]
+                        })
+                      }),
+                      jsx('tbody', {
+                        children: __rowsP(lists.expenses, 9, 'card', 'No client expenses recorded', 'Expenses recorded against this client in Accounts → Expenses will appear here.', (ex, __i) =>
+                          jsxs('tr', {
+                            'data-expense': ex.name,
+                            children: [
+                              jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill ${__i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: __i + 1 }) }),
+                              jsx('td', { children: ex.date || '—' }),
+                              jsx('td', { children: jsx('b', { children: ex.name || '—' }) }),
+                              jsx('td', { children: jsx(StatusPill, { kind: 'cobalt', children: ex.category || '—' }) }),
+                              jsx('td', { children: ex.paymentMode || '—' }),
+                              jsx('td', { children: ex.branch || '—' }),
+                              jsx('td', { children: jsx('b', { style: { color: 'var(--red, #ef4444)' }, children: fmtINR(ex.amount || 0) }) }),
+                              jsx('td', { children: ex.notes || '—' }),
+                              jsx('td', {
+                                style: { textAlign: 'right' },
+                                children: jsx('button', {
+                                  type: 'button',
+                                  className: 'action-btn action-btn--view',
+                                  title: 'View expense',
+                                  'aria-label': 'View expense',
+                                  onClick: () => setViewExpense(ex),
+                                  children: jsx(Icon, { name: 'eye' })
+                                })
+                              })
+                            ]
+                          }, ex._id || `${ex.name}-${__i}`)
+                        )
+                      })
+                    ]
+                  })
+                })
+              ]
+            })
+          });
+        })()),
+
       // TAB: Agreement monthly billing
       activeTab === 'Billing' &&
         jsxs('div', {
@@ -3165,6 +3262,42 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
           })
         }),
 
+      // MODAL: View Client Expense Details
+      viewExpense &&
+        jsx(ModalShell, {
+          title: viewExpense.name || 'Expense Details',
+          onClose: () => setViewExpense(null),
+          width: 480,
+          children: jsxs('div', {
+            style: { display: 'grid', gap: 12 },
+            children: [
+              jsxs('div', {
+                className: 'cd-rows',
+                children: [
+                  ['Type', viewExpense.expenseType || 'Client'],
+                  ['Client', viewExpense.clientName || client.company || client.name || '—'],
+                  ['Name', viewExpense.name || '—'],
+                  ['Category', viewExpense.category || '—'],
+                  ['Amount', fmtINR(viewExpense.amount || 0)],
+                  ['Date', viewExpense.date || '—'],
+                  ['Branch', viewExpense.branch || '—'],
+                  ['Payment Mode', viewExpense.paymentMode || '—'],
+                  ['Notes', viewExpense.notes || '—']
+                ].map(([k, v]) =>
+                  jsxs('div', { className: 'cd-row', key: k, children: [jsx('span', { className: 'cd-row__k', children: k }), jsx('span', { className: 'cd-row__v', children: v })] })
+                )
+              }),
+              jsxs('div', {
+                style: { display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 },
+                children: [
+                  jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => setViewExpense(null), children: 'Close' }),
+                  jsx('a', { href: '/accounts/expenses', className: 'btn btn--primary', children: 'Manage in Accounts' })
+                ]
+              })
+            ]
+          })
+        }),
+
       // MODAL: Printable Invoice Preview
       previewInvoice &&
         jsx('div', {
@@ -3764,7 +3897,7 @@ function ServiceTypesPage() {
   const load = () => paged.reload();
   const kp = paged.kpis || { total: 0, active: 0 };
 
-  const open = (r) => { setErr(''); setModal(r ? { id: r._id, name: r.name, code: r.code || '', description: r.description || '', status: r.status } : { name: '', code: '', description: '', status: '' }); };
+  const open = (r) => { setErr(''); setModal(r ? { id: r._id, name: r.name, code: r.code || '', description: r.description || '', status: r.status } : { name: '', code: '', description: '', status: 'Active' }); };
 
   const save = async (e) => {
     e.preventDefault();
@@ -3890,7 +4023,7 @@ function ProjectStagesPage() {
   const rows = paged.rows;
   const offset = paged.pagination ? paged.pagination.from - 1 : 0;
 
-  const open = (r) => { setErr(''); setModal(r ? { id: r._id, name: r.name, description: r.description || '', sequence: r.sequence ?? 0, status: r.status } : { name: '', description: '', sequence: '', status: '' }); };
+  const open = (r) => { setErr(''); setModal(r ? { id: r._id, name: r.name, description: r.description || '', sequence: r.sequence ?? 0, status: r.status } : { name: '', description: '', sequence: '', status: 'Active' }); };
   const save = async (e) => {
     e.preventDefault();
     if (!modal.name.trim()) { setErr('Stage name is required'); return; }

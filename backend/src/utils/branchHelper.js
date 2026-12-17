@@ -99,18 +99,52 @@ export function matchesBranch(recordBranch, filterBranch) {
   return b.toLowerCase() === filterBranch.toLowerCase() || b === 'All Branches';
 }
 
+const ALL_BRANCH_RX = /^all(\s+branches)?$/i;
+
+/**
+ * Computes effective allowed branches for an authenticated user + role policy.
+ * - Super Admin: unrestricted (['All Branches']).
+ * - Explicitly multi-branch role (e.g. ['Branch A', 'Branch B']): returns those branches.
+ * - Any non-Super-Admin login assigned a specific user.branch: strictly locked to [user.branch].
+ * - Single-branch role fallback: returns roleBranches.
+ */
+export function resolveEffectiveAllowedBranches(userObj, policy = null) {
+  const isSA = Boolean(policy ? policy.isSuperAdmin : userObj?.isSuperAdmin);
+  if (isSA) return ['All Branches'];
+
+  const roleBranches = Array.isArray(policy?.allowedBranches)
+    ? policy.allowedBranches
+    : (Array.isArray(userObj?.allowedBranches) ? userObj.allowedBranches : []);
+  const cleanRoleBranches = roleBranches.map((b) => String(b || '').trim()).filter(Boolean);
+  const roleHasAll = !cleanRoleBranches.length || cleanRoleBranches.some((b) => ALL_BRANCH_RX.test(b));
+
+  if (!roleHasAll && cleanRoleBranches.length > 1) {
+    return cleanRoleBranches;
+  }
+
+  const loginBranch = String(userObj?.branch || '').trim();
+  if (loginBranch && !ALL_BRANCH_RX.test(loginBranch)) {
+    return [loginBranch];
+  }
+
+  if (!roleHasAll && cleanRoleBranches.length) {
+    return cleanRoleBranches;
+  }
+
+  return ['All Branches'];
+}
+
 /**
  * Returns `null` when the user has cross-branch access ('All Branches'),
  * or an array of allowed branch names (e.g. ['Bandra']) when branch-scoped.
  */
 export function userAllowedBranches(user) {
   if (!user) return null;
-  if (user.isSuperAdmin) return null;
-  const brs = Array.isArray(user.allowedBranches) ? user.allowedBranches : [];
-  if (!brs.length || brs.some((b) => /^all(\s+branches)?$/i.test(String(b || '')))) {
-    return user.accessScope === 'branch' && user.branch ? [user.branch] : null;
+  const eff = resolveEffectiveAllowedBranches(user, null);
+  if (!eff.length || eff.some((b) => ALL_BRANCH_RX.test(String(b || '')))) {
+    return null;
   }
-  return brs;
+  return eff;
 }
 
 /**

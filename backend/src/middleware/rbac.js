@@ -18,6 +18,7 @@ import {
   CLIENT_SECTION_IDS,
   normalizeClientSections
 } from '../config/pages.js';
+import { resolveEffectiveAllowedBranches } from '../utils/branchHelper.js';
 
 // Deployed environments must provide their own secret: the fallback below is public (it is in this file).
 if (!process.env.JWT_SECRET && ['production', 'staging'].includes(process.env.NODE_ENV)) {
@@ -489,21 +490,30 @@ export const authenticateUser = async (req, res, next) => {
     });
   }
 
+  const cleanUserBranch = typeof userBranch === 'string' ? userBranch : '';
+  const effectiveBranches = resolveEffectiveAllowedBranches(
+    { branch: cleanUserBranch, isSuperAdmin: Boolean(policy.isSuperAdmin) },
+    policy
+  );
+  const effectiveHasAll = effectiveBranches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')));
+  const effectiveScope = effectiveHasAll ? 'global' : 'branch';
+
   req.user = {
     id: userId,
     username: userUsername,
     name: userName,
     email: userEmail,
     phone: typeof userPhone === 'string' ? userPhone : '',
-    branch: typeof userBranch === 'string' ? userBranch : '',
+    branch: cleanUserBranch,
     passwordChangedAt: typeof passwordChangedAt !== 'undefined' ? passwordChangedAt : null,
     lastLogin: typeof lastLogin !== 'undefined' ? lastLogin : null,
     role: policy.role,
     roleKey: policy.roleKey,
     accessLevel: policy.role,
     isCustomRole: Boolean(policy.isCustom),
-    accessScope: policy.accessScope || 'global',
+    accessScope: effectiveScope,
     branchUniversalAccess: policy.branchUniversalAccess !== false,
+    branchLocked: !policy.isSuperAdmin && !effectiveHasAll && effectiveBranches.length === 1,
     hasFullAccess: Boolean(policy.hasFullAccess),
     permissionTokens: policy.permissionTokens || [],
     isSuperAdmin: Boolean(policy.isSuperAdmin),
@@ -512,7 +522,7 @@ export const authenticateUser = async (req, res, next) => {
     authKeyValid: tokenValidated,
     allowedPages: policy.allowedPages,
     allowedClientSections: Array.isArray(policy.allowedClientSections) ? policy.allowedClientSections : [...CLIENT_SECTION_IDS],
-    allowedBranches: policy.allowedBranches || ['All Branches'],
+    allowedBranches: effectiveBranches,
     permissions: policy.permissions
   };
 

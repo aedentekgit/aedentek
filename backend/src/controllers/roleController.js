@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import Role from '../models/Role.js';
 import User from '../models/User.js';
 import Branch from '../models/Branch.js';
-import { parseBranchQueryFilter } from '../utils/branchHelper.js';
+import { parseBranchQueryFilter, userAllowedBranches } from '../utils/branchHelper.js';
 import {
   ROLES,
   ROLE_ALLOWED_PAGES,
@@ -193,15 +193,14 @@ export function grantDenial(actor, targetRolePayload) {
  */
 export function roleBranchesDenial(actor, targetBranches = []) {
   if (!actor || isSuperAdminUser(actor)) return null;
-  const actorBranches = Array.isArray(actor.allowedBranches) ? actor.allowedBranches : [];
-  const actorHasAll = actor.accessScope !== 'branch' && (!actorBranches.length || actorBranches.some((b) => /^all(\s+branches)?$/i.test(String(b))));
-  if (actorHasAll) return null;
+  const actorAllowed = userAllowedBranches(actor);
+  if (!actorAllowed) return null;
 
   const list = Array.isArray(targetBranches) ? targetBranches : [];
   if (!list.length || list.some((b) => /^all(\s+branches)?$/i.test(String(b)))) {
     return 'Only a Super Admin can assign All Branches scope.';
   }
-  const allowedLower = new Set(actorBranches.map((b) => String(b).toLowerCase()));
+  const allowedLower = new Set(actorAllowed.map((b) => String(b).toLowerCase()));
   for (const b of list) {
     if (!allowedLower.has(String(b).toLowerCase())) {
       return `You cannot assign branch '${b}' outside your own allowed branches.`;
@@ -234,6 +233,7 @@ export function roleAssignDenial(actor, targetRoleDoc) {
 
 export function roleSupportsBranch(roleDoc, branchName) {
   if (!roleDoc) return false;
+  if (roleDoc.isSystem && (roleDoc.key === 'branchadmin' || roleDoc.slug === 'branch-admin')) return true;
   const target = String(branchName || '').trim();
   if (!target || /^all(\s+branches)?$/i.test(target)) return true;
   const branches = Array.isArray(roleDoc.branches) ? roleDoc.branches : [];
@@ -392,6 +392,13 @@ export const seedRoles = async () => {
           dirty = true;
         }
         if (!Array.isArray(existing.allowedClientSections) || !existing.allowedClientSections.length) {
+          existing.allowedClientSections = [...CLIENT_SECTION_IDS];
+          dirty = true;
+        } else if (
+          existing.allowedClientSections.length === CLIENT_SECTION_IDS.length - 1 &&
+          !existing.allowedClientSections.includes('Expenses') &&
+          CLIENT_SECTION_IDS.filter((s) => s !== 'Expenses').every((s) => existing.allowedClientSections.includes(s))
+        ) {
           existing.allowedClientSections = [...CLIENT_SECTION_IDS];
           dirty = true;
         }

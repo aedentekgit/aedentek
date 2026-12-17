@@ -1,6 +1,6 @@
 import { AdminSettings } from '../models/AdminSettings.js';
 import { cleanNonStaticSettings, SETTING_SECTIONS } from '../utils/defaultSettings.js';
-import { validateBranchSelection } from '../utils/branchHelper.js';
+import { validateBranchSelection, userAllowedBranches, canUserWriteBranch } from '../utils/branchHelper.js';
 
 const MASTER_IDENTIFIER = 'master_admin_settings';
 
@@ -47,9 +47,17 @@ export const updateSettings = async (req, res, next) => {
 
     // Validate preferences.activeBranch when provided
     if (incomingData.preferences && incomingData.preferences.activeBranch !== undefined) {
-      const check = await validateBranchSelection(incomingData.preferences.activeBranch, { allowAll: true, fallbackAll: true });
+      const restricted = userAllowedBranches(req.user);
+      const check = await validateBranchSelection(incomingData.preferences.activeBranch, { allowAll: !restricted, fallbackAll: !restricted });
       if (!check.ok) {
         return res.status(400).json({ success: false, message: check.message });
+      }
+      if (restricted && !canUserWriteBranch(req.user, check.branch)) {
+        return res.status(403).json({
+          success: false,
+          code: 'BRANCH_ACCESS_DENIED',
+          message: `Access restricted: cannot switch active branch to '${check.branch}'.`
+        });
       }
       incomingData.preferences = { ...incomingData.preferences, activeBranch: check.branch };
     }
@@ -122,9 +130,17 @@ export const updateSection = async (req, res, next) => {
     const sectionUpdates = { ...(req.body || {}) };
 
     if (section === 'preferences' && sectionUpdates.activeBranch !== undefined) {
-      const check = await validateBranchSelection(sectionUpdates.activeBranch, { allowAll: true, fallbackAll: true });
+      const restricted = userAllowedBranches(req.user);
+      const check = await validateBranchSelection(sectionUpdates.activeBranch, { allowAll: !restricted, fallbackAll: !restricted });
       if (!check.ok) {
         return res.status(400).json({ success: false, message: check.message });
+      }
+      if (restricted && !canUserWriteBranch(req.user, check.branch)) {
+        return res.status(403).json({
+          success: false,
+          code: 'BRANCH_ACCESS_DENIED',
+          message: `Access restricted: cannot switch active branch to '${check.branch}'.`
+        });
       }
       sectionUpdates.activeBranch = check.branch;
     }

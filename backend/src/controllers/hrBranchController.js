@@ -22,6 +22,7 @@ import BankTransfer from '../models/accounts/BankTransfer.js';
 import Role from '../models/Role.js';
 import { safeContains } from '../utils/hrCrud.js';
 import { omitFields } from '../middleware/sanitize.js';
+import { userAllowedBranches } from '../utils/branchHelper.js';
 
 const ENTITY = 'Branch';
 const isDuplicate = (error) => error && error.code === 11000;
@@ -59,17 +60,30 @@ export const getAllBranches = async (req, res, next) => {
   }
 };
 
-// GET /api/hr/branches/options — active branch names for dropdowns
+// GET /api/hr/branches/options — active branch names for dropdowns (scoped to logged-in user's branch restriction)
 export const getBranchOptions = async (req, res, next) => {
   try {
     const docs = await Branch.find({ status: 'Active' }).sort({ name: 1 });
-    const defaultDoc = docs.find((d) => d.isDefault) || docs[0];
-    const defaultBranch = defaultDoc ? defaultDoc.name : '';
+    const allowed = userAllowedBranches(req.user);
+    const allowedLower = allowed ? new Set(allowed.map((b) => String(b || '').trim().toLowerCase())) : null;
+    const filteredDocs = allowedLower
+      ? docs.filter((d) => allowedLower.has(String(d.name || '').trim().toLowerCase()))
+      : docs;
+    const visibleNames = filteredDocs.length
+      ? filteredDocs.map((d) => d.name)
+      : (allowed ? allowed.filter(Boolean) : []);
+    const userBranch = String(req.user?.branch || '').trim();
+    const matchedUserBranch = userBranch ? visibleNames.find((n) => n.toLowerCase() === userBranch.toLowerCase()) : '';
+    const defaultDoc = filteredDocs.find((d) => d.isDefault) || filteredDocs[0];
+    const defaultBranch = matchedUserBranch || (defaultDoc ? defaultDoc.name : (visibleNames[0] || ''));
     return res.status(200).json({
       success: true,
       message: 'Branch options retrieved successfully',
-      data: docs.map((d) => d.name),
-      defaultBranch
+      data: visibleNames,
+      defaultBranch,
+      allowAll: !allowed,
+      locked: Boolean(allowed && visibleNames.length <= 1),
+      userBranch: matchedUserBranch || userBranch
     });
   } catch (error) {
     return next(error);

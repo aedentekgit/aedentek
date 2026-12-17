@@ -25,13 +25,35 @@
 
   function TB() { return window.TesslyBranch || null; }
 
+  function userBranchLocked() {
+    try {
+      if (sessionStorage.getItem('tessly:isSuperAdmin') === '1' || window.__isSuperAdmin === true) return '';
+      var ub = String(window.__userBranch || sessionStorage.getItem('tessly:userBranch') || '').trim();
+      var raw = sessionStorage.getItem('tessly:allowedBranches');
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          var nonAll = arr.filter(function (b) { return b && !ALL_RX.test(String(b)); });
+          if (nonAll.length === 1) return nonAll[0];
+          if (nonAll.length > 1) return ''; // multi-branch role
+        }
+      }
+      if (ub && !ALL_RX.test(ub)) return ub;
+    } catch (e) {}
+    return '';
+  }
+
   /** Name of the single branch this login is locked to, or '' when not locked. */
   function lockedBranch() {
     var tb = TB();
-    if (!tb || tb.allowAll()) return '';
-    var snap = tb.snapshot();
-    var list = (snap.branches || []).filter(function (b) { return b && !ALL_RX.test(String(b)); });
-    return list.length === 1 ? list[0] : '';
+    if (tb) {
+      if (tb.allowAll()) return '';
+      var snap = tb.snapshot();
+      var list = (snap.branches || []).filter(function (b) { return b && !ALL_RX.test(String(b)); });
+      if (list.length === 1) return list[0];
+      if (list.length > 1) return '';
+    }
+    return userBranchLocked();
   }
 
   /** Branch to pre-select for restricted logins that may pick between several branches. */
@@ -65,11 +87,18 @@
   }
 
   function lockSelect(sel, branch) {
-    if (optionValues(sel).indexOf(branch) === -1) return;
+    var vals = optionValues(sel);
+    if (vals.indexOf(branch) === -1) return;
+    // Strip all other options if not already trimmed so user sees only their branch
+    if (sel.options.length > 1) {
+      Array.prototype.slice.call(sel.options).forEach(function (opt) {
+        if (String(opt.value) !== branch) opt.remove();
+      });
+    }
     if (sel.value !== branch) setNative(sel, branch);
     if (!sel.disabled) sel.disabled = true;
     sel.setAttribute('aria-disabled', 'true');
-    sel.title = 'Your branch is fixed to ' + branch;
+    sel.title = 'Locked to your login branch: ' + branch;
     sel.dataset.branchLocked = '1';
   }
 

@@ -4,8 +4,8 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import User, { generateAuthKey } from '../models/User.js';
 import { TeamMember } from '../models/Workspace.js';
-import { validateBranchSelection } from '../utils/branchHelper.js';
-import { ROLES, RBAC_PERMISSIONS, ROLE_ALLOWED_PAGES, generateToken, normalizeRole, resolveRolePolicy, JWT_SECRET, isTokenRevoked, revokeToken, SESSION_MAX_AGE_SECONDS } from '../middleware/rbac.js';
+import { validateBranchSelection, resolveEffectiveAllowedBranches, userAllowedBranches, canUserWriteBranch } from '../utils/branchHelper.js';
+import { ROLES, RBAC_PERMISSIONS, ROLE_ALLOWED_PAGES, generateToken, normalizeRole, resolveRolePolicy, isSuperAdminUser, JWT_SECRET, isTokenRevoked, revokeToken, SESSION_MAX_AGE_SECONDS } from '../middleware/rbac.js';
 
 const router = express.Router();
 
@@ -99,6 +99,8 @@ router.post('/login', async (req, res) => {
       });
     }
     const token = generateToken(user);
+    const effectiveBranches = resolveEffectiveAllowedBranches(user, policy);
+    const effectiveHasAll = effectiveBranches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')));
 
     // Set HTTP-only session cookie
     res.cookie('tessly_jwt', token, SESSION_COOKIE());
@@ -121,14 +123,15 @@ router.post('/login', async (req, res) => {
         roleKey: policy.roleKey,
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
-        accessScope: policy.accessScope || 'global',
+        accessScope: effectiveHasAll ? 'global' : 'branch',
         branchUniversalAccess: policy.branchUniversalAccess !== false,
+        branchLocked: !policy.isSuperAdmin && !effectiveHasAll && effectiveBranches.length === 1,
         hasFullAccess: Boolean(policy.hasFullAccess),
         isSuperAdmin: Boolean(policy.isSuperAdmin),
         access: policy.access || {},
         allowedPages: policy.allowedPages,
         allowedClientSections: policy.allowedClientSections || [],
-        allowedBranches: policy.allowedBranches || ['All Branches'],
+        allowedBranches: effectiveBranches,
         permissions: policy.permissions
       }
     });
@@ -296,6 +299,8 @@ router.post('/refresh', async (req, res) => {
     };
 
     const newToken = generateToken(renewedUser, { sessionStart: decoded.sat || decoded.iat });
+    const effectiveBranches = resolveEffectiveAllowedBranches(renewedUser, policy);
+    const effectiveHasAll = effectiveBranches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')));
 
     res.cookie('tessly_jwt', newToken, SESSION_COOKIE());
 
@@ -316,14 +321,15 @@ router.post('/refresh', async (req, res) => {
         roleKey: policy.roleKey,
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
-        accessScope: policy.accessScope || 'global',
+        accessScope: effectiveHasAll ? 'global' : 'branch',
         branchUniversalAccess: policy.branchUniversalAccess !== false,
+        branchLocked: !policy.isSuperAdmin && !effectiveHasAll && effectiveBranches.length === 1,
         hasFullAccess: Boolean(policy.hasFullAccess),
         isSuperAdmin: Boolean(policy.isSuperAdmin),
         access: policy.access || {},
         allowedPages: policy.allowedPages,
         allowedClientSections: policy.allowedClientSections || [],
-        allowedBranches: policy.allowedBranches || ['All Branches'],
+        allowedBranches: effectiveBranches,
         permissions: policy.permissions
       }
     });
@@ -373,6 +379,7 @@ const handleSessionInfo = (req, res) => {
       isCustomRole: Boolean(user.isCustomRole),
       accessScope: user.accessScope || 'global',
       branchUniversalAccess: user.branchUniversalAccess !== false,
+      branchLocked: Boolean(user.branchLocked),
       hasFullAccess: Boolean(user.hasFullAccess),
       isSuperAdmin: Boolean(user.isSuperAdmin),
       access: user.access || {},
@@ -413,6 +420,13 @@ const handleProfileUpdate = async (req, res) => {
       });
       if (!branchRes.ok) {
         return res.status(400).json({ success: false, message: branchRes.message });
+      }
+      if (!isSuperAdminUser(authUser) && userAllowedBranches(authUser) && !canUserWriteBranch(authUser, branchRes.branch)) {
+        return res.status(403).json({
+          success: false,
+          code: 'BRANCH_ACCESS_DENIED',
+          message: `Access restricted: your login branch is locked and cannot be changed to '${branchRes.branch}'.`
+        });
       }
       resolvedBranch = branchRes.branch;
     }
@@ -495,6 +509,8 @@ const handleProfileUpdate = async (req, res) => {
     const role = normalizeRole(dbUser.role || dbUser.accessLevel);
     const policy = await resolveRolePolicy(role);
     const newToken = generateToken(dbUser);
+    const effectiveBranches = resolveEffectiveAllowedBranches(dbUser, policy);
+    const effectiveHasAll = effectiveBranches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')));
     res.cookie('tessly_jwt', newToken, SESSION_COOKIE());
 
     return res.status(200).json({
@@ -514,8 +530,10 @@ const handleProfileUpdate = async (req, res) => {
         role: policy.role,
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
+        accessScope: effectiveHasAll ? 'global' : 'branch',
+        branchLocked: !policy.isSuperAdmin && !effectiveHasAll && effectiveBranches.length === 1,
         allowedPages: policy.allowedPages,
-        allowedBranches: policy.allowedBranches || ['All Branches'],
+        allowedBranches: effectiveBranches,
         permissions: policy.permissions
       }
     });

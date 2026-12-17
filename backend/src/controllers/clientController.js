@@ -1,8 +1,8 @@
 import Client from '../models/Client.js';
 import ServiceType from '../models/ServiceType.js';
-import { regenerateSchedule, validateBillingSettings, validateDocumentRows, syncDocumentRows, mergeFinanceInvoicesForClient } from './clientSubController.js';
+import { regenerateSchedule, validateBillingSettings, validateDocumentRows, syncDocumentRows, mergeFinanceInvoicesForClient, fetchClientExpenses } from './clientSubController.js';
 import { qstr, escapeRegex } from '../middleware/sanitize.js';
-import { validateBranchSelection, parseBranchQueryFilter, resolveUserBranchScope, canUserAccessBranch } from '../utils/branchHelper.js';
+import { validateBranchSelection, parseBranchQueryFilter, resolveUserBranchScope, canUserAccessBranch, canUserWriteBranch, resolveScopedWriteBranch } from '../utils/branchHelper.js';
 import { isPageOwnOnly, clientSectionAllowed } from '../middleware/rbac.js';
 import { CLIENT_SECTION_IDS } from '../config/pages.js';
 import { demoSeedEnabled } from '../utils/demoSeed.js';
@@ -33,6 +33,12 @@ function scopeClientObjectByRole(obj, user) {
   if (!allowSet.has('Billing')) {
     obj.monthlySchedule = [];
     obj.monthlyBilling = null;
+  }
+  if (!allowSet.has('Expenses')) {
+    if (obj.financialSummary && typeof obj.financialSummary === 'object') {
+      obj.financialSummary.totalExpenses = null;
+      obj.financialSummary.expensesCount = null;
+    }
   }
   if (!allowSet.has('Documents')) {
     obj.documents = [];
@@ -183,6 +189,14 @@ export const getClientById = async (req, res, next) => {
       clientData.invoices = merged.invoices;
       clientData.financialSummary = merged.financialSummary;
     } catch {}
+    try {
+      const expSummary = await fetchClientExpenses(clientData, req.user);
+      clientData.financialSummary = {
+        ...(clientData.financialSummary || { totalBilled: 0, totalPaid: 0, totalOutstanding: 0 }),
+        totalExpenses: expSummary.kpis.totalAmount,
+        expensesCount: expSummary.kpis.count
+      };
+    } catch {}
 
     scopeClientObjectByRole(clientData, req.user);
 
@@ -265,9 +279,9 @@ export const createClient = async (req, res, next) => {
     const contactErr = validateClientContact({ email, phone, gstNumber });
     if (contactErr) return res.status(400).json({ success: false, message: contactErr });
 
-    const branchRes = await validateBranchSelection(branch, { allowAll: false, defaultToPrimary: true });
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, branch), { allowAll: false, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
-    if (!canUserAccessBranch(req.user, branchRes.branch)) {
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
       return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: `Access restricted: cannot register client in branch '${branchRes.branch}'.` });
     }
 
@@ -386,8 +400,11 @@ export const updateClient = async (req, res, next) => {
     ];
 
     if (req.body.branch !== undefined) {
-      const branchRes = await validateBranchSelection(req.body.branch, { allowAll: false, required: true, defaultToPrimary: false });
+      const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, req.body.branch), { allowAll: false, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
+        return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: `Access restricted: cannot move client to branch '${branchRes.branch}'.` });
+      }
       req.body.branch = branchRes.branch;
     }
 

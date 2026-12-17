@@ -565,10 +565,17 @@ function useDateRange() {
 
 function useGlobalBranch() {
   const store = typeof window !== 'undefined' ? window.TesslyBranch : null;
-  const [st, setSt] = useState(() => (store ? store.snapshot() : { activeBranch: 'All Branches', defaultBranch: '' }));
+  const [st, setSt] = useState(() => (store ? store.snapshot() : { activeBranch: 'All Branches', defaultBranch: '', branches: [], allowAll: true, locked: false }));
   useEffect(() => (store ? store.subscribe(setSt) : undefined), [store]);
   const branchParam = st.activeBranch && st.activeBranch !== 'All Branches' ? st.activeBranch : '';
-  return { activeBranch: st.activeBranch || 'All Branches', branchParam, defaultBranch: st.defaultBranch || '' };
+  return {
+    activeBranch: st.activeBranch || 'All Branches',
+    branchParam,
+    defaultBranch: st.defaultBranch || '',
+    branches: st.branches || [],
+    allowAll: st.allowAll !== false,
+    locked: Boolean(st.locked)
+  };
 }
 
 /* ------------------------------------------------------------------ *
@@ -830,15 +837,16 @@ const areaField = (name, label, extra) => Object.assign({ name, label, type: 'te
 function validateAcctBranch(branch) {
   const store = typeof window !== 'undefined' ? window.TesslyBranch : null;
   if (!store || !store.validate) return '';
-  return store.validate(branch || 'All Branches', { allowAll: true });
+  const allowAll = store.allowAll ? store.allowAll() : true;
+  return store.validate(branch || (allowAll ? 'All Branches' : ''), { allowAll });
 }
 
-/** Theme-styled branch dropdown fed by the HR branch master (starts unselected unless value is provided). */
+/** Theme-styled branch dropdown fed by the HR branch master (locks to user login branch when restricted). */
 function BranchSelect({ value, onChange }) {
   const [list, setList] = useState([]);
-  const { branchParam: gBranch } = useGlobalBranch();
+  const { branchParam: gBranch, activeBranch, allowAll, locked, branches } = useGlobalBranch();
   const [brTick, setBrTick] = useState(0);
-  useLiveSync(() => setBrTick((n) => n + 1), ['branches', 'hr']);
+  useLiveSync(() => setBrTick((n) => n + 1), ['branches', 'hr', 'roles', 'logins']);
   useEffect(() => {
     let alive = true;
     apiFetch('/api/hr/branches/options').then((res) => {
@@ -851,8 +859,31 @@ function BranchSelect({ value, onChange }) {
       alive = false;
     };
   }, [gBranch, brTick]);
+  const lockedBr = locked ? (branches[0] || list[0] || (activeBranch && activeBranch !== 'All Branches' ? activeBranch : '') || '') : '';
+  useEffect(() => {
+    if (locked && lockedBr && value !== lockedBr) {
+      onChange(lockedBr);
+    }
+  }, [locked, lockedBr, value]);
+  if (locked && lockedBr) {
+    return jsx(
+      'select',
+      withChildren(
+        {
+          className: 'select',
+          value: lockedBr,
+          disabled: true,
+          'aria-disabled': 'true',
+          title: `Locked to your login branch: ${lockedBr}`,
+          onChange: () => onChange(lockedBr)
+        },
+        [jsx('option', { value: lockedBr, key: lockedBr, children: lockedBr })]
+      )
+    );
+  }
   const current = value !== undefined && value !== null ? value : '';
-  const options = ['All Branches', ...list];
+  const baseList = list.length ? list : branches;
+  const options = allowAll ? ['All Branches', ...baseList] : [...baseList];
   if (current && options.indexOf(current) < 0) options.push(current);
   return jsx(
     'select',
@@ -4201,7 +4232,7 @@ function AssetDrawer({ asset, categories, onDone }) {
     assignedEmployee: asset ? asset.assignedEmployee || '' : '',
     paymentType: asset ? asset.paymentType || '' : '',
     paymentMode: asset ? asset.paymentMode || '' : '',
-    status: asset ? asset.status || '' : '',
+    status: asset ? asset.status || 'Active' : 'Active',
     branch: asset ? asset.branch || '' : '',
     notes: asset ? asset.notes || '' : '',
     attachments: asset ? asset.attachments || [] : []

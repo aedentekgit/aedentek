@@ -210,6 +210,7 @@ export const CLIENT_SECTIONS = [
   { id: 'Projects', label: 'Projects', desc: 'Project timelines, budgets & stages' },
   { id: 'Invoices', label: 'Invoices', desc: 'Statutory tax invoices & demand totals' },
   { id: 'Payments', label: 'Payments', desc: 'Payment receipts & settled ledger' },
+  { id: 'Expenses', label: 'Expenses', desc: 'Client-tagged expenses & spend ledger' },
   { id: 'Billing', label: 'Monthly Billing', desc: 'Retainer schedule & GST billing setup' },
   { id: 'Documents', label: 'Contracts & Documents', desc: 'Signed agreements & file repository' }
 ];

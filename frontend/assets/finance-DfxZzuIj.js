@@ -3481,7 +3481,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                     jsx('span', { children: 'Profile Status' }),
                     jsxs('select', {
                       className: 'input',
-                      value: curSender.status || '',
+                      value: curSender.status || 'Active',
                       onChange: e => updateField('invoiceSender', 'status', e.target.value),
                       children: [
                         jsx('option', { value: '', children: 'Select status…' }),
@@ -3756,7 +3756,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                     jsx('span', { children: 'Settlement Account Status' }),
                     jsxs('select', {
                       className: 'input',
-                      value: curBank.status || '',
+                      value: curBank.status || 'Active',
                       onChange: e => updateField('bankDetails', 'status', e.target.value),
                       children: [
                         jsx('option', { value: '', children: 'Select status…' }),
