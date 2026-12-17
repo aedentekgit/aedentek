@@ -1,4 +1,5 @@
 import {
+  useLiveSync,
   useBranch,
   BranchSelectField,
   D as toast,
@@ -923,8 +924,8 @@ function Client360CommandCenter({ id }) {
   const [newCredNotes, setNewCredNotes] = useState('');
 
   // Load client details from backend
-  const loadClientDetails = async () => {
-    setLoading(true);
+  const loadClientDetails = async (opts = {}) => {
+    if (!opts.silent) setLoading(true);
     const res = await apiFetch(`${API_BASE}/${id}`);
     if (res.ok && res.data?.data) {
       setClient(res.data.data);
@@ -934,13 +935,19 @@ function Client360CommandCenter({ id }) {
         try { window.history.replaceState({}, '', window.location.pathname); } catch (e) {}
       }
     }
-    setLoading(false);
+    if (!opts.silent) setLoading(false);
     reloadListsRef.current();
   };
 
   useEffect(() => {
     loadClientDetails();
   }, [id]);
+
+  useLiveSync(() => {
+    loadClientDetails({ silent: true });
+    apiFetch('/api/project-stages?status=Active').then((r) => { if (r.ok) setActiveStages(r.data.data || []); });
+    apiFetch('/api/service-types?status=Active').then((r) => { if (r.ok) setServiceTypes(r.data.data || []); });
+  }, ['clients', 'invoices', 'propagations', 'projects', 'service-types', 'project-stages', 'accounts', 'branches']);
 
   // Copy to clipboard helper
   const copyToClipboard = (text, label) => {

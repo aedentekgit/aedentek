@@ -37,6 +37,7 @@ import { backfillMissingBranches } from './utils/branchHelper.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import { sanitizeRequest } from './middleware/sanitize.js';
 import { securityHeaders } from './middleware/securityHeaders.js';
+import { sseHandler, liveMutationBroadcaster } from './utils/liveEvents.js';
 
 // Load environment variables
 dotenv.config();
@@ -276,6 +277,8 @@ if (HAS_SPA) {
 
 // Mount API routes
 app.use('/api', authenticateUser);
+app.get('/api/events', sseHandler);
+app.use('/api', liveMutationBroadcaster);
 app.use('/api', paginateResponses);
 app.use('/api/auth', authRoutes);
 app.use('/api/roles', roleRoutes);

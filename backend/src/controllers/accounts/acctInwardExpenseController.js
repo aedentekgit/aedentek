@@ -8,8 +8,9 @@ const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$
 const fromExpense = (e) => ({
   _id: e._id.toString(),
   kind: 'Expense',
+  expenseType: e.expenseType === 'Client' ? 'Client' : 'Normal',
   reference: e.name,
-  party: '',
+  party: e.expenseType === 'Client' ? (e.clientName || '') : '',
   date: e.date,
   category: e.category,
   branch: e.branch,

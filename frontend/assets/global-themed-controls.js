@@ -1551,6 +1551,14 @@
   }
 
   window.__tlSyncTheme = syncTheme;
+  var _tlSyncTimer = 0;
+  window.addEventListener('tessly:data-changed', function (ev) {
+    var sc = ev && ev.detail && ev.detail.scope;
+    if (sc && !['*', 'settings', 'preferences', 'theme'].includes(sc)) return;
+    if (ev && ev.detail && ev.detail.source === 'mutation' && ev.detail.path === '/api/settings/preferences') return;
+    clearTimeout(_tlSyncTimer);
+    _tlSyncTimer = setTimeout(syncTheme, 150);
+  });
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', syncTheme);
   } else {

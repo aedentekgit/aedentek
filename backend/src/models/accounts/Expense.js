@@ -4,6 +4,14 @@ import { attachmentSubSchema } from './attachmentSchema.js';
 const expenseSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   description: { type: String, default: '', trim: true },
+  expenseType: {
+    type: String,
+    enum: ['Normal', 'Client'],
+    default: 'Normal',
+    index: true
+  },
+  clientId: { type: String, default: '', trim: true, index: true },
+  clientName: { type: String, default: '', trim: true },
   category: { type: String, required: true, index: true },
   amount: { type: Number, required: true, min: 0.01 },
   paymentMode: {

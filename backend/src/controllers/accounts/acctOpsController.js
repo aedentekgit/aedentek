@@ -1,6 +1,7 @@
 import Expense from '../../models/accounts/Expense.js';
 import ExpenseCategory from '../../models/accounts/ExpenseCategory.js';
 import StockInward from '../../models/accounts/StockInward.js';
+import Client from '../../models/Client.js';
 import {
   postJournal, replaceJournalForSource, removeJournalForSource,
   nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2
@@ -41,7 +42,7 @@ const syncExpenseJournal = async (expense) => {
 
 export const getAllExpenses = async (req, res, next) => {
   try {
-    const { category, branch, q, from, to } = req.query;
+    const { category, branch, q, from, to, expenseType, clientId } = req.query;
     const brCheck = branchScopeMongoFilter(req.user, branch);
     if (brCheck.unauthorized) {
       return res.status(200).json({
@@ -53,6 +54,10 @@ export const getAllExpenses = async (req, res, next) => {
     }
     const query = {};
     if (category && category !== 'All') query.category = category;
+    if (expenseType && ['Normal', 'Client'].includes(expenseType)) {
+      query.expenseType = expenseType === 'Normal' ? { $in: ['Normal', null, ''] } : 'Client';
+    }
+    if (clientId && String(clientId).trim()) query.clientId = String(clientId).trim();
     if (brCheck.filter) query.branch = brCheck.filter;
     if (from || to) {
       query.date = {};
@@ -61,7 +66,7 @@ export const getAllExpenses = async (req, res, next) => {
     }
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
-      query.$or = [{ name: rx }, { description: rx }, { notes: rx }, { category: rx }];
+      query.$or = [{ name: rx }, { description: rx }, { notes: rx }, { category: rx }, { clientName: rx }];
     }
 
     const expenses = await Expense.find(query).sort({ date: -1 });
@@ -117,9 +122,34 @@ export const createExpense = async (req, res, next) => {
       return denyBranchAccess(res, req, body.branch, 'expense');
     }
 
+    const expenseType = body.expenseType === 'Client' ? 'Client' : 'Normal';
+    let resolvedClientId = '';
+    let resolvedClientName = '';
+    if (expenseType === 'Client') {
+      const rawCid = String(body.clientId || '').trim();
+      const rawCname = String(body.clientName || '').trim();
+      if (!rawCid && !rawCname) {
+        return res.status(400).json({ success: false, message: 'Please select a client for a client expense' });
+      }
+      if (rawCid) {
+        const isObjId = /^[0-9a-fA-F]{24}$/.test(rawCid);
+        const clientDoc = await Client.findOne(isObjId ? { $or: [{ clientId: rawCid }, { _id: rawCid }] } : { clientId: rawCid });
+        if (!clientDoc && !rawCname) {
+          return res.status(400).json({ success: false, message: 'Selected client was not found' });
+        }
+        resolvedClientId = clientDoc ? (clientDoc.clientId || clientDoc._id.toString()) : rawCid;
+        resolvedClientName = clientDoc ? (clientDoc.company || clientDoc.name || rawCname) : rawCname;
+      } else {
+        resolvedClientName = rawCname;
+      }
+    }
+
     const category = await ExpenseCategory.findOne({ name: body.category });
     const expense = await Expense.create({
       ...body,
+      expenseType,
+      clientId: resolvedClientId,
+      clientName: resolvedClientName,
       accountCode: body.accountCode || category?.accountCode || '5000'
     });
     await syncExpenseJournal(expense);
@@ -153,9 +183,32 @@ export const updateExpense = async (req, res, next) => {
       }
       req.body.branch = branchRes.branch;
     }
-    const allowed = ['name', 'description', 'category', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
+    const allowed = ['name', 'description', 'expenseType', 'clientId', 'clientName', 'category', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
     for (const field of allowed) {
       if (req.body?.[field] !== undefined) expense[field] = req.body[field];
+    }
+    expense.expenseType = expense.expenseType === 'Client' ? 'Client' : 'Normal';
+    if (expense.expenseType === 'Client') {
+      const rawCid = String(expense.clientId || '').trim();
+      const rawCname = String(expense.clientName || '').trim();
+      if (!rawCid && !rawCname) {
+        return res.status(400).json({ success: false, message: 'Please select a client for a client expense' });
+      }
+      if (rawCid) {
+        const isObjId = /^[0-9a-fA-F]{24}$/.test(rawCid);
+        const clientDoc = await Client.findOne(isObjId ? { $or: [{ clientId: rawCid }, { _id: rawCid }] } : { clientId: rawCid });
+        if (!clientDoc && !rawCname) {
+          return res.status(400).json({ success: false, message: 'Selected client was not found' });
+        }
+        expense.clientId = clientDoc ? (clientDoc.clientId || clientDoc._id.toString()) : rawCid;
+        expense.clientName = clientDoc ? (clientDoc.company || clientDoc.name || rawCname) : rawCname;
+      } else {
+        expense.clientId = '';
+        expense.clientName = rawCname;
+      }
+    } else {
+      expense.clientId = '';
+      expense.clientName = '';
     }
     if (!String(expense.name || '').trim()) {
       return res.status(400).json({ success: false, message: 'Expense name is required' });

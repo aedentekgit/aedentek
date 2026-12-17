@@ -25,6 +25,7 @@
  */
 
 import {
+  useLiveSync,
   a as NumberMorph,
   D as toast,
   Ft as ReactHooks,
@@ -520,10 +521,14 @@ function useApi(url) {
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
 
+  useLiveSync(() => {
+    if (url) setTick((n) => n + 1);
+  }, ['accounts', 'invoices', 'propagations', 'clients', 'staff', 'hr', 'branches', 'settings']);
+
   useEffect(() => {
     if (!url) return undefined;
     let alive = true;
-    setLoading(true);
+    if (data === null) setLoading(true);
     apiFetch(url).then((res) => {
       if (!alive) return;
       const payload = res.data || {};
@@ -832,6 +837,8 @@ function validateAcctBranch(branch) {
 function BranchSelect({ value, onChange }) {
   const [list, setList] = useState([]);
   const { branchParam: gBranch } = useGlobalBranch();
+  const [brTick, setBrTick] = useState(0);
+  useLiveSync(() => setBrTick((n) => n + 1), ['branches', 'hr']);
   useEffect(() => {
     let alive = true;
     apiFetch('/api/hr/branches/options').then((res) => {
@@ -843,7 +850,7 @@ function BranchSelect({ value, onChange }) {
     return () => {
       alive = false;
     };
-  }, [gBranch]);
+  }, [gBranch, brTick]);
   const current = value !== undefined && value !== null ? value : '';
   const options = ['All Branches', ...list];
   if (current && options.indexOf(current) < 0) options.push(current);
@@ -1247,7 +1254,7 @@ const EXPENSE_CATEGORY_CONFIG = {
     description: '',
     accountCode: '',
     branch: '',
-    status: ''
+    status: 'Active'
   }),
   fields: [
     textField('code', 'Category code', { required: true, placeholder: '' }),
@@ -1298,7 +1305,7 @@ const ASSET_CATEGORY_CONFIG = {
   formSub: 'Categories keep the fixed-asset register tidy and drive the inventory filters.',
   searchPlaceholder: 'Search code, name, branch…',
   searchFields: ['code', 'name', 'description', 'branch'],
-  initial: () => ({ code: '', name: '', description: '', branch: '', status: '' }),
+  initial: () => ({ code: '', name: '', description: '', branch: '', status: 'Active' }),
   fields: [
     textField('code', 'Category code', { required: true, placeholder: '' }),
     textField('name', 'Category name', { required: true, placeholder: '' }),
@@ -2479,11 +2486,29 @@ function SalesPage() {
  * Expenses
  * ------------------------------------------------------------------ */
 
-function ExpenseDrawer({ expense, categories, onDone }) {
+function ExpenseDrawer({ expense, categories, clients: initialClients, onDone }) {
   const editing = Boolean(expense);
+  const { branchParam: gBranch } = useGlobalBranch();
+  const [clientList, setClientList] = useState(() => (Array.isArray(initialClients) ? initialClients : []));
+  const [clientsTick, setClientsTick] = useState(0);
+  useLiveSync(() => setClientsTick((n) => n + 1), ['clients', 'branches']);
+  useEffect(() => {
+    let alive = true;
+    const qs = gBranch ? `?limit=500&branch=${encodeURIComponent(gBranch)}` : '?limit=500';
+    apiFetch(`/api/clients${qs}`).then((res) => {
+      if (!alive) return;
+      const rows = res?.data?.data;
+      if (res.ok && Array.isArray(rows)) setClientList(rows);
+    });
+    return () => { alive = false; };
+  }, [gBranch, clientsTick]);
+
   const [values, setValues] = useState(() => ({
     name: expense ? expense.name || '' : '',
     description: expense ? expense.description || '' : '',
+    expenseType: expense && expense.expenseType === 'Client' ? 'Client' : 'Normal',
+    clientId: expense ? expense.clientId || '' : '',
+    clientName: expense ? expense.clientName || '' : '',
     category: expense ? expense.category || '' : '',
     amount: expense ? (expense.amount != null ? expense.amount : '') : '',
     paymentMode: expense ? expense.paymentMode || '' : '',
@@ -2496,6 +2521,23 @@ function ExpenseDrawer({ expense, categories, onDone }) {
 
   const setValue = (name, value) => setValues((prev) => ({ ...prev, [name]: value }));
 
+  const onTypeChange = (nextType) => {
+    setValues((prev) => ({
+      ...prev,
+      expenseType: nextType === 'Client' ? 'Client' : 'Normal',
+      ...(nextType === 'Client' ? {} : { clientId: '', clientName: '' })
+    }));
+  };
+
+  const onClientChange = (cid) => {
+    const matched = clientList.find((c) => String(c.clientId || c._id || '') === String(cid));
+    setValues((prev) => ({
+      ...prev,
+      clientId: cid,
+      clientName: matched ? (matched.company || matched.name || '') : ''
+    }));
+  };
+
   const submit = async (ev) => {
     ev.preventDefault();
     if (saving) return;
@@ -2505,6 +2547,10 @@ function ExpenseDrawer({ expense, categories, onDone }) {
     }
     if (!values.category) {
       toast('Expense category is required', { icon: 'x' });
+      return;
+    }
+    if (values.expenseType === 'Client' && !String(values.clientId || '').trim() && !String(values.clientName || '').trim()) {
+      toast('Please select a client for a client expense', { icon: 'x' });
       return;
     }
     if (!(Number(values.amount) > 0)) {
@@ -2519,11 +2565,15 @@ function ExpenseDrawer({ expense, categories, onDone }) {
     if (brErr) { toast(brErr, { icon: 'x' }); return; }
     setSaving(true);
     const url = editing ? `/api/accounts/expenses/${expense._id}` : '/api/accounts/expenses';
+    const isClientExp = values.expenseType === 'Client';
     const res = await apiFetch(url, {
       method: editing ? 'PUT' : 'POST',
       body: JSON.stringify({
         name: values.name.trim(),
         description: values.description.trim(),
+        expenseType: isClientExp ? 'Client' : 'Normal',
+        clientId: isClientExp ? String(values.clientId || '').trim() : '',
+        clientName: isClientExp ? String(values.clientName || '').trim() : '',
         category: values.category,
         amount: toNum(values.amount),
         paymentMode: values.paymentMode,
@@ -2577,6 +2627,34 @@ function ExpenseDrawer({ expense, categories, onDone }) {
             placeholder: 'What was this spend for?',
             onChange: (ev) => setValue('description', ev.target.value)
           }) }),
+          jsx(AcctField, { label: 'Expense type', required: true, children: jsx(
+            'select', withChildren(
+            { className: 'select', 'aria-label': 'Expense type', value: values.expenseType, onChange: (ev) => onTypeChange(ev.target.value) },
+            [
+              jsx('option', { value: 'Normal', key: 'Normal', children: 'Normal' }),
+              jsx('option', { value: 'Client', key: 'Client', children: 'Client' })
+            ]
+          )) }),
+          values.expenseType === 'Client'
+            ? jsx(AcctField, { label: 'Client', required: true, children: jsx(
+                'select', withChildren(
+                { className: 'select', 'aria-label': 'Client', value: values.clientId, onChange: (ev) => onClientChange(ev.target.value) },
+                (() => {
+                  const opts = clientList.map((c) => {
+                    const cid = String(c.clientId || c._id || '');
+                    const cname = c.company || c.name || cid;
+                    return jsx('option', { value: cid, key: cid, children: cname });
+                  });
+                  if (values.clientId && !clientList.some((c) => String(c.clientId || c._id || '') === String(values.clientId))) {
+                    opts.push(jsx('option', { value: values.clientId, key: '__cur', children: values.clientName || values.clientId }));
+                  }
+                  return [
+                    jsx('option', { value: '', key: '__none', children: clientList.length ? 'Select client…' : 'No clients available' }),
+                    ...opts
+                  ];
+                })()
+              )) })
+            : null,
           jsx(AcctField, { label: 'Category', required: true, children: jsx(
             'select', withChildren(
             { className: 'select', value: values.category, onChange: (ev) => setValue('category', ev.target.value) }, 
@@ -2626,6 +2704,8 @@ function ExpenseViewDrawer({ expense, onEdit }) {
   const rows = [
     ['Name', expense.name],
     ['Description', expense.description],
+    ['Type', expense.expenseType === 'Client' ? 'Client' : 'Normal'],
+    ...(expense.expenseType === 'Client' ? [['Client', expense.clientName || expense.clientId || '—']] : []),
     ['Category', expense.category],
     ['Amount', fmtINR(expense.amount)],
     ['Date', expense.date],
@@ -2665,6 +2745,7 @@ function ExpensesPage() {
   const { branchParam: gBranch } = useGlobalBranch();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
+  const [expenseTypeFilter, setExpenseTypeFilter] = useState('All');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const globalRange = useDateRange();
@@ -2672,7 +2753,7 @@ function ExpensesPage() {
     setFrom(globalRange.from);
     setTo(globalRange.to);
   }, [globalRange.from, globalRange.to]);
-  const paged = usePaged('/api/accounts/expenses', { q: query.trim(), category: category === 'All' ? '' : category, from, to, branch: gBranch });
+  const paged = usePaged('/api/accounts/expenses', { q: query.trim(), category: category === 'All' ? '' : category, expenseType: expenseTypeFilter === 'All' ? '' : expenseTypeFilter, from, to, branch: gBranch });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -2711,7 +2792,17 @@ function ExpensesPage() {
           children: [
             jsx(AcctToolbar, {
               children: [
-                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, description, notes…' }),
+                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, client, description…' }),
+                jsx(
+                  'select', withChildren(
+                  {
+                    className: 'select acct-filter',
+                    value: expenseTypeFilter,
+                    'aria-label': 'Filter by expense type',
+                    onChange: (ev) => setExpenseTypeFilter(ev.target.value)
+                  },
+                  ['All', 'Normal', 'Client'].map((opt) => jsx('option', { value: opt, key: opt, children: opt === 'All' ? 'All types' : opt }))
+                )),
                 jsx(
                   'select', withChildren(
                   {
@@ -2747,11 +2838,11 @@ function ExpensesPage() {
             loading
               ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the expense ledger.' })
               : jsx(AcctTable, {
-                  head: ['Date', 'Name', 'Description', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
+                  head: ['Date', 'Name', 'Type / Client', 'Description', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
                   rows: visible,
                   paged,
                   emptyIcon: 'card',
-                  emptyTitle: query || category !== 'All' ? 'No matching expenses' : 'No expenses yet',
+                  emptyTitle: query || category !== 'All' || expenseTypeFilter !== 'All' ? 'No matching expenses' : 'No expenses yet',
                   emptyText: 'Record the first operating expense to get started.',
                   renderRow: (row) =>
                     jsx('tr', {
@@ -2760,6 +2851,14 @@ function ExpensesPage() {
                       children: [
                         jsx('td', { children: shortDate(row.date) }),
                         jsx('td', { children: jsx('b', { children: asText(row.name) }) }),
+                        jsx('td', {
+                          children: row.expenseType === 'Client'
+                            ? jsxs('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }, children: [
+                                jsx(StatusPill, { kind: 'cobalt', children: 'Client' }),
+                                jsx('small', { style: { color: 'var(--text)', fontWeight: 600 }, children: asText(row.clientName || row.clientId) })
+                              ] })
+                            : jsx(StatusPill, { kind: 'slate', children: 'Normal' })
+                        }),
                         jsx('td', { children: asText(row.description) }),
                         jsx('td', { children: asText(row.category) }),
                         jsx('td', { children: asText(row.paymentMode) }),

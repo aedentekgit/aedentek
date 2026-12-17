@@ -8,7 +8,7 @@
  * slices and returns `{ data, pagination, kpis }`. Changing any filter returns to page 1.
  * Theme tokens only — see the `.pager` block in signin-styles.css.
  */
-import { Ft as ReactHooks, vt as Icon, yt as jsxRuntime } from './ui-D4_WaMI9.js';
+import { Ft as ReactHooks, vt as Icon, yt as jsxRuntime, useLiveSync } from './ui-D4_WaMI9.js';
 
 const { useState, useEffect } = ReactHooks();
 const runtime = jsxRuntime();
@@ -73,6 +73,19 @@ const toQuery = (params) =>
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
     .join('&');
 
+const scopesForBase = (base = '') => {
+  const b = String(base || '');
+  if (b.includes('/clients')) return ['clients', 'invoices', 'propagations', 'projects', 'service-types', 'project-stages', 'accounts', 'branches', 'settings'];
+  if (b.includes('/invoices')) return ['invoices', 'propagations', 'clients', 'accounts', 'settings-profiles', 'gst-rates', 'branches', 'settings'];
+  if (b.includes('/propagations')) return ['propagations', 'invoices', 'clients', 'settings-profiles', 'gst-rates', 'branches', 'settings'];
+  if (b.includes('/staff')) return ['staff', 'branches', 'roles', 'logins', 'shifts', 'hr', 'auth'];
+  if (b.includes('/accounts')) return ['accounts', 'invoices', 'propagations', 'clients', 'staff', 'hr', 'branches'];
+  if (b.includes('/hr/')) return ['hr', 'staff', 'branches', 'roles', 'logins', 'shifts', 'leave-types', 'offer-letters', 'offer-letter-templates'];
+  if (b.includes('/service-types')) return ['service-types'];
+  if (b.includes('/project-stages')) return ['project-stages'];
+  return ['*'];
+};
+
 /**
  * @param {string} base   endpoint, may already contain a query string
  * @param {object} params filters sent to the server (empty values are dropped)
@@ -86,6 +99,10 @@ export function usePaged(base, params = {}, opts = {}) {
   const [state, setState] = useState({ body: null, loading: true, error: '' });
   const page = pg.key === key ? pg.page : 1;
   const enabled = opts.enabled !== false;
+
+  useLiveSync(() => {
+    if (enabled) setTick((n) => n + 1);
+  }, scopesForBase(base));
 
   useEffect(() => {
     if (!enabled) return undefined;

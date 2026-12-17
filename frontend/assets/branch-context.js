@@ -182,6 +182,14 @@
     refresh(true);
   });
 
+  var syncBranchTimer = 0;
+  window.addEventListener('tessly:data-changed', function (ev) {
+    var sc = ev && ev.detail && ev.detail.scope;
+    if (sc && !['*', 'branches', 'hr', 'roles', 'logins', 'settings', 'preferences', 'auth'].includes(sc)) return;
+    clearTimeout(syncBranchTimer);
+    syncBranchTimer = setTimeout(function () { refresh(true); }, 120);
+  });
+
   window.TesslyBranch = {
     get: function () { return snapshot().activeBranch; },
     list: function () { return snapshot().branches; },

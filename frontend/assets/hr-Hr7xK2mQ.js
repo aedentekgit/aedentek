@@ -22,6 +22,7 @@
  */
 
 import {
+  useLiveSync,
   a as AnimatedNumber,
   D as toast,
   Ft as ReactHooks,
@@ -200,10 +201,14 @@ function useCollection(url) {
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
 
+  useLiveSync(() => {
+    if (url) setTick((n) => n + 1);
+  }, ['hr', 'staff', 'branches', 'roles', 'logins', 'shifts', 'leave-types', 'offer-letters', 'offer-letter-templates', 'accounts']);
+
   useEffect(() => {
     if (!url) return undefined;
     let alive = true;
-    setLoading(true);
+    if (rows.length === 0) setLoading(true);
     apiFetch(url).then((res) => {
       if (!alive) return;
       const payload = res.data || {};
@@ -242,6 +247,10 @@ function useStaffOptions(active) {
 
 function useBranches(active = true) {
   const [branches, setBranches] = useState([]);
+  const [tick, setTick] = useState(0);
+  useLiveSync(() => {
+    if (active) setTick((n) => n + 1);
+  }, ['branches', 'hr', 'roles', 'logins']);
   useEffect(() => {
     if (!active) return undefined;
     let alive = true;
@@ -257,7 +266,7 @@ function useBranches(active = true) {
     return () => {
       alive = false;
     };
-  }, [active]);
+  }, [active, tick]);
   return branches;
 }
 
@@ -577,7 +586,7 @@ const HR_MODULE_CONFIG = {
     formTitle: 'Add branch',
     formSub: 'Renaming a branch updates the employees and leave types that use it.',
     needsStaff: false,
-    initial: () => ({ logo: '', name: '', city: '', address: '', phone: '', email: '', manager: '', status: '', isDefault: false }),
+    initial: () => ({ logo: '', name: '', city: '', address: '', phone: '', email: '', manager: '', status: 'Active', isDefault: false }),
     fields: [
       { name: 'logo', label: 'Branch logo', type: 'image', span: 'span-2' },
       textField('name', 'Branch name', { required: true, placeholder: 'Bandra' }),
@@ -657,7 +666,7 @@ const HR_MODULE_CONFIG = {
       annualQuota: '',
       paid: false,
       branch: '',
-      status: ''
+      status: 'Active'
     }),
     fields: [
       textField('name', 'Leave type name', { required: true, placeholder: 'Casual Leave' }),
@@ -714,7 +723,7 @@ const HR_MODULE_CONFIG = {
       lateDeductionPerMin: '',
       shiftAllowance: '',
       branch: '',
-      status: ''
+      status: 'Active'
     }),
     fields: [
       textField('name', 'Shift name', { required: true, placeholder: 'General Shift' }),
@@ -770,7 +779,7 @@ const HR_MODULE_CONFIG = {
     initial: () => ({
       staffRef: '',
       effectiveFrom: '',
-      status: '',
+      status: 'Active',
       basic: '',
       hra: '',
       transportAllowance: '',
@@ -862,7 +871,7 @@ const HR_MODULE_CONFIG = {
       installments: '',
       issuedDate: '',
       reason: '',
-      status: ''
+      status: 'Active'
     }),
     fields: [
       { name: 'staffRef', label: 'Employee', type: 'staff', required: true, span: 'span-2' },
@@ -1638,6 +1647,12 @@ function StaffFormPage({ editId }) {
       if (res.ok && res.data && Array.isArray(res.data.data)) setRoleOptions(res.data.data);
     });
   }, []);
+
+  useLiveSync(() => {
+    apiFetch('/api/roles/options').then((res) => {
+      if (res.ok && res.data && Array.isArray(res.data.data)) setRoleOptions(res.data.data);
+    });
+  }, ['roles']);
 
   useEffect(() => {
     if (!editId) return;
@@ -3541,7 +3556,7 @@ function OfferLettersPage() {
   // Fetch offer letters
   useEffect(() => {
     let alive = true;
-    setLoading(true);
+    if (!offers.length) setLoading(true);
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     if (status !== "All") params.set("status", status);
@@ -3570,7 +3585,9 @@ function OfferLettersPage() {
         setTemplates(res.data.data);
       }
     });
-  }, []);
+  }, [tick]);
+
+  useLiveSync(reload, ['offer-letters', 'offer-letter-templates', 'staff', 'branches']);
 
   const openPreview = (offer) => {
     const stBadge = offer.status === "Accepted"
@@ -4970,8 +4987,8 @@ function RolesPage() {
   const sharedMasterSet = useMemo(() => new Set(sharedMasterPages), [sharedMasterPages]);
   const adminOnlySet = useMemo(() => new Set(adminOnlyPages), [adminOnlyPages]);
 
-  const loadRoles = async () => {
-    setLoading(true);
+  const loadRoles = async (opts = {}) => {
+    if (!opts.silent) setLoading(true);
     setError('');
     const params = new URLSearchParams();
     if (query.trim()) params.set('q', query.trim());
@@ -4995,12 +5012,16 @@ function RolesPage() {
     } else {
       setError((res.data && res.data.message) || res.error || 'Could not load roles');
     }
-    setLoading(false);
+    if (!opts.silent) setLoading(false);
   };
 
   useEffect(() => {
     loadRoles();
   }, [query, statusFilter, scopeFilter, branchFilter]);
+
+  useLiveSync(() => {
+    loadRoles({ silent: true });
+  }, ['roles', 'branches', 'staff', 'logins']);
 
   const activeBranches = useMemo(() => {
     if (branchCatalog.length) return branchCatalog;
@@ -6293,8 +6314,8 @@ function UserLoginsPage() {
     setBranchFilter(gBranch || 'All');
   }, [gBranch]);
 
-  const loadLogins = async () => {
-    setLoading(true);
+  const loadLogins = async (opts = {}) => {
+    if (!opts.silent) setLoading(true);
     setError('');
     const params = new URLSearchParams();
     if (query.trim()) params.set('q', query.trim());
@@ -6312,7 +6333,7 @@ function UserLoginsPage() {
     } else {
       setError((res.data && res.data.message) || res.error || 'Could not load login accounts');
     }
-    setLoading(false);
+    if (!opts.silent) setLoading(false);
   };
 
   const loadStaffList = async () => {
@@ -6329,6 +6350,11 @@ function UserLoginsPage() {
   useEffect(() => {
     loadStaffList();
   }, []);
+
+  useLiveSync(() => {
+    loadLogins({ silent: true });
+    loadStaffList();
+  }, ['logins', 'roles', 'staff', 'branches', 'auth']);
 
   const activeBranches = useMemo(() => {
     if (branchCatalog.length) return branchCatalog;

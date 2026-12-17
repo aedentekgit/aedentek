@@ -1,4 +1,5 @@
 import {
+  useLiveSync,
   BranchSelectField,
   A as e,
   D as t,
@@ -221,7 +222,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
     gstRate: '',
     taxType: '',
     serviceName: '',
-    status: '',
+    status: 'Active',
     isDefault: !1
   });
 
@@ -276,6 +277,23 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
   (0, C.useEffect)(() => {
     loadSettings();
   }, []);
+
+  useLiveSync((d) => {
+    const sc = d?.scope;
+    if (sc === 'gst-rates' || sc === '*') {
+      fetch('/api/gst-rates').then((r) => r.json()).then((rData) => {
+        if (rData?.success && Array.isArray(rData.data)) setGstRates(rData.data);
+      }).catch(() => {});
+    }
+    if ((sc === 'settings' || sc === '*') && d?.source !== 'mutation') {
+      fetch('/api/settings').then((r) => r.json()).then((data) => {
+        if (data?.success && data.data) {
+          setSettings(data.data);
+          emitBrandUpdate(data.data);
+        }
+      }).catch(() => {});
+    }
+  }, ['settings', 'gst-rates']);
 
   let updateField = (section, field, value) => {
     setSettings(prev => ({
@@ -1920,6 +1938,18 @@ function O(){let n=l(u()),
     })();
     return()=>{alive=!1};
   },[]);
+
+  useLiveSync(()=>{
+    if(i)return;
+    fetch('/api/auth/me').then(r=>r.json()).then(j=>{
+      if(!j?.success||!j.user)return;
+      let uDb=j.user;
+      let nextInit={name:uDb.name||``,email:uDb.email||``,username:uDb.username||(uDb.email||``).split(`@`)[0],phone:uDb.phone||``,branch:uDb.branch||``,password:``,confirm:``};
+      setSavedInit(nextInit);
+      r.setV(nextInit);
+      setSecInfo({passwordChangedAt:uDb.passwordChangedAt||null,lastLogin:uDb.lastLogin||null});
+    }).catch(()=>{});
+  },['auth','logins','staff','branches']);
 
   let a=async()=>{
     if(saving||!r.check({name:`required`,email:`email`,username:`required`}))return;

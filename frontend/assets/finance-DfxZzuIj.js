@@ -1,4 +1,5 @@
 import {
+  useLiveSync,
   useBranch,
   BranchSelectField,
   D as toast,
@@ -585,10 +586,10 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
   const pageOffset = paged.pagination ? paged.pagination.from - 1 : 0;
 
   // Load Invoices from API
-  const loadInvoices = async () => {
-    paged.reload();
+  const loadInvoices = async (opts = {}) => {
+    if (!opts.skipPaged) paged.reload();
     try {
-      setLoading(true);
+      if (!opts.silent) setLoading(true);
       const res = await fetch(`/api/invoices${branchFilter ? `?branch=${encodeURIComponent(branchFilter)}` : ''}`);
       if (res.ok) {
         const json = await res.json();
@@ -600,13 +601,17 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
     } catch {
       // Fallback to default invoices
     } finally {
-      setLoading(false);
+      if (!opts.silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadInvoices();
   }, [branchFilter]);
+
+  useLiveSync(() => {
+    loadInvoices({ silent: true, skipPaged: true });
+  }, ['invoices', 'propagations', 'clients', 'accounts', 'branches', 'settings']);
 
   // Open drawer if openId passed
   useEffect(() => {
@@ -1078,10 +1083,10 @@ function CommercialPropagationsView({ openId, onNewPropagation }) {
   const pageOffset = paged.pagination ? paged.pagination.from - 1 : 0;
 
   // Load Propagations from API
-  const loadPropagations = async () => {
-    paged.reload();
+  const loadPropagations = async (opts = {}) => {
+    if (!opts.skipPaged) paged.reload();
     try {
-      setLoading(true);
+      if (!opts.silent) setLoading(true);
       const res = await fetch(`/api/propagations${branchFilter ? `?branch=${encodeURIComponent(branchFilter)}` : ''}`);
       if (res.ok) {
         const json = await res.json();
@@ -1093,13 +1098,17 @@ function CommercialPropagationsView({ openId, onNewPropagation }) {
     } catch {
       // Fallback
     } finally {
-      setLoading(false);
+      if (!opts.silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadPropagations();
   }, [branchFilter]);
+
+  useLiveSync(() => {
+    loadPropagations({ silent: true, skipPaged: true });
+  }, ['propagations', 'invoices', 'clients', 'branches', 'settings']);
 
   // Open drawer if openId passed
   useEffect(() => {
@@ -1835,6 +1844,21 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     return () => { alive = false; };
   }, []);
 
+  useLiveSync(() => {
+    const get = async (u) => { try { const r = await fetch(u); return await r.json(); } catch (e) { return {}; } };
+    Promise.all([
+      get('/api/clients'),
+      get('/api/settings-profiles?type=invoiceSender'),
+      get('/api/settings-profiles?type=bankDetails'),
+      get('/api/gst-rates')
+    ]).then(([c, sp, bp, gr]) => {
+      if (Array.isArray(c.data)) setClients(c.data);
+      if (Array.isArray(sp.data)) setSProfs(sp.data);
+      if (Array.isArray(bp.data)) setBProfs(bp.data);
+      if (Array.isArray(gr.data)) setRates(gr.data);
+    }).catch(() => {});
+  }, ['clients', 'settings-profiles', 'gst-rates', 'settings']);
+
   // ---- derived values ----
   const noGst = !f.gstOption || f.gstOption === 'NOGST';
   const gstCategory = f.gstOption === 'NOGST' ? (invoice && invoice.gstCategory === 'Export LUT' ? 'Export LUT' : 'N/A') : (f.gstOption || 'N/A');
@@ -2265,6 +2289,14 @@ function CreateInvoiceModal({ onClose, onSuccess, invoice, page }) {
     })();
     return () => { alive = false; };
   }, []);
+
+  useLiveSync(() => {
+    if (editing) return;
+    fetch('/api/settings').then((r) => r.json()).then((j) => {
+      const g = j && j.data && j.data.gstSettings;
+      if (g && Number(g.defaultGstRate) > 0) setDefaultRate(Number(g.defaultGstRate));
+    }).catch(() => {});
+  }, ['settings', 'gst-rates']);
   const gstRate = gstCategory === 'Export LUT' ? 0 : (editing ? (Number(invoice.gstRate) > 0 ? Number(invoice.gstRate) : 0) : (defaultRate || 0));
   const gstAmount = Math.round((subtotal * gstRate) / 100);
   const totalAmount = subtotal + gstAmount;
@@ -3025,7 +3057,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
     gstRate: '',
     taxType: '',
     serviceName: '',
-    status: '',
+    status: 'Active',
     isDefault: false
   });
 
@@ -3082,6 +3114,10 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       window.removeEventListener('financeResetSettings', handleReset);
     };
   }, []);
+
+  useLiveSync(() => {
+    loadData();
+  }, ['settings', 'gst-rates', 'settings-profiles']);
 
   const updateField = (section, field, value) => {
     setSettings(prev => ({
@@ -3355,7 +3391,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       if (data.success) {
         toast(editingId ? 'GST slab updated' : 'Statutory GST Slab created', { icon: 'check' });
         setSlabModal(null);
-        setNewRate({ hsnCode: '', gstRate: '', taxType: '', serviceName: '', status: '', isDefault: false });
+        setNewRate({ hsnCode: '', gstRate: '', taxType: '', serviceName: '', status: 'Active', isDefault: false });
         const gRes = await fetch('/api/gst-rates');
         const gData = await gRes.json();
         if (gData.data) setGstRates(gData.data);
@@ -3908,7 +3944,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
           tools: jsx('button', {
             type: 'button',
             className: 'btn btn--sm btn--primary',
-            onClick: () => { setNewRate({ hsnCode: '', gstRate: '', taxType: '', serviceName: '', status: '', isDefault: false }); setSlabModal({ id: null }); },
+            onClick: () => { setNewRate({ hsnCode: '', gstRate: '', taxType: '', serviceName: '', status: 'Active', isDefault: false }); setSlabModal({ id: null }); },
             children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Slab'] })
           }),
           flush: true,
@@ -5455,11 +5491,13 @@ function FintechInvoiceSheet({ invoice, template, kind }) {
 // Document Templates (Classic / Crimson / Fintech), with issuer + bank details from Settings.
 function InvoiceDocView({ invoice }) {
   const [settings, setSettings] = useState(null);
+  const [tplSyncTick, setTplSyncTick] = useState(0);
+  useLiveSync(() => setTplSyncTick((n) => n + 1), ['settings', 'settings-profiles', 'preferences']);
   useEffect(() => {
     let alive = true;
     (async () => { try { const r = await fetch('/api/settings'); const j = await r.json(); if (alive && j.data) setSettings(j.data); } catch (e) {} })();
     return () => { alive = false; };
-  }, []);
+  }, [tplSyncTick]);
   let templateId = 'classic';
   try {
     const saved = JSON.parse(localStorage.getItem('tessly:templateDefault') || 'null');
@@ -5583,6 +5621,8 @@ function TemplateSelectionView({ kind, selected, onToggleKind, onSelectTemplate,
   })();
   const pickColor = (id, hex) => { writeTplColor(id, hex && hex.toLowerCase() !== TPL_BASE_COLOR[id].toLowerCase() ? hex : ''); setColors(readTplColors()); };
   const [liveSettings, setLiveSettings] = useState(null);
+  const [tplPreviewTick, setTplPreviewTick] = useState(0);
+  useLiveSync(() => setTplPreviewTick((n) => n + 1), ['settings', 'settings-profiles', 'preferences']);
 
   useEffect(() => {
     let alive = true;
@@ -5590,7 +5630,7 @@ function TemplateSelectionView({ kind, selected, onToggleKind, onSelectTemplate,
       try { const r = await fetch('/api/settings'); const j = await r.json(); if (alive && j.data) setLiveSettings(j.data); } catch (e) {}
     })();
     return () => { alive = false; };
-  }, []);
+  }, [tplPreviewTick]);
 
   // Live preview stays neutral: only issuer + bank details come from Settings.
   // No real invoice / quotation data is pulled in, so the preview never shows
