@@ -7,6 +7,7 @@ const settingsProfileSchema = new mongoose.Schema(
   {
     type: { type: String, enum: ['invoiceSender', 'bankDetails'], required: true, index: true },
     label: { type: String, default: '' },
+    branch: { type: String, default: 'All Branches', trim: true, index: true },
     data: { type: mongoose.Schema.Types.Mixed, default: {} },
     isDefault: { type: Boolean, default: false, index: true }
   },

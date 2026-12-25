@@ -3046,6 +3046,9 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
 // 8. TAX, BANKING & INVOICE SETTINGS VIEW (3 SECTIONS ON SINGLE PAGE)
 // ==========================================================================
 function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
+  const { activeBranch, locked, branches } = useBranch();
+  const branchParam = activeBranch && activeBranch !== 'All Branches' ? activeBranch : '';
+  const defaultNewBranch = locked && branches[0] ? branches[0] : 'All Branches';
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [savingSec, setSavingSec] = useState(null);
@@ -3057,6 +3060,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
     gstRate: '',
     taxType: '',
     serviceName: '',
+    branch: defaultNewBranch,
     status: 'Active',
     isDefault: false
   });
@@ -3064,10 +3068,11 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
   const loadData = async () => {
     try {
       setLoading(true);
+      const qs = branchParam ? `?branch=${encodeURIComponent(branchParam)}` : '';
       const [sRes, hRes, gRes] = await Promise.all([
         fetch('/api/settings'),
         fetch('/api/health'),
-        fetch('/api/gst-rates')
+        fetch(`/api/gst-rates${qs}`)
       ]);
       const sJson = await sRes.json();
       if (sJson.success && sJson.data) setSettings(sJson.data);
@@ -3115,9 +3120,13 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
     };
   }, []);
 
+  useEffect(() => {
+    loadData();
+  }, [branchParam]);
+
   useLiveSync(() => {
     loadData();
-  }, ['settings', 'gst-rates', 'settings-profiles']);
+  }, ['settings', 'gst-rates', 'settings-profiles', 'branches']);
 
   const updateField = (section, field, value) => {
     setSettings(prev => ({
@@ -3191,8 +3200,9 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
   const loadProfiles = async (initEditing) => {
     try {
       const out = {};
+      const brQ = branchParam ? `&branch=${encodeURIComponent(branchParam)}` : '';
       for (const type of ['invoiceSender', 'bankDetails']) {
-        const r = await fetch(`/api/settings-profiles?type=${type}`);
+        const r = await fetch(`/api/settings-profiles?type=${type}${brQ}`);
         const j = await r.json();
         out[type] = j.success ? j.data : [];
       }
@@ -3217,7 +3227,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       const res = await fetch(id ? `/api/settings-profiles/${id}` : '/api/settings-profiles', {
         method: id ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(id ? { data } : { type, data })
+        body: JSON.stringify(id ? { data, branch: data.crmBranch || defaultNewBranch } : { type, data, branch: data.crmBranch || defaultNewBranch })
       });
       const j = await res.json();
       if (res.ok && j.success) {
@@ -3246,7 +3256,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
     scrollTo(type === 'invoiceSender' ? 'sec-invoice-sender' : 'sec-banking-wire');
   };
   const editProfile = (type, prof) => {
-    const next = { ...(settingsRef.current || {}), [type]: { ...(prof.data || {}) } };
+    const next = { ...(settingsRef.current || {}), [type]: { ...(prof.data || {}), crmBranch: (prof.data && prof.data.crmBranch) || prof.branch || defaultNewBranch } };
     settingsRef.current = next;
     setSettings(next);
     setEditingProf((prev) => ({ ...prev, [type]: prof._id }));
@@ -3284,7 +3294,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       const j = await res.json();
       if (res.ok && j.success) {
         toast('Default GST slab updated', { icon: 'check' });
-        const gRes = await fetch('/api/gst-rates'); const gJson = await gRes.json(); if (gJson.data) setGstRates(gJson.data);
+        const gRes = await fetch(`/api/gst-rates${branchParam ? `?branch=${encodeURIComponent(branchParam)}` : ''}`); const gJson = await gRes.json(); if (gJson.data) setGstRates(gJson.data);
         await refreshSettings();
       } else toast(j.message || 'Could not set the default slab', { icon: 'alert' });
     } catch (err) { toast('Error: ' + err.message, { icon: 'alert' }); }
@@ -3391,8 +3401,8 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       if (data.success) {
         toast(editingId ? 'GST slab updated' : 'Statutory GST Slab created', { icon: 'check' });
         setSlabModal(null);
-        setNewRate({ hsnCode: '', gstRate: '', taxType: '', serviceName: '', status: 'Active', isDefault: false });
-        const gRes = await fetch('/api/gst-rates');
+        setNewRate({ hsnCode: '', gstRate: '', taxType: '', serviceName: '', branch: defaultNewBranch, status: 'Active', isDefault: false });
+        const gRes = await fetch(`/api/gst-rates${branchParam ? `?branch=${encodeURIComponent(branchParam)}` : ''}`);
         const gData = await gRes.json();
         if (gData.data) setGstRates(gData.data);
       } else {
@@ -3492,6 +3502,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                     jsx('small', { className: 'admin-field-desc', children: 'Active issuer profile used for new invoices' })
                   ]
                 }),
+                jsx(BranchSelectField, { allowAll: true, label: 'Branch', value: curSender.crmBranch || defaultNewBranch, onChange: e => updateField('invoiceSender', 'crmBranch', e.target.value) }),
                 jsxs('label', {
                   className: 'field',
                   children: [
@@ -3643,7 +3654,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
             })
           ]
         }),
-        profileListCard('invoiceSender', 'Saved Invoice Sender Profiles', 'Pick one as the default - new invoices and templates use it.', ['Logo', 'Company', 'Contact Person', 'Billing Email', 'GSTIN'], (d) => [thumb(d.companyLogo, 'Company logo'), d.companyName, d.companyContactPerson, d.companyEmail, d.companyGst])
+        profileListCard('invoiceSender', 'Saved Invoice Sender Profiles', 'Pick one as the default - new invoices and templates use it.', ['Logo', 'Company', 'Contact Person', 'Billing Email', 'Branch', 'GSTIN'], (d) => [thumb(d.companyLogo, 'Company logo'), d.companyName, d.companyContactPerson, d.companyEmail, d.crmBranch || 'All Branches', d.companyGst])
       ]
       }),
 
@@ -3780,6 +3791,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                     jsx('small', { className: 'admin-field-desc', children: 'Local branch name of the bank' })
                   ]
                 }),
+                jsx(BranchSelectField, { allowAll: true, label: 'Office Branch', value: curBank.crmBranch || defaultNewBranch, onChange: e => updateField('bankDetails', 'crmBranch', e.target.value) }),
                 jsxs('label', {
                   className: 'field',
                   style: { gridColumn: 'span 2' },
@@ -3839,7 +3851,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
             })
           ]
         }),
-        profileListCard('bankDetails', 'Saved Bank Accounts', 'Pick one as the default - new invoices and templates print it.', ['UPI QR', 'Bank', 'Account Name', 'Account No.', 'IFSC'], (d) => [thumb(d.qrCode, 'UPI QR'), d.bankName, d.accountName, d.accountNumber, d.ifsc])
+        profileListCard('bankDetails', 'Saved Bank Accounts', 'Pick one as the default - new invoices and templates print it.', ['UPI QR', 'Bank', 'Account Name', 'Account No.', 'Branch', 'IFSC'], (d) => [thumb(d.qrCode, 'UPI QR'), d.bankName, d.accountName, d.accountNumber, d.crmBranch || 'All Branches', d.ifsc])
       ]
       }),
 
@@ -3944,7 +3956,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
           tools: jsx('button', {
             type: 'button',
             className: 'btn btn--sm btn--primary',
-            onClick: () => { setNewRate({ hsnCode: '', gstRate: '', taxType: '', serviceName: '', status: 'Active', isDefault: false }); setSlabModal({ id: null }); },
+            onClick: () => { setNewRate({ hsnCode: '', gstRate: '', taxType: '', serviceName: '', branch: defaultNewBranch, status: 'Active', isDefault: false }); setSlabModal({ id: null }); },
             children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Slab'] })
           }),
           flush: true,
@@ -3963,6 +3975,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                             jsx('th', { children: 'S NO' }),
                             jsx('th', { children: 'HSN / SAC' }),
                             jsx('th', { children: 'Service / Item Description' }),
+                            jsx('th', { children: 'Branch' }),
                             jsx('th', { style: { textAlign: 'right' }, children: 'Rate (%)' }),
                             jsx('th', { style: { textAlign: 'right' }, children: 'CGST' }),
                             jsx('th', { style: { textAlign: 'right' }, children: 'SGST' }),
@@ -3977,7 +3990,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                       jsx('tbody', {
                         children: gstRates.length === 0 ? jsx('tr', {
                           children: jsx('td', {
-                            colSpan: 11,
+                            colSpan: 12,
                             className: 'cd-empty-td',
                             style: { textAlign: 'center', padding: '28px 24px' },
                             children: 'No custom GST slabs configured.'
@@ -3988,6 +4001,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
  jsx('td', { children: jsx('span', { className: 'sno-pill ' + (__i < 3 ? 'sno-pill--top' : 'sno-pill--normal'), children: __i + 1 }) }),
                             jsx('td', { style: { fontFamily: 'monospace', fontWeight: 600 }, children: r.hsnCode }),
                             jsx('td', { children: r.serviceName }),
+                            jsx('td', { children: jsx(StatusPill, { kind: r.branch && r.branch !== 'All Branches' ? 'cobalt' : 'slate', children: r.branch || 'All Branches' }) }),
                             jsx('td', { style: { textAlign: 'right', fontWeight: 700 }, children: `${r.gstRate}%` }),
                             jsx('td', { style: { textAlign: 'right', fontFamily: 'monospace' }, children: `${r.cgst ?? r.gstRate / 2}%` }),
                             jsx('td', { style: { textAlign: 'right', fontFamily: 'monospace' }, children: `${r.sgst ?? r.gstRate / 2}%` }),
@@ -4021,7 +4035,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                                   className: 'action-btn action-btn--edit',
                                   title: 'Edit GST Rate',
                                   'aria-label': 'Edit GST Rate',
-                                  onClick: () => { setNewRate({ hsnCode: r.hsnCode || '', gstRate: r.gstRate, taxType: r.taxType || 'Standard', serviceName: r.serviceName || '', status: r.status || 'Active', isDefault: !!r.isDefault }); setSlabModal({ id: r._id }); },
+                                  onClick: () => { setNewRate({ hsnCode: r.hsnCode || '', gstRate: r.gstRate, taxType: r.taxType || 'Standard', serviceName: r.serviceName || '', branch: r.branch || defaultNewBranch, status: r.status || 'Active', isDefault: !!r.isDefault }); setSlabModal({ id: r._id }); },
                                   children: jsx(Icon, { name: 'edit' })
                                 }),
                                 jsx('button', {
@@ -4057,6 +4071,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                 jsxs('label', { className: 'field', children: [jsx('span', { children: 'GST Rate (%) *' }), jsx('input', { className: 'input', required: true, type: 'number', min: 0, max: 100, step: '0.01', value: newRate.gstRate, placeholder: '18', onChange: (e) => setNewRate({ ...newRate, gstRate: e.target.value }) })] }),
                 jsxs('label', { className: 'field span-2', children: [jsx('span', { children: 'Service Description *' }), jsx('input', { className: 'input', required: true, value: newRate.serviceName, placeholder: 'e.g. Cloud Hosting & DevOps', onChange: (e) => setNewRate({ ...newRate, serviceName: e.target.value }) })] }),
                 jsxs('label', { className: 'field', children: [jsx('span', { children: 'Tax Type' }), jsxs('select', { className: 'select', value: newRate.taxType, onChange: (e) => setNewRate({ ...newRate, taxType: e.target.value }), children: ['Standard', 'Zero-Rated', 'Exempted'].map((o) => jsx('option', { value: o, children: o }, o)) })] }),
+                jsx(BranchSelectField, { allowAll: true, label: 'Branch', value: newRate.branch, onChange: (e) => setNewRate({ ...newRate, branch: e.target.value }) }),
                 jsxs('label', { className: 'field', children: [jsx('span', { children: 'Status' }), jsxs('select', { className: 'select', value: newRate.status, onChange: (e) => setNewRate({ ...newRate, status: e.target.value }), children: ['Active', 'Inactive'].map((o) => jsx('option', { value: o, children: o }, o)) })] })
               ] }),
               jsxs('div', { className: 'tl-dialog__actions', children: [

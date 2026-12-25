@@ -44,6 +44,12 @@ const offerLetterTemplateSchema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
+    branch: {
+      type: String,
+      default: 'All Branches',
+      trim: true,
+      index: true
+    },
     status: {
       type: String,
       enum: ['Active', 'Inactive', ''],

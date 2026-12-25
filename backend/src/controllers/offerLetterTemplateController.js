@@ -1,9 +1,22 @@
 import OfferLetterTemplate from '../models/OfferLetterTemplate.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 
 // GET /api/hr/offer-letter-templates
 export const getAllTemplates = async (req, res, next) => {
   try {
-    const templates = await OfferLetterTemplate.find().sort({ isDefault: -1, createdAt: -1 });
+    const brCheck = branchScopeMongoFilter(req.user, req.query.branch, { includeAllBranchesDocs: true });
+    if (brCheck.unauthorized) {
+      return res.status(200).json({ success: true, data: [], total: 0 });
+    }
+    const query = brCheck.filter ? { branch: brCheck.filter } : {};
+    const templates = await OfferLetterTemplate.find(query).sort({ isDefault: -1, createdAt: -1 });
     res.status(200).json({
       success: true,
       data: templates,
@@ -23,6 +36,9 @@ export const getTemplateById = async (req, res, next) => {
         success: false,
         message: 'Offer letter template not found'
       });
+    }
+    if (!canUserAccessBranch(req.user, template.branch)) {
+      return denyBranchAccess(res, req, template.branch, 'offer letter template');
     }
     res.status(200).json({
       success: true,
@@ -48,6 +64,7 @@ export const createTemplate = async (req, res, next) => {
       isDefault = false,
       signatoryName,
       signatoryDesignation,
+      branch,
       status = 'Active'
     } = req.body;
 
@@ -56,6 +73,14 @@ export const createTemplate = async (req, res, next) => {
         success: false,
         message: 'Template name and code are required'
       });
+    }
+
+    const brRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, branch), { allowAll: true, defaultToPrimary: false, fallbackAll: true });
+    if (!brRes.ok) {
+      return res.status(400).json({ success: false, message: brRes.message });
+    }
+    if (!canUserWriteBranch(req.user, brRes.branch)) {
+      return denyBranchAccess(res, req, brRes.branch, 'offer letter template');
     }
 
     const cleanCode = String(code).trim().toUpperCase();
@@ -83,6 +108,7 @@ export const createTemplate = async (req, res, next) => {
       isDefault: !!isDefault,
       signatoryName: signatoryName || '',
       signatoryDesignation: signatoryDesignation || '',
+      branch: brRes.branch || 'All Branches',
       status
     });
 
@@ -107,6 +133,9 @@ export const updateTemplate = async (req, res, next) => {
         message: 'Offer letter template not found'
       });
     }
+    if (!canUserAccessBranch(req.user, template.branch)) {
+      return denyBranchAccess(res, req, template.branch, 'offer letter template');
+    }
 
     const {
       name,
@@ -120,8 +149,16 @@ export const updateTemplate = async (req, res, next) => {
       isDefault,
       signatoryName,
       signatoryDesignation,
+      branch,
       status
     } = req.body;
+
+    if (branch !== undefined) {
+      const brRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, branch), { allowAll: true, defaultToPrimary: false, fallbackAll: true });
+      if (!brRes.ok) return res.status(400).json({ success: false, message: brRes.message });
+      if (!canUserWriteBranch(req.user, brRes.branch)) return denyBranchAccess(res, req, brRes.branch, 'offer letter template');
+      template.branch = brRes.branch || 'All Branches';
+    }
 
     if (code && code.toUpperCase() !== template.code) {
       const existing = await OfferLetterTemplate.findOne({ code: code.toUpperCase() });
@@ -193,6 +230,9 @@ export const deleteTemplate = async (req, res, next) => {
     const template = await OfferLetterTemplate.findById(req.params.id);
     if (!template) {
       return res.status(404).json({ success: false, message: 'Offer letter template not found' });
+    }
+    if (!canUserAccessBranch(req.user, template.branch)) {
+      return denyBranchAccess(res, req, template.branch, 'offer letter template');
     }
 
     await OfferLetterTemplate.findByIdAndDelete(req.params.id);

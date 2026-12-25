@@ -1,5 +1,13 @@
 import ProjectStage from '../models/ProjectStage.js';
 import { demoSeedEnabled } from '../utils/demoSeed.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 
 export const SEED_PROJECT_STAGES = [];
 
@@ -10,19 +18,24 @@ const ensureSeeded = async () => {
   if (demoSeedEnabled() && (await ProjectStage.countDocuments()) === 0) await ProjectStage.insertMany(SEED_PROJECT_STAGES);
 };
 
-// GET /api/project-stages?status=Active&q=
+// GET /api/project-stages?status=Active&q=&branch=
 export const listProjectStages = async (req, res, next) => {
   try {
     await ensureSeeded();
-    const { status, q } = req.query;
+    const { status, q, branch } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
+    if (brCheck.unauthorized) {
+      return res.json({ success: true, data: [], count: 0, kpis: { total: 0, active: 0, inactive: 0 } });
+    }
     const query = {};
+    if (brCheck.filter) query.branch = brCheck.filter;
     if (status && status !== 'All') query.status = status;
     if (q && String(q).trim()) {
       const re = new RegExp(escapeRe(String(q).trim()), 'i');
       query.$or = [{ name: re }, { description: re }];
     }
     const data = await ProjectStage.find(query).sort({ sequence: 1, name: 1 });
-    const everything = await ProjectStage.find({}, 'status');
+    const everything = await ProjectStage.find(brCheck.filter ? { branch: brCheck.filter } : {}, 'status');
     const kpis = { total: everything.length, active: everything.filter((x) => x.status === 'Active').length, inactive: everything.filter((x) => x.status !== 'Active').length };
     res.json({ success: true, data, count: data.length, kpis });
   } catch (e) { next(e); }
@@ -32,6 +45,7 @@ export const getProjectStage = async (req, res, next) => {
   try {
     const doc = await ProjectStage.findById(req.params.id).catch(() => null);
     if (!doc) return res.status(404).json({ success: false, message: 'Project stage not found' });
+    if (!canUserAccessBranch(req.user, doc.branch)) return denyBranchAccess(res, req, doc.branch, 'project stage');
     res.json({ success: true, data: doc });
   } catch (e) { next(e); }
 };
@@ -48,6 +62,9 @@ export const createProjectStage = async (req, res, next) => {
     const b = req.body || {};
     const err = validate(b, false);
     if (err) return res.status(400).json({ success: false, message: err });
+    const brRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, b.branch), { allowAll: true, defaultToPrimary: false, fallbackAll: true });
+    if (!brRes.ok) return res.status(400).json({ success: false, message: brRes.message });
+    if (!canUserWriteBranch(req.user, brRes.branch)) return denyBranchAccess(res, req, brRes.branch, 'project stage');
     const name = String(b.name).trim();
     if (await ProjectStage.findOne({ name }).collation(collation)) return res.status(409).json({ success: false, message: `Stage '${name}' already exists` });
     let sequence = Number(b.sequence);
@@ -55,7 +72,7 @@ export const createProjectStage = async (req, res, next) => {
       const last = await ProjectStage.findOne().sort({ sequence: -1 });
       sequence = (last?.sequence || 0) + 1;
     }
-    const doc = await ProjectStage.create({ name, description: b.description || '', sequence, status: b.status || 'Active' });
+    const doc = await ProjectStage.create({ name, description: b.description || '', branch: brRes.branch || 'All Branches', sequence, status: b.status || 'Active' });
     res.status(201).json({ success: true, message: 'Project stage created', data: doc });
   } catch (e) { next(e); }
 };
@@ -64,9 +81,16 @@ export const updateProjectStage = async (req, res, next) => {
   try {
     const doc = await ProjectStage.findById(req.params.id).catch(() => null);
     if (!doc) return res.status(404).json({ success: false, message: 'Project stage not found' });
+    if (!canUserAccessBranch(req.user, doc.branch)) return denyBranchAccess(res, req, doc.branch, 'project stage');
     const b = req.body || {};
     const err = validate(b, true);
     if (err) return res.status(400).json({ success: false, message: err });
+    if ('branch' in b) {
+      const brRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, b.branch), { allowAll: true, defaultToPrimary: false, fallbackAll: true });
+      if (!brRes.ok) return res.status(400).json({ success: false, message: brRes.message });
+      if (!canUserWriteBranch(req.user, brRes.branch)) return denyBranchAccess(res, req, brRes.branch, 'project stage');
+      doc.branch = brRes.branch || 'All Branches';
+    }
     if ('name' in b) {
       const name = String(b.name).trim();
       if (await ProjectStage.findOne({ name, _id: { $ne: doc._id } }).collation(collation)) return res.status(409).json({ success: false, message: `Stage '${name}' already exists` });
@@ -81,8 +105,10 @@ export const updateProjectStage = async (req, res, next) => {
 
 export const deleteProjectStage = async (req, res, next) => {
   try {
-    const doc = await ProjectStage.findByIdAndDelete(req.params.id).catch(() => null);
-    if (!doc) return res.status(404).json({ success: false, message: 'Project stage not found' });
-    res.json({ success: true, message: `Project stage '${doc.name}' deleted`, data: { _id: doc._id } });
+    const existing = await ProjectStage.findById(req.params.id).catch(() => null);
+    if (!existing) return res.status(404).json({ success: false, message: 'Project stage not found' });
+    if (!canUserAccessBranch(req.user, existing.branch)) return denyBranchAccess(res, req, existing.branch, 'project stage');
+    await ProjectStage.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: `Project stage '${existing.name}' deleted`, data: { _id: existing._id } });
   } catch (e) { next(e); }
 };

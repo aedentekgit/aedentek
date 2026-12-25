@@ -31,6 +31,12 @@ const gstTaxRateSchema = new mongoose.Schema(
       enum: ['Active', 'Inactive', ''],
       default: 'Active',
     },
+    branch: {
+      type: String,
+      default: 'All Branches',
+      trim: true,
+      index: true,
+    },
     isDefault: {
       type: Boolean,
       default: false,

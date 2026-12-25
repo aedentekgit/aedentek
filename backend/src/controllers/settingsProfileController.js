@@ -2,11 +2,19 @@ import { SettingsProfile } from '../models/SettingsProfile.js';
 import { AdminSettings } from '../models/AdminSettings.js';
 import { cleanNonStaticSettings } from '../utils/defaultSettings.js';
 import { getOrInitSettings } from './settingsController.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 
 const FIELDS = {
-  invoiceSender: ['companyName', 'companyTagline', 'status', 'companyContactPerson', 'companyEmail', 'companyPhone', 'companyGst',
+  invoiceSender: ['companyName', 'companyTagline', 'status', 'crmBranch', 'companyContactPerson', 'companyEmail', 'companyPhone', 'companyGst',
     'companyPan', 'companyLogo', 'companyAddress', 'signatoryName', 'signatoryDesignation', 'signatorySeal'],
-  bankDetails: ['bankName', 'accountName', 'accountType', 'accountNumber', 'ifsc', 'swiftCode', 'status', 'branch', 'upiId', 'qrCode', 'bankAddress']
+  bankDetails: ['bankName', 'accountName', 'accountType', 'accountNumber', 'ifsc', 'swiftCode', 'status', 'crmBranch', 'branch', 'upiId', 'qrCode', 'bankAddress']
 };
 const ENUMS = {
   status: ['Active', 'Secondary', ''],
@@ -61,29 +69,38 @@ const migrateIfEmpty = async (type) => {
 
 export const listProfiles = async (req, res, next) => {
   try {
-    const { type } = req.query;
+    const { type, branch } = req.query;
     if (type) {
       const err = assertType(type);
       if (err) return res.status(400).json({ success: false, message: err });
       await migrateIfEmpty(type);
     }
-    const profiles = await SettingsProfile.find(type ? { type } : {}).sort({ createdAt: 1 });
+    const brCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
+    if (brCheck.unauthorized) return res.status(200).json({ success: true, count: 0, data: [] });
+    const filter = type ? { type } : {};
+    if (brCheck.filter) filter.branch = brCheck.filter;
+    const profiles = await SettingsProfile.find(filter).sort({ createdAt: 1 });
     return res.status(200).json({ success: true, count: profiles.length, data: profiles });
   } catch (error) { return next(error); }
 };
 
 export const createProfile = async (req, res, next) => {
   try {
-    const { type, data: input, isDefault } = req.body || {};
+    const { type, data: input, isDefault, branch: topBranch } = req.body || {};
     const err = assertType(type);
     if (err) return res.status(400).json({ success: false, message: err });
-    const { data, error } = clean(type, input);
+    const rawBr = topBranch !== undefined ? topBranch : input?.crmBranch;
+    const brRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, rawBr), { allowAll: true, defaultToPrimary: false, fallbackAll: true });
+    if (!brRes.ok) return res.status(400).json({ success: false, message: brRes.message });
+    if (!canUserWriteBranch(req.user, brRes.branch)) return denyBranchAccess(res, req, brRes.branch, 'settings profile');
+    const resolvedBranch = brRes.branch || 'All Branches';
+    const { data, error } = clean(type, { ...(input || {}), crmBranch: resolvedBranch });
     if (error) return res.status(400).json({ success: false, message: error });
     await migrateIfEmpty(type);
     const first = (await SettingsProfile.countDocuments({ type })) === 0;
     const makeDefault = first || Boolean(isDefault);
     if (makeDefault) await SettingsProfile.updateMany({ type }, { isDefault: false });
-    const profile = await SettingsProfile.create({ type, data, label: labelOf(type, data), isDefault: makeDefault });
+    const profile = await SettingsProfile.create({ type, data, branch: resolvedBranch, label: labelOf(type, data), isDefault: makeDefault });
     if (makeDefault) await syncDefaultToSettings(type);
     return res.status(201).json({ success: true, message: 'Profile saved', data: profile });
   } catch (error) { return next(error); }
@@ -93,8 +110,19 @@ export const updateProfile = async (req, res, next) => {
   try {
     const profile = await SettingsProfile.findById(req.params.id);
     if (!profile) return res.status(404).json({ success: false, message: 'Profile not found' });
-    const { data, error } = clean(profile.type, req.body && (req.body.data || req.body), profile.data || {});
+    if (!canUserAccessBranch(req.user, profile.branch)) return denyBranchAccess(res, req, profile.branch, 'settings profile');
+    const payload = (req.body && (req.body.data || req.body)) || {};
+    const rawBr = req.body?.branch !== undefined ? req.body.branch : payload.crmBranch;
+    let nextBranch = profile.branch || 'All Branches';
+    if (rawBr !== undefined) {
+      const brRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, rawBr), { allowAll: true, defaultToPrimary: false, fallbackAll: true });
+      if (!brRes.ok) return res.status(400).json({ success: false, message: brRes.message });
+      if (!canUserWriteBranch(req.user, brRes.branch)) return denyBranchAccess(res, req, brRes.branch, 'settings profile');
+      nextBranch = brRes.branch || 'All Branches';
+    }
+    const { data, error } = clean(profile.type, { ...payload, crmBranch: nextBranch }, profile.data || {});
     if (error) return res.status(400).json({ success: false, message: error });
+    profile.branch = nextBranch;
     profile.data = data;
     profile.label = labelOf(profile.type, data);
     profile.markModified('data');
@@ -108,6 +136,7 @@ export const setDefaultProfile = async (req, res, next) => {
   try {
     const profile = await SettingsProfile.findById(req.params.id);
     if (!profile) return res.status(404).json({ success: false, message: 'Profile not found' });
+    if (!canUserAccessBranch(req.user, profile.branch)) return denyBranchAccess(res, req, profile.branch, 'settings profile');
     await SettingsProfile.updateMany({ type: profile.type }, { isDefault: false });
     profile.isDefault = true;
     await profile.save();
@@ -118,8 +147,10 @@ export const setDefaultProfile = async (req, res, next) => {
 
 export const deleteProfile = async (req, res, next) => {
   try {
+    const existing = await SettingsProfile.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Profile not found' });
+    if (!canUserAccessBranch(req.user, existing.branch)) return denyBranchAccess(res, req, existing.branch, 'settings profile');
     const profile = await SettingsProfile.findByIdAndDelete(req.params.id);
-    if (!profile) return res.status(404).json({ success: false, message: 'Profile not found' });
     if (profile.isDefault) {
       // Promote the oldest remaining profile so documents keep a default.
       const next = await SettingsProfile.findOne({ type: profile.type }).sort({ createdAt: 1 });

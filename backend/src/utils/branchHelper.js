@@ -2,6 +2,11 @@ import Branch from '../models/Branch.js';
 import Client from '../models/Client.js';
 import Invoice from '../models/Invoice.js';
 import Propagation from '../models/Propagation.js';
+import ServiceType from '../models/ServiceType.js';
+import ProjectStage from '../models/ProjectStage.js';
+import OfferLetterTemplate from '../models/OfferLetterTemplate.js';
+import { GstTaxRate } from '../models/GstTaxRate.js';
+import { SettingsProfile } from '../models/SettingsProfile.js';
 import {
   Deal, Touchpoint, WorkspaceProject, InboxThread, CalendarTask,
   OutreachSequence, OutreachTemplate, Playbook, SupportTicket, TeamMember,
@@ -252,4 +257,9 @@ export async function backfillMissingBranches() {
   }
   await OutreachTemplate.updateMany(missingFilter, { $set: { branch: 'All Branches' } });
   await Playbook.updateMany(missingFilter, { $set: { branch: 'All Branches' } });
+  await ServiceType.updateMany(missingFilter, { $set: { branch: 'All Branches' } });
+  await ProjectStage.updateMany(missingFilter, { $set: { branch: 'All Branches' } });
+  await OfferLetterTemplate.updateMany(missingFilter, { $set: { branch: 'All Branches' } });
+  await GstTaxRate.updateMany(missingFilter, { $set: { branch: 'All Branches' } });
+  await SettingsProfile.updateMany(missingFilter, { $set: { branch: 'All Branches' } });
 }

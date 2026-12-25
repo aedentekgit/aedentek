@@ -23,6 +23,7 @@
 
 import {
   useLiveSync,
+  BranchSelectField,
   a as AnimatedNumber,
   D as toast,
   Ft as ReactHooks,
@@ -4337,8 +4338,11 @@ function renderOlSwatch(tpl, activeColor) {
 }
 
 function OfferLetterTemplatesStudioPage() {
-  const { rows: templates, loading, reload } = useCollection("/api/hr/offer-letter-templates");
-  const { rows: liveOffers } = useCollection("/api/hr/offer-letters");
+  const { branchParam: gBranch, locked, branches } = useGlobalBranch();
+  const defaultNewBranch = locked && branches[0] ? branches[0] : 'All Branches';
+  const tplEndpoint = gBranch ? `/api/hr/offer-letter-templates?branch=${encodeURIComponent(gBranch)}` : "/api/hr/offer-letter-templates";
+  const { rows: templates, loading, reload } = useCollection(tplEndpoint);
+  const { rows: liveOffers } = useCollection(gBranch ? `/api/hr/offer-letters?branch=${encodeURIComponent(gBranch)}` : "/api/hr/offer-letters");
   const [selectedId, setSelectedId] = useState("");
   const [colors, setColors] = useState(() => readOlColors());
   const [sampleIdx, setSampleIdx] = useState(0);
@@ -4388,6 +4392,7 @@ function OfferLetterTemplatesStudioPage() {
     let state = {
       name: existing?.name || "",
       code: existing?.code || "",
+      branch: existing?.branch || defaultNewBranch,
       description: existing?.description || "",
       headerTitle: existing?.headerTitle || "",
       subject: existing?.subject || "",
@@ -4416,6 +4421,7 @@ function OfferLetterTemplatesStudioPage() {
       const payload = {
         name: state.name,
         code: state.code.toUpperCase(),
+        branch: state.branch || defaultNewBranch,
         description: state.description,
         headerTitle: state.headerTitle,
         subject: state.subject,
@@ -4483,6 +4489,12 @@ function OfferLetterTemplatesStudioPage() {
                   onChange: (e) => update("code", e.target.value)
                 })
               ),
+              jsx(BranchSelectField, {
+                allowAll: true,
+                label: "Branch",
+                value: state.branch,
+                onChange: (e) => update("branch", e.target.value)
+              }),
               jsx(
                 HrField,
                 { label: "Description", className: "field--full" },
@@ -4697,6 +4709,7 @@ function OfferLetterTemplatesStudioPage() {
                                 jsx("span", { className: "tmpl-badge", children: "Basic " + (tpl.salaryStructure?.basicPercent ?? 0) + "%" }),
                                 jsx("span", { className: "tmpl-badge", children: "HRA " + (tpl.salaryStructure?.hraPercent ?? 0) + "%" }),
                                 jsx("span", { className: "tmpl-badge", children: "Special " + (tpl.salaryStructure?.specialAllowancePercent ?? 0) + "%" }),
+                                jsx("span", { className: "tmpl-badge", children: tpl.branch || "All Branches" }),
                                 jsx("span", { className: "tmpl-badge", children: "A4 Contract" })
                               ]
                             }),

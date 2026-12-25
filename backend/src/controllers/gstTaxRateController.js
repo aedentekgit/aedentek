@@ -1,5 +1,13 @@
 import { GstTaxRate } from '../models/GstTaxRate.js';
 import { getOrInitSettings } from './settingsController.js';
+import {
+  validateBranchSelection,
+  branchScopeMongoFilter,
+  canUserAccessBranch,
+  canUserWriteBranch,
+  resolveScopedWriteBranch,
+  denyBranchAccess
+} from '../utils/branchHelper.js';
 
 // Mirror the default slab into the GST settings (default HSN / rate / tax type).
 export const syncDefaultSlab = async () => {
@@ -21,6 +29,7 @@ export const setDefaultTaxRate = async (req, res, next) => {
   try {
     const rate = await GstTaxRate.findById(req.params.id);
     if (!rate) return res.status(404).json({ success: false, message: 'GST Tax Rate slab not found' });
+    if (!canUserAccessBranch(req.user, rate.branch)) return denyBranchAccess(res, req, rate.branch, 'GST slab');
     if (rate.status === 'Inactive') return res.status(400).json({ success: false, message: 'An inactive slab cannot be the default' });
     await GstTaxRate.updateMany({ _id: { $ne: rate._id } }, { isDefault: false });
     rate.isDefault = true;
@@ -38,9 +47,13 @@ export const setDefaultTaxRate = async (req, res, next) => {
  */
 export const getAllTaxRates = async (req, res, next) => {
   try {
-    const { status, search } = req.query;
+    const { status, search, branch } = req.query;
+    const brCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
+    if (brCheck.unauthorized) {
+      return res.status(200).json({ success: true, count: 0, data: [] });
+    }
     const filter = {};
-
+    if (brCheck.filter) filter.branch = brCheck.filter;
     if (status) filter.status = status;
     if (search) {
       filter.$or = [
@@ -74,6 +87,7 @@ export const getTaxRateById = async (req, res, next) => {
         message: 'GST Tax Rate slab not found',
       });
     }
+    if (!canUserAccessBranch(req.user, rate.branch)) return denyBranchAccess(res, req, rate.branch, 'GST slab');
     return res.status(200).json({
       success: true,
       data: rate,
@@ -89,7 +103,10 @@ export const getTaxRateById = async (req, res, next) => {
  */
 export const createTaxRate = async (req, res, next) => {
   try {
-    const { hsnCode, gstRate, taxType, serviceName, status, isDefault } = req.body;
+    const { hsnCode, gstRate, taxType, serviceName, status, isDefault, branch } = req.body;
+    const brRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, branch), { allowAll: true, defaultToPrimary: false, fallbackAll: true });
+    if (!brRes.ok) return res.status(400).json({ success: false, message: brRes.message });
+    if (!canUserWriteBranch(req.user, brRes.branch)) return denyBranchAccess(res, req, brRes.branch, 'GST slab');
 
     if (isDefault) {
       // Unset previous defaults if this is default
@@ -106,6 +123,7 @@ export const createTaxRate = async (req, res, next) => {
       taxType,
       serviceName,
       status,
+      branch: brRes.branch || 'All Branches',
       isDefault: makeDefault,
     });
 
@@ -135,8 +153,19 @@ export const updateTaxRate = async (req, res, next) => {
         message: 'GST Tax Rate slab not found',
       });
     }
+    if (!canUserAccessBranch(req.user, rate.branch)) return denyBranchAccess(res, req, rate.branch, 'GST slab');
+    if (!canUserAccessBranch(req.user, rate.branch)) {
+      return denyBranchAccess(res, req, rate.branch, 'GST slab');
+    }
 
-    const { hsnCode, gstRate, taxType, serviceName, status, isDefault } = req.body;
+    const { hsnCode, gstRate, taxType, serviceName, status, isDefault, branch } = req.body;
+
+    if (branch !== undefined) {
+      const brRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, branch), { allowAll: true, defaultToPrimary: false, fallbackAll: true });
+      if (!brRes.ok) return res.status(400).json({ success: false, message: brRes.message });
+      if (!canUserWriteBranch(req.user, brRes.branch)) return denyBranchAccess(res, req, brRes.branch, 'GST slab');
+      rate.branch = brRes.branch || 'All Branches';
+    }
 
     if (isDefault && !rate.isDefault) {
       await GstTaxRate.updateMany({ _id: { $ne: rate._id } }, { isDefault: false });
@@ -168,13 +197,17 @@ export const updateTaxRate = async (req, res, next) => {
  */
 export const deleteTaxRate = async (req, res, next) => {
   try {
-    const rate = await GstTaxRate.findByIdAndDelete(req.params.id);
-    if (!rate) {
+    const existing = await GstTaxRate.findById(req.params.id);
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: 'GST Tax Rate slab not found',
       });
     }
+    if (!canUserAccessBranch(req.user, existing.branch)) {
+      return denyBranchAccess(res, req, existing.branch, 'GST slab');
+    }
+    const rate = await GstTaxRate.findByIdAndDelete(req.params.id);
 
     if (rate.isDefault) {
       const next = await GstTaxRate.findOne({ status: { $ne: 'Inactive' } }).sort({ createdAt: 1 });
