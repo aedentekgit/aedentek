@@ -41,6 +41,20 @@ export const CHART_OF_ACCOUNTS = [
 
 export const ACCOUNT_MAP = new Map(CHART_OF_ACCOUNTS.map((a) => [a.code, a]));
 
+/** Resolves either a standard Chart-of-Accounts entry or any dynamic numeric code (e.g. 51xx expense sub-codes). */
+export const resolveEngineAccount = (code) => {
+  const clean = String(code || '').trim();
+  const known = ACCOUNT_MAP.get(clean);
+  if (known) return known;
+  if (/^5\d{3}$/.test(clean)) return { code: clean, name: `Operating Expenses (${clean})`, type: 'Expense', normalBalance: 'Debit', group: 'Expenses' };
+  if (/^49\d{2}$/.test(clean)) return { code: clean, name: `Sales Returns (${clean})`, type: 'Contra Revenue', normalBalance: 'Debit', group: 'Contra Revenue' };
+  if (/^4\d{3}$/.test(clean)) return { code: clean, name: `Revenue (${clean})`, type: 'Revenue', normalBalance: 'Credit', group: 'Revenue' };
+  if (/^2\d{3}$/.test(clean)) return { code: clean, name: `Liabilities (${clean})`, type: 'Liability', normalBalance: 'Credit', group: 'Liabilities' };
+  if (/^3\d{3}$/.test(clean)) return { code: clean, name: `Equity (${clean})`, type: 'Equity', normalBalance: 'Credit', group: 'Equity' };
+  if (/^1\d{3}$/.test(clean)) return { code: clean, name: `Assets (${clean})`, type: 'Asset', normalBalance: 'Debit', group: 'Assets' };
+  return null;
+};
+
 /** Cash-side account for a payment mode. */
 export const CASH_ACCOUNT_FOR_MODE = {
   Cash: '1010',
@@ -89,12 +103,16 @@ export const postJournal = async ({
   date, description, sourceModule = 'Manual', sourceId = '', reference = '', branch = 'All Branches', lines = []
 }) => {
   const cleaned = lines
-    .map((l) => ({
-      accountCode: String(l.accountCode || '').trim(),
-      accountName: ACCOUNT_MAP.get(String(l.accountCode || '').trim())?.name || l.accountName || '',
-      debit: round2(l.debit),
-      credit: round2(l.credit)
-    }))
+    .map((l) => {
+      const code = String(l.accountCode || '').trim();
+      const resolvedName = resolveEngineAccount(code)?.name || l.accountName || code;
+      return {
+        accountCode: code,
+        accountName: ACCOUNT_MAP.get(code)?.name || l.accountName || resolvedName,
+        debit: round2(l.debit),
+        credit: round2(l.credit)
+      };
+    })
     .filter((l) => l.accountCode && (l.debit > 0 || l.credit > 0));
 
   if (!cleaned.length) {
@@ -284,20 +302,34 @@ export const loadLedger = async ({ from, to, branch, user } = {}) => {
 // ---------------------------------------------------------------------
 export const buildTrialBalance = (entries) => {
   const map = aggregateByAccount(entries);
-  const rows = CHART_OF_ACCOUNTS.map((account) => {
-    const bucket = map.get(account.code) || { debit: 0, credit: 0 };
-    const net = round2(bucket.debit - bucket.credit);
-    const debit = net >= 0 ? net : 0;
-    const credit = net < 0 ? round2(-net) : 0;
-    return {
-      code: account.code,
-      name: account.name,
-      type: account.type,
-      debit,
-      credit,
-      balance: net
-    };
-  });
+  const seen = new Set();
+  const accounts = [...CHART_OF_ACCOUNTS];
+  for (const code of map.keys()) {
+    if (!ACCOUNT_MAP.has(code) && !seen.has(code)) {
+      seen.add(code);
+      accounts.push(resolveEngineAccount(code) || { code, name: `Account (${code})`, type: 'Expense', normalBalance: 'Debit' });
+    }
+  }
+  const rows = accounts
+    .filter((account) => {
+      if (ACCOUNT_MAP.has(account.code)) return true;
+      const b = map.get(account.code) || { debit: 0, credit: 0 };
+      return Math.abs(round2(b.debit - b.credit)) > 0;
+    })
+    .map((account) => {
+      const bucket = map.get(account.code) || { debit: 0, credit: 0 };
+      const net = round2(bucket.debit - bucket.credit);
+      const debit = net >= 0 ? net : 0;
+      const credit = net < 0 ? round2(-net) : 0;
+      return {
+        code: account.code,
+        name: account.name,
+        type: account.type,
+        debit,
+        credit,
+        balance: net
+      };
+    });
   const totalDebit = round2(rows.reduce((s, r) => s + r.debit, 0));
   const totalCredit = round2(rows.reduce((s, r) => s + r.credit, 0));
   return {
@@ -339,16 +371,21 @@ export const buildProfitAndLoss = (entries, { cogs: cogsFallback = 0 } = {}) => 
   // Cost of goods sold comes off the ledger (posted when stock is sold) so the
   // income statement and the balance sheet always agree.
   const postedCogs = debitOf('4050');
-  const cogs = postedCogs > 0 ? postedCogs : round2(cogsFallback);
+  const cogs = postedCogs !== 0 ? postedCogs : round2(cogsFallback);
 
-  // Every expense account counts, including the generic 5000 bucket — an
-  // expense posts to exactly one account (its category's), so there is no
-  // double counting to guard against, and excluding 5000 would overstate
-  // net profit and break the balance sheet.
-  const opexRows = CHART_OF_ACCOUNTS
-    .filter((a) => a.type === 'Expense')
+  // Every expense account counts (including generic 5000, custom 5xxx codes,
+  // and net-credit reversal balances) so P&L net profit and the Balance Sheet always agree.
+  const knownExpenseCodes = new Set(CHART_OF_ACCOUNTS.filter((a) => a.type === 'Expense').map((a) => a.code));
+  const extraExpenseAccounts = [];
+  for (const code of map.keys()) {
+    if (!knownExpenseCodes.has(code) && !ACCOUNT_MAP.has(code)) {
+      const resolved = resolveEngineAccount(code);
+      if (resolved?.type === 'Expense') extraExpenseAccounts.push(resolved);
+    }
+  }
+  const opexRows = [...CHART_OF_ACCOUNTS.filter((a) => a.type === 'Expense'), ...extraExpenseAccounts]
     .map((a) => ({ code: a.code, name: a.name, amount: debitOf(a.code) }))
-    .filter((r) => r.amount > 0);
+    .filter((r) => r.amount !== 0);
   const opexTotal = round2(opexRows.reduce((s, r) => s + r.amount, 0));
 
   const grossProfit = round2(netRevenue - cogs);
@@ -426,7 +463,7 @@ export const buildGeneralLedgerBook = (entries, { account } = {}) => {
         date: entry.date,
         entryNumber: entry.entryNumber,
         accountCode: line.accountCode,
-        accountName: line.accountName,
+        accountName: line.accountName || resolveEngineAccount(line.accountCode)?.name || line.accountCode,
         sourceModule: entry.sourceModule,
         sourceId: entry.sourceId,
         reference: entry.reference,
@@ -457,7 +494,7 @@ export const buildMonthlyTrends = (entries, { months = 6 } = {}) => {
     if (!buckets.has(period)) buckets.set(period, { period, income: 0, expense: 0 });
     const bucket = buckets.get(period);
     for (const line of entry.lines || []) {
-      const account = ACCOUNT_MAP.get(line.accountCode);
+      const account = resolveEngineAccount(line.accountCode);
       if (!account) continue;
       const amount = round2((Number(line.debit) || 0) - (Number(line.credit) || 0));
       if (account.type === 'Revenue') bucket.income = round2(bucket.income - amount);

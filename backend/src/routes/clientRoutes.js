@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireRole, requireSuperAdmin, checkPage, checkClientSection, ROLES } from '../middleware/rbac.js';
+import { hasFullAccessGrant, isSuperAdminUser, normalizeRole, requireRole, requireSuperAdmin, checkPage, checkClientSection, ROLES } from '../middleware/rbac.js';
 import {
   getAllClients,
   getClientById,
@@ -27,7 +27,13 @@ const router = express.Router();
 // Client login credentials (hosting / CMS / cloud passwords) are only revealed to Admin and Manager.
 // For every other role the password field is blanked in all /api/clients responses. Blank is safe to
 // round-trip: updateCredential ignores an empty password, so a Staff edit never overwrites it.
-const CREDENTIAL_VIEWER_ROLES = new Set([ROLES.ADMIN, ROLES.MANAGER]);
+const CREDENTIAL_VIEWER_ROLES = new Set([ROLES.ADMIN, ROLES.MANAGER, 'Branch Admin']);
+const canViewClientCredentials = (user) => {
+  if (!user) return false;
+  if (isSuperAdminUser(user) || hasFullAccessGrant(user)) return true;
+  const norm = normalizeRole(user.role);
+  return CREDENTIAL_VIEWER_ROLES.has(user.role) || CREDENTIAL_VIEWER_ROLES.has(norm);
+};
 const stripCredentialPasswords = (node) => {
   if (Array.isArray(node)) { node.forEach(stripCredentialPasswords); return; }
   if (!node || typeof node !== 'object') return;
@@ -37,7 +43,7 @@ const stripCredentialPasswords = (node) => {
   for (const v of Object.values(node)) if (v && typeof v === 'object') stripCredentialPasswords(v);
 };
 router.use((req, res, next) => {
-  if (CREDENTIAL_VIEWER_ROLES.has(req.user?.role)) return next();
+  if (canViewClientCredentials(req.user)) return next();
   const json = res.json.bind(res);
   res.json = (body) => {
     if (!body || typeof body !== 'object') return json(body);

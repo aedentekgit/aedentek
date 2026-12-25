@@ -41,7 +41,7 @@ import {
   getAllOfferLetters, getOfferLetterById, createOfferLetter,
   updateOfferLetter, deleteOfferLetter
 } from '../controllers/offerLetterController.js';
-import { checkPage, requireRole, ROLES } from '../middleware/rbac.js';
+import { checkPage, hasFullAccessGrant, isSuperAdminUser, normalizeRole, pageAccess, requireRole, ROLES } from '../middleware/rbac.js';
 import {
   getAllLogins,
   createLogin,
@@ -60,7 +60,12 @@ const STAFF_FINANCIAL_FIELDS = [
   'otherEarnings', 'otherDeductions', 'salary', 'netSalary',
   'bankName', 'accountNumber', 'ifscCode', 'iban'
 ];
-const canSeeSalary = (user) => user?.role === ROLES.ADMIN || Boolean(user?.permissions?.hr?.salary);
+const canSeeSalary = (user) =>
+  isSuperAdminUser(user) ||
+  hasFullAccessGrant(user) ||
+  normalizeRole(user?.role) === ROLES.ADMIN ||
+  Boolean(user?.permissions?.hr?.salary) ||
+  pageAccess(user, '/hr/salary', 'view');
 const stripFinancial = (node) => {
   if (Array.isArray(node)) { node.forEach(stripFinancial); return; }
   if (!node || typeof node !== 'object') return;
@@ -85,9 +90,16 @@ router.use('/staff', (req, res, next) => {
 // anyone (devices/HR); every other user may only punch for the staff record linked to their own login.
 const restrictPunchToSelf = async (req, res, next) => {
   try {
-    const role = req.user?.role;
-    if (role === ROLES.ADMIN || role === ROLES.MANAGER) return next();
-    if (req.user?.isCustomRole && (req.user.allowedPages || []).includes('/hr/attendance')) return next();
+    const normRole = normalizeRole(req.user?.role);
+    if (
+      isSuperAdminUser(req.user) ||
+      hasFullAccessGrant(req.user) ||
+      normRole === ROLES.ADMIN ||
+      normRole === ROLES.MANAGER ||
+      pageAccess(req.user, '/hr/attendance', 'edit')
+    ) {
+      return next();
+    }
     const deny = () => res.status(403).json({
       success: false,
       error: 'Forbidden',
