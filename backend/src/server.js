@@ -31,6 +31,7 @@ import { seedUserData } from './utils/seedUsers.js';
 import { seedWorkspaceData } from './utils/seedWorkspace.js';
 import { demoSeedEnabled } from './utils/demoSeed.js';
 import { seedRoles } from './controllers/roleController.js';
+import { removeServiceTypeCodeField } from './models/ServiceType.js';
 import { encryptLegacyClientCredentials } from './models/Client.js';
 import { migrateExpenseTitleToName } from './models/accounts/Expense.js';
 import { backfillMissingBranches } from './utils/branchHelper.js';
@@ -307,6 +308,7 @@ export const startServer = async () => {
     }
     await seedHrData();
     await migrateExpenseTitleToName();
+    await removeServiceTypeCodeField();
     await seedAccountsData();
     await seedRoles();
     await seedUserData();

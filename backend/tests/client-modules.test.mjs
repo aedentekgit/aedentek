@@ -51,9 +51,10 @@ async function run() {
   try {
     // ---------------------------------------------------------- 1 + 2: service types & login credentials
     let activeId, inactiveId;
-    await test('ST-01', 'Service Type CRUD', 'create active service type', async () => {
+    await test('ST-01', 'Service Type CRUD', 'create active service type without code', async () => {
       const r = await request('POST', '/api/service-types', { name: `${TAG} Azure`, code: 'AZ', description: 'Azure', status: 'Active' });
       assert.equal(r.status, 201); assert.equal(r.body.data.status, 'Active');
+      assert.equal(r.body.data.code, undefined);
       activeId = r.body.data._id; createdTypes.push(activeId);
     });
     await test('ST-02', 'Service Type CRUD', 'create inactive service type', async () => {

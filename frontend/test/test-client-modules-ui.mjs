@@ -96,9 +96,13 @@ let api; // set at start: authenticated API caller returning the parsed body
       ok((await page.$$('#svc-table tbody tr[data-svc]')).length >= 3, 'expected seeded rows');
       await shot('01-service-types');
     });
-    await test('SVC-03', 'Service Type page', 'CREATE active service type through the modal', async () => {
+    await test('SVC-03', 'Service Type page', 'CREATE active service type through the modal (no Code column/input)', async () => {
+      ok(!(await page.$('#svc-code')), 'Code input should be removed');
+      const headers = await page.$$eval('#svc-table thead th', (ths) => ths.map((t) => t.textContent.trim().toUpperCase()));
+      ok(!headers.includes('CODE'), 'Code column should be removed: ' + headers.join(','));
       await page.click('#svc-add'); await sleep(300);
-      await setVal('#svc-name', svcA); await setVal('#svc-code', 'AZ'); await setVal('#svc-desc', 'Microsoft Azure');
+      ok(!(await page.$('#svc-code')), 'Code input inside modal should not exist');
+      await setVal('#svc-name', svcA); await setVal('#svc-desc', 'Microsoft Azure');
       await page.click('#svc-save'); await sleep(800);
       ok((await bodyText()).includes(svcA), 'new row not shown');
     });

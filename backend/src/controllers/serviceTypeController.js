@@ -19,7 +19,7 @@ export const listServiceTypes = async (req, res, next) => {
     if (status && status !== 'All') query.status = status;
     if (q && String(q).trim()) {
       const re = new RegExp(escapeRe(String(q).trim()), 'i');
-      query.$or = [{ name: re }, { code: re }, { description: re }];
+      query.$or = [{ name: re }, { description: re }];
     }
     const data = await ServiceType.find(query).sort({ name: 1 });
     const everything = await ServiceType.find({}, 'status');
@@ -38,12 +38,12 @@ export const getServiceType = async (req, res, next) => {
 
 export const createServiceType = async (req, res, next) => {
   try {
-    const { name, code = '', description = '', status = 'Active' } = req.body || {};
+    const { name, description = '', status = 'Active' } = req.body || {};
     if (!name || !String(name).trim()) return res.status(400).json({ success: false, message: 'Service type name is required' });
     if (!['Active', 'Inactive'].includes(status)) return res.status(400).json({ success: false, message: 'Status must be Active or Inactive' });
     const dup = await ServiceType.findOne({ name: String(name).trim() }).collation(collation);
     if (dup) return res.status(409).json({ success: false, message: `Service type '${dup.name}' already exists` });
-    const doc = await ServiceType.create({ name: String(name).trim(), code, description, status });
+    const doc = await ServiceType.create({ name: String(name).trim(), description, status });
     res.status(201).json({ success: true, message: 'Service type created', data: doc });
   } catch (e) { next(e); }
 };
@@ -63,8 +63,8 @@ export const updateServiceType = async (req, res, next) => {
       if (!['Active', 'Inactive'].includes(b.status)) return res.status(400).json({ success: false, message: 'Status must be Active or Inactive' });
       doc.status = b.status;
     }
-    if ('code' in b) doc.code = b.code;
     if ('description' in b) doc.description = b.description;
+    doc.set('code', undefined, { strict: false });
     await doc.save();
     res.json({ success: true, message: 'Service type updated', data: doc });
   } catch (e) { next(e); }
