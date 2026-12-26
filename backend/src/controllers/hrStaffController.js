@@ -463,13 +463,16 @@ export const updateStaff = async (req, res, next) => {
     const effectiveCreateLogin = body.createLogin !== undefined ? Boolean(body.createLogin) : Boolean(staff.createLogin);
     const effectiveUsername = String(body.username !== undefined ? body.username : (staff.username || '')).trim().toLowerCase();
     const effectiveEmail = String(body.email !== undefined ? body.email : (staff.email || '')).trim().toLowerCase();
-    const requestedRoleDoc = await findRoleDoc(
-      body.accessLevel !== undefined ? body.accessLevel : (staff.accessLevel || 'Staff'),
-      body.roleId !== undefined ? body.roleId : (staff.roleId || null)
-    );
+    const nextAccessInput = body.accessLevel !== undefined ? body.accessLevel : (staff.accessLevel || 'Staff');
+    const accessChanged = body.accessLevel !== undefined
+      && String(body.accessLevel).trim().toLowerCase() !== String(staff.accessLevel || '').trim().toLowerCase();
+    const nextRoleIdInput = body.roleId !== undefined
+      ? body.roleId
+      : (accessChanged ? null : (staff.roleId || null));
+    const requestedRoleDoc = await findRoleDoc(nextAccessInput, nextRoleIdInput);
     const effectiveAccess = requestedRoleDoc
       ? requestedRoleDoc.name
-      : normalizeRole(body.accessLevel !== undefined ? body.accessLevel : (staff.accessLevel || 'Staff'));
+      : normalizeRole(nextAccessInput);
 
     if (effectiveCreateLogin) {
       const effectiveBranch = body.branch || staff.branch;
@@ -557,7 +560,7 @@ export const updateStaff = async (req, res, next) => {
     if (body.username !== undefined) staff.username = effectiveUsername;
     if (body.accessLevel !== undefined || body.roleId !== undefined) {
       staff.accessLevel = effectiveAccess;
-      if (requestedRoleDoc) staff.roleId = requestedRoleDoc._id;
+      staff.roleId = requestedRoleDoc ? requestedRoleDoc._id : null;
     } else if (!staff.roleId && requestedRoleDoc) {
       staff.roleId = requestedRoleDoc._id;
     }

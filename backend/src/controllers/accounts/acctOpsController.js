@@ -110,11 +110,6 @@ export const getEmployeeExpenseOptions = async (req, res, next) => {
     }
     const query = { status: 'Active' };
     if (brCheck.filter) query.branch = brCheck.filter;
-    if (effFrom || effTo) {
-      query.date = {};
-      if (effFrom) query.date.$gte = effFrom;
-      if (effTo) query.date.$lte = effTo;
-    }
     const docs = await Staff.find(query)
       .select('firstName middleName lastName name role staffCode employeeCode branch status')
       .sort({ name: 1, firstName: 1 })
