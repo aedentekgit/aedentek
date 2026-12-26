@@ -24,6 +24,41 @@ import TeamChannel from '../models/TeamChannel.js';
 import { safeContains } from '../utils/hrCrud.js';
 import { omitFields } from '../middleware/sanitize.js';
 import { userAllowedBranches, splitBranchList, branchMatchFilter } from '../utils/branchHelper.js';
+import {
+  IP_RESTRICTION_MODES,
+  normalizeAndValidateAllowedIps,
+  extractClientIp,
+  detectBranchesForIp
+} from '../utils/ipHelper.js';
+
+const applyBranchIpPolicy = (body = {}, existingDoc = null) => {
+  const mode = body.ipRestrictionMode !== undefined
+    ? (String(body.ipRestrictionMode ?? '').trim() || 'disabled')
+    : (existingDoc?.ipRestrictionMode || 'disabled');
+
+  if (!IP_RESTRICTION_MODES.includes(mode)) {
+    return {
+      ok: false,
+      message: `Invalid ipRestrictionMode "${mode}". Must be one of: ${IP_RESTRICTION_MODES.join(', ')}.`
+    };
+  }
+
+  let allowedIps = Array.isArray(existingDoc?.allowedIps) ? existingDoc.allowedIps : [];
+  if (body.allowedIps !== undefined) {
+    const validated = normalizeAndValidateAllowedIps(body.allowedIps);
+    if (!validated.ok) return validated;
+    allowedIps = validated.allowedIps;
+  }
+
+  if (mode !== 'disabled' && allowedIps.length === 0) {
+    return {
+      ok: false,
+      message: 'Add at least one valid office public IP or CIDR before enabling office IP restriction.'
+    };
+  }
+
+  return { ok: true, ipRestrictionMode: mode, allowedIps };
+};
 
 const ENTITY = 'Branch';
 const isDuplicate = (error) => error && error.code === 11000;
@@ -146,9 +181,40 @@ export const getBranchById = async (req, res, next) => {
   }
 };
 
+// GET /api/hr/branches/my-ip — detects current client public IP & matching active branches
+export const getMyBranchIp = async (req, res, next) => {
+  try {
+    const clientIp = extractClientIp(req);
+    const branches = await Branch.find({ status: 'Active' })
+      .select('name allowedIps ipRestrictionMode')
+      .lean();
+    const matched = detectBranchesForIp(clientIp, branches).map((b) => ({
+      _id: String(b._id),
+      name: b.name,
+      ipRestrictionMode: b.ipRestrictionMode || 'disabled'
+    }));
+    return res.status(200).json({
+      success: true,
+      data: {
+        ip: clientIp,
+        matchedBranches: matched
+      }
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const createBranch = async (req, res, next) => {
   try {
     const payload = omitFields(req.body);
+    const ipCheck = applyBranchIpPolicy(payload);
+    if (!ipCheck.ok) {
+      return res.status(400).json({ success: false, message: ipCheck.message });
+    }
+    payload.ipRestrictionMode = ipCheck.ipRestrictionMode;
+    payload.allowedIps = ipCheck.allowedIps;
+
     const wantsDefault = payload.isDefault === true || payload.isDefault === 'true';
     if (wantsDefault) {
       await Branch.updateMany({}, { isDefault: false });
@@ -169,13 +235,21 @@ export const updateBranch = async (req, res, next) => {
     const doc = await Branch.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: `${ENTITY} not found` });
     const oldName = doc.name;
-    if (req.body.isDefault === true || req.body.isDefault === 'true') {
-      await Branch.updateMany({ _id: { $ne: doc._id } }, { isDefault: false });
-      req.body.isDefault = true;
-    } else if (req.body.isDefault === false || req.body.isDefault === 'false') {
-      req.body.isDefault = false;
+    const cleanBody = omitFields(req.body);
+    const ipCheck = applyBranchIpPolicy(cleanBody, doc);
+    if (!ipCheck.ok) {
+      return res.status(400).json({ success: false, message: ipCheck.message });
     }
-    Object.assign(doc, omitFields(req.body));
+    cleanBody.ipRestrictionMode = ipCheck.ipRestrictionMode;
+    cleanBody.allowedIps = ipCheck.allowedIps;
+
+    if (cleanBody.isDefault === true || cleanBody.isDefault === 'true') {
+      await Branch.updateMany({ _id: { $ne: doc._id } }, { isDefault: false });
+      cleanBody.isDefault = true;
+    } else if (cleanBody.isDefault === false || cleanBody.isDefault === 'false') {
+      cleanBody.isDefault = false;
+    }
+    Object.assign(doc, cleanBody);
     await doc.save();
     if (doc.name !== oldName) {
       // Branch names are stored as strings (single or comma-separated) on dependants — cascade cleanly.

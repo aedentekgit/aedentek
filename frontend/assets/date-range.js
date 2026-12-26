@@ -3,8 +3,8 @@
  *
  *   window.TesslyDateRange.get()                    -> full snapshot state
  *   window.TesslyDateRange.setDateFilter(payload)   -> update & persist per-tab session
- *   window.TesslyDateRange.setMonthFilter(y, m)     -> 9th-to-8th billing cycle month filter
- *   window.TesslyDateRange.setQuarterFilter(y, q)   -> 3-cycle 9th-to-8th quarter filter
+ *   window.TesslyDateRange.setMonthFilter(y, m)     -> regular calendar month filter (1st to last day)
+ *   window.TesslyDateRange.setQuarterFilter(y, q)   -> regular calendar quarter filter
  *   window.TesslyDateRange.setYearFilter(y)         -> YYYY-01-01 to YYYY-12-31
  *   window.TesslyDateRange.resetDateFilter()        -> reset to getCurrentMonthFilter()
  *   window.TesslyDateRange.clearDateFilter()        -> mode: 'all' (All Dates)
@@ -13,18 +13,18 @@
  *   window.TesslyDateRange.getCurrentBillingCycleRange(now)
  *   window.TesslyDateRange.open(anchorEl) / close() / toggle(anchorEl) / isOpen()
  *
- * Session persistence key: sessionStorage['tessly.dateFilter_v6']
- * Legacy v1..v5 & tessly.dateRange keys are purged on boot.
+ * Session persistence key: sessionStorage['tessly.dateFilter_v7']
+ * Legacy v1..v6 & tessly.dateRange keys are purged on boot.
  */
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'tessly.dateFilter_v6';
+  var STORAGE_KEY = 'tessly.dateFilter_v7';
   var LEGACY_KEYS = [
     'tessly.dateFilter_v1', 'tessly.dateFilter_v2', 'tessly.dateFilter_v3',
-    'tessly.dateFilter_v4', 'tessly.dateFilter_v5', 'tessly.dateRange',
+    'tessly.dateFilter_v4', 'tessly.dateFilter_v5', 'tessly.dateFilter_v6', 'tessly.dateRange',
     'globalgym.dateFilter_v1', 'globalgym.dateFilter_v2', 'globalgym.dateFilter_v3',
-    'globalgym.dateFilter_v4', 'globalgym.dateFilter_v5'
+    'globalgym.dateFilter_v4', 'globalgym.dateFilter_v5', 'globalgym.dateFilter_v6'
   ];
 
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -62,10 +62,10 @@
     return Math.round((pb - pa) / 86400000) + 1;
   }
 
-  // ------------------------------------------------------------------ 9th-to-8th Billing Cycle Rules
+  // ------------------------------------------------------------------ Regular Calendar Month Rules (1st to Last Day)
   function getBillingMonthRange(year, monthIndex) {
-    var start = new Date(Number(year), Number(monthIndex), 9);
-    var end = new Date(Number(year), Number(monthIndex) + 1, 8);
+    var start = new Date(Number(year), Number(monthIndex), 1);
+    var end = new Date(Number(year), Number(monthIndex) + 1, 0);
     return {
       startDate: ymd(start),
       endDate: ymd(end),
@@ -77,8 +77,7 @@
 
   function getCurrentBillingCycleRange(now) {
     var ref = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
-    var targetMonth = ref.getDate() >= 9 ? ref.getMonth() : ref.getMonth() - 1;
-    return getBillingMonthRange(ref.getFullYear(), targetMonth);
+    return getBillingMonthRange(ref.getFullYear(), ref.getMonth());
   }
 
   function getQuarterCycleRange(year, qNum) {
@@ -138,11 +137,8 @@
       return { label: 'Q' + qNum + ' ' + a.getFullYear(), badge: 'Quarter' };
     }
     if (ft === 'month') {
-      // Billing cycles anchor on startDate (the 9th): Dec 9 -> Jan 8 = Dec <Yr>
       var startAnchor = a;
-      var endAnchor = b;
-      // Compute logical end month from 8th-to-previous-month if ending on 8th
-      var endM = b.getDate() <= 8 ? new Date(b.getFullYear(), b.getMonth() - 1, 9) : b;
+      var endM = b;
       var sameYear = startAnchor.getFullYear() === endM.getFullYear();
       var singleCycle = sameYear && startAnchor.getMonth() === endM.getMonth();
       return {
@@ -189,18 +185,6 @@
     }
 
     var filterType = deriveFilterType(mode, s, e, raw && raw.filterType);
-
-    // Upgrade any legacy -01 month range to 9th-to-8th billing cycle
-    if (filterType === 'month' && s && s.slice(8, 10) === '01') {
-      var ps = parseYmd(s);
-      var pe = parseYmd(e || s);
-      if (ps && pe) {
-        var bFirst = getBillingMonthRange(ps.getFullYear(), ps.getMonth());
-        var bLast = getBillingMonthRange(pe.getFullYear(), pe.getMonth());
-        s = bFirst.startDate;
-        e = bLast.endDate;
-      }
-    }
 
     if (mode === 'all' || filterType === 'all' || !s) {
       return {
@@ -499,7 +483,7 @@
         return st.tab === 'date'
           ? 'Pick a start and an end date'
           : st.tab === 'month'
-            ? 'Pick a month (9th-to-8th Billing Cycle)'
+            ? 'Pick a month (double-click to apply)'
             : 'Pick a year (double-click to apply)';
       }
       var to = st.to || st.from;
@@ -511,11 +495,10 @@
       if (st.tab === 'month') {
         if (st.mode === 'quarter') {
           var qn = Math.floor(a.getMonth() / 3) + 1;
-          return 'Scope: ' + span + ' · Q' + qn + ' · 9th-to-8th Cycle';
+          return 'Scope: ' + span + ' · Q' + qn + ' · Calendar Quarter';
         }
-        var bAnchor = b.getDate() <= 8 ? new Date(b.getFullYear(), b.getMonth() - 1, 9) : b;
-        var months = (bAnchor.getFullYear() - a.getFullYear()) * 12 + bAnchor.getMonth() - a.getMonth() + 1;
-        return 'Scope: ' + span + ' · ' + (months === 1 ? '9th-to-8th Cycle' : months + ' Months · 9th-to-8th Cycle');
+        var months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() + 1;
+        return 'Scope: ' + span + ' · ' + (months === 1 ? 'Calendar Month' : months + ' Calendar Months');
       }
       var years = b.getFullYear() - a.getFullYear() + 1;
       return 'Scope: ' + span + ' · ' + (years === 1 ? 'Full Calendar Year' : years + ' Calendar Years');
@@ -570,14 +553,11 @@
       if (st.tab === 'month') {
         var ps = parseYmd(st.from);
         var pe = parseYmd(st.to || st.from);
-        var peAnchor = pe ? (pe.getDate() <= 8 ? new Date(pe.getFullYear(), pe.getMonth() - 1, 9) : pe) : null;
+        var peAnchor = pe;
         h += '<div class="drp__fields"><div class="drp__field"><span>From</span><div class="drp__input drp__input--ro" data-ro="from">' + (ps ? MONTHS[ps.getMonth()] + ' ' + ps.getFullYear() : '—') + '</div></div>' +
           '<i class="drp__slash">/</i>' +
           '<div class="drp__field"><span>To</span><div class="drp__input drp__input--ro" data-ro="to">' + (peAnchor ? MONTHS[peAnchor.getMonth()] + ' ' + peAnchor.getFullYear() : '—') + '</div></div></div>';
-        h += '<div class="drp__body"><div class="drp__side"><div class="drp__cap">Quick select</div>' +
-          [['cur', 'Current Month'], ['prev', 'Previous Month'], ['q1', 'Q1 (Jan - Mar)'], ['q2', 'Q2 (Apr - Jun)'], ['q3', 'Q3 (Jul - Sep)'], ['q4', 'Q4 (Oct - Dec)'], ['year', 'Full Year ' + st.viewY]].map(function (p) {
-            return '<button type="button" class="drp__chip" data-mshort="' + p[0] + '">' + p[1] + '</button>';
-          }).join('') + '</div>';
+        h += '<div class="drp__body drp__body--month">';
         var curCycle = getCurrentBillingCycleRange(now);
         var rangeFirst = ps ? getBillingMonthRange(ps.getFullYear(), ps.getMonth()).startDate : '';
         var rangeLast = peAnchor ? getBillingMonthRange(peAnchor.getFullYear(), peAnchor.getMonth()).endDate : '';
@@ -755,27 +735,6 @@
           setStaged(lo + '-01-01', hi + '-12-31', 'year', false);
         } else {
           setStaged(yy + '-01-01', yy + '-12-31', 'year', true);
-        }
-        render();
-        return;
-      }
-      if (t.dataset.mshort) {
-        var k = t.dataset.mshort;
-        var y = st.viewY;
-        var cc = getCurrentBillingCycleRange(new Date());
-        if (k === 'cur') {
-          setStaged(cc.startDate, cc.endDate, 'this_month', false);
-          st.viewY = cc.year;
-        } else if (k === 'prev') {
-          var pm = getBillingMonthRange(cc.year, cc.monthIndex - 1);
-          setStaged(pm.startDate, pm.endDate, 'last_month', false);
-          st.viewY = pm.year;
-        } else if (k === 'year') {
-          setStaged(y + '-01-01', y + '-12-31', 'year', false);
-        } else {
-          var qIdx = { q1: 1, q2: 2, q3: 3, q4: 4 }[k] || 1;
-          var qr = getQuarterCycleRange(y, qIdx);
-          setStaged(qr.startDate, qr.endDate, 'quarter', false);
         }
         render();
         return;

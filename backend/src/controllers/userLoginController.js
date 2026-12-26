@@ -153,6 +153,7 @@ export const getAllLogins = async (req, res, next) => {
       accessLevel: u.accessLevel || u.role || 'Staff',
       branch: u.branch || '',
       active: u.active !== false,
+      allowRemoteAccess: Boolean(u.allowRemoteAccess),
       status: u.active !== false ? 'Active' : 'Inactive',
       staffRef: u.staffRef || null,
       staffId: u.staffId || '',
@@ -271,6 +272,7 @@ export const createLogin = async (req, res, next) => {
       accessLevel: finalRoleName,
       branch: branchRes.branch,
       active,
+      allowRemoteAccess: isPageOwnOnly(req.user, '/hr/logins') ? false : Boolean(body.allowRemoteAccess),
       ...(body.staffRef ? { staffRef: body.staffRef } : {}),
       ...(body.staffId ? { staffId: String(body.staffId).trim() } : {}),
       passwordChangedAt: new Date()
@@ -428,6 +430,10 @@ export const updateLogin = async (req, res, next) => {
         target.authKey = generateAuthKey(); // revoke active tokens immediately
       }
       target.active = nextActive;
+    }
+
+    if (body.allowRemoteAccess !== undefined && !ownOnly) {
+      target.allowRemoteAccess = Boolean(body.allowRemoteAccess);
     }
 
     if (body.password !== undefined && String(body.password).length > 0) {

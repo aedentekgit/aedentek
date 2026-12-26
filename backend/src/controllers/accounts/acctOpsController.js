@@ -168,11 +168,6 @@ export const getAllExpenses = async (req, res, next) => {
       if (effFrom) query.date.$gte = effFrom;
       if (effTo) query.date.$lte = effTo;
     }
-    if (effFrom || effTo) {
-      query.date = {};
-      if (effFrom) query.date.$gte = effFrom;
-      if (effTo) query.date.$lte = effTo;
-    }
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
       query.$or = [
@@ -182,7 +177,9 @@ export const getAllExpenses = async (req, res, next) => {
     }
 
     const expenses = await Expense.find(query).sort({ date: -1 });
-    const kpiFilter = brCheck.filter ? { branch: brCheck.filter } : {};
+    const kpiFilter = {};
+    if (brCheck.filter) kpiFilter.branch = brCheck.filter;
+    if (query.date) kpiFilter.date = query.date;
     const all = await Expense.find(kpiFilter);
     const total = round2(all.reduce((s, e) => s + (Number(e.amount) || 0), 0));
     const byCategory = new Map();

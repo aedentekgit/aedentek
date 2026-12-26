@@ -595,7 +595,7 @@ const HR_MODULE_CONFIG = {
     formTitle: 'Add branch',
     formSub: 'Renaming a branch updates the employees and leave types that use it.',
     needsStaff: false,
-    initial: () => ({ logo: '', name: '', city: '', address: '', phone: '', email: '', manager: '', status: 'Active', isDefault: false }),
+    initial: () => ({ logo: '', name: '', city: '', address: '', phone: '', email: '', manager: '', ipRestrictionMode: '', allowedIps: [], status: 'Active', isDefault: false }),
     fields: [
       { name: 'logo', label: 'Branch logo', type: 'image', span: 'span-2' },
       textField('name', 'Branch name', { required: true, placeholder: 'Bandra' }),
@@ -603,6 +603,23 @@ const HR_MODULE_CONFIG = {
       textField('manager', 'Branch manager', { placeholder: 'Full name' }),
       { name: 'phone', label: 'Phone', type: 'text', placeholder: '+91 98765 43210' },
       { name: 'email', label: 'Email', type: 'email', placeholder: 'branch@company.com' },
+      {
+        name: 'ipRestrictionMode',
+        label: 'Office IP access mode',
+        type: 'select',
+        placeholder: 'Disabled (Access from anywhere)',
+        options: [
+          { value: 'attendance_only', label: 'Attendance only (Office Wi-Fi for punch)' },
+          { value: 'strict', label: 'Strict (Office Wi-Fi for login & CRM)' }
+        ]
+      },
+      {
+        name: 'allowedIps',
+        label: 'Allowed office public IP(s) / CIDR',
+        type: 'ipList',
+        span: 'span-2',
+        placeholder: 'e.g. 49.205.112.40 or 49.205.112.0/24 (comma or new line separated)'
+      },
       { name: 'address', label: 'Address', type: 'textarea', span: 'span-2', placeholder: 'Street, area' },
       { name: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
       { name: 'isDefault', label: 'Default option', type: 'toggle', span: 'span-2', onText: 'Default branch', offText: 'Not the default', description: 'New records, filters and dropdowns across the CRM start with this branch.' }
@@ -614,6 +631,10 @@ const HR_MODULE_CONFIG = {
       manager: (values.manager || '').trim(),
       phone: (values.phone || '').trim(),
       email: (values.email || '').trim(),
+      ipRestrictionMode: values.ipRestrictionMode || 'disabled',
+      allowedIps: Array.isArray(values.allowedIps)
+        ? values.allowedIps
+        : String(values.allowedIps || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean),
       address: (values.address || '').trim(),
       status: values.status || 'Active',
       isDefault: Boolean(values.isDefault)
@@ -645,6 +666,31 @@ const HR_MODULE_CONFIG = {
       { head: 'City', cell: (r) => asText(r.city) },
       { head: 'Contact', cell: (r) => asText(r.phone || r.email) },
       { head: 'Employees', cell: (r) => fmtCount(r.staffCount) },
+      {
+        head: 'Office IP',
+        cell: (r) => {
+          const ips = Array.isArray(r.allowedIps) ? r.allowedIps.filter(Boolean) : [];
+          const mode = r.ipRestrictionMode || 'disabled';
+          const modeLabel = mode === 'strict' ? 'Strict' : (mode === 'attendance_only' ? 'Attendance' : 'Open');
+          const tone = mode === 'strict' ? 'strict' : (mode === 'attendance_only' ? 'amber' : 'neutral');
+          if (!ips.length && mode === 'disabled') {
+            return jsx('span', { className: 'faint', children: 'Any IP (Open)' });
+          }
+          return jsxs('div', {
+            className: 'branch-ip-cell',
+            children: [
+              jsx('span', { className: `branch-ip-badge branch-ip-badge--${tone}`, children: modeLabel }),
+              ips.length
+                ? jsxs('span', {
+                    className: 'branch-ip-list',
+                    title: ips.join(', '),
+                    children: [ips[0], ips.length > 1 ? ` +${ips.length - 1}` : '']
+                  })
+                : jsx('span', { className: 'faint', children: 'No IP set' })
+            ]
+          });
+        }
+      },
       {
         head: 'Default',
         cell: (r) => r.isDefault
@@ -979,6 +1025,8 @@ function GenericHrModule({ config }) {
   const [values, setValues] = useState(config.initial);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [ipDetecting, setIpDetecting] = useState(false);
+  const [detectedIpInfo, setDetectedIpInfo] = useState(null);
   const [query, setQuery] = useState('');
   const hasBranchScope = hasBranchField || config.endpoint === '/api/hr/advances' || config.endpoint === '/api/hr/adjustments' || config.endpoint === '/api/salary-structures';
   const paged = usePaged(config.endpoint, { q: query.trim(), ...(hasBranchScope && gBranch ? { branch: gBranch } : {}) });
@@ -996,11 +1044,13 @@ function GenericHrModule({ config }) {
       if (row[f.name] !== undefined && row[f.name] !== null) next[f.name] = row[f.name];
     });
     setValues(next);
+    setDetectedIpInfo(null);
     setEditingId(row._id);
   };
 
   const resetForm = () => {
     setValues(config.initial());
+    setDetectedIpInfo(null);
     setEditingId(null);
   };
 
@@ -1015,6 +1065,16 @@ function GenericHrModule({ config }) {
     if (missing) {
       toast(`${missing.label} is required`, { icon: 'x' });
       return;
+    }
+    if (config.endpoint === '/api/hr/branches') {
+      const modeVal = values.ipRestrictionMode || 'disabled';
+      const parsedIps = Array.isArray(values.allowedIps)
+        ? values.allowedIps
+        : String(values.allowedIps || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
+      if (modeVal !== 'disabled' && parsedIps.length === 0) {
+        toast('Add at least one office public IP or CIDR before enabling office IP restriction', { icon: 'x' });
+        return;
+      }
     }
     if (hasBranchField && window.TesslyBranch) {
       const brVal = values.branch || branchList.defaultBranch || 'All Branches';
@@ -1096,18 +1156,114 @@ function GenericHrModule({ config }) {
       });
     }
     if (field.type === 'select') {
+      const normalizedVal = field.name === 'ipRestrictionMode' && value === 'disabled'
+        ? ''
+        : (value === undefined ? '' : value);
       return jsx(
         'select',
         {
           className: 'select',
-          value: value === undefined ? '' : value,
+          name: field.name,
+          value: normalizedVal,
           onChange: (ev) => setValue(field.name, ev.target.value)
         },
         [
           jsx('option', { value: '', key: '__none', children: field.placeholder || 'Select…' }),
-          ...(field.options || []).map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+          ...(field.options || []).map((opt) => {
+            const ov = typeof opt === 'object' && opt !== null ? opt.value : opt;
+            const ol = typeof opt === 'object' && opt !== null ? opt.label : opt;
+            return jsx('option', { value: ov, key: String(ov), children: ol });
+          })
         ]
       );
+    }
+    if (field.type === 'ipList') {
+      const textVal = Array.isArray(value) ? value.join(', ') : String(value || '');
+      const chips = Array.isArray(value)
+        ? value.filter(Boolean)
+        : String(value || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
+      const handleDetectIp = async () => {
+        if (ipDetecting) return;
+        setIpDetecting(true);
+        try {
+          const res = await apiFetch('/api/hr/branches/my-ip');
+          const ip = res?.data?.data?.ip || '';
+          const matched = res?.data?.data?.matchedBranches || [];
+          if (!res.ok || !ip) {
+            toast((res.data && res.data.message) || 'Could not detect current public IP', { icon: 'x' });
+            return;
+          }
+          setDetectedIpInfo({ ip, matchedBranches: matched });
+          const next = chips.some((c) => c.toLowerCase() === ip.toLowerCase()) ? chips : [...chips, ip];
+          setValue(field.name, next.join(', '));
+          toast(`Detected office public IP: ${ip}`, { icon: 'check' });
+        } finally {
+          setIpDetecting(false);
+        }
+      };
+      const removeChip = (targetIp) => {
+        const next = chips.filter((c) => c.toLowerCase() !== targetIp.toLowerCase());
+        setValue(field.name, next.join(', '));
+      };
+      return jsxs('div', {
+        className: 'ip-list-field',
+        children: [
+          jsxs('div', {
+            className: 'ip-list-field__row',
+            children: [
+              jsx('input', {
+                className: 'input',
+                type: 'text',
+                name: field.name,
+                'data-testid': 'branch-allowed-ips-input',
+                autoComplete: 'off',
+                autoCorrect: 'off',
+                autoCapitalize: 'none',
+                spellCheck: false,
+                value: textVal,
+                placeholder: field.placeholder || 'e.g. 49.205.112.40, 49.205.112.0/24',
+                onChange: (ev) => setValue(field.name, ev.target.value)
+              }),
+              jsx('button', {
+                type: 'button',
+                className: 'btn btn--ghost btn--sm ip-list-field__detect',
+                'data-testid': 'detect-office-ip-btn',
+                disabled: ipDetecting,
+                onClick: handleDetectIp,
+                children: ipDetecting ? 'Detecting…' : 'Use Current Public IP'
+              })
+            ]
+          }),
+          chips.length
+            ? jsx('div', {
+                className: 'ip-list-field__chips',
+                children: chips.map((ipEntry) =>
+                  jsxs('span', {
+                    className: 'ip-chip',
+                    key: ipEntry,
+                    children: [
+                      jsx('code', { children: ipEntry }),
+                      jsx('button', {
+                        type: 'button',
+                        className: 'ip-chip__remove',
+                        'aria-label': `Remove IP ${ipEntry}`,
+                        onClick: () => removeChip(ipEntry),
+                        children: '×'
+                      })
+                    ]
+                  })
+                )
+              })
+            : null,
+          jsx('small', {
+            className: 'faint ip-list-field__hint',
+            'aria-live': 'polite',
+            children: detectedIpInfo
+              ? `Detected public IP: ${detectedIpInfo.ip}${detectedIpInfo.matchedBranches.length ? ` · Currently matches: ${detectedIpInfo.matchedBranches.map((b) => b.name).join(', ')}` : ' · Not yet matched to any active branch'}`
+              : 'Enter static office broadband WAN IP(s) or CIDR subnets. Super Admins and logins marked "Allow remote access" are exempt.'
+          })
+        ]
+      });
     }
     if (field.type === 'branch') {
       const effBranch = value !== undefined && value !== null ? value : '';
@@ -6440,6 +6596,7 @@ function UserLoginsPage() {
       roleId: '',
       branch: defaultLoginBr,
       active: true,
+      allowRemoteAccess: false,
       password: ''
     });
   };
@@ -6459,6 +6616,7 @@ function UserLoginsPage() {
       roleId: row.roleId || (matchedRoleObj ? matchedRoleObj._id : ''),
       branch: row.branch || '',
       active: row.active !== false,
+      allowRemoteAccess: Boolean(row.allowRemoteAccess),
       password: ''
     });
   };
@@ -6544,7 +6702,8 @@ function UserLoginsPage() {
         accessLevel: modal.accessLevel,
         ...(matchedModalRole && matchedModalRole._id ? { roleId: String(matchedModalRole._id) } : modal.roleId ? { roleId: modal.roleId } : {}),
         branch: modal.branch,
-        active: modal.active
+        active: modal.active,
+        allowRemoteAccess: Boolean(modal.allowRemoteAccess)
       };
       if (modal.staffRef) payload.staffRef = modal.staffRef;
       if (modal.staffId) payload.staffId = modal.staffId;
@@ -6696,7 +6855,14 @@ function UserLoginsPage() {
                                         style: { fontSize: 'var(--fs-md)' },
                                         children: [
                                           row.name || row.username,
-                                          isSelf ? jsx('span', { className: 'rl-tag-mini', children: 'You' }) : null
+                                          isSelf ? jsx('span', { className: 'rl-tag-mini', children: 'You' }) : null,
+                                          row.allowRemoteAccess
+                                            ? jsx('span', {
+                                                className: 'rl-tag-mini rl-tag-mini--remote',
+                                                title: 'Allowed outside branch office IP',
+                                                children: 'Remote OK'
+                                              })
+                                            : null
                                         ]
                                       }),
                                       jsx('small', {
@@ -6997,6 +7163,40 @@ function UserLoginsPage() {
                                     jsx('option', { value: '', key: '__none', children: 'Select status…' }),
                                     jsx('option', { value: 'Active', children: 'Active' }),
                                     jsx('option', { value: 'Inactive', children: 'Inactive' })
+                                  ]
+                                })
+                              ]
+                            }),
+                            jsxs('div', {
+                              className: 'field span-2',
+                              children: [
+                                jsx('span', { children: 'Office Network Exemption' }),
+                                jsxs('label', {
+                                  className: 'rl-switch-row',
+                                  children: [
+                                    jsx('input', {
+                                      type: 'checkbox',
+                                      name: 'allowRemoteAccess',
+                                      'data-testid': 'allow-remote-access-toggle',
+                                      switch: '',
+                                      className: 'rl-switch-input',
+                                      disabled: isOwnOnly,
+                                      checked: Boolean(modal.allowRemoteAccess),
+                                      onChange: (ev) => setModal((p) => ({ ...p, allowRemoteAccess: ev.target.checked }))
+                                    }),
+                                    jsxs('span', {
+                                      className: 'rl-switch-copy',
+                                      children: [
+                                        jsx('b', {
+                                          children: modal.allowRemoteAccess
+                                            ? 'Remote access enabled (bypasses Branch Office IP)'
+                                            : 'Enforce Branch Office IP policy'
+                                        }),
+                                        jsx('small', {
+                                          children: 'Allow signing in and punching attendance from outside the assigned branch office Wi-Fi.'
+                                        })
+                                      ]
+                                    })
                                   ]
                                 })
                               ]

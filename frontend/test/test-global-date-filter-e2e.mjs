@@ -78,26 +78,25 @@ try {
   await page.waitForFunction(() => !location.pathname.includes('/login'), { timeout: 15000 });
   await sleep(600);
 
-  // ── 1. Default 9th-to-8th Cycle + Legacy Purge + Global Header Mount ──
+  // ── 1. Default Regular Calendar Month + Legacy Purge + Global Header Mount ──
   const initMeta = await page.evaluate(() => {
     const st = window.TesslyDateRange?.get?.();
     return {
       st,
       legacyV5: sessionStorage.getItem('tessly.dateFilter_v5'),
       legacyLocal: localStorage.getItem('tessly.dateRange'),
-      v6: sessionStorage.getItem('tessly.dateFilter_v6')
+      v7: sessionStorage.getItem('tessly.dateFilter_v7')
     };
   });
   const now = new Date();
-  const expMonthIdx = now.getDate() >= 9 ? now.getMonth() : now.getMonth() - 1;
-  const expStartObj = new Date(now.getFullYear(), expMonthIdx, 9);
-  const expEndObj = new Date(now.getFullYear(), expMonthIdx + 1, 8);
+  const expStartObj = new Date(now.getFullYear(), now.getMonth(), 1);
+  const expEndObj = new Date(now.getFullYear(), now.getMonth() + 1, 0);
   const pad = (n) => (n < 10 ? `0${n}` : String(n));
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
   assert.equal(initMeta.legacyV5, null, 'Legacy v5 session key purged');
   assert.equal(initMeta.legacyLocal, null, 'Legacy tessly.dateRange localStorage purged');
-  assert.ok(initMeta.v6, 'Current tessly.dateFilter_v6 written to sessionStorage');
+  assert.ok(initMeta.v7, 'Current tessly.dateFilter_v7 written to sessionStorage');
   assert.equal(initMeta.st.mode, 'this_month');
   assert.equal(initMeta.st.filterType, 'month');
   assert.equal(initMeta.st.isFiltered, true);
@@ -108,7 +107,7 @@ try {
     await page.goto(`${FE_URL}${r}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('header.top .top__range .top__range-main', { timeout: 10000 });
   }
-  console.log('✓ [PASS] 1. Default 9th-to-8th billing cycle, sessionStorage purge & global header mount verified');
+  console.log('✓ [PASS] 1. Default regular calendar month, sessionStorage purge & global header mount verified');
 
   // ── 2. Inline X clear + Escape returns focus ──
   await page.click('.top__range-x');
@@ -155,13 +154,23 @@ try {
   assert.equal((await page.evaluate(() => window.TesslyDateRange.get().mode)), 'today');
   console.log('✓ [PASS] 3. By Date presets, staging pattern & future-day constraints verified');
 
-  // ── 4. By Month: Q1-Q4 9th-to-8th cycles & double-click <= 350ms ──
+  // ── 4. By Month: Quick select sidebar removed, 9th-to-8th range & double-click <= 350ms ──
   await page.click('.top__range-main');
   await page.waitForSelector('.drp [data-tab="month"]', { timeout: 5000 });
   await page.click('.drp [data-tab="month"]');
-  await page.click('.drp [data-mshort="q1"]');
+  const monthLayout = await page.evaluate(() => ({
+    hasQuickSide: !!document.querySelector('.drp .drp__side'),
+    mshortCount: document.querySelectorAll('.drp [data-mshort]').length,
+    monthCells: document.querySelectorAll('.drp [data-month]').length
+  }));
+  assert.equal(monthLayout.hasQuickSide, false, 'Quick select sidebar must be removed from By Month tab');
+  assert.equal(monthLayout.mshortCount, 0, 'No [data-mshort] shortcuts should remain in By Month tab');
+  assert.equal(monthLayout.monthCells, 12, '12-month grid must render cleanly');
+
+  await page.click('.drp [data-month="0"]');
+  await page.click('.drp [data-month="2"]');
   const q1Scope = await page.$eval('.drp [data-scope]', (e) => e.textContent.trim());
-  assert.ok(/09\/01\/.+08\/04\/.+9th-to-8th Cycle/.test(q1Scope), `Expected Q1 9th-to-8th scope, got: ${q1Scope}`);
+  assert.ok(/01\/01\/.+31\/03\/.+Calendar Months/.test(q1Scope), `Expected Jan-Mar regular calendar scope, got: ${q1Scope}`);
 
   // Double-click November cell (two clicks < 350ms apart) applies immediately and closes
   await page.click('.drp [data-month="10"]');
@@ -173,9 +182,9 @@ try {
     st: window.TesslyDateRange.get()
   }));
   assert.equal(afterDblMonth.open, false, 'Month double-click closes dialog');
-  assert.equal(afterDblMonth.st.startDate.endsWith('-11-09'), true, 'November starts on 9th');
-  assert.equal(afterDblMonth.st.endDate.endsWith('-12-08'), true, 'November ends on Dec 8th');
-  console.log('✓ [PASS] 4. By Month quarters, 9th-to-8th cycle scope & <=350ms double-click apply verified');
+  assert.equal(afterDblMonth.st.startDate.endsWith('-11-01'), true, 'November starts on 1st');
+  assert.equal(afterDblMonth.st.endDate.endsWith('-11-30'), true, 'November ends on 30th');
+  console.log('✓ [PASS] 4. By Month (no Quick select), regular calendar scope & <=350ms double-click apply verified');
 
   // ── 5. By Year + All Dates tab immediate clear ──
   await page.click('.top__range-main');
@@ -200,13 +209,13 @@ try {
   console.log('✓ [PASS] 5. By Year instant double-click & All Dates tab immediate clear verified');
 
   // ── 6. Multi-format matchesDateFilter + Expenses Bidirectional Sync ──
-  await page.evaluate(() => window.TesslyDateRange.setMonthFilter(2026, 11)); // Dec 9, 2026 .. Jan 8, 2027
+  await page.evaluate(() => window.TesslyDateRange.setMonthFilter(2026, 11)); // Dec 1 .. Dec 31, 2026
   const matchChecks = await page.evaluate(() => {
     const m = window.TesslyDateRange.matchesDateFilter;
     return {
       isoIn: m('2026-12-15'),
       dmyIn: m('26/12/2026'),
-      dMmmIn: m('05-Jan-2027'),
+      dMmmIn: m('31-Dec-2026'),
       unixSecIn: m(Math.floor(new Date('2026-12-20T10:00:00Z').getTime() / 1000)),
       excelIn: m(46370), // ~ Dec 2026 in Excel serials
       isoOut: m('2026-11-15')
@@ -225,8 +234,8 @@ try {
     from: document.querySelector('input[aria-label="From date"]')?.value,
     to: document.querySelector('input[aria-label="To date"]')?.value
   }));
-  assert.equal(expInputs.from, '2026-12-09');
-  assert.equal(expInputs.to, '2027-01-08');
+  assert.equal(expInputs.from, '2026-12-01');
+  assert.equal(expInputs.to, '2026-12-31');
 
   // Change Expense page 'From date' input -> header pill updates bidirectionally
   await page.evaluate(() => {

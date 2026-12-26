@@ -3052,20 +3052,31 @@ function ExpensesPage() {
 function InwardExpenseViewDrawer({ row, onBack }) {
   const raw = row.raw || {};
   const isInward = row.kind === 'Inward';
+  const isSaleInward = isInward && (row.source === 'SalesInvoice' || Boolean(raw.invoiceNumber));
   const items = isInward ? raw.items || [] : [];
-  const payments = isInward ? (raw.payments || []).filter((p) => Number(p.amount) > 0) : [];
+  const payments = isInward && !isSaleInward ? (raw.payments || []).filter((p) => Number(p.amount) > 0) : [];
 
   const details = isInward
-    ? [
-        ['Inward number', raw.inwardNumber],
-        ['Supplier', raw.supplier],
-        ['Supplier invoice', raw.supplierInvoice],
-        ['Date', shortDate(raw.date)],
-        ['Category', raw.category],
-        ['Branch', raw.branch],
-        ['Status', raw.status],
-        ['Notes', raw.notes]
-      ]
+    ? isSaleInward
+      ? [
+          ['Invoice number', raw.invoiceNumber],
+          ['Customer / Payer', raw.customer],
+          ['Date', shortDate(raw.invoiceDate || row.date)],
+          ['Payment mode', raw.paymentMode || row.paymentMode],
+          ['Branch', raw.branch],
+          ['Status', raw.status],
+          ['Notes', raw.notes]
+        ]
+      : [
+          ['Inward number', raw.inwardNumber],
+          ['Supplier', raw.supplier],
+          ['Supplier invoice', raw.supplierInvoice],
+          ['Date', shortDate(raw.date)],
+          ['Category', raw.category],
+          ['Branch', raw.branch],
+          ['Status', raw.status],
+          ['Notes', raw.notes]
+        ]
     : [
         ['Name', raw.name],
         ['Category', raw.category],
@@ -3095,8 +3106,8 @@ function InwardExpenseViewDrawer({ row, onBack }) {
     });
 
   return jsxs(ModalDrawer, {
-    title: isInward ? `Stock inward ${raw.inwardNumber || ''}` : asText(raw.name),
-    sub: isInward ? 'Read-only view of this procurement record.' : 'Read-only view of this expense.',
+    title: isInward ? (isSaleInward ? `Inward receipt ${raw.invoiceNumber || ''}` : `Stock inward ${raw.inwardNumber || ''}`) : asText(raw.name),
+    sub: isInward ? (isSaleInward ? 'Read-only view of this cash inward / invoice.' : 'Read-only view of this procurement record.') : 'Read-only view of this expense.',
     foot: jsxs(Fragment, {
       children: [
         onBack ? jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: onBack, children: 'Back to list' }) : null,
@@ -3115,9 +3126,9 @@ function InwardExpenseViewDrawer({ row, onBack }) {
           ? jsxs('div', {
               style: { display: 'flex', flexDirection: 'column', gap: 10 },
               children: [
-                viewHeading('Procured items'),
+                viewHeading(isSaleInward ? 'Line items' : 'Procured items'),
                 simpleTable(
-                  ['Item', 'Qty', 'Unit cost', 'Line total'],
+                  ['Item', 'Qty', isSaleInward ? 'Rate' : 'Unit cost', 'Line total'],
                   items.map((i, n) =>
                     jsx('tr', {
                       key: `i-${n}`,
@@ -3127,32 +3138,34 @@ function InwardExpenseViewDrawer({ row, onBack }) {
                           style: { whiteSpace: 'normal', textAlign: 'left' },
                           children: jsxs('span', {
                             className: 'li__main',
-                            children: [jsx('b', { children: asText(i.description) }), jsx('small', { children: asText(i.sku) })]
+                            children: [jsx('b', { children: asText(isSaleInward ? i.productService : i.description) }), jsx('small', { children: asText(i.sku || i.stockRef) })]
                           })
                         }),
                         jsx('td', { key: 'c', children: fmtCount(i.quantity) }),
-                        jsx('td', { key: 'd', children: fmtINR(i.unitCost) }),
-                        jsx('td', { key: 'e', children: jsx('b', { children: fmtINR(i.lineTotal) }) })
+                        jsx('td', { key: 'd', children: fmtINR(isSaleInward ? i.rate : i.unitCost) }),
+                        jsx('td', { key: 'e', children: jsx('b', { children: fmtINR(isSaleInward ? i.subtotal : i.lineTotal) }) })
                       ]
                     })
                   )
                 ),
-                viewHeading('Payments'),
-                payments.length
-                  ? simpleTable(
-                      ['Mode', 'Amount', 'Reference'],
-                      payments.map((p, n) =>
-                        jsx('tr', {
-                          key: `p-${n}`,
-                          children: [
-                            jsx('td', { key: 'a', children: asText(p.mode) }),
-                            jsx('td', { key: 'b', children: fmtINR(p.amount) }),
-                            jsx('td', { key: 'c', children: asText(p.reference || p.utrReference || p.chequeNumber) })
-                          ]
-                        })
-                      )
-                    )
-                  : jsx('span', { className: 'muted', children: 'No payments recorded — the inward is on credit.' })
+                !isSaleInward ? viewHeading('Payments') : null,
+                !isSaleInward
+                  ? (payments.length
+                      ? simpleTable(
+                          ['Mode', 'Amount', 'Reference'],
+                          payments.map((p, n) =>
+                            jsx('tr', {
+                              key: `p-${n}`,
+                              children: [
+                                jsx('td', { key: 'a', children: asText(p.mode) }),
+                                jsx('td', { key: 'b', children: fmtINR(p.amount) }),
+                                jsx('td', { key: 'c', children: asText(p.reference || p.utrReference || p.chequeNumber) })
+                              ]
+                            })
+                          )
+                        )
+                      : jsx('span', { className: 'muted', children: 'No payments recorded — the inward is on credit.' }))
+                  : null
               ]
             })
           : null,
@@ -3248,7 +3261,7 @@ function InexGroupDrawer({ kind, label, rows }) {
 
 function InwardExpensesPage() {
   const { branchParam: gBranch } = useGlobalBranch();
-  const { rows, loading, error } = useApi(`/api/accounts/inward-expenses${gBranch ? `?branch=${encodeURIComponent(gBranch)}` : ''}`);
+  const { rows, loading, error } = useApi(`/api/accounts/inward-expenses?includeSales=1${gBranch ? `&branch=${encodeURIComponent(gBranch)}` : ''}`);
   // No filter bar on this page: the date range comes from the header date filter.
   const globalRange = useDateRange();
   const from = globalRange.from;

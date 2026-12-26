@@ -19,6 +19,7 @@ import {
   normalizeClientSections
 } from '../config/pages.js';
 import { resolveEffectiveAllowedBranches } from '../utils/branchHelper.js';
+import { checkRequestIpPolicy } from '../utils/ipHelper.js';
 
 // Deployed environments must provide their own secret: the fallback below is public (it is in this file).
 if (!process.env.JWT_SECRET && ['production', 'staging'].includes(process.env.NODE_ENV)) {
@@ -419,7 +420,7 @@ export const authenticateUser = async (req, res, next) => {
 
         // Live database verification for real persisted users (checks active status, authKey revocation, and role sync)
         if (userId && mongoose.Types.ObjectId.isValid(String(userId)) && mongoose.connection.readyState === 1) {
-          const dbUser = await User.findById(userId).select('username name email phone branch branchIds allBranches roleId role accessLevel active authKey passwordChangedAt lastLogin');
+          const dbUser = await User.findById(userId).select('username name email phone branch branchIds allBranches roleId role accessLevel active authKey allowRemoteAccess passwordChangedAt lastLogin');
           if (!dbUser) {
             if (decoded.ak || !allowInsecureAuth) {
               res.clearCookie('tessly_jwt');
@@ -459,6 +460,7 @@ export const authenticateUser = async (req, res, next) => {
             userPhone = dbUser.phone || '';
             var userBranch = dbUser.branch || '';
             var userBranchIds = Array.isArray(dbUser.branchIds) ? dbUser.branchIds.map(String) : [];
+            var userAllowRemoteAccess = Boolean(dbUser.allowRemoteAccess);
             passwordChangedAt = dbUser.passwordChangedAt || null;
             lastLogin = dbUser.lastLogin || null;
           }
@@ -535,6 +537,7 @@ export const authenticateUser = async (req, res, next) => {
     hasFullAccess: Boolean(policy.hasFullAccess),
     permissionTokens: policy.permissionTokens || [],
     isSuperAdmin: Boolean(policy.isSuperAdmin),
+    allowRemoteAccess: typeof userAllowRemoteAccess !== 'undefined' ? userAllowRemoteAccess : false,
     access: policy.access || {},
     tokenValidated: tokenValidated,
     authKeyValid: tokenValidated,
@@ -544,6 +547,24 @@ export const authenticateUser = async (req, res, next) => {
     allowedBranchIds: Array.isArray(policy.allowedBranchIds) ? policy.allowedBranchIds : [],
     permissions: policy.permissions
   };
+
+  if (req.user.tokenValidated && !req.user.isSuperAdmin && !req.user.allowRemoteAccess && mongoose.connection.readyState === 1) {
+    const reqPath = String(req.originalUrl || req.url || '').split('?')[0].toLowerCase();
+    const skipStrictIp = reqPath === '/api/auth/logout' || reqPath === '/api/hr/branches/my-ip';
+    if (!skipStrictIp) {
+      const ipCheck = await checkRequestIpPolicy({ req, user: req.user, purpose: 'api' });
+      if (!ipCheck.allowed) {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden',
+          code: 'IP_RESTRICTED',
+          clientIp: ipCheck.clientIp,
+          allowedBranches: ipCheck.branches || [],
+          message: ipCheck.message
+        });
+      }
+    }
+  }
 
   next();
 };

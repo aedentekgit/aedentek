@@ -179,12 +179,12 @@ export const getDashboard = async (req, res, next) => {
     const nowRef = new Date();
     const fallbackCycle = getBillingMonthCycleRange(
       nowRef.getFullYear(),
-      nowRef.getDate() >= 9 ? nowRef.getMonth() : nowRef.getMonth() - 1
+      nowRef.getMonth()
     );
     const anchorStartDate = effFrom && /^\d{4}-\d{2}-\d{2}$/.test(effFrom) ? effFrom : fallbackCycle.startIso;
     const [ay, am, ad] = anchorStartDate.split('-').map(Number);
     const adObj = new Date(ay, am - 1, ad);
-    const ancMonth = adObj.getDate() >= 9 ? adObj.getMonth() : adObj.getMonth() - 1;
+    const ancMonth = adObj.getMonth();
     const firstTrendCycle = getBillingMonthCycleRange(adObj.getFullYear(), ancMonth - 5);
     const lastTrendCycle = getBillingMonthCycleRange(adObj.getFullYear(), ancMonth);
     const trendEntries = await loadLedger({ from: firstTrendCycle.startIso, to: lastTrendCycle.endIso, branch, user: req.user });

@@ -30,7 +30,7 @@ import {
 } from '../controllers/hrMasterControllers.js';
 
 import {
-  getAllBranches, getBranchOptions, getBranchById, createBranch, updateBranch, deleteBranch, setDefaultBranch
+  getAllBranches, getBranchOptions, getBranchById, getMyBranchIp, createBranch, updateBranch, deleteBranch, setDefaultBranch
 } from '../controllers/hrBranchController.js';
 import {
   getAllTemplates as getAllOfferTemplates, getTemplateById as getOfferTemplateById,
@@ -121,6 +121,7 @@ const restrictPunchToSelf = async (req, res, next) => {
 // --- Branches (Masters) — Admin only -------------------------------------
 router.get('/hr/branches', requireRole([ROLES.ADMIN]), getAllBranches);
 router.get('/hr/branches/options', getBranchOptions); // Open for branch dropdown options
+router.get('/hr/branches/my-ip', getMyBranchIp); // Returns caller public IP & matched branches
 router.get('/hr/branches/:id', requireRole([ROLES.ADMIN]), getBranchById);
 router.post('/hr/branches', requireRole([ROLES.ADMIN]), createBranch);
 router.put('/hr/branches/:id/default', requireRole([ROLES.ADMIN]), setDefaultBranch);

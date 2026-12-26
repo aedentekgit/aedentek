@@ -20,6 +20,7 @@ const userSchema = new mongoose.Schema({
   branchIds: { type: [mongoose.Schema.Types.ObjectId], ref: 'Branch', default: [], index: true },
   allBranches: { type: Boolean, default: false, index: true },
   branch: { type: String, default: '', trim: true, index: true },
+  allowRemoteAccess: { type: Boolean, default: false },
   active: { type: Boolean, default: true },
   lastLogin: { type: Date, default: null },
   passwordChangedAt: { type: Date, default: null }

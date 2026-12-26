@@ -17,7 +17,9 @@ const branchSchema = new mongoose.Schema({
     }
   },
   status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
-  isDefault: { type: Boolean, default: false }
+  isDefault: { type: Boolean, default: false },
+  allowedIps: { type: [String], default: [] },
+  ipRestrictionMode: { type: String, enum: ['disabled', 'attendance_only', 'strict'], default: 'disabled' }
 }, { timestamps: true });
 
 export default mongoose.model('Branch', branchSchema);

@@ -3885,16 +3885,44 @@ function ClientFormPage({ editId }) {
   });
 
   const stepDocs = jsx(Panel, {
-    label: 'Client documents (PDF, image, or any format, up to 15 MB each)', icon: 'note',
+    label: 'Client documents (PDF, image, or any format, up to 15 MB each)',
+    icon: 'note',
+    tools: jsx('button', {
+      type: 'button',
+      id: 'doc-row-add',
+      className: 'btn btn--sm btn--primary',
+      onClick: addDocRow,
+      children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Document'] })
+    }),
     children: jsxs('div', {
       children: [
-        jsx('div', { style: { display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }, children: jsx('button', { type: 'button', id: 'doc-row-add', className: 'btn btn--sm btn--primary', onClick: addDocRow, children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Document'] }) }) }),
         jsx('div', {
-          className: 'table-wrap', style: { margin: 0 },
+          className: 'table-wrap cf-docs-wrap',
+          tabIndex: 0,
+          role: 'region',
+          'aria-label': 'Client documents table',
           children: jsxs('table', {
-            className: 'table cd-table cf-docs', id: 'doc-rows',
+            className: 'table cf-docs',
+            id: 'doc-rows',
             children: [
-              jsx('thead', { children: jsxs('tr', { children: [jsx('th', { className: 'col-sno', children: 'S NO' }), jsx('th', { children: 'Name' }), jsx('th', { children: 'Upload' }), jsx('th', { style: { textAlign: 'right' }, children: 'Action' })] }) }),
+              jsxs('colgroup', {
+                children: [
+                  jsx('col', { style: { width: '64px' } }),
+                  jsx('col', { style: { width: '42%' } }),
+                  jsx('col', {}),
+                  jsx('col', { style: { width: '76px' } })
+                ]
+              }),
+              jsx('thead', {
+                children: jsxs('tr', {
+                  children: [
+                    jsx('th', { scope: 'col', className: 'col-sno', children: 'S NO' }),
+                    jsx('th', { scope: 'col', children: 'Name' }),
+                    jsx('th', { scope: 'col', children: 'Upload' }),
+                    jsx('th', { scope: 'col', className: 'col-act', children: 'Action' })
+                  ]
+                })
+              }),
               jsx('tbody', {
                 children: f.docs.length
                   ? f.docs.map((d, i) =>
@@ -3902,17 +3930,17 @@ function ClientFormPage({ editId }) {
                         'data-doc-row': '',
                         children: [
                           jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill ${i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: i + 1 }) }),
-                          jsx('td', { children: jsx('input', { className: 'input doc-name-input', value: d.name, placeholder: 'e.g. Master Services Agreement', onChange: (e) => setDocName(d.key, e.target.value) }) }),
+                          jsx('td', { children: jsx('input', { className: 'input doc-name-input', value: d.name, placeholder: 'e.g. Master Services Agreement', 'aria-label': `Document ${i + 1} name`, onChange: (e) => setDocName(d.key, e.target.value) }) }),
                           jsx('td', {
                             children: jsxs('div', {
-                              style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+                              className: 'cf-docs__upload',
                               children: [
                                 jsxs('label', { className: 'btn btn--sm', style: { cursor: 'pointer' }, children: [jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'upload' }), d.hasFile ? 'Replace' : 'Upload'] }), jsx('input', { type: 'file', className: 'doc-file-input', accept: '*/*', onChange: (e) => onDocFile(d.key, e), style: { display: 'none' } })] }),
-                                d.hasFile ? jsx('span', { className: 'doc-file-label', style: { fontSize: 'var(--fs-sm)' }, children: d.fileName || 'File attached' }) : jsx('span', { style: { color: 'var(--muted)', fontSize: 'var(--fs-sm)' }, children: 'No file chosen' })
+                                d.hasFile ? jsx('span', { className: 'doc-file-label ellipsis', title: d.fileName || 'File attached', children: d.fileName || 'File attached' }) : jsx('span', { className: 'cf-docs__nofile', children: 'No file chosen' })
                               ]
                             })
                           }),
-                          jsx('td', { style: { textAlign: 'right' }, children: jsx('button', { type: 'button', className: 'ibtn ibtn--sm ibtn--bare doc-remove', title: 'Remove document', 'aria-label': 'Remove document', onClick: () => removeDocRow(d.key), children: jsx(Icon, { name: 'trash' }) }) })
+                          jsx('td', { className: 'col-act', children: jsx('button', { type: 'button', className: 'ibtn ibtn--sm ibtn--bare doc-remove', title: 'Remove document', 'aria-label': 'Remove document', onClick: () => removeDocRow(d.key), children: jsx(Icon, { name: 'trash' }) }) })
                         ]
                       }, d.key)
                     )

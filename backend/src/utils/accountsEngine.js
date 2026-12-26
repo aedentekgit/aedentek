@@ -525,13 +525,13 @@ export const buildGeneralLedgerBook = (entries, { account } = {}) => {
 };
 
 // ---------------------------------------------------------------------
-// 5. 9th-to-8th Billing Cycle & Monthly trends (income vs expense)
+// 5. Calendar Month Buckets & Monthly trends (income vs expense)
 // ---------------------------------------------------------------------
 const MON_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const getBillingMonthCycleRange = (year, monthIndex) => {
-  const s = new Date(Number(year), Number(monthIndex), 9);
-  const e = new Date(Number(year), Number(monthIndex) + 1, 8);
+  const s = new Date(Number(year), Number(monthIndex), 1);
+  const e = new Date(Number(year), Number(monthIndex) + 1, 0);
   const pad = (n) => (n < 10 ? `0${n}` : String(n));
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   return {
@@ -549,7 +549,7 @@ export const buildMonthlyTrends = (entries, { months = 6, anchorStartDate = null
   if (anchorStartDate && /^\d{4}-\d{2}-\d{2}$/.test(String(anchorStartDate).trim())) {
     const [ay, am, ad] = String(anchorStartDate).slice(0, 10).split('-').map(Number);
     const anchorDate = new Date(ay, am - 1, ad);
-    const anchorMonth = anchorDate.getDate() >= 9 ? anchorDate.getMonth() : anchorDate.getMonth() - 1;
+    const anchorMonth = anchorDate.getMonth();
     const anchorYear = anchorDate.getFullYear();
     const cycBuckets = [];
     for (let offset = months - 1; offset >= 0; offset -= 1) {

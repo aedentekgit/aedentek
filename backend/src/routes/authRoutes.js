@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import User, { generateAuthKey } from '../models/User.js';
 import { TeamMember } from '../models/Workspace.js';
 import { validateBranchSelection, resolveEffectiveAllowedBranches, userAllowedBranches, canUserWriteBranch } from '../utils/branchHelper.js';
+import { checkRequestIpPolicy, extractClientIp } from '../utils/ipHelper.js';
 import { ROLES, RBAC_PERMISSIONS, ROLE_ALLOWED_PAGES, generateToken, normalizeRole, resolveRolePolicy, isSuperAdminUser, JWT_SECRET, isTokenRevoked, revokeToken, SESSION_MAX_AGE_SECONDS } from '../middleware/rbac.js';
 
 const router = express.Router();
@@ -103,8 +104,28 @@ router.post('/login', async (req, res) => {
       user.roleId = policy.roleId;
       await user.save().catch(() => {});
     }
-    const token = generateToken(user);
     const effectiveBranches = resolveEffectiveAllowedBranches(user, policy);
+    const ipCheck = await checkRequestIpPolicy({
+      req,
+      user: {
+        ...user.toObject(),
+        isSuperAdmin: Boolean(policy.isSuperAdmin),
+        allowedBranches: effectiveBranches
+      },
+      purpose: 'login'
+    });
+    if (!ipCheck.allowed) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden',
+        code: 'IP_RESTRICTED',
+        clientIp: ipCheck.clientIp,
+        allowedBranches: ipCheck.branches || [],
+        message: ipCheck.message
+      });
+    }
+
+    const token = generateToken(user);
     const effectiveHasAll = effectiveBranches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')));
 
     // Set HTTP-only session cookie
@@ -135,6 +156,8 @@ router.post('/login', async (req, res) => {
         branchLocked: !policy.isSuperAdmin && !effectiveHasAll && effectiveBranches.length === 1,
         hasFullAccess: Boolean(policy.hasFullAccess),
         isSuperAdmin: Boolean(policy.isSuperAdmin),
+        allowRemoteAccess: Boolean(user.allowRemoteAccess),
+        clientIp: ipCheck.clientIp || '',
         access: policy.access || {},
         allowedPages: policy.allowedPages,
         allowedClientSections: policy.allowedClientSections || [],
@@ -306,11 +329,32 @@ router.post('/refresh', async (req, res) => {
       role: policy.role,
       roleId: policy.roleId || roleId || null,
       accessLevel: policy.role,
+      allowRemoteAccess: Boolean(dbUser && dbUser.allowRemoteAccess),
       authKey: (dbUser && dbUser.authKey) || decoded.ak
     };
 
-    const newToken = generateToken(renewedUser, { sessionStart: decoded.sat || decoded.iat });
     const effectiveBranches = resolveEffectiveAllowedBranches(renewedUser, policy);
+    const refreshIpCheck = await checkRequestIpPolicy({
+      req,
+      user: {
+        ...renewedUser,
+        isSuperAdmin: Boolean(policy.isSuperAdmin),
+        allowedBranches: effectiveBranches
+      },
+      purpose: 'api'
+    });
+    if (!refreshIpCheck.allowed) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden',
+        code: 'IP_RESTRICTED',
+        clientIp: refreshIpCheck.clientIp,
+        allowedBranches: refreshIpCheck.branches || [],
+        message: refreshIpCheck.message
+      });
+    }
+
+    const newToken = generateToken(renewedUser, { sessionStart: decoded.sat || decoded.iat });
     const effectiveHasAll = effectiveBranches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')));
 
     res.cookie('tessly_jwt', newToken, SESSION_COOKIE());
@@ -339,6 +383,8 @@ router.post('/refresh', async (req, res) => {
         branchLocked: !policy.isSuperAdmin && !effectiveHasAll && effectiveBranches.length === 1,
         hasFullAccess: Boolean(policy.hasFullAccess),
         isSuperAdmin: Boolean(policy.isSuperAdmin),
+        allowRemoteAccess: Boolean(renewedUser.allowRemoteAccess),
+        clientIp: refreshIpCheck.clientIp || '',
         access: policy.access || {},
         allowedPages: policy.allowedPages,
         allowedClientSections: policy.allowedClientSections || [],
@@ -398,6 +444,8 @@ const handleSessionInfo = (req, res) => {
       branchLocked: Boolean(user.branchLocked),
       hasFullAccess: Boolean(user.hasFullAccess),
       isSuperAdmin: Boolean(user.isSuperAdmin),
+      allowRemoteAccess: Boolean(user.allowRemoteAccess),
+      clientIp: extractClientIp(req) || '',
       access: user.access || {},
       tokenValidated: !!user.tokenValidated,
       authKeyValid: !!user.tokenValidated,
@@ -551,6 +599,8 @@ const handleProfileUpdate = async (req, res) => {
         isCustomRole: Boolean(policy.isCustom),
         accessScope: effectiveHasAll ? 'global' : 'branch',
         branchLocked: !policy.isSuperAdmin && !effectiveHasAll && effectiveBranches.length === 1,
+        allowRemoteAccess: Boolean(dbUser.allowRemoteAccess),
+        clientIp: extractClientIp(req) || '',
         allowedPages: policy.allowedPages,
         allowedBranches: effectiveBranches,
         allowedBranchIds: Array.isArray(policy.allowedBranchIds) ? policy.allowedBranchIds.map(String) : [],

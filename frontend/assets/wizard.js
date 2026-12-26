@@ -19,15 +19,23 @@ export function useFormMode() {
   return ['all', () => {}];
 }
 
-/** A tinted sub-panel inside a step: small-caps label + content. */
-export function Panel({ label, icon, children, id }) {
+/** A tinted sub-panel inside a step: small-caps label + optional header action + content. */
+export function Panel({ label, icon, tools, children, id }) {
   return jsxs('div', {
     className: 'wz-panel',
     role: 'group',
     'aria-label': label,
     id,
     children: [
-      label ? jsxs('div', { className: 'wz-panel__label', children: [icon ? jsx(Icon, { name: icon }) : null, label] }) : null,
+      (label || tools)
+        ? jsxs('div', {
+            className: 'wz-panel__label',
+            children: [
+              jsxs('span', { className: 'wz-panel__label-txt', children: [icon ? jsx(Icon, { name: icon }) : null, label] }),
+              tools ? jsx('span', { className: 'wz-panel__tools', children: tools }) : null
+            ]
+          })
+        : null,
       children
     ]
   });

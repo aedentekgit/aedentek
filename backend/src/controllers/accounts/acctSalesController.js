@@ -131,7 +131,9 @@ export const getAllSales = async (req, res, next) => {
     }
 
     const invoices = await SalesInvoice.find(query).sort({ createdAt: -1 });
-    const allFilter = brCheck.filter ? { branch: brCheck.filter } : {};
+    const allFilter = {};
+    if (brCheck.filter) allFilter.branch = brCheck.filter;
+    if (query.invoiceDate) allFilter.invoiceDate = query.invoiceDate;
     const all = await SalesInvoice.find(allFilter);
     const live = all.filter((i) => i.status !== 'Cancelled' && i.status !== 'Draft');
 

@@ -55,28 +55,29 @@ try {
     { expiresIn: '2h' }
   );
 
-  // ── TC-BE-01: 9th-to-8th Billing Cycle Math ──
+  // ── TC-BE-01: Regular Calendar Month Math (1st to last day) ──
   const decCyc = getBillingMonthCycleRange(2026, 11);
-  assert.equal(decCyc.startIso, '2026-12-09');
-  assert.equal(decCyc.endIso, '2027-01-08');
+  assert.equal(decCyc.startIso, '2026-12-01');
+  assert.equal(decCyc.endIso, '2026-12-31');
   assert.equal(decCyc.label, 'Dec 2026');
   const novCyc = getBillingMonthCycleRange(2026, 10);
-  assert.equal(novCyc.startIso, '2026-11-09');
-  assert.equal(novCyc.endIso, '2026-12-08');
+  assert.equal(novCyc.startIso, '2026-11-01');
+  assert.equal(novCyc.endIso, '2026-11-30');
   assert.equal(novCyc.label, 'Nov 2026');
-  console.log('PASS TC-BE-01: 9th-to-8th billing cycle math verified');
+  console.log('PASS TC-BE-01: regular calendar month math verified');
 
-  // ── TC-BE-02: buildMonthlyTrends anchors 6-month series on startIso using 9th-to-8th buckets ──
+  // ── TC-BE-02: buildMonthlyTrends anchors 6-month series on startIso using calendar month buckets ──
   const syntheticEntries = [
     { date: '2026-11-15', lines: [{ accountCode: '5000', debit: 1000, credit: 0 }] },
-    { date: '2027-01-05', lines: [{ accountCode: '5000', debit: 2500, credit: 0 }] } // Falls in Dec 2026 cycle (2026-12-09..2027-01-08)
+    { date: '2026-12-20', lines: [{ accountCode: '5000', debit: 2500, credit: 0 }] },
+    { date: '2027-01-05', lines: [{ accountCode: '5000', debit: 999, credit: 0 }] } // Falls in Jan 2027, NOT Dec 2026
   ];
-  const trends = buildMonthlyTrends(syntheticEntries, { months: 6, anchorStartDate: '2026-12-09' });
+  const trends = buildMonthlyTrends(syntheticEntries, { months: 6, anchorStartDate: '2026-12-01' });
   assert.equal(trends.length, 6);
   assert.deepEqual(trends.map((t) => t.shortLabel), ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
-  assert.equal(trends[4].expense, 1000, 'Nov cycle receives Nov 15 entry');
-  assert.equal(trends[5].expense, 2500, 'Dec 2026 9th-to-8th cycle captures Jan 5 entry under Dec');
-  console.log('PASS TC-BE-02: 6-month billing trend anchoring on startIso verified');
+  assert.equal(trends[4].expense, 1000, 'Nov bucket receives Nov 15 entry');
+  assert.equal(trends[5].expense, 2500, 'Dec 2026 calendar month captures Dec 20 entry without Jan bleed');
+  console.log('PASS TC-BE-02: 6-month calendar trend anchoring on startIso verified');
 
   // ── TC-BE-03: /api/accounts/dashboard scopes KPIs inside [startDate, endDate] while anchoring 6-month trends ──
   const defBr = (await Branch.findOne({ status: 'Active' }).lean())?.name || 'All Branches';

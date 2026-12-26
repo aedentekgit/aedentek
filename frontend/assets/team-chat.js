@@ -719,6 +719,25 @@ export default function TeamChatPage() {
                 className: 'tc-rail__head',
                 children: [
                   jsxs('div', {
+                    className: 'tc-rail__title-row',
+                    children: [
+                      jsxs('div', {
+                        className: 'tc-rail__brand',
+                        children: [
+                          jsx('h2', { className: 'tc-rail__title', children: 'Workspace' }),
+                          jsx('span', { className: 'tc-rail__pill', children: `${channels.length}` })
+                        ]
+                      }),
+                      jsx('button', {
+                        type: 'button',
+                        className: 'btn btn--primary btn--sm tc-new-ch-btn',
+                        title: 'Create channel',
+                        onClick: () => setChannelModal({ name: '', type: 'channel', topic: '', branch: '', memberIds: [] }),
+                        children: '+ Channel'
+                      })
+                    ]
+                  }),
+                  jsxs('search', {
                     className: 'tc-rail__search',
                     children: [
                       jsx(Icon, { name: 'search' }),
@@ -727,17 +746,19 @@ export default function TeamChatPage() {
                         className: 'tc-rail__input',
                         value: railQuery,
                         onChange: (e) => setRailQuery(e.target.value),
-                        placeholder: 'Filter channels & people…',
-                        'aria-label': 'Filter channels and people'
-                      })
+                        placeholder: 'Search channels & people…',
+                        'aria-label': 'Search channels and people'
+                      }),
+                      railQuery
+                        ? jsx('button', {
+                            type: 'button',
+                            className: 'tc-rail__clear',
+                            'aria-label': 'Clear search filter',
+                            onClick: () => setRailQuery(''),
+                            children: jsx(Icon, { name: 'x' })
+                          })
+                        : null
                     ]
-                  }),
-                  jsx('button', {
-                    type: 'button',
-                    className: 'btn btn--primary btn--sm tc-new-ch-btn',
-                    title: 'Create channel',
-                    onClick: () => setChannelModal({ name: '', type: 'channel', topic: '', branch: '', memberIds: [] }),
-                    children: '+ Channel'
                   })
                 ]
               }),
@@ -750,7 +771,10 @@ export default function TeamChatPage() {
                       jsxs('div', {
                         className: 'tc-group__head',
                         children: [
-                          jsx('span', { children: 'Channels' }),
+                          jsxs('span', {
+                            className: 'tc-group__label',
+                            children: ['Channels', jsx('span', { className: 'tc-group__count', children: filteredChannels.length })]
+                          }),
                           jsx('button', {
                             type: 'button',
                             className: 'tc-group__add',
@@ -773,6 +797,7 @@ export default function TeamChatPage() {
                                     type: 'button',
                                     className: `tc-item${ch.id === activeId ? ' is-on' : ''}${ch.unreadCount > 0 ? ' is-unread' : ''}`,
                                     'data-channel-slug': ch.slug,
+                                    'aria-current': ch.id === activeId ? 'true' : undefined,
                                     onClick: () => selectConversation(ch.id),
                                     children: [
                                       jsx('span', {
@@ -810,7 +835,10 @@ export default function TeamChatPage() {
                       jsxs('div', {
                         className: 'tc-group__head',
                         children: [
-                          jsx('span', { children: 'Direct Messages' }),
+                          jsxs('span', {
+                            className: 'tc-group__label',
+                            children: ['Direct Messages', jsx('span', { className: 'tc-group__count', children: filteredDms.length })]
+                          }),
                           jsx('button', {
                             type: 'button',
                             className: 'tc-group__add',
@@ -830,14 +858,23 @@ export default function TeamChatPage() {
                                   type: 'button',
                                   className: `tc-item${dm.id === activeId ? ' is-on' : ''}${dm.unreadCount > 0 ? ' is-unread' : ''}`,
                                   'data-dm-id': dm.id,
+                                  'aria-current': dm.id === activeId ? 'true' : undefined,
                                   onClick: () => selectConversation(dm.id),
                                   children: [
-                                    jsx(Avatar, { name: dm.name, size: 28, status: 'online' }),
+                                    jsx(Avatar, { name: dm.name, size: 32, status: 'online' }),
                                     jsxs('span', {
                                       className: 'tc-item__main',
                                       children: [
-                                        jsx('b', { className: 'ellipsis', children: dm.name }),
-                                        jsx('small', { className: 'tc-item__prev ellipsis', children: dm.lastMessageText || dm.peer?.role || 'Direct message' })
+                                        jsxs('span', {
+                                          className: 'tc-item__top',
+                                          children: [
+                                            jsx('b', { className: 'ellipsis', children: dm.name }),
+                                            dm.peer?.role
+                                              ? jsx('small', { className: 'tc-item__role', children: dm.peer.role })
+                                              : null
+                                          ]
+                                        }),
+                                        jsx('small', { className: 'tc-item__prev ellipsis', children: dm.lastMessageText || 'Direct message' })
                                       ]
                                     }),
                                     dm.unreadCount > 0 ? jsx('span', { className: 'badge tc-unread', children: dm.unreadCount }) : null
@@ -851,6 +888,24 @@ export default function TeamChatPage() {
                             children: 'No active DMs yet — click + to chat 1-on-1.'
                           })
                     ]
+                  })
+                ]
+              }),
+              jsxs('div', {
+                className: 'tc-rail__foot',
+                children: [
+                  jsxs('span', {
+                    className: 'tc-rail__presence',
+                    children: [
+                      jsx('i', { className: 'tc-rail__dot', 'aria-hidden': 'true' }),
+                      `${members.length} teammate${members.length === 1 ? '' : 's'}`
+                    ]
+                  }),
+                  jsx('button', {
+                    type: 'button',
+                    className: 'btn btn--ghost btn--sm tc-rail__dm-btn',
+                    onClick: () => setDmModalOpen(true),
+                    children: '+ Message'
                   })
                 ]
               })

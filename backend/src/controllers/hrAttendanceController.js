@@ -10,6 +10,7 @@ import {
   canUserWriteBranch,
   denyBranchAccess
 } from '../utils/branchHelper.js';
+import { checkRequestIpPolicy } from '../utils/ipHelper.js';
 
 /** Split an ISO timestamp into its date key and "HH:MM" time (UTC). */
 const splitTimestamp = (timestamp) => {
@@ -124,6 +125,22 @@ export const createAttendance = async (req, res, next) => {
     if (!canUserWriteBranch(req.user, staff.branch)) {
       return denyBranchAccess(res, req, staff.branch, 'attendance record');
     }
+    const ipCheck = await checkRequestIpPolicy({
+      req,
+      user: req.user,
+      targetBranchNames: staff.branch,
+      targetBranchIds: staff.branchIds,
+      purpose: 'attendance'
+    });
+    if (!ipCheck.allowed) {
+      return res.status(403).json({
+        success: false,
+        code: 'IP_RESTRICTED',
+        clientIp: ipCheck.clientIp,
+        allowedBranches: ipCheck.branches || [],
+        message: ipCheck.message
+      });
+    }
 
     const existing = await StaffAttendance.findOne({ staffRef: staff._id, date: body.date });
     if (existing) {
@@ -179,6 +196,22 @@ export const punchAttendance = async (req, res, next) => {
     const staff = await Staff.findOne({ biometricId: String(biometricId) });
     if (!staff) {
       return res.status(404).json({ success: false, message: `No staff member enrolled with biometric ID ${biometricId}` });
+    }
+    const ipCheck = await checkRequestIpPolicy({
+      req,
+      user: req.user || { _id: 'biometric', allowRemoteAccess: false },
+      targetBranchNames: staff.branch,
+      targetBranchIds: staff.branchIds,
+      purpose: 'attendance'
+    });
+    if (!ipCheck.allowed) {
+      return res.status(403).json({
+        success: false,
+        code: 'IP_RESTRICTED',
+        clientIp: ipCheck.clientIp,
+        allowedBranches: ipCheck.branches || [],
+        message: ipCheck.message
+      });
     }
 
     const parts = splitTimestamp(timestamp);

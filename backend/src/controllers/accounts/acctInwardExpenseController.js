@@ -1,5 +1,6 @@
 import Expense from '../../models/accounts/Expense.js';
 import StockInward from '../../models/accounts/StockInward.js';
+import SalesInvoice from '../../models/accounts/SalesInvoice.js';
 import { round2 } from '../../utils/accountsEngine.js';
 import { branchScopeMongoFilter, canUserAccessBranch } from '../../utils/branchHelper.js';
 
@@ -53,14 +54,33 @@ const fromInward = (i) => {
   };
 };
 
+const fromSalesInvoice = (s) => ({
+  _id: s._id.toString(),
+  kind: 'Inward',
+  source: 'SalesInvoice',
+  reference: s.invoiceNumber,
+  party: s.customer,
+  date: s.invoiceDate,
+  category: 'Cash Inward',
+  branch: s.branch,
+  paymentMode: s.paymentMode || 'Cash',
+  amount: round2(s.grandTotal),
+  paidAmount: round2(s.paidAmount),
+  balanceDue: round2(s.outstandingAmount),
+  status: s.status,
+  notes: s.notes || '',
+  items: (s.items || []).length,
+  raw: s.toObject()
+});
+
 /**
- * GET /api/accounts/inward-expenses?type=&category=&branch=&q=&from=&to=
- * One chronological list of stock inward (procurement) and operating expenses.
- * Create / edit / delete keep using /expenses and /stock-inward.
+ * GET /api/accounts/inward-expenses?type=&category=&branch=&q=&from=&to=&includeSales=1
+ * One chronological list of inward (stock inward and optionally sales/cash inward) and operating expenses.
+ * Create / edit / delete keep using /expenses, /stock-inward and /sales.
  */
 export const getInwardExpenses = async (req, res, next) => {
   try {
-    const { type, category, branch, q, from, to } = req.query;
+    const { type, category, branch, q, from, to, includeSales } = req.query;
     const brCheck = branchScopeMongoFilter(req.user, branch);
     if (brCheck.unauthorized) {
       return res.status(200).json({
@@ -70,12 +90,19 @@ export const getInwardExpenses = async (req, res, next) => {
         kpis: { totalRecords: 0, expenseCount: 0, inwardCount: 0, totalExpenses: 0, totalInward: 0, totalSpend: 0, payable: 0 }
       });
     }
-    const [expenses, inwards] = await Promise.all([
+    const [expenses, inwards, sales] = await Promise.all([
       Expense.find(brCheck.filter ? { branch: brCheck.filter } : {}),
-      StockInward.find(brCheck.filter ? { branch: brCheck.filter } : {})
+      StockInward.find(brCheck.filter ? { branch: brCheck.filter } : {}),
+      includeSales === '1'
+        ? SalesInvoice.find(brCheck.filter ? { branch: brCheck.filter } : {})
+        : Promise.resolve([])
     ]);
 
-    let rows = [...expenses.map(fromExpense), ...inwards.map(fromInward)].filter((r) => canUserAccessBranch(req.user, r.branch));
+    let rows = [
+      ...expenses.map(fromExpense),
+      ...inwards.map(fromInward),
+      ...sales.map(fromSalesInvoice)
+    ].filter((r) => canUserAccessBranch(req.user, r.branch));
     if (type === 'Inward' || type === 'Expense') rows = rows.filter((r) => r.kind === type);
     if (category && category !== 'All') rows = rows.filter((r) => r.category === category);
     if (from) rows = rows.filter((r) => String(r.date || '') >= from);
