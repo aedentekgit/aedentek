@@ -1,4 +1,5 @@
 import './config/env.js'; // must stay first: loads .env before any module reads process.env
+import './config/idPlugin.js'; // must load before models to attach canonical ObjectId branch sync hooks
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
@@ -24,6 +25,7 @@ import roleRoutes from './routes/roleRoutes.js';
 import hrRoutes from './routes/hrRoutes.js';
 import accountsRoutes from './routes/accountsRoutes.js';
 import workspaceRoutes from './routes/workspaceRoutes.js';
+import teamChatRoutes from './routes/teamChatRoutes.js';
 import { seedFinanceData } from './utils/seedFinance.js';
 import { seedHrData } from './utils/seedHr.js';
 import { seedAccountsData } from './utils/seedAccounts.js';
@@ -35,8 +37,10 @@ import { removeServiceTypeCodeField } from './models/ServiceType.js';
 import { encryptLegacyClientCredentials } from './models/Client.js';
 import { migrateExpenseTitleToName } from './models/accounts/Expense.js';
 import { backfillMissingBranches } from './utils/branchHelper.js';
+import { backfillIdReferences } from './utils/idBackfill.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import { sanitizeRequest } from './middleware/sanitize.js';
+import { resolveIncomingIdReferences } from './middleware/idResolver.js';
 import { securityHeaders } from './middleware/securityHeaders.js';
 import { sseHandler, liveMutationBroadcaster } from './utils/liveEvents.js';
 
@@ -95,6 +99,8 @@ app.use(express.urlencoded({ extended: true, limit: '40mb' }));
 
 // Strip Mongo operator / prototype-pollution keys from every request body and query string
 app.use(sanitizeRequest);
+// Resolve ID-based references (`branchIds`, `branchId`, `roleId`, `categoryId`) alongside snapshot names
+app.use(resolveIncomingIdReferences);
 
 // Logging
 if (process.env.NODE_ENV !== 'test') {
@@ -293,6 +299,7 @@ app.use('/api/service-types', serviceTypeRoutes);
 app.use('/api/project-stages', projectStageRoutes);
 app.use('/api', hrRoutes);
 app.use('/api/accounts', accountsRoutes);
+app.use('/api/team-chat', teamChatRoutes);
 app.use('/api', workspaceRoutes);
 
 // Fallback error and 404 handlers (JSON only)
@@ -316,6 +323,7 @@ export const startServer = async () => {
       await seedWorkspaceData();
     }
     await backfillMissingBranches();
+    await backfillIdReferences();
     await encryptLegacyClientCredentials();
     const server = app.listen(PORT, () => {
       console.log(`[Server] Aedentek CRM Backend running on http://localhost:${PORT}`);

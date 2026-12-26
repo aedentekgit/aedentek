@@ -8,6 +8,7 @@ export const generateAuthKey = () => crypto.randomBytes(24).toString('hex');
 const userSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true, index: true },
   password: { type: String, default: '' },
+  roleId: { type: mongoose.Schema.Types.ObjectId, ref: 'Role', default: null, index: true },
   role: { type: String, default: 'Staff' },
   accessLevel: { type: String, default: 'Staff' },
   authKey: { type: String, default: () => generateAuthKey() },
@@ -16,6 +17,8 @@ const userSchema = new mongoose.Schema({
   name: { type: String, default: '' },
   email: { type: String, default: '', index: true },
   phone: { type: String, default: '' },
+  branchIds: { type: [mongoose.Schema.Types.ObjectId], ref: 'Branch', default: [], index: true },
+  allBranches: { type: Boolean, default: false, index: true },
   branch: { type: String, default: '', trim: true, index: true },
   active: { type: Boolean, default: true },
   lastLogin: { type: Date, default: null },

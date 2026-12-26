@@ -195,9 +195,9 @@ let api; // set at start: authenticated API caller returning the parsed body
       ok(/Role \(view only\)/.test(await bodyText()), 'role label');
       await shot('04-profile');
     });
-    await test('PF-02', 'Profile', 'form uses the 3-column themed grid', async () => {
+    await test('PF-02', 'Profile', 'form uses the classic 2-column themed grid', async () => {
       const cols = await page.$eval('#profile-form .form-grid', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
-      ok(cols === 3, 'columns ' + cols);
+      ok(cols === 2, 'columns ' + cols);
     });
     await test('PF-03', 'Profile', 'validation: bad phone, short password and mismatch are rejected', async () => {
       await setVal('input[name="phone"]', '12'); await sleep(200);

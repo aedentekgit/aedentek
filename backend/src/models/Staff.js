@@ -32,7 +32,10 @@ const staffSchema = new mongoose.Schema({
 
   // ---- Employment ----
   department: { type: String, default: '' },
+  roleId: { type: mongoose.Schema.Types.ObjectId, ref: 'Role', default: null, index: true },
   role: { type: String, default: 'Staff' },
+  branchIds: { type: [mongoose.Schema.Types.ObjectId], ref: 'Branch', default: [], index: true },
+  allBranches: { type: Boolean, default: false, index: true },
   branch: { type: String, required: true, index: true },
   branchRef: { type: String, default: '' },
   shift: { type: mongoose.Schema.Types.ObjectId, ref: 'Shift', default: null },

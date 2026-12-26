@@ -116,6 +116,7 @@ router.patch('/support/tickets/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), 
 router.get('/team', requireRole([ROLES.ADMIN, ROLES.MANAGER]), listTeam);
 router.post('/team/invite', requireRole([ROLES.ADMIN]), inviteTeamMember);
 router.patch('/team/:id', requireRole([ROLES.ADMIN]), updateTeamMember);
+router.put('/team/:id', requireRole([ROLES.ADMIN]), updateTeamMember);
 router.delete('/team/:id', requireRole([ROLES.ADMIN]), deleteTeamMember);
 
 // Notices

@@ -20,9 +20,10 @@ import JournalVoucher from '../models/accounts/JournalVoucher.js';
 import BankAccount from '../models/accounts/BankAccount.js';
 import BankTransfer from '../models/accounts/BankTransfer.js';
 import Role from '../models/Role.js';
+import TeamChannel from '../models/TeamChannel.js';
 import { safeContains } from '../utils/hrCrud.js';
 import { omitFields } from '../middleware/sanitize.js';
-import { userAllowedBranches } from '../utils/branchHelper.js';
+import { userAllowedBranches, splitBranchList, branchMatchFilter } from '../utils/branchHelper.js';
 
 const ENTITY = 'Branch';
 const isDuplicate = (error) => error && error.code === 11000;
@@ -46,14 +47,33 @@ export const getAllBranches = async (req, res, next) => {
     }
     const docs = await Branch.find(query).sort({ name: 1 });
     const all = req.query.status || req.query.q ? await Branch.find() : docs;
-    // Staff head-count per branch (by name).
-    const counts = await Staff.aggregate([{ $group: { _id: '$branch', n: { $sum: 1 } } }]);
-    const byName = new Map(counts.map((c) => [c._id, c.n]));
-    const data = docs.map((d) => ({ ...d.toObject(), staffCount: byName.get(d.name) || 0 }));
+    // Staff head-count per branch (resolves canonical branchIds first, falls back to legacy branch names).
+    const staffDocs = await Staff.find().select('branch branchIds').lean();
+    const byId = new Map();
+    const byName = new Map();
+    for (const s of staffDocs) {
+      if (Array.isArray(s.branchIds) && s.branchIds.length) {
+        for (const bid of s.branchIds) {
+          const k = String(bid || '').trim();
+          if (k) byId.set(k, (byId.get(k) || 0) + 1);
+        }
+      } else {
+        for (const b of splitBranchList(s.branch)) {
+          const key = b.toLowerCase();
+          byName.set(key, (byName.get(key) || 0) + 1);
+        }
+      }
+    }
+    const data = docs.map((d) => ({
+      ...d.toObject(),
+      staffCount: byId.has(String(d._id))
+        ? byId.get(String(d._id))
+        : (byName.get(String(d.name || '').toLowerCase()) || 0)
+    }));
     const defaultDoc = all.find((d) => d.isDefault && d.status === 'Active') || all.find((d) => d.isDefault) || all[0];
     const defaultBranch = defaultDoc ? defaultDoc.name : '';
-    // Overall head-count across every branch (independent of the search/status filter).
-    const employees = all.reduce((sum, d) => sum + (byName.get(d.name) || 0), 0);
+    // Overall unique staff head-count across the company.
+    const employees = staffDocs.length;
     return res.status(200).json({ success: true, message: 'Branches retrieved successfully', data, kpis: { ...kpis(all), employees }, defaultBranch });
   } catch (error) {
     return next(error);
@@ -72,18 +92,44 @@ export const getBranchOptions = async (req, res, next) => {
     const visibleNames = filteredDocs.length
       ? filteredDocs.map((d) => d.name)
       : (allowed ? allowed.filter(Boolean) : []);
-    const userBranch = String(req.user?.branch || '').trim();
-    const matchedUserBranch = userBranch ? visibleNames.find((n) => n.toLowerCase() === userBranch.toLowerCase()) : '';
-    const defaultDoc = filteredDocs.find((d) => d.isDefault) || filteredDocs[0];
-    const defaultBranch = matchedUserBranch || (defaultDoc ? defaultDoc.name : (visibleNames[0] || ''));
+    const userTokens = splitBranchList(req.user?.branch);
+    const matchedUserBranch = userTokens.length
+      ? visibleNames.find((n) => userTokens.some((t) => n.toLowerCase() === t.toLowerCase())) || ''
+      : '';
+    const defaultDoc = filteredDocs.find((d) => d.isDefault) || null;
+    const firstOrFallback = filteredDocs[0] ? filteredDocs[0].name : (visibleNames[0] || '');
+    const defaultBranch = allowed
+      ? (matchedUserBranch || (defaultDoc ? defaultDoc.name : firstOrFallback))
+      : (defaultDoc ? defaultDoc.name : (matchedUserBranch || firstOrFallback));
+    const branchItems = filteredDocs.map((d) => ({
+      _id: String(d._id),
+      id: String(d._id),
+      name: d.name,
+      code: String(d.code || '').trim(),
+      isDefault: Boolean(d.isDefault)
+    }));
+    const defaultBranchDoc = filteredDocs.find((d) => d.isDefault) || filteredDocs[0] || null;
+    const defaultBranchId = defaultBranchDoc ? String(defaultBranchDoc._id) : '';
+    const allowedBranchIds = filteredDocs.map((d) => String(d._id));
+    const userBranchIds = Array.isArray(req.user?.branchIds) && req.user.branchIds.length
+      ? req.user.branchIds.map((id) => String(id))
+      : splitBranchList(req.user?.branch)
+          .map((n) => docs.find((d) => String(d.name || '').trim().toLowerCase() === n.toLowerCase()))
+          .filter(Boolean)
+          .map((d) => String(d._id));
+
     return res.status(200).json({
       success: true,
       message: 'Branch options retrieved successfully',
       data: visibleNames,
+      branchItems,
       defaultBranch,
+      defaultBranchId,
       allowAll: !allowed,
       locked: Boolean(allowed && visibleNames.length <= 1),
-      userBranch: matchedUserBranch || userBranch
+      userBranch: String(req.user?.branch || '').trim() || matchedUserBranch,
+      userBranchIds,
+      allowedBranchIds: allowed ? allowedBranchIds : []
     });
   } catch (error) {
     return next(error);
@@ -132,18 +178,31 @@ export const updateBranch = async (req, res, next) => {
     Object.assign(doc, omitFields(req.body));
     await doc.save();
     if (doc.name !== oldName) {
-      // Branch names are stored as strings on dependants — cascade across all CRM modules cleanly.
+      // Branch names are stored as strings (single or comma-separated) on dependants — cascade cleanly.
       const cascadeModels = [
         Staff, LeaveType, Client, Invoice, Propagation, PayrollRun,
         Deal, Touchpoint, WorkspaceProject, InboxThread, CalendarTask,
         OutreachSequence, OutreachTemplate, SupportTicket, TeamMember,
         WorkspacePerson, WorkspaceCompany, SalesInvoice, Expense, Emi,
-        Asset, CreditNote, JournalEntry, JournalVoucher, BankAccount, BankTransfer
+        Asset, CreditNote, JournalEntry, JournalVoucher, BankAccount, BankTransfer,
+        TeamChannel
       ];
+      const bfOld = branchMatchFilter(oldName);
+      const replaceToken = (str) => splitBranchList(str).map((b) => (b.toLowerCase() === oldName.toLowerCase() ? doc.name : b)).join(', ');
       await Promise.all([
-        ...cascadeModels.map((M) => M.updateMany({ branch: oldName }, { branch: doc.name })),
+        ...cascadeModels.map(async (M) => {
+          const cond = bfOld ? { $or: [{ branchIds: doc._id }, { branch: bfOld }] } : { branchIds: doc._id };
+          const docsToUpdate = await M.find(cond).select('_id branch branchIds').lean();
+          for (const d of docsToUpdate) {
+            const nextBranchStr = d.branch ? replaceToken(d.branch) : doc.name;
+            await M.updateOne(
+              { _id: d._id },
+              { $set: { branch: nextBranchStr }, $addToSet: { branchIds: doc._id } }
+            );
+          }
+        }),
         Role.updateMany(
-          { branches: oldName },
+          { $or: [{ branchIds: doc._id }, { branches: oldName }] },
           { $set: { 'branches.$[el]': doc.name } },
           { arrayFilters: [{ el: oldName }] }
         )
@@ -159,14 +218,16 @@ export const setDefaultBranch = async (req, res, next) => {
   try {
     const doc = await Branch.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: `${ENTITY} not found` });
-    await Branch.updateMany({}, { isDefault: false });
-    doc.isDefault = true;
-    doc.status = 'Active';
-    await doc.save();
+    await Branch.updateMany({ _id: { $ne: doc._id } }, { $set: { isDefault: false } });
+    const updated = await Branch.findByIdAndUpdate(
+      doc._id,
+      { $set: { isDefault: true, status: 'Active' } },
+      { new: true }
+    );
     return res.status(200).json({
       success: true,
-      message: `${doc.name} set as default branch`,
-      data: doc
+      message: `${updated.name} set as default branch`,
+      data: updated
     });
   } catch (error) {
     return next(error);
@@ -177,7 +238,11 @@ export const deleteBranch = async (req, res, next) => {
   try {
     const doc = await Branch.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: `${ENTITY} not found` });
-    const inUse = await Staff.countDocuments({ branch: doc.name });
+    const inUseFilter = branchMatchFilter(doc.name);
+    const inUseQuery = inUseFilter
+      ? { $or: [{ branchIds: doc._id }, { branch: inUseFilter }] }
+      : { $or: [{ branchIds: doc._id }, { branch: doc.name }] };
+    const inUse = await Staff.countDocuments(inUseQuery);
     if (inUse > 0) {
       return res.status(409).json({
         success: false,

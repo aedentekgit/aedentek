@@ -1,8 +1,9 @@
+import mongoose from 'mongoose';
 import Client from '../models/Client.js';
 import ServiceType from '../models/ServiceType.js';
 import { regenerateSchedule, validateBillingSettings, validateDocumentRows, syncDocumentRows, mergeFinanceInvoicesForClient, fetchClientExpenses } from './clientSubController.js';
 import { qstr, escapeRegex } from '../middleware/sanitize.js';
-import { validateBranchSelection, parseBranchQueryFilter, resolveUserBranchScope, canUserAccessBranch, canUserWriteBranch, resolveScopedWriteBranch } from '../utils/branchHelper.js';
+import { validateBranchSelection, parseBranchQueryFilter, branchMatchFilter, resolveUserBranchScope, canUserAccessBranch, canUserWriteBranch, resolveScopedWriteBranch } from '../utils/branchHelper.js';
 import { isPageOwnOnly, clientSectionAllowed } from '../middleware/rbac.js';
 import { CLIENT_SECTION_IDS } from '../config/pages.js';
 import { demoSeedEnabled } from '../utils/demoSeed.js';
@@ -92,7 +93,8 @@ export const getAllClients = async (req, res, next) => {
     }
 
     if (branchFilter) {
-      query.branch = new RegExp(`^${escapeRegex(branchFilter)}$`, 'i');
+      const bf = branchMatchFilter(branchFilter);
+      if (bf) query.branch = bf;
     }
 
     if (q && q.trim()) {
@@ -121,8 +123,9 @@ export const getAllClients = async (req, res, next) => {
     }
 
     // Portfolio KPI Telemetry (scoped by active branch filter + user branch scope)
-    const kpiScope = branchFilter
-      ? await Client.find({ branch: new RegExp(`^${escapeRegex(branchFilter)}$`, 'i') })
+    const kpiFilter = branchFilter ? branchMatchFilter(branchFilter) : null;
+    const kpiScope = kpiFilter
+      ? await Client.find({ branch: kpiFilter })
       : (await Client.find()).filter((c) => canUserAccessBranch(req.user, c.branch));
     const totalCount = kpiScope.length;
     const activeCount = kpiScope.filter(c => c.status === 'Active').length;
@@ -279,7 +282,10 @@ export const createClient = async (req, res, next) => {
     const contactErr = validateClientContact({ email, phone, gstNumber });
     if (contactErr) return res.status(400).json({ success: false, message: contactErr });
 
-    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, branch), { allowAll: false, defaultToPrimary: true });
+    if (Array.isArray(req.body.branchIds) && req.body.branchIds.length > 1) {
+      return res.status(400).json({ success: false, message: 'Only 1 branch can be selected for a client.' });
+    }
+    const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, branch), { allowAll: false, allowMultiple: false, defaultToPrimary: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
     if (!canUserWriteBranch(req.user, branchRes.branch)) {
       return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: `Access restricted: cannot register client in branch '${branchRes.branch}'.` });
@@ -400,7 +406,10 @@ export const updateClient = async (req, res, next) => {
     ];
 
     if (req.body.branch !== undefined) {
-      const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, req.body.branch), { allowAll: false, required: true, defaultToPrimary: false });
+      if (Array.isArray(req.body.branchIds) && req.body.branchIds.length > 1) {
+        return res.status(400).json({ success: false, message: 'Only 1 branch can be selected for a client.' });
+      }
+      const branchRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, req.body.branch), { allowAll: false, allowMultiple: false, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
       if (!canUserWriteBranch(req.user, branchRes.branch)) {
         return res.status(403).json({ success: false, code: 'BRANCH_ACCESS_DENIED', message: `Access restricted: cannot move client to branch '${branchRes.branch}'.` });
@@ -584,11 +593,35 @@ export const deleteWebsite = async (req, res, next) => {
   }
 };
 
+async function resolveServiceTypeRef(serviceTypeId, typeName) {
+  let st = null;
+  if (serviceTypeId && mongoose.Types.ObjectId.isValid(String(serviceTypeId))) {
+    st = await ServiceType.findById(serviceTypeId).lean();
+    if (!st) return { error: 'Selected service type does not exist' };
+  } else if (typeName && String(typeName).trim()) {
+    const clean = String(typeName).trim();
+    if (mongoose.Types.ObjectId.isValid(clean)) {
+      st = await ServiceType.findById(clean).lean();
+      if (!st) return { error: 'Selected service type does not exist' };
+    } else {
+      st = await ServiceType.findOne({ name: clean }).collation({ locale: 'en', strength: 2 }).lean();
+    }
+  }
+  if (st && st.status !== 'Active') {
+    return { error: `Service type '${st.name}' is inactive` };
+  }
+  return {
+    serviceTypeId: st?._id || null,
+    type: st?.name || String(typeName || 'Cloud Console').trim() || 'Cloud Console',
+    error: null
+  };
+}
+
 // POST /api/clients/:id/credentials
 export const addCredential = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { type = 'Cloud Console', label = '', loginUrl, username, password, notes } = req.body;
+    const { serviceTypeId = null, type = 'Cloud Console', label = '', loginUrl, username, password, notes } = req.body;
 
     if (!username || !password) {
       return res.status(400).json({
@@ -606,15 +639,16 @@ export const addCredential = async (req, res, next) => {
 
     if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
 
-    const st = await ServiceType.findOne({ name: type }).collation({ locale: 'en', strength: 2 });
-    if (st && st.status !== 'Active') {
-      return res.status(400).json({ success: false, message: `Service type '${type}' is inactive` });
+    const stRes = await resolveServiceTypeRef(serviceTypeId, type);
+    if (stRes.error) {
+      return res.status(400).json({ success: false, message: stRes.error });
     }
 
     const newCred = {
       id: `cred-${Date.now()}`,
       clientId: client.clientId,
-      type,
+      serviceTypeId: stRes.serviceTypeId,
+      type: stRes.type,
       label: label || '',
       loginUrl: loginUrl || '',
       username,
@@ -626,7 +660,7 @@ export const addCredential = async (req, res, next) => {
     client.timeline.unshift({
       id: `act-${Date.now()}`,
       title: 'Secret Provisioned in Vault',
-      description: `Encrypted credential for ${label || username} (${type}) added`,
+      description: `Encrypted credential for ${label || username} (${stRes.type}) added`,
       timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
       operator: req.body.operator || 'Security Admin',
       icon: 'lock'
@@ -729,15 +763,20 @@ export const updateCredential = async (req, res, next) => {
     const cred = client.credentials.find((c) => c.id === credId);
     if (!cred) return res.status(404).json({ success: false, message: 'Credential not found' });
     const b = req.body || {};
-    if (b.type !== undefined && b.type !== cred.type) {
-      const st = await ServiceType.findOne({ name: b.type }).collation({ locale: 'en', strength: 2 });
-      if (st && st.status !== 'Active') return res.status(400).json({ success: false, message: `Service type '${b.type}' is inactive` });
+    if (b.serviceTypeId !== undefined || (b.type !== undefined && b.type !== cred.type)) {
+      const stRes = await resolveServiceTypeRef(
+        b.serviceTypeId !== undefined ? b.serviceTypeId : null,
+        b.type !== undefined ? b.type : cred.type
+      );
+      if (stRes.error) return res.status(400).json({ success: false, message: stRes.error });
+      cred.serviceTypeId = stRes.serviceTypeId;
+      cred.type = stRes.type;
     }
     ['username'].forEach((k) => {
       if (k in b && !String(b[k] || '').trim()) { b.__bad = k; }
     });
     if (b.__bad) return res.status(400).json({ success: false, message: `${b.__bad} cannot be empty` });
-    ['type', 'label', 'loginUrl', 'username', 'password', 'notes'].forEach((k) => {
+    ['label', 'loginUrl', 'username', 'password', 'notes'].forEach((k) => {
       if (b[k] !== undefined && !(k === 'password' && !b[k])) cred[k] = b[k];
     });
     client.markModified('credentials');

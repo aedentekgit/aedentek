@@ -88,8 +88,9 @@ router.post('/login', async (req, res) => {
     user.lastLogin = new Date();
     await user.save();
 
+    const roleId = user.roleId || null;
     const role = normalizeRole(user.role || user.accessLevel);
-    const policy = await resolveRolePolicy(role);
+    const policy = await resolveRolePolicy(role, roleId);
     if (policy.inactive) {
       return res.status(403).json({
         success: false,
@@ -97,6 +98,10 @@ router.post('/login', async (req, res) => {
         code: 'ROLE_INACTIVE',
         message: `Role '${policy.role}' is currently inactive. Contact your administrator.`
       });
+    }
+    if (policy.roleId && (!user.roleId || String(user.roleId) !== String(policy.roleId))) {
+      user.roleId = policy.roleId;
+      await user.save().catch(() => {});
     }
     const token = generateToken(user);
     const effectiveBranches = resolveEffectiveAllowedBranches(user, policy);
@@ -117,9 +122,11 @@ router.post('/login', async (req, res) => {
         name: user.name || user.username,
         phone: user.phone || '',
         branch: user.branch || '',
+        branchIds: Array.isArray(user.branchIds) ? user.branchIds.map(String) : [],
         passwordChangedAt: user.passwordChangedAt || null,
         lastLogin: user.lastLogin || null,
         role: policy.role,
+        roleId: policy.roleId ? String(policy.roleId) : (user.roleId ? String(user.roleId) : null),
         roleKey: policy.roleKey,
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
@@ -132,6 +139,7 @@ router.post('/login', async (req, res) => {
         allowedPages: policy.allowedPages,
         allowedClientSections: policy.allowedClientSections || [],
         allowedBranches: effectiveBranches,
+        allowedBranchIds: Array.isArray(policy.allowedBranchIds) ? policy.allowedBranchIds.map(String) : [],
         permissions: policy.permissions
       }
     });
@@ -275,8 +283,9 @@ router.post('/refresh', async (req, res) => {
       } catch (err) {}
     }
 
+    const roleId = (dbUser && dbUser.roleId) || decoded.roleId || null;
     const role = normalizeRole((dbUser && (dbUser.role || dbUser.accessLevel)) || decoded.role || decoded.accessLevel);
-    const policy = await resolveRolePolicy(role);
+    const policy = await resolveRolePolicy(role, roleId);
     if (policy.inactive) {
       res.clearCookie('tessly_jwt');
       return res.status(403).json({
@@ -293,7 +302,9 @@ router.post('/refresh', async (req, res) => {
       email: (dbUser && dbUser.email) || decoded.email || '',
       phone: (dbUser && dbUser.phone) || decoded.phone || '',
       branch: (dbUser && dbUser.branch) || decoded.branch || '',
+      branchIds: (dbUser && Array.isArray(dbUser.branchIds)) ? dbUser.branchIds : (decoded.branchIds || []),
       role: policy.role,
+      roleId: policy.roleId || roleId || null,
       accessLevel: policy.role,
       authKey: (dbUser && dbUser.authKey) || decoded.ak
     };
@@ -317,7 +328,9 @@ router.post('/refresh', async (req, res) => {
         name: renewedUser.name,
         phone: renewedUser.phone || '',
         branch: renewedUser.branch || '',
+        branchIds: Array.isArray(renewedUser.branchIds) ? renewedUser.branchIds.map(String) : [],
         role: policy.role,
+        roleId: policy.roleId ? String(policy.roleId) : null,
         roleKey: policy.roleKey,
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
@@ -330,6 +343,7 @@ router.post('/refresh', async (req, res) => {
         allowedPages: policy.allowedPages,
         allowedClientSections: policy.allowedClientSections || [],
         allowedBranches: effectiveBranches,
+        allowedBranchIds: Array.isArray(policy.allowedBranchIds) ? policy.allowedBranchIds.map(String) : [],
         permissions: policy.permissions
       }
     });
@@ -371,9 +385,11 @@ const handleSessionInfo = (req, res) => {
       email: user.email || '',
       phone: user.phone || '',
       branch: user.branch || '',
+      branchIds: Array.isArray(user.branchIds) ? user.branchIds.map(String) : [],
       passwordChangedAt: user.passwordChangedAt || null,
       lastLogin: user.lastLogin || null,
       role: role,
+      roleId: user.roleId ? String(user.roleId) : null,
       roleKey: user.roleKey || role.toLowerCase().replace(/[^a-z0-9]/g, ''),
       accessLevel: role,
       isCustomRole: Boolean(user.isCustomRole),
@@ -388,6 +404,7 @@ const handleSessionInfo = (req, res) => {
       allowedPages: user.allowedPages || ROLE_ALLOWED_PAGES[role] || ROLE_ALLOWED_PAGES[ROLES.STAFF],
       allowedClientSections: user.allowedClientSections || [],
       allowedBranches: user.allowedBranches || ['All Branches'],
+      allowedBranchIds: Array.isArray(user.allowedBranchIds) ? user.allowedBranchIds.map(String) : [],
       permissions: user.permissions || RBAC_PERMISSIONS[role]
     }
   });
@@ -507,7 +524,7 @@ const handleProfileUpdate = async (req, res) => {
     }
 
     const role = normalizeRole(dbUser.role || dbUser.accessLevel);
-    const policy = await resolveRolePolicy(role);
+    const policy = await resolveRolePolicy(role, dbUser.roleId || null);
     const newToken = generateToken(dbUser);
     const effectiveBranches = resolveEffectiveAllowedBranches(dbUser, policy);
     const effectiveHasAll = effectiveBranches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')));
@@ -525,15 +542,18 @@ const handleProfileUpdate = async (req, res) => {
         email: dbUser.email,
         phone: dbUser.phone || '',
         branch: dbUser.branch || '',
+        branchIds: Array.isArray(dbUser.branchIds) ? dbUser.branchIds.map(String) : [],
         passwordChangedAt: dbUser.passwordChangedAt || null,
         lastLogin: dbUser.lastLogin || null,
         role: policy.role,
+        roleId: policy.roleId ? String(policy.roleId) : (dbUser.roleId ? String(dbUser.roleId) : null),
         accessLevel: policy.role,
         isCustomRole: Boolean(policy.isCustom),
         accessScope: effectiveHasAll ? 'global' : 'branch',
         branchLocked: !policy.isSuperAdmin && !effectiveHasAll && effectiveBranches.length === 1,
         allowedPages: policy.allowedPages,
         allowedBranches: effectiveBranches,
+        allowedBranchIds: Array.isArray(policy.allowedBranchIds) ? policy.allowedBranchIds.map(String) : [],
         permissions: policy.permissions
       }
     });

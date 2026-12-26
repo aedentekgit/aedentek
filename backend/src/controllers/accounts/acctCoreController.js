@@ -13,9 +13,9 @@ import BankTransfer from '../../models/accounts/BankTransfer.js';
 import {
   CHART_OF_ACCOUNTS, loadLedger, buildTrialBalance, buildProfitAndLoss,
   buildBalanceSheet, buildGeneralLedgerBook, buildMonthlyTrends,
-  aggregateByAccount, netBalance, round2
+  getBillingMonthCycleRange, aggregateByAccount, netBalance, round2
 } from '../../utils/accountsEngine.js';
-import { canUserAccessBranch, branchScopeMongoFilter, denyBranchAccess } from '../../utils/branchHelper.js';
+import { canUserAccessBranch, branchScopeMongoFilter, denyBranchAccess, matchesBranch } from '../../utils/branchHelper.js';
 
 // ---------------------------------------------------------------------------
 // GET /api/accounts/chart-of-accounts
@@ -122,13 +122,16 @@ const computeCogs = async (invoices) => {
 // ---------------------------------------------------------------------------
 export const getDashboard = async (req, res, next) => {
   try {
-    const { branch, from, to } = req.query;
+    const { branch, from, to, startDate, endDate, all } = req.query;
+    const isAll = all === '1' || all === 'true';
+    const effFrom = isAll ? '' : (from || startDate || '');
+    const effTo = isAll ? '' : (to || endDate || effFrom || '');
     const scopeCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
     if (scopeCheck.unauthorized) {
       return denyBranchAccess(res, req, branch, 'accounts dashboard');
     }
     const inScope = (doc) =>
-      (!branch || branch === 'All Branches' || doc.branch === branch) &&
+      matchesBranch(doc.branch, branch) &&
       canUserAccessBranch(req.user, doc.branch);
 
     const [invoices, expenses, credits, assets, vouches, bankAccounts, inwards] = await Promise.all([
@@ -145,7 +148,7 @@ export const getDashboard = async (req, res, next) => {
     // fixed assets and bank balances are point-in-time figures and are not.
     const inRange = (value) => {
       const d = String(value || '');
-      return (!from || d >= from) && (!to || d <= to);
+      return (!effFrom || d >= effFrom) && (!effTo || d <= effTo);
     };
     const scopedInvoices = invoices.filter(inScope).filter((i) => inRange(i.invoiceDate));
     const scopedExpenses = expenses.filter(inScope).filter((e) => inRange(e.date));
@@ -171,7 +174,20 @@ export const getDashboard = async (req, res, next) => {
     const cashBalance = round2(pettyCash.reduce((s, a) => s + (Number(a.currentBalance) || 0), 0));
     const bankBalance = round2(commercial.reduce((s, a) => s + (Number(a.currentBalance) || 0), 0));
 
-    const entries = await loadLedger({ from, to, branch, user: req.user });
+    const entries = await loadLedger({ from: effFrom, to: effTo, branch, user: req.user });
+
+    const nowRef = new Date();
+    const fallbackCycle = getBillingMonthCycleRange(
+      nowRef.getFullYear(),
+      nowRef.getDate() >= 9 ? nowRef.getMonth() : nowRef.getMonth() - 1
+    );
+    const anchorStartDate = effFrom && /^\d{4}-\d{2}-\d{2}$/.test(effFrom) ? effFrom : fallbackCycle.startIso;
+    const [ay, am, ad] = anchorStartDate.split('-').map(Number);
+    const adObj = new Date(ay, am - 1, ad);
+    const ancMonth = adObj.getDate() >= 9 ? adObj.getMonth() : adObj.getMonth() - 1;
+    const firstTrendCycle = getBillingMonthCycleRange(adObj.getFullYear(), ancMonth - 5);
+    const lastTrendCycle = getBillingMonthCycleRange(adObj.getFullYear(), ancMonth);
+    const trendEntries = await loadLedger({ from: firstTrendCycle.startIso, to: lastTrendCycle.endIso, branch, user: req.user });
 
     // Net profit is an income-statement figure, not "all credits minus all
     // debits" — the latter would net off balance-sheet accounts and always
@@ -210,9 +226,9 @@ export const getDashboard = async (req, res, next) => {
           journalVouchers: scopedVouches.filter((v) => v.status !== 'Posted' && v.status !== 'Reversed').length,
           creditNotes: scopedCredits.filter((c) => c.status === 'Draft' || c.status === 'Approved').length,
           stockInwards: scopedInwards.length,
-          activeEmis: (await Emi.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {})).filter((e) => (!branch || branch === 'All Branches' || e.branch === branch) && canUserAccessBranch(req.user, e.branch) && progressOf(e).status !== 'Completed').length
+          activeEmis: (await Emi.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {})).filter((e) => matchesBranch(e.branch, branch) && canUserAccessBranch(req.user, e.branch) && progressOf(e).status !== 'Completed').length
         },
-        trends: buildMonthlyTrends(entries, { months: 6 }),
+        trends: buildMonthlyTrends(trendEntries, { months: 6, anchorStartDate }),
         expenseMix
       }
     });
@@ -248,15 +264,17 @@ export const getTrialBalance = async (req, res, next) => {
 // ---------------------------------------------------------------------------
 export const getProfitAndLoss = async (req, res, next) => {
   try {
-    const { from, to, branch } = req.query;
-    const entries = await loadLedger({ from, to, branch, user: req.user });
+    const { from, to, startDate, endDate, branch } = req.query;
+    const effFrom = from || startDate || '';
+    const effTo = to || endDate || '';
+    const entries = await loadLedger({ from: effFrom, to: effTo, branch, user: req.user });
     const scopeCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
     if (scopeCheck.unauthorized) {
       return denyBranchAccess(res, req, branch, 'profit and loss report');
     }
     const invoices = await SalesInvoice.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {});
     const cogs = await computeCogs(
-      invoices.filter((i) => (!branch || branch === 'All Branches' || i.branch === branch) && canUserAccessBranch(req.user, i.branch))
+      invoices.filter((i) => matchesBranch(i.branch, branch) && canUserAccessBranch(req.user, i.branch) && (!effFrom || String(i.invoiceDate || '') >= effFrom) && (!effTo || String(i.invoiceDate || '') <= effTo))
     );
     const report = buildProfitAndLoss(entries, { cogs });
     return res.status(200).json({
@@ -274,13 +292,15 @@ export const getProfitAndLoss = async (req, res, next) => {
 // ---------------------------------------------------------------------------
 export const getBalanceSheet = async (req, res, next) => {
   try {
-    const { asOf, from, to, branch } = req.query;
+    const { asOf, from, to, startDate, endDate, branch } = req.query;
+    const effFrom = from || startDate || '';
+    const effTo = to || endDate || '';
     const scopeCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
     if (scopeCheck.unauthorized) {
       return denyBranchAccess(res, req, branch, 'balance sheet');
     }
-    const entries = await loadLedger({ to: asOf, branch, user: req.user });
-    const periodEntries = await loadLedger({ from, to, branch, user: req.user });
+    const entries = await loadLedger({ to: asOf || effTo, branch, user: req.user });
+    const periodEntries = await loadLedger({ from: effFrom, to: effTo, branch, user: req.user });
     const periodProfit = buildProfitAndLoss(periodEntries).netProfit;
     const report = buildBalanceSheet(entries, { periodProfit });
     return res.status(200).json({
@@ -298,12 +318,14 @@ export const getBalanceSheet = async (req, res, next) => {
 // ---------------------------------------------------------------------------
 export const getGeneralLedgerReport = async (req, res, next) => {
   try {
-    const { from, to, account, branch } = req.query;
+    const { from, to, startDate, endDate, account, branch } = req.query;
+    const effFrom = from || startDate || '';
+    const effTo = to || endDate || '';
     const scopeCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
     if (scopeCheck.unauthorized) {
       return denyBranchAccess(res, req, branch, 'general ledger report');
     }
-    const entries = await loadLedger({ from, to, branch, user: req.user });
+    const entries = await loadLedger({ from: effFrom, to: effTo, branch, user: req.user });
     const report = buildGeneralLedgerBook(entries, { account });
     return res.status(200).json({
       success: true,

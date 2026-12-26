@@ -1,4 +1,5 @@
 import ProjectStage from '../models/ProjectStage.js';
+import Client from '../models/Client.js';
 import { demoSeedEnabled } from '../utils/demoSeed.js';
 import {
   validateBranchSelection,
@@ -83,6 +84,7 @@ export const updateProjectStage = async (req, res, next) => {
     if (!doc) return res.status(404).json({ success: false, message: 'Project stage not found' });
     if (!canUserAccessBranch(req.user, doc.branch)) return denyBranchAccess(res, req, doc.branch, 'project stage');
     const b = req.body || {};
+    const prevName = doc.name;
     const err = validate(b, true);
     if (err) return res.status(400).json({ success: false, message: err });
     if ('branch' in b) {
@@ -99,6 +101,13 @@ export const updateProjectStage = async (req, res, next) => {
     ['description', 'status'].forEach((k) => { if (k in b) doc[k] = b[k]; });
     if ('sequence' in b && b.sequence !== '') doc.sequence = Number(b.sequence);
     await doc.save();
+    if (doc.name && doc.name !== prevName) {
+      await Client.updateMany(
+        { 'projects.stages.stageId': String(doc._id) },
+        { $set: { 'projects.$[].stages.$[st].name': doc.name } },
+        { arrayFilters: [{ 'st.stageId': String(doc._id) }] }
+      );
+    }
     res.json({ success: true, message: 'Project stage updated', data: doc });
   } catch (e) { next(e); }
 };

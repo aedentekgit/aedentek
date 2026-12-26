@@ -1099,8 +1099,12 @@ html, body { touch-action: manipulation; }
    themed dropdown/calendar panels were at 99999 — so on every iPhone-size screen they opened
    UNDERNEATH the form and were invisible ("tap a dropdown, nothing happens"). */
 html body .theme-dropdown,
+html body .tl-branch-ms__menu,
+html body .tc-multi-dd__menu,
+html body .menu,
+html body .tc-mention-pop,
 html body .theme-calendar,
-html body .theme-calendar--days { z-index: 100050 !important; }
+html body .theme-calendar--days { z-index: 2147483000 !important; }
 
 /* 11. Full-screen web app (Add to Home Screen): the status bar is transparent
    (black-translucent), so keep the login card clear of the clock / Dynamic Island

@@ -234,7 +234,10 @@ export const convertPropagationToInvoice = async (req, res, next) => {
     const defaultGstRate = Number.isFinite(Number(gstCfg.defaultGstRate)) && gstCfg.defaultGstRate !== null
       ? Number(gstCfg.defaultGstRate)
       : 0;
-    const defaultTaxType = String(gstCfg.defaultTaxType || '').trim();
+    const rawTaxType = String(gstCfg.defaultTaxType || '').trim();
+    const defaultTaxType = ['CGST+SGST', 'IGST', 'Export LUT', 'Exempted', ''].includes(rawTaxType)
+      ? rawTaxType
+      : (defaultGstRate > 0 ? 'CGST+SGST' : '');
 
     // Map items from propagation
     const invoiceItems = (propagation.items || []).map((item, index) => ({

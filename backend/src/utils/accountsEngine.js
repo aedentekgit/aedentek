@@ -8,7 +8,7 @@
  *   postJournal()  → GeneralLedger → Trial Balance / P&L / Balance Sheet / GL Book
  */
 import JournalEntry from '../models/accounts/JournalEntry.js';
-import { branchScopeMongoFilter, canUserAccessBranch } from './branchHelper.js';
+import { branchScopeMongoFilter, canUserAccessBranch, matchesBranch } from './branchHelper.js';
 
 // ---------------------------------------------------------------------
 // Chart of Accounts
@@ -202,6 +202,48 @@ export const removeJournalForSource = async (sourceModule, sourceId, { sourceIdP
   return entries.length;
 };
 
+const HEX24_RX = /^[0-9a-fA-F]{24}$/;
+
+/**
+ * Resolves a master category document (ExpenseCategory / AssetCategory) by canonical
+ * categoryId (_id) first, falling back to an ObjectId string inside category or exact name.
+ */
+export const resolveCategoryRef = async (CatModel, { categoryId, category } = {}) => {
+  const rawId = String(categoryId || '').trim();
+  const rawName = String(category || '').trim();
+  if (rawId && HEX24_RX.test(rawId)) {
+    const byId = await CatModel.findById(rawId).lean();
+    if (byId) return byId;
+  }
+  if (rawName && HEX24_RX.test(rawName)) {
+    const byCatId = await CatModel.findById(rawName).lean();
+    if (byCatId) return byCatId;
+  }
+  if (rawName) {
+    const escaped = rawName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const byName = await CatModel.findOne({ name: new RegExp(`^${escaped}$`, 'i') }).lean();
+    if (byName) return byName;
+  }
+  return null;
+};
+
+/**
+ * Builds a MongoDB category query filter supporting both categoryId (_id) and display name.
+ */
+export const buildCategoryQueryFilter = ({ categoryId, category } = {}) => {
+  const rawId = String(categoryId || '').trim();
+  const rawCat = String(category || '').trim();
+  if (rawId && HEX24_RX.test(rawId)) {
+    return rawCat && rawCat !== 'All' && !HEX24_RX.test(rawCat)
+      ? { $or: [{ categoryId: rawId }, { category: rawCat }] }
+      : { categoryId: rawId };
+  }
+  if (rawCat && rawCat !== 'All') {
+    return HEX24_RX.test(rawCat) ? { categoryId: rawCat } : { category: rawCat };
+  }
+  return null;
+};
+
 // ---------------------------------------------------------------------
 // Depreciation engine
 // ---------------------------------------------------------------------
@@ -277,8 +319,7 @@ const inRange = (date, from, to) => {
   return true;
 };
 
-const branchFilter = (branch) => (entry) =>
-  !branch || branch === 'All Branches' || entry.branch === branch;
+const branchFilter = (branch) => (entry) => matchesBranch(entry.branch, branch);
 
 /**
  * Load the ledger for a date/branch window.
@@ -484,9 +525,61 @@ export const buildGeneralLedgerBook = (entries, { account } = {}) => {
 };
 
 // ---------------------------------------------------------------------
-// 5. Monthly trends (income vs expense)
+// 5. 9th-to-8th Billing Cycle & Monthly trends (income vs expense)
 // ---------------------------------------------------------------------
-export const buildMonthlyTrends = (entries, { months = 6 } = {}) => {
+const MON_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export const getBillingMonthCycleRange = (year, monthIndex) => {
+  const s = new Date(Number(year), Number(monthIndex), 9);
+  const e = new Date(Number(year), Number(monthIndex) + 1, 8);
+  const pad = (n) => (n < 10 ? `0${n}` : String(n));
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return {
+    startIso: ymd(s),
+    endIso: ymd(e),
+    year: s.getFullYear(),
+    monthIndex: s.getMonth(),
+    period: `${s.getFullYear()}-${pad(s.getMonth() + 1)}`,
+    label: `${MON_NAMES[s.getMonth()]} ${s.getFullYear()}`,
+    shortLabel: MON_NAMES[s.getMonth()]
+  };
+};
+
+export const buildMonthlyTrends = (entries, { months = 6, anchorStartDate = null } = {}) => {
+  if (anchorStartDate && /^\d{4}-\d{2}-\d{2}$/.test(String(anchorStartDate).trim())) {
+    const [ay, am, ad] = String(anchorStartDate).slice(0, 10).split('-').map(Number);
+    const anchorDate = new Date(ay, am - 1, ad);
+    const anchorMonth = anchorDate.getDate() >= 9 ? anchorDate.getMonth() : anchorDate.getMonth() - 1;
+    const anchorYear = anchorDate.getFullYear();
+    const cycBuckets = [];
+    for (let offset = months - 1; offset >= 0; offset -= 1) {
+      const cyc = getBillingMonthCycleRange(anchorYear, anchorMonth - offset);
+      cycBuckets.push({ ...cyc, income: 0, expense: 0 });
+    }
+    for (const entry of entries) {
+      const d = String(entry.date || '').slice(0, 10);
+      if (!d) continue;
+      const hit = cycBuckets.find((b) => d >= b.startIso && d <= b.endIso);
+      if (!hit) continue;
+      for (const line of entry.lines || []) {
+        const account = resolveEngineAccount(line.accountCode);
+        if (!account) continue;
+        const amount = round2((Number(line.debit) || 0) - (Number(line.credit) || 0));
+        if (account.type === 'Revenue') hit.income = round2(hit.income - amount);
+        if (account.type === 'Expense') hit.expense = round2(hit.expense + amount);
+      }
+    }
+    return cycBuckets.map(({ period, label, shortLabel, startIso, endIso, income, expense }) => ({
+      period,
+      label,
+      shortLabel,
+      startIso,
+      endIso,
+      income,
+      expense
+    }));
+  }
+
   const buckets = new Map();
   for (const entry of entries) {
     const period = String(entry.date || '').slice(0, 7);

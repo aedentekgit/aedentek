@@ -21,9 +21,75 @@
       activeDropdown = null;
     }
     if (activeCalendar) {
+      if (activeCalendar._cleanupScroll) activeCalendar._cleanupScroll();
       activeCalendar.remove();
       activeCalendar = null;
     }
+  }
+
+  function attachScrollDismiss(popupEl, anchorEl, onSettle) {
+    if (!popupEl || !anchorEl) return () => {};
+    popupEl.style.overscrollBehavior = 'contain';
+    const initRect = anchorEl.getBoundingClientRect();
+    let anchorTop = initRect.top;
+    let anchorLeft = initRect.left;
+    let rafCheck = 0;
+    let sawScroll = false;
+
+    const checkMoved = () => {
+      if (!popupEl.isConnected) return false;
+      if (!anchorEl.isConnected) { closeAll(); return true; }
+      const cur = anchorEl.getBoundingClientRect();
+      if (Math.abs(cur.top - anchorTop) >= 2 || Math.abs(cur.left - anchorLeft) >= 2) {
+        closeAll();
+        return true;
+      }
+      return false;
+    };
+
+    const isAncestorScroll = (target) => {
+      if (!target) return false;
+      if (target === document || target === document.documentElement || target === document.body) return true;
+      return target instanceof Node && target.contains(anchorEl);
+    };
+
+    const onScroll = (ev) => {
+      if (ev.target && ev.target instanceof Node && popupEl.contains(ev.target)) return;
+      if (!isAncestorScroll(ev.target)) return;
+      sawScroll = true;
+      checkMoved();
+    };
+    const onWheel = (ev) => {
+      if (ev.target && ev.target instanceof Node && popupEl.contains(ev.target)) return;
+      sawScroll = true;
+      cancelAnimationFrame(rafCheck);
+      rafCheck = requestAnimationFrame(checkMoved);
+    };
+    const onResize = () => closeAll();
+    // If a drawer/modal is still finishing a CSS entrance slide (with no scroll),
+    // re-place smoothly once settled instead of falsely dismissing the open menu.
+    const settleTimer = setTimeout(() => {
+      if (sawScroll || (activeDropdown !== popupEl && activeCalendar !== popupEl) || !popupEl.isConnected) return;
+      if (!anchorEl.isConnected) { closeAll(); return; }
+      const cur = anchorEl.getBoundingClientRect();
+      anchorTop = cur.top;
+      anchorLeft = cur.left;
+      if (typeof onSettle === 'function') onSettle();
+    }, 200);
+
+    window.addEventListener('scroll', onScroll, true);
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('wheel', onWheel, { capture: true, passive: true });
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      clearTimeout(settleTimer);
+      cancelAnimationFrame(rafCheck);
+      window.removeEventListener('scroll', onScroll, true);
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('wheel', onWheel, true);
+      window.removeEventListener('resize', onResize);
+    };
   }
 
   // --- 0. GLOBAL SELECT PLACEHOLDER ---
@@ -80,6 +146,8 @@
     const dropdown = document.createElement('div');
     dropdown.className = 'theme-dropdown';
     dropdown.setAttribute('role', 'listbox');
+    dropdown.style.position = 'fixed';
+    dropdown.style.zIndex = '2147483000';
 
     // Position strictly below the value
     const top = rect.bottom + 4;
@@ -139,41 +207,26 @@
     // Viewport-aware placement: never run off the bottom (or top) of the window.
     // Open below when it fits, otherwise flip above when there is more room, and always cap the
     // height to the space available so the list scrolls inside instead of being cut off.
-    (function place() {
+    function place() {
       const GAP = 4, MARGIN = 12, MIN_H = 120;
+      const cur = (select && select.isConnected) ? select.getBoundingClientRect() : rect;
       dropdown.style.maxHeight = 'none';
       // scrollHeight excludes borders; include them so max-height never clips the list by a few px.
       const natural = dropdown.scrollHeight + (dropdown.offsetHeight - dropdown.clientHeight);
-      const below = window.innerHeight - rect.bottom - GAP - MARGIN;
-      const above = rect.top - GAP - MARGIN;
+      const below = window.innerHeight - cur.bottom - GAP - MARGIN;
+      const above = cur.top - GAP - MARGIN;
       let h, topPx;
-      if (natural <= below) { h = natural; topPx = rect.bottom + GAP; }
-      else if (above > below) { h = Math.max(MIN_H, Math.min(natural, above)); topPx = rect.top - GAP - h; }
-      else { h = Math.max(MIN_H, below); topPx = rect.bottom + GAP; }
+      if (natural <= below) { h = natural; topPx = cur.bottom + GAP; }
+      else if (above > below) { h = Math.max(MIN_H, Math.min(natural, above)); topPx = cur.top - GAP - h; }
+      else { h = Math.max(MIN_H, below); topPx = cur.bottom + GAP; }
       dropdown.style.maxHeight = `${Math.ceil(h)}px`;
       dropdown.style.overflowY = natural > Math.ceil(h) ? 'auto' : 'hidden';
       dropdown.style.overflowX = 'hidden';
       dropdown.style.top = `${Math.max(MARGIN, Math.floor(topPx))}px`;
-    })();
-
-    // The panel is position:fixed, so close it when the underlying page actually scrolls the anchor away.
-    const anchorTop = rect.top;
-    const anchorLeft = rect.left;
-    const openedAt = performance.now();
-    const onScrollClose = (ev) => {
-      if (ev.target && dropdown.contains(ev.target)) return;
-      if (performance.now() - openedAt < 120) return;
-      const cur = select.getBoundingClientRect();
-      if (Math.abs(cur.top - anchorTop) < 3 && Math.abs(cur.left - anchorLeft) < 3) return;
-      closeAll();
-    };
-    requestAnimationFrame(() => {
-      if (activeDropdown === dropdown) {
-        window.addEventListener('scroll', onScrollClose, true);
-        window.addEventListener('resize', closeAll);
-      }
-    });
-    dropdown._cleanupScroll = () => { window.removeEventListener('scroll', onScrollClose, true); window.removeEventListener('resize', closeAll); };
+    }
+    place();
+    requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
+    dropdown._cleanupScroll = attachScrollDismiss(dropdown, select, place);
 
     // Scroll selected item inside the panel without scrolling outer containers
     const selectedItem = dropdown.querySelector('.is-selected');
@@ -251,7 +304,7 @@
 
   // Intercept pointerdown/mousedown/mouseup/click on native <select> AND its <label> title
   document.addEventListener('pointerdown', (ev) => {
-    if (ev.target && ev.target.closest && (ev.target.closest('.theme-dropdown') || ev.target.closest('.theme-calendar'))) return;
+    if (ev.target && ev.target.closest && (ev.target.closest('.theme-dropdown') || ev.target.closest('.theme-calendar') || ev.target.closest('.tl-branch-ms__trigger'))) return;
     const sel = resolveTargetSelect(ev.target);
     if (isEligibleSelect(sel)) {
       ev.preventDefault();
@@ -297,6 +350,466 @@
       };
     }
   } catch (e) { /* ignore */ }
+
+  // Multi-branch dropdown menu rendered in the shared theme-dropdown portal
+  window.__tlOpenMultiBranchDropdown = function openMultiBranchDropdown({
+    anchor,
+    options = [],
+    selected = '',
+    allowAll = false,
+    multiple = true,
+    disabled = false,
+    onChange
+  }) {
+    if (!anchor || disabled) return false;
+    if (activeDropdown && activeDropdown._anchor === anchor) {
+      closeAll();
+      return false;
+    }
+    closeAll();
+
+    const ALL_RX = /^all(\s+branches)?$/i;
+    const isMulti = multiple !== false;
+    const parseList = (raw) => {
+      if (window.TesslyBranch && typeof window.TesslyBranch.splitList === 'function') {
+        return window.TesslyBranch.splitList(raw);
+      }
+      return String(raw || '').split(',').map((s) => s.trim()).filter(Boolean);
+    };
+
+    let current = parseList(selected);
+    if (!isMulti && current.length > 1) current = current.slice(0, 1);
+    const rect = anchor.getBoundingClientRect();
+    const dropdown = document.createElement('div');
+    dropdown.className = 'theme-dropdown tl-branch-ms__menu';
+    dropdown.setAttribute('role', 'listbox');
+    dropdown.setAttribute('aria-multiselectable', isMulti ? 'true' : 'false');
+    dropdown._anchor = anchor;
+    dropdown.style.position = 'fixed';
+    dropdown.style.zIndex = '2147483000';
+
+    const minWidth = Math.min(Math.max(rect.width, 220), window.innerWidth - 24);
+    let left = rect.left;
+    if (left + minWidth > window.innerWidth - 12) {
+      left = Math.max(12, window.innerWidth - minWidth - 12);
+    }
+    dropdown.style.top = `${rect.bottom + 4}px`;
+    dropdown.style.left = `${left}px`;
+    dropdown.style.width = `${minWidth}px`;
+    dropdown.style.minWidth = `${minWidth}px`;
+    dropdown.style.maxWidth = `${minWidth}px`;
+
+    const allOpts = allowAll ? ['All Branches', ...options.filter((b) => !ALL_RX.test(b))] : options.filter((b) => !ALL_RX.test(b));
+    let focusedIndex = 0;
+
+    const isItemSelected = (optName) => {
+      if (ALL_RX.test(optName)) return current.some((c) => ALL_RX.test(c));
+      if (current.some((c) => ALL_RX.test(c))) return false;
+      return current.some((c) => c.toLowerCase() === String(optName).toLowerCase());
+    };
+
+    const toggleOpt = (optName) => {
+      if (!isMulti) {
+        current = ALL_RX.test(optName) ? ['All Branches'] : [optName];
+        if (typeof onChange === 'function') {
+          onChange(current[0] || '');
+        }
+        closeAll();
+        return;
+      }
+      if (ALL_RX.test(optName)) {
+        current = ['All Branches'];
+      } else {
+        const clean = current.filter((c) => !ALL_RX.test(c));
+        const idx = clean.findIndex((c) => c.toLowerCase() === String(optName).toLowerCase());
+        if (idx >= 0) clean.splice(idx, 1);
+        else clean.push(optName);
+        current = clean;
+      }
+      renderItems();
+      if (typeof onChange === 'function') {
+        onChange(current.join(', '));
+      }
+    };
+
+    const hint = document.createElement('div');
+    hint.className = 'tl-branch-ms__hint';
+    dropdown.appendChild(hint);
+
+    const listWrap = document.createElement('div');
+    listWrap.className = 'tl-branch-ms__list';
+    dropdown.appendChild(listWrap);
+
+    function place() {
+      const GAP = 4, MARGIN = 12, MIN_H = 140, MAX_MENU_H = 276;
+      const cur = (anchor && anchor.isConnected) ? anchor.getBoundingClientRect() : rect;
+      dropdown.style.maxHeight = 'none';
+      const minW = Math.min(Math.max(cur.width, 220), window.innerWidth - 24);
+      let leftPx = cur.left;
+      if (leftPx + minW > window.innerWidth - 12) leftPx = Math.max(12, window.innerWidth - minW - 12);
+      dropdown.style.left = `${leftPx}px`;
+      dropdown.style.width = `${minW}px`;
+      dropdown.style.minWidth = `${minW}px`;
+      dropdown.style.maxWidth = `${minW}px`;
+      const natural = Math.min(MAX_MENU_H, dropdown.scrollHeight + (dropdown.offsetHeight - dropdown.clientHeight));
+      const below = window.innerHeight - cur.bottom - GAP - MARGIN;
+      const above = cur.top - GAP - MARGIN;
+      let h, topPx;
+      // Prefer opening downward whenever at least 180px fits below so the popover never covers the modal header/inputs above.
+      if (below >= 180 || below >= above) {
+        h = Math.max(MIN_H, Math.min(natural, below));
+        topPx = cur.bottom + GAP;
+      } else {
+        h = Math.max(MIN_H, Math.min(natural, above));
+        topPx = cur.top - GAP - h;
+      }
+      dropdown.style.maxHeight = `${Math.ceil(h)}px`;
+      dropdown.style.overflow = 'hidden';
+      dropdown.style.top = `${Math.max(MARGIN, Math.floor(topPx))}px`;
+    }
+
+    function renderItems() {
+      const isAll = current.some((c) => ALL_RX.test(c));
+      const specific = isAll ? [] : current;
+      const selCount = specific.length;
+
+      hint.innerHTML = '';
+      const hintTxt = document.createElement('span');
+      hintTxt.textContent = isAll
+        ? 'All branches active'
+        : (!isMulti ? 'Select 1 branch' : (selCount ? `${selCount} selected` : 'Select branches'));
+      hint.appendChild(hintTxt);
+
+      if (selCount > 0) {
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'tl-branch-ms__clear-btn';
+        clearBtn.textContent = 'Clear';
+        clearBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          current = [];
+          renderItems();
+          place();
+          if (typeof onChange === 'function') onChange('');
+          requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
+        });
+        hint.appendChild(clearBtn);
+      }
+
+      listWrap.innerHTML = '';
+      if (!allOpts.length) {
+        const empty = document.createElement('div');
+        empty.className = 'theme-dropdown-item is-placeholder';
+        empty.textContent = 'No active branches available';
+        listWrap.appendChild(empty);
+        return;
+      }
+
+      allOpts.forEach((optName, idx) => {
+        const active = isItemSelected(optName);
+        const item = document.createElement('div');
+        item.className = 'theme-dropdown-item' + (active ? ' is-selected' : '') + (idx === focusedIndex ? ' is-focused' : '');
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', active ? 'true' : 'false');
+        item.setAttribute('data-value', optName);
+        item.setAttribute('tabindex', '-1');
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'theme-dropdown-text';
+        textSpan.textContent = optName;
+        item.appendChild(textSpan);
+
+        if (active) {
+          const checkIcon = document.createElement('span');
+          checkIcon.className = 'theme-dropdown-check';
+          checkIcon.innerHTML = `<svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px;stroke-width:2.5;"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+          item.appendChild(checkIcon);
+        }
+
+        item.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          focusedIndex = idx;
+          toggleOpt(optName);
+          place();
+          requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
+        });
+        listWrap.appendChild(item);
+      });
+    }
+
+    renderItems();
+    document.body.appendChild(dropdown);
+    activeDropdown = dropdown;
+    place();
+    requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
+    dropdown._cleanupScroll = attachScrollDismiss(dropdown, anchor, place);
+
+    function handleKeyDown(ev) {
+      const items = Array.from(listWrap.querySelectorAll('.theme-dropdown-item[data-value]'));
+      if (!items.length) {
+        if (ev.key === 'Escape' || ev.key === 'Tab') closeAll();
+        return;
+      }
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        focusedIndex = (focusedIndex + 1) % items.length;
+        renderItems();
+        items[focusedIndex]?.scrollIntoView({ block: 'nearest' });
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        focusedIndex = (focusedIndex - 1 + items.length) % items.length;
+        renderItems();
+        items[focusedIndex]?.scrollIntoView({ block: 'nearest' });
+      } else if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        const val = items[focusedIndex]?.getAttribute('data-value');
+        if (val) toggleOpt(val);
+      } else if (ev.key === 'Escape' || ev.key === 'Tab') {
+        closeAll();
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown, { capture: true });
+    dropdown._cleanupKey = () => document.removeEventListener('keydown', handleKeyDown, { capture: true });
+    return true;
+  };
+
+  window.__tlCloseDropdown = closeAll;
+
+  /**
+   * Viewport-aware searchable multi-select dropdown portal rendered in .theme-dropdown.
+   * Used for Teammate / arbitrary ID+label pickers cleanly inside modals without overflow clipping.
+   */
+  window.__tlOpenMultiItemDropdown = function openMultiItemDropdown({
+    anchor,
+    options = [],
+    selected = [],
+    searchable = true,
+    placeholder = 'Select items',
+    searchPlaceholder = 'Search…',
+    emptyText = 'No matching items',
+    disabled = false,
+    onChange
+  }) {
+    if (!anchor || disabled) return false;
+    if (activeDropdown && activeDropdown._anchor === anchor) {
+      closeAll();
+      return false;
+    }
+    closeAll();
+
+    let current = Array.isArray(selected) ? selected.map(String).filter(Boolean) : [];
+    const rect = anchor.getBoundingClientRect();
+    const dropdown = document.createElement('div');
+    dropdown.className = 'theme-dropdown tl-branch-ms__menu tc-multi-dd__menu';
+    dropdown.setAttribute('role', 'listbox');
+    dropdown.setAttribute('aria-multiselectable', 'true');
+    dropdown._anchor = anchor;
+    dropdown.style.position = 'fixed';
+    dropdown.style.zIndex = '2147483000';
+
+    const hint = document.createElement('div');
+    hint.className = 'tl-branch-ms__hint';
+    dropdown.appendChild(hint);
+
+    let searchTerm = '';
+    let searchInput = null;
+    if (searchable && options.length > 0) {
+      const searchWrap = document.createElement('div');
+      searchWrap.className = 'tc-multi-dd__search-wrap';
+      searchInput = document.createElement('input');
+      searchInput.type = 'search';
+      searchInput.className = 'input tc-multi-dd__search';
+      searchInput.placeholder = searchPlaceholder;
+      searchInput.setAttribute('aria-label', searchPlaceholder);
+      searchInput.setAttribute('autocorrect', 'off');
+      searchInput.setAttribute('autocapitalize', 'none');
+      searchInput.setAttribute('spellcheck', 'false');
+      searchInput.addEventListener('click', (ev) => ev.stopPropagation());
+      searchInput.addEventListener('input', () => {
+        searchTerm = searchInput.value.trim().toLowerCase();
+        focusedIndex = 0;
+        renderItems();
+        place();
+      });
+      searchWrap.appendChild(searchInput);
+      dropdown.appendChild(searchWrap);
+    }
+
+    const listWrap = document.createElement('div');
+    listWrap.className = 'tl-branch-ms__list';
+    dropdown.appendChild(listWrap);
+
+    let focusedIndex = 0;
+
+    function place() {
+      const GAP = 4, MARGIN = 12, MIN_H = 150, MAX_MENU_H = 300;
+      const cur = (anchor && anchor.isConnected) ? anchor.getBoundingClientRect() : rect;
+      dropdown.style.maxHeight = 'none';
+      const minW = Math.min(Math.max(cur.width, 240), window.innerWidth - 24);
+      let leftPx = cur.left;
+      if (leftPx + minW > window.innerWidth - 12) leftPx = Math.max(12, window.innerWidth - minW - 12);
+      dropdown.style.left = `${leftPx}px`;
+      dropdown.style.width = `${minW}px`;
+      dropdown.style.minWidth = `${minW}px`;
+      dropdown.style.maxWidth = `${minW}px`;
+      const natural = Math.min(MAX_MENU_H, dropdown.scrollHeight + (dropdown.offsetHeight - dropdown.clientHeight));
+      const below = window.innerHeight - cur.bottom - GAP - MARGIN;
+      const above = cur.top - GAP - MARGIN;
+      let h, topPx;
+      if (below >= 180 || below >= above) {
+        h = Math.max(MIN_H, Math.min(natural, below));
+        topPx = cur.bottom + GAP;
+      } else {
+        h = Math.max(MIN_H, Math.min(natural, above));
+        topPx = cur.top - GAP - h;
+      }
+      dropdown.style.maxHeight = `${Math.ceil(h)}px`;
+      dropdown.style.overflow = 'hidden';
+      dropdown.style.top = `${Math.max(MARGIN, Math.floor(topPx))}px`;
+    }
+
+    function toggleVal(val) {
+      const sVal = String(val);
+      const idx = current.indexOf(sVal);
+      if (idx >= 0) current.splice(idx, 1);
+      else current.push(sVal);
+      renderItems();
+      if (typeof onChange === 'function') onChange(current.slice());
+    }
+
+    function renderItems() {
+      const selSet = new Set(current);
+      hint.innerHTML = '';
+      const hintTxt = document.createElement('span');
+      hintTxt.textContent = current.length ? `${current.length} selected` : placeholder;
+      hint.appendChild(hintTxt);
+
+      if (current.length > 0) {
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'tl-branch-ms__clear-btn';
+        clearBtn.textContent = 'Clear';
+        clearBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          current = [];
+          renderItems();
+          place();
+          if (typeof onChange === 'function') onChange([]);
+          requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
+        });
+        hint.appendChild(clearBtn);
+      }
+
+      const filtered = searchTerm
+        ? options.filter((o) =>
+            String(o.label || '').toLowerCase().includes(searchTerm) ||
+            String(o.meta || '').toLowerCase().includes(searchTerm)
+          )
+        : options;
+
+      listWrap.innerHTML = '';
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'theme-dropdown-item is-placeholder';
+        empty.textContent = emptyText;
+        listWrap.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach((opt, idx) => {
+        const active = selSet.has(String(opt.value));
+        const item = document.createElement('div');
+        item.className = 'theme-dropdown-item tc-multi-dd__item' + (active ? ' is-selected' : '') + (idx === focusedIndex ? ' is-focused' : '');
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', active ? 'true' : 'false');
+        item.setAttribute('data-value', String(opt.value));
+        item.setAttribute('tabindex', '-1');
+
+        const textWrap = document.createElement('span');
+        textWrap.className = 'tc-multi-dd__text-wrap';
+        textWrap.style.display = 'flex';
+        textWrap.style.alignItems = 'baseline';
+        textWrap.style.justifyContent = 'space-between';
+        textWrap.style.gap = '10px';
+        textWrap.style.flex = '1';
+        textWrap.style.minWidth = '0';
+        const lblSpan = document.createElement('span');
+        lblSpan.className = 'theme-dropdown-text';
+        lblSpan.textContent = opt.label || '';
+        textWrap.appendChild(lblSpan);
+        if (opt.meta) {
+          const metaSpan = document.createElement('small');
+          metaSpan.className = 'tc-multi-dd__meta';
+          metaSpan.style.marginLeft = 'auto';
+          metaSpan.style.paddingLeft = '8px';
+          metaSpan.textContent = opt.meta;
+          textWrap.appendChild(metaSpan);
+        }
+        item.appendChild(textWrap);
+
+        if (active) {
+          const checkIcon = document.createElement('span');
+          checkIcon.className = 'theme-dropdown-check';
+          checkIcon.innerHTML = `<svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px;stroke-width:2.5;"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+          item.appendChild(checkIcon);
+        }
+
+        item.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          focusedIndex = idx;
+          toggleVal(opt.value);
+          place();
+          requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
+        });
+        listWrap.appendChild(item);
+      });
+    }
+
+    renderItems();
+    document.body.appendChild(dropdown);
+    activeDropdown = dropdown;
+    place();
+    if (searchInput) {
+      requestAnimationFrame(() => {
+        try { searchInput.focus({ preventScroll: true }); } catch {}
+      });
+    }
+    requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
+    dropdown._cleanupScroll = attachScrollDismiss(dropdown, anchor, place);
+
+    function handleKeyDown(ev) {
+      if (ev.key === 'Escape' || ev.key === 'Tab') {
+        closeAll();
+        return;
+      }
+      const inSearch = searchInput && document.activeElement === searchInput;
+      if (inSearch && ev.key === ' ') return;
+      const items = Array.from(listWrap.querySelectorAll('.theme-dropdown-item[data-value]'));
+      if (!items.length) return;
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        focusedIndex = (focusedIndex + 1) % items.length;
+        renderItems();
+        items[focusedIndex]?.scrollIntoView({ block: 'nearest' });
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        focusedIndex = (focusedIndex - 1 + items.length) % items.length;
+        renderItems();
+        items[focusedIndex]?.scrollIntoView({ block: 'nearest' });
+      } else if (ev.key === 'Enter' || (!inSearch && ev.key === ' ')) {
+        ev.preventDefault();
+        const val = items[focusedIndex]?.getAttribute('data-value');
+        if (val) toggleVal(val);
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown, { capture: true });
+    dropdown._cleanupKey = () => document.removeEventListener('keydown', handleKeyDown, { capture: true });
+    return true;
+  };
 
   // Scroll closing for select dropdowns is handled per-instance in openThemedSelect via onScrollClose.
 
@@ -393,12 +906,15 @@
       left = Math.max(12, window.innerWidth - width - 12);
     }
 
+    cal.style.position = 'fixed';
+    cal.style.zIndex = '2147483000';
     cal.style.top = `${top}px`;
     cal.style.left = `${left}px`;
     cal.style.width = `${width}px`;
 
     document.body.appendChild(cal);
     activeCalendar = cal;
+    cal._cleanupScroll = attachScrollDismiss(cal, input);
   }
 
   // Intercept month/calendar input clicks
@@ -407,7 +923,7 @@
     if (input && !input.disabled && !input.readOnly) {
       ev.preventDefault();
       ev.stopPropagation();
-      input.focus();
+      focusWithoutScroll(input);
       openMonthlyCalendar(input);
     }
   }, true);
@@ -424,7 +940,7 @@
       const input = isMonth(ev.target);
       if (input && !input.disabled && !input.readOnly) {
         ev.preventDefault();
-        if (type === 'click') { ev.stopPropagation(); input.focus(); if (!activeCalendar) openMonthlyCalendar(input); }
+        if (type === 'click') { ev.stopPropagation(); focusWithoutScroll(input); if (!activeCalendar) openMonthlyCalendar(input); }
       }
     }, true);
   });
@@ -505,6 +1021,8 @@
     const width = 280;
     let left = rect.left;
     if (left + width > window.innerWidth - 12) left = Math.max(12, window.innerWidth - width - 12);
+    cal.style.position = 'fixed';
+    cal.style.zIndex = '2147483000';
     cal.style.left = `${left}px`;
     cal.style.width = `${width}px`;
     cal.style.top = `${rect.bottom + 4}px`;
@@ -514,6 +1032,7 @@
     const h = cal.offsetHeight;
     if (rect.bottom + 4 + h > window.innerHeight - 12 && rect.top - 4 - h > 12) cal.style.top = `${rect.top - 4 - h}px`;
     else if (rect.bottom + 4 + h > window.innerHeight - 12) cal.style.top = `${Math.max(12, window.innerHeight - h - 12)}px`;
+    cal._cleanupScroll = attachScrollDismiss(cal, input);
   }
 
   // Date picker event interception (DATE_SEL / isDateInput defined above)
@@ -523,7 +1042,7 @@
     if (input && !input.disabled && !input.readOnly) {
       ev.preventDefault();
       ev.stopPropagation();
-      input.focus();
+      focusWithoutScroll(input);
       openDateCalendar(input);
     }
   }, true);
@@ -534,7 +1053,7 @@
         ev.preventDefault();
         if (type === 'click') {
           ev.stopPropagation();
-          input.focus();
+          focusWithoutScroll(input);
           if (!activeCalendar) openDateCalendar(input);
         }
       }
@@ -831,7 +1350,7 @@
     return false;
   }
 
-  const CHIP_SKIP = /(^|\s)(side__close|side__theme|side__collapse|top__bell|top__sidebar-toggle|me-btn|nav__chev|nav__item|ibtn--close|switch|tabbar__|side-goal|form-save-row|tl-cancel|lb-card__open|lb-cont|lb-mark|dl-owner|dl-chip|dl-clear|dl-col__add|ol-print-btn|rl-perm-bulk-btn|rl-branch-pill|rl-status-toggle|rl-branch-dd__trigger|rl-branch-dd__opt|ca-\S*)(\s|$)/;
+  const CHIP_SKIP = /(^|\s)(side__close|side__theme|side__collapse|top__bell|top__sidebar-toggle|top__branch-x|top__range-main|top__range-x|top__range-chev|tl-chev|me-btn|nav__chev|nav__item|ibtn--close|switch|tabbar__|side-goal|form-save-row|tl-cancel|lb-card__open|lb-cont|lb-mark|dl-owner|dl-chip|dl-clear|dl-col__add|ol-print-btn|rl-perm-bulk-btn|rl-branch-pill|rl-status-toggle|rl-branch-dd__trigger|rl-branch-dd__opt|tl-branch-ms__trigger|tl-branch-ms__chip-x|tl-branch-ms__clear-btn|pr-eye-btn|pr-change-pw-btn|ca-\S*)(\s|$)/;
   function globalActKind(el) {
     if (el.classList.contains('lb-card__open') || el.classList.contains('lb-cont') || el.classList.contains('dl-owner')) return null;
     if (isCalendarElement(el)) return null;
@@ -879,6 +1398,13 @@
           el.classList.remove('tl-act', 'tl-act--delete', 'tl-act--edit', 'tl-act--view', 'tl-act--download', 'tl-act--send', 'tl-act--star', 'tl-act--text');
           if (el.getAttribute('title') === 'Delete') el.removeAttribute('title');
           if (el.getAttribute('aria-label') === 'Delete') el.removeAttribute('aria-label');
+        }
+        return;
+      }
+      if (el.closest('.theme-dropdown, .tl-branch-ms, .tc-page, .top, .drp')) {
+        if (el.dataset.tlAct || el.classList.contains('tl-act')) {
+          delete el.dataset.tlAct;
+          el.classList.remove('tl-act', 'tl-act--delete', 'tl-act--edit', 'tl-act--view', 'tl-act--download', 'tl-act--send', 'tl-act--star', 'tl-act--text');
         }
         return;
       }
@@ -948,6 +1474,120 @@
 
   new MutationObserver(() => enhanceActionButtons()).observe(document.documentElement, { childList: true, subtree: true });
   enhanceActionButtons();
+
+  // ---------------------------------------------------------------------
+  // Global table "Branch / Branches" columns -> overlapped circular code stack
+  // ([AE][BA][+3] or blue [ALL]), preserving React-owned nodes untouched.
+  // ---------------------------------------------------------------------
+  const toBranchShortCode = (text) => {
+    const clean = String(text || '').trim().replace(/[^a-zA-Z0-9\s]/g, ' ');
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (!parts.length) return 'BR';
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return parts[0].slice(0, 2).toUpperCase();
+  };
+  let _branchObsLock = false;
+  function enhanceBranchTables() {
+    if (_branchObsLock) return;
+    _branchObsLock = true;
+    try {
+      const path = (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
+      const onBranchesMaster = /\/hr\/branches(\/|$)|\/branches(\/|$)/i.test(path);
+      document.querySelectorAll('table').forEach((table) => {
+        if (table.closest('.rl-page')) return; // Roles & Access renders CircleBadgeStack natively
+        if (table.querySelector('tbody input, tbody select, tbody textarea')) return;
+        const ths = table.querySelectorAll('thead th');
+        const colIndices = [];
+        ths.forEach((th, i) => {
+          const hTxt = (th.textContent || '').trim();
+          if (/^(office\s+)?branch(es)?(\s+scope)?$/i.test(hTxt)) {
+            if (onBranchesMaster && i === 0) return;
+            colIndices.push(i);
+            th.classList.add('tl-branch-th');
+          }
+        });
+        if (!colIndices.length) return;
+        table.querySelectorAll('tbody tr').forEach((tr) => {
+          colIndices.forEach((idx) => {
+            const cell = tr.children[idx];
+            if (!cell) return;
+            if (cell.classList.contains('cd-empty-td') || cell.colSpan > 1) return;
+            if (cell.querySelector('.rl-circle-stack:not(.tl-branch-circles), .hr-entity-cell, .avatar, img, input, select, textarea, button, a')) return;
+            let raw = '';
+            cell.childNodes.forEach((n) => {
+              if (n.nodeType === 1 && n.classList && n.classList.contains('tl-branch-circles')) return;
+              raw += n.textContent || '';
+            });
+            raw = raw.replace(/\s+/g, ' ').trim();
+            if (!raw || raw === '—' || raw === '-' || /^n\/?a$/i.test(raw) || /^no\s+/i.test(raw)) {
+              const oldStack = cell.querySelector(':scope > .tl-branch-circles');
+              if (oldStack) oldStack.remove();
+              cell.classList.remove('tl-branch-td', 'rl-circle-cell');
+              delete cell.dataset.tlBrRaw;
+              return;
+            }
+            const existingStack = cell.querySelector(':scope > .tl-branch-circles');
+            if (cell.dataset.tlBrRaw === raw && existingStack) return;
+
+            const tokens = (window.TesslyBranch && typeof window.TesslyBranch.splitList === 'function')
+              ? window.TesslyBranch.splitList(raw)
+              : raw.split(',').map((s) => s.trim()).filter(Boolean);
+            if (!tokens.length) return;
+
+            const isAll = tokens.some((t) => /^all(\s+branches)?$/i.test(t));
+            const canonical = isAll ? 'All Branches' : tokens.join(', ');
+            cell.dataset.tlBrRaw = raw;
+            cell.classList.add('tl-branch-td', 'rl-circle-cell');
+
+            const stack = existingStack || document.createElement('div');
+            stack.className = 'rl-circle-stack tl-branch-circles';
+            stack.setAttribute('data-circle-kind', 'branches');
+            stack.setAttribute('data-branch-raw', canonical);
+            stack.setAttribute('title', canonical);
+            stack.innerHTML = '';
+
+            if (isAll) {
+              const c = document.createElement('span');
+              c.className = 'rl-circle rl-circle--all';
+              c.setAttribute('title', 'All Branches');
+              c.textContent = 'ALL';
+              stack.appendChild(c);
+            } else {
+              const visible = tokens.length > 3 ? tokens.slice(0, 2) : tokens;
+              const extra = tokens.length > 3 ? tokens.length - 2 : 0;
+              visible.forEach((bName) => {
+                const c = document.createElement('span');
+                c.className = 'rl-circle rl-circle--item';
+                c.setAttribute('title', bName);
+                c.textContent = toBranchShortCode(bName);
+                stack.appendChild(c);
+              });
+              if (extra > 0) {
+                const m = document.createElement('span');
+                m.className = 'rl-circle rl-circle--item rl-circle--more';
+                m.setAttribute('title', canonical);
+                m.textContent = `+${extra}`;
+                stack.appendChild(m);
+              }
+            }
+            if (!existingStack) cell.appendChild(stack);
+          });
+        });
+      });
+    } finally {
+      _branchObsLock = false;
+    }
+  }
+  new MutationObserver((muts) => {
+    const relevant = muts.some((m) => {
+      const t = m.target;
+      if (t && t.nodeType === 1 && t.closest && t.closest('.tl-branch-circles')) return false;
+      if (t && t.nodeType === 3 && t.parentElement && t.parentElement.closest('.tl-branch-circles')) return false;
+      return true;
+    });
+    if (relevant) enhanceBranchTables();
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  enhanceBranchTables();
 
   // ---------------------------------------------------------------------
   // Global country -> currency symbol. Choosing a country in
@@ -1488,7 +2128,6 @@
       if (patch.activeBranch) localStorage.setItem('tessly:activeBranch', patch.activeBranch);
       if (patch.themeMode) localStorage.setItem('tessly:theme', JSON.stringify(patch.themeMode));
       if (patch.formMode) localStorage.setItem('tessly:formMode', patch.formMode);
-      if (patch.dateRange) localStorage.setItem('tessly.dateRange', JSON.stringify(patch.dateRange));
       if (patch.templateDefault) localStorage.setItem('tessly:templateDefault', JSON.stringify(patch.templateDefault));
       if (patch.templateColors) localStorage.setItem('tessly:templateColors', JSON.stringify(patch.templateColors));
       if (patch.offerLetterTemplateColors) localStorage.setItem('tessly:offerLetterTemplateColors', JSON.stringify(patch.offerLetterTemplateColors));
@@ -1537,7 +2176,7 @@
           if (prefs.activeBranch) localStorage.setItem('tessly:activeBranch', prefs.activeBranch);
           if (prefs.themeMode) localStorage.setItem('tessly:theme', JSON.stringify(prefs.themeMode));
           if (prefs.formMode) localStorage.setItem('tessly:formMode', prefs.formMode);
-          if (prefs.dateRange) localStorage.setItem('tessly.dateRange', JSON.stringify(prefs.dateRange));
+          localStorage.removeItem('tessly.dateRange');
           if (prefs.templateDefault) localStorage.setItem('tessly:templateDefault', JSON.stringify(prefs.templateDefault));
           if (prefs.templateColors) localStorage.setItem('tessly:templateColors', JSON.stringify(prefs.templateColors));
           if (prefs.offerLetterTemplateColors) localStorage.setItem('tessly:offerLetterTemplateColors', JSON.stringify(prefs.offerLetterTemplateColors));

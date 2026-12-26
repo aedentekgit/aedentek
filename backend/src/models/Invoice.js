@@ -25,6 +25,7 @@ const invoiceSchema = new mongoose.Schema(
     clientMode: { type: String, enum: ['registered', 'manual'], default: 'registered' },
     clientEmail: { type: String, default: '' },
     clientPhone: { type: String, default: '' },
+    projectId: { type: String, default: '', index: true },
     projectName: { type: String, default: '' },
     clientName: { type: String, required: true, trim: true },
     title: { type: String, default: '', trim: true },
@@ -42,6 +43,7 @@ const invoiceSchema = new mongoose.Schema(
     buyerPan: { type: String, default: '' },
     buyerAddress: { type: String, default: '' },
     hsn: { type: String, default: '' },
+    gstTaxRateId: { type: mongoose.Schema.Types.ObjectId, ref: 'GstTaxRate', default: null, index: true },
     gstRate: { type: Number, default: 0, min: 0 },
     gstAmount: { type: Number, default: 0, min: 0 },
     gstType: {

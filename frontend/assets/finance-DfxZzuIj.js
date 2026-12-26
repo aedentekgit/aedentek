@@ -1,6 +1,7 @@
 import {
   useLiveSync,
   useBranch,
+  useDateFilter,
   BranchSelectField,
   D as toast,
   Ft as ReactHooks,
@@ -573,15 +574,14 @@ function PrintablePropagationDoc({ propagation, onConvert }) {
 // ==========================================================================
 function TaxInvoicesView({ openId, onNewInvoice }) {
   const { activeBranch } = useBranch();
+  const df = useDateFilter();
   const branchFilter = activeBranch && activeBranch !== 'All Branches' ? activeBranch : '';
   const [invoices, setInvoices] = useState(DEFAULT_INVOICES);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [loading, setLoading] = useState(false);
   const scopeRef = useScopeRef();
-  // The table is paged ON THE SERVER (10 per page, search + status + branch filtered by the API);
-  // the full list above is kept only for the KPI tiles, CSV export and the detail drawer.
-  const paged = usePaged('/api/invoices', { q: search.trim(), status: filterStatus === 'all' ? '' : filterStatus, branch: branchFilter }, { noun: 'invoices' });
+  const paged = usePaged('/api/invoices', { q: search.trim(), status: filterStatus === 'all' ? '' : filterStatus, branch: branchFilter, startDate: df.isFiltered ? df.startDate : '', endDate: df.isFiltered ? df.endDate : '' }, { noun: 'invoices' });
   const pageRows = paged.rows;
   const pageOffset = paged.pagination ? paged.pagination.from - 1 : 0;
 
@@ -590,7 +590,11 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
     if (!opts.skipPaged) paged.reload();
     try {
       if (!opts.silent) setLoading(true);
-      const res = await fetch(`/api/invoices${branchFilter ? `?branch=${encodeURIComponent(branchFilter)}` : ''}`);
+      const qp = [];
+      if (branchFilter) qp.push(`branch=${encodeURIComponent(branchFilter)}`);
+      if (df.isFiltered && df.startDate) qp.push(`startDate=${encodeURIComponent(df.startDate)}`);
+      if (df.isFiltered && df.endDate) qp.push(`endDate=${encodeURIComponent(df.endDate)}`);
+      const res = await fetch(`/api/invoices${qp.length ? `?${qp.join('&')}` : ''}`);
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json.data)) {
@@ -1681,12 +1685,15 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       crmBranch: inv.branch || '',
       clientName: inv.clientName || '', clientEmail: inv.clientEmail || '', clientPhone: inv.clientPhone || '',
       buyerGstin: inv.buyerGstin || '', buyerPan: inv.buyerPan || '', buyerAddress: inv.buyerAddress || '',
+      projectId: inv.projectId || '',
       projectName: inv.projectName || '',
       title: inv.title || '',
       issueDate: inv.issueDate || '',
       dueDate: inv.dueDate || '',
       gstOption: editing ? (normCat === 'B2B' ? 'B2B' : normCat === 'B2C' ? 'B2C' : 'NOGST') : '',
       regime: editing ? ((normType === 'CGST+SGST' || normType === 'INTRA') ? 'INTRA' : ((normType === 'IGST' || normType === 'INTER') ? 'INTER' : '')) : '',
+      gstTaxRateId: inv.gstTaxRateId ? String(inv.gstTaxRateId) : '',
+      gstRate: editing && inv.gstRate !== undefined ? Number(inv.gstRate) : '',
       hsn: inv.hsn || '',
       items: Array.isArray(inv.items) && inv.items.length
         ? inv.items.map((it) => ({ description: it.description || '', price: it.price, qty: it.qty, hsn: it.hsn || inv.hsn || '' }))
@@ -1755,7 +1762,10 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       }
       const spList = sp.data || [];
       const bpList = bp.data || [];
-      setSenders(spList); setBanks(bpList); setSlabs(gr.data || []);
+      const slabList = gr.data || [];
+      setSenders(spList); setBanks(bpList); setSlabs(slabList);
+      const activeSlabs = slabList.filter((x) => x.status !== 'Inactive');
+      const defSlab = activeSlabs.find((x) => x.isDefault) || activeSlabs[0] || null;
       const ds = spList.find((x) => x.isDefault);
       const db = bpList.find((x) => x.isDefault);
       if (nn && nn.nextNumber) setNextNo(nn.nextNumber);
@@ -1824,10 +1834,23 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       const fillB = (matchedBank && matchedBank.data) ? matchedBank.data : dbData;
       // Blank company / bank / signatory fields start from the matched or default profiles (new and legacy invoices alike).
       {
-        setF((p) => ({
-          ...p,
-          ...(editing ? {} : { hsn: g.defaultHsn || p.hsn, items: p.items.map((it) => (it.description || it.price ? it : { ...it, hsn: g.defaultHsn || it.hsn })) }),
-          companyName: p.companyName || fillS.companyName || '', companyTagline: p.companyTagline || fillS.companyTagline || '',
+        setF((p) => {
+          const matchedEditSlab = editing
+            ? slabList.find((s) =>
+                (p.gstTaxRateId && String(s._id) === String(p.gstTaxRateId)) ||
+                (!p.gstTaxRateId && p.hsn && String(s.hsnCode || '').trim() === String(p.hsn).trim()) ||
+                (!p.gstTaxRateId && Number(p.gstRate) > 0 && Number(s.gstRate) === Number(p.gstRate) && s.isDefault)
+              )
+            : defSlab;
+          return {
+            ...p,
+            ...(matchedEditSlab && !p.gstTaxRateId ? { gstTaxRateId: String(matchedEditSlab._id) } : {}),
+            ...(editing ? {} : {
+              gstRate: defSlab ? Number(defSlab.gstRate) : p.gstRate,
+              hsn: g.defaultHsn || (defSlab ? defSlab.hsnCode : '') || p.hsn,
+              items: p.items.map((it) => (it.description || it.price ? it : { ...it, hsn: g.defaultHsn || (defSlab ? defSlab.hsnCode : '') || it.hsn }))
+            }),
+            companyName: p.companyName || fillS.companyName || '', companyTagline: p.companyTagline || fillS.companyTagline || '',
           companyContactPerson: p.companyContactPerson || fillS.companyContactPerson || '', companyEmail: p.companyEmail || fillS.companyEmail || '',
           companyPhone: p.companyPhone || fillS.companyPhone || '', companyGst: p.companyGst || fillS.companyGst || '', companyPan: p.companyPan || fillS.companyPan || '',
           companyAddress: p.companyAddress || fillS.companyAddress || '', companyLogo: p.companyLogo || fillS.companyLogo || '',
@@ -1838,7 +1861,8 @@ function InvoiceBuilderPage({ invoice, onClose }) {
           signatoryName: p.signatoryName || fillS.signatoryName || '',
           signatoryDesignation: p.signatoryDesignation || fillS.signatoryDesignation || '',
           signatorySeal: p.signatorySeal || fillS.signatorySeal || ''
-        }));
+          };
+        });
       }
     })();
     return () => { alive = false; };
@@ -1853,9 +1877,9 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       get('/api/gst-rates')
     ]).then(([c, sp, bp, gr]) => {
       if (Array.isArray(c.data)) setClients(c.data);
-      if (Array.isArray(sp.data)) setSProfs(sp.data);
-      if (Array.isArray(bp.data)) setBProfs(bp.data);
-      if (Array.isArray(gr.data)) setRates(gr.data);
+      if (Array.isArray(sp.data)) setSenders(sp.data);
+      if (Array.isArray(bp.data)) setBanks(bp.data);
+      if (Array.isArray(gr.data)) setSlabs(gr.data);
     }).catch(() => {});
   }, ['clients', 'settings-profiles', 'gst-rates', 'settings']);
 
@@ -1863,7 +1887,8 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   const noGst = !f.gstOption || f.gstOption === 'NOGST';
   const gstCategory = f.gstOption === 'NOGST' ? (invoice && invoice.gstCategory === 'Export LUT' ? 'Export LUT' : 'N/A') : (f.gstOption || 'N/A');
   const gstType = noGst ? (gstCategory === 'Export LUT' ? 'Export LUT' : 'Exempted') : (f.regime === 'INTRA' ? 'CGST+SGST' : 'IGST');
-  const gstRate = noGst ? 0 : (editing ? (Number(invoice.gstRate) > 0 ? Number(invoice.gstRate) : (dfltRate || 0)) : (dfltRate || 0));
+  const selectedSlab = slabs.find((s) => String(s._id) === String(f.gstTaxRateId || ''));
+  const gstRate = noGst ? 0 : (selectedSlab ? Number(selectedSlab.gstRate) : (f.gstRate !== '' && f.gstRate !== null && f.gstRate !== undefined ? Number(f.gstRate) : (editing ? (Number(invoice.gstRate) > 0 ? Number(invoice.gstRate) : (dfltRate || 0)) : (dfltRate || 0))));
   const lineTotal = (it) => (Number(it.price) || 0) * (Number(it.qty) || 0);
   const subtotal = f.items.reduce((s, it) => s + lineTotal(it), 0);
   const dVal = Number(f.discountValue) || 0;
@@ -1878,10 +1903,10 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   // ---- registered client / profile pickers ----
   const pickClient = (id) => {
     const c = clients.find((x) => (x.clientId || x._id) === id);
-    if (!c) { set({ clientId: '', clientName: '', clientEmail: '', clientPhone: '', buyerGstin: '', buyerPan: '', buyerAddress: '', projectName: '' }); return; }
+    if (!c) { set({ clientId: '', clientName: '', clientEmail: '', clientPhone: '', buyerGstin: '', buyerPan: '', buyerAddress: '', projectId: '', projectName: '' }); return; }
     set({
       clientId: id, clientName: c.company || c.name || '', clientEmail: c.email || '', clientPhone: c.phone || '',
-      buyerGstin: c.gstNumber || '', buyerPan: c.panNumber || '', buyerAddress: [c.address, c.city].filter(Boolean).join(', '), projectName: '',
+      buyerGstin: c.gstNumber || '', buyerPan: c.panNumber || '', buyerAddress: [c.address, c.city].filter(Boolean).join(', '), projectId: '', projectName: '',
       ...(c.branch ? { crmBranch: c.branch } : {})
     });
   };
@@ -1897,6 +1922,11 @@ function InvoiceBuilderPage({ invoice, onClose }) {
         const json = await res.json();
         if (alive && res.ok && Array.isArray(json?.data)) {
           setClientProjects(json.data);
+          setF((p) => {
+            if (p.projectId || !p.projectName) return p;
+            const match = json.data.find((pr) => String(pr.title || '').trim().toLowerCase() === String(p.projectName).trim().toLowerCase());
+            return match ? { ...p, projectId: match.id || '', projectName: match.title || p.projectName } : p;
+          });
         }
       } catch {}
     };
@@ -2006,8 +2036,8 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       branch: f.crmBranch.trim(),
       buyerGstin: f.gstOption === 'NOGST' ? '' : f.buyerGstin.trim().toUpperCase(),
       buyerPan: f.gstOption === 'NOGST' ? '' : f.buyerPan.trim().toUpperCase(),
-      buyerAddress: f.buyerAddress.trim(), projectName: f.projectName,
-      title: f.title.trim() || (items[0] && items[0].description) || 'Invoice', issueDate: f.issueDate, dueDate: f.dueDate, gstCategory, gstType, hsn: f.hsn, items,
+      buyerAddress: f.buyerAddress.trim(), projectId: f.clientMode === 'registered' ? (f.projectId || '') : '', projectName: f.projectName,
+      title: f.title.trim() || (items[0] && items[0].description) || 'Invoice', issueDate: f.issueDate, dueDate: f.dueDate, gstCategory, gstType, gstTaxRateId: noGst ? null : (f.gstTaxRateId || null), gstRate, hsn: f.hsn, items,
       discountType: (f.discountType === 'percent' || f.discountType === 'flat') ? f.discountType : 'none', discountValue: (f.discountType === 'percent' || f.discountType === 'flat') ? (Number(f.discountValue) || 0) : 0,
       companyName: f.companyName.trim(), companyTagline: f.companyTagline.trim(), companyContactPerson: f.companyContactPerson.trim(), companyEmail: f.companyEmail.trim(),
       companyPhone: f.companyPhone.trim(),
@@ -2089,7 +2119,25 @@ function InvoiceBuilderPage({ invoice, onClose }) {
         ? jsxs(Fragment, { children: [
             jsxs('div', { className: 'ivb-grid ivb-grid--2', children: [
               fld('Billed client', jsx('select', { className: 'select' + (errs.clientId ? ' is-bad' : ''), 'aria-invalid': errs.clientId ? 'true' : undefined, value: f.clientId, onChange: (e) => pickClient(e.target.value), children: [jsx('option', { value: '', key: '__', children: 'Select billed client...' }), ...clients.map((c) => jsx('option', { value: c.clientId || c._id, key: c._id, children: c.company || c.name }))] }), '', true, 'clientId'),
-              fld('Associated client project', jsx('select', { className: 'select', value: f.projectName, onChange: (e) => set({ projectName: e.target.value }), children: [jsx('option', { value: '', key: '__', children: 'General retainer / direct account invoice' }), ...(f.projectName && !(clientProjects || []).some((p) => p.title === f.projectName) ? [jsx('option', { value: f.projectName, key: '__cur_proj', children: f.projectName })] : []), ...(clientProjects || []).map((p) => jsx('option', { value: p.title, key: p.id || p.title, children: p.title }))] }))
+              fld('Associated client project', jsx('select', {
+                className: 'select',
+                'data-project-id': f.projectId || '',
+                value: f.projectId || (f.projectName ? '__legacy:' + f.projectName : ''),
+                onChange: (e) => {
+                  const v = e.target.value;
+                  if (!v) { set({ projectId: '', projectName: '' }); return; }
+                  if (v.startsWith('__legacy:')) { set({ projectId: '', projectName: v.slice(9) }); return; }
+                  const prj = (clientProjects || []).find((p) => String(p.id) === String(v));
+                  set({ projectId: v, projectName: prj ? prj.title : '' });
+                },
+                children: [
+                  jsx('option', { value: '', key: '__', children: 'General retainer / direct account invoice' }),
+                  ...(f.projectName && !f.projectId && !(clientProjects || []).some((p) => p.title === f.projectName)
+                    ? [jsx('option', { value: '__legacy:' + f.projectName, key: '__cur_proj', children: f.projectName })]
+                    : []),
+                  ...(clientProjects || []).map((p) => jsx('option', { value: p.id || p.title, key: p.id || p.title, children: p.title }))
+                ]
+              }))
             ] }),
             jsx('div', { className: 'ivb-hint', children: selectedClient
               ? `${selectedClient.company || selectedClient.name}${f.gstOption !== 'NOGST' ? ` · GSTIN ${selectedClient.gstNumber || 'not on file'}` : ''} · ${selectedClient.email || 'no email'} · ${selectedClient.phone || 'no phone'}`
@@ -2107,12 +2155,42 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     // 2. invoice details (includes GST invoicing option + conditional Tax regime / type)
     card('Invoice details', null, 'receipt', jsx('span', { className: 'ivb-badge', children: !f.gstOption ? 'Select GST option' : (f.gstOption === 'NOGST' ? 'Bill of supply · 0% tax' : `${f.gstOption} tax invoice${f.gstOption === 'B2B' ? ' (ITC eligible)' : ''}`) }), jsxs('div', { className: 'ivb-grid ivb-grid--2', children: [
       fld('Invoice number', jsxs('div', { className: 'ivb-auto', children: [jsx('input', { className: 'input', value: invoice ? invoice.invoiceNumber : (nextNo || 'Generating...'), disabled: true }), jsx('i', { children: 'Auto' })] }), '', true),
-      jsx('div', { 'data-err-key': 'crmBranch', children: jsx(BranchSelectField, { value: f.crmBranch, err: errs.crmBranch, onChange: (e) => set({ crmBranch: e.target.value }) }) }),
+      jsx('div', { 'data-err-key': 'crmBranch', children: jsx(BranchSelectField, { value: f.crmBranch, autoDefault: !editing, err: errs.crmBranch, onChange: (e) => set({ crmBranch: e.target.value }) }) }),
       fld('Invoice issue date', inp('issueDate', '', { type: 'date' }), '', true, 'issueDate'),
       fld('Payment due date', inp('dueDate', '', { type: 'date' }), '', true, 'dueDate'),
       fld('GST invoicing option', sel('gstOption', [['B2B', 'B2B (Business to Business)'], ['B2C', 'B2C (Business to Consumer)'], ['NOGST', 'Without GST']]), '', true, 'gstOption'),
       (f.gstOption === 'B2B' || f.gstOption === 'B2C')
         ? fld('Tax regime / type', sel('regime', [['INTRA', 'Intra-State (CGST + SGST)'], ['INTER', 'Inter-State (IGST - 100% Integrated Tax)']]), '', true, 'regime')
+        : null,
+      (f.gstOption === 'B2B' || f.gstOption === 'B2C') && slabs.length
+        ? fld('GST tax slab (HSN / rate)', jsx('select', {
+            className: 'select',
+            'aria-label': 'GST tax slab',
+            'data-gst-rate-id': f.gstTaxRateId || '',
+            value: f.gstTaxRateId || '',
+            onChange: (e) => {
+              const sid = e.target.value;
+              const slab = slabs.find((s) => String(s._id) === String(sid));
+              if (!slab) { set({ gstTaxRateId: '' }); return; }
+              const nextHsn = slab.hsnCode || f.hsn;
+              set({
+                gstTaxRateId: String(slab._id),
+                gstRate: Number(slab.gstRate) || 0,
+                hsn: nextHsn,
+                items: f.items.map((it) => (!it.hsn || it.hsn === f.hsn) ? { ...it, hsn: nextHsn } : it)
+              });
+            },
+            children: [
+              jsx('option', { value: '', key: '__none', children: 'Default GST slab...' }),
+              ...slabs
+                .filter((s) => s.status !== 'Inactive' || String(s._id) === String(f.gstTaxRateId))
+                .map((s) => jsx('option', {
+                  value: String(s._id),
+                  key: s._id,
+                  children: `${s.serviceName ? s.serviceName + ' · ' : ''}${s.hsnCode ? 'HSN ' + s.hsnCode + ' · ' : ''}${s.gstRate}%${s.isDefault ? ' (Default)' : ''}`
+                }))
+            ]
+          }))
         : null
     ] })),
     ] }),
@@ -3046,9 +3124,9 @@ function CreatePropagationModal({ onClose, onSuccess, propagation }) {
 // 8. TAX, BANKING & INVOICE SETTINGS VIEW (3 SECTIONS ON SINGLE PAGE)
 // ==========================================================================
 function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
-  const { activeBranch, locked, branches } = useBranch();
+  const { activeBranch, locked, branches, defaultBranch } = useBranch();
   const branchParam = activeBranch && activeBranch !== 'All Branches' ? activeBranch : '';
-  const defaultNewBranch = locked && branches[0] ? branches[0] : 'All Branches';
+  const defaultNewBranch = locked && branches[0] ? branches[0] : (defaultBranch || branches[0] || '');
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [savingSec, setSavingSec] = useState(null);
@@ -3248,6 +3326,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
     const cur = (settingsRef.current && settingsRef.current[type]) || {};
     const blank = {};
     Object.keys(cur).forEach((k) => { blank[k] = typeof cur[k] === 'string' ? '' : cur[k]; });
+    blank.crmBranch = defaultNewBranch;
     const next = { ...(settingsRef.current || {}), [type]: blank };
     settingsRef.current = next;
     setSettings(next);
@@ -3502,7 +3581,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                     jsx('small', { className: 'admin-field-desc', children: 'Active issuer profile used for new invoices' })
                   ]
                 }),
-                jsx(BranchSelectField, { allowAll: true, label: 'Branch', value: curSender.crmBranch || defaultNewBranch, onChange: e => updateField('invoiceSender', 'crmBranch', e.target.value) }),
+                jsx(BranchSelectField, { allowAll: true, label: 'Branch', value: curSender.crmBranch !== undefined ? curSender.crmBranch : defaultNewBranch, onChange: e => updateField('invoiceSender', 'crmBranch', e.target.value) }),
                 jsxs('label', {
                   className: 'field',
                   children: [
@@ -3791,7 +3870,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                     jsx('small', { className: 'admin-field-desc', children: 'Local branch name of the bank' })
                   ]
                 }),
-                jsx(BranchSelectField, { allowAll: true, label: 'Office Branch', value: curBank.crmBranch || defaultNewBranch, onChange: e => updateField('bankDetails', 'crmBranch', e.target.value) }),
+                jsx(BranchSelectField, { allowAll: true, label: 'Office Branch', value: curBank.crmBranch !== undefined ? curBank.crmBranch : defaultNewBranch, onChange: e => updateField('bankDetails', 'crmBranch', e.target.value) }),
                 jsxs('label', {
                   className: 'field',
                   style: { gridColumn: 'span 2' },

@@ -23,6 +23,7 @@
 
 import {
   useLiveSync,
+  useDateFilter,
   BranchSelectField,
   a as AnimatedNumber,
   D as toast,
@@ -1109,35 +1110,14 @@ function GenericHrModule({ config }) {
       );
     }
     if (field.type === 'branch') {
-      const tbSnap = window.TesslyBranch?.snapshot?.() || {};
-      const brLocked = Boolean(tbSnap.locked);
-      const allowAllBr = tbSnap.allowAll !== false;
-      const lockedBr = brLocked ? ((tbSnap.branches && tbSnap.branches[0]) || (tbSnap.activeBranch !== 'All Branches' ? tbSnap.activeBranch : tbSnap.defaultBranch) || '') : '';
-      if (brLocked && lockedBr) {
-        if (value !== lockedBr) setTimeout(() => setValue(field.name, lockedBr), 0);
-        return jsx(
-          'select',
-          {
-            className: 'select',
-            value: lockedBr,
-            disabled: true,
-            'aria-disabled': 'true',
-            title: `Locked to your login branch: ${lockedBr}`,
-            onChange: () => setValue(field.name, lockedBr)
-          },
-          [jsx('option', { value: lockedBr, key: lockedBr, children: lockedBr })]
-        );
-      }
       const effBranch = value !== undefined && value !== null ? value : '';
-      return jsx(
-        'select',
-        {
-          className: 'select',
-          value: effBranch,
-          onChange: (ev) => setValue(field.name, ev.target.value)
-        },
-        branchOptions(branchList, effBranch, allowAllBr).map((opt) => jsx('option', { value: opt, key: opt || '__none', children: opt || 'Select branch…' }))
-      );
+      return jsx(BranchSelectField, {
+        value: effBranch,
+        hideLabel: true,
+        allowAll: true,
+        extraOptions: branchList,
+        onChange: (ev) => setValue(field.name, ev && ev.target ? ev.target.value : ev)
+      });
     }
     if (field.type === 'staff') {
       return jsx(
@@ -1380,8 +1360,12 @@ function isRoleAvailableForBranch(roleObj, branchName) {
   if (scope === 'global') return true;
   const brs = Array.isArray(roleObj.branches) ? roleObj.branches : [];
   if (brs.some((b) => /^all(\s+branches)?$/i.test(String(b || '')))) return true;
-  const target = String(branchName).trim().toLowerCase();
-  return brs.some((b) => String(b || '').trim().toLowerCase() === target);
+  const allowedLow = new Set(brs.map((b) => String(b || '').trim().toLowerCase()).filter(Boolean));
+  const targets = window.TesslyBranch?.splitList
+    ? window.TesslyBranch.splitList(branchName)
+    : String(branchName).split(',').map((s) => s.trim()).filter(Boolean);
+  if (!targets.length || targets.some((t) => /^all(\s+branches)?$/i.test(t))) return true;
+  return targets.every((t) => allowedLow.has(t.toLowerCase()));
 }
 
 function displayRoleName(rawName, rolesCatalog) {
@@ -1494,66 +1478,33 @@ function renderStaffField(key, ctx) {
                 );
               }
               if (key === 'branch') {
-                const tbSnap = window.TesslyBranch?.snapshot?.() || {};
-                const brLocked = Boolean(tbSnap.locked);
-                const lockedBr = brLocked ? ((tbSnap.branches && tbSnap.branches[0]) || branchList[0] || '') : '';
-                if (brLocked && lockedBr) {
-                  return jsxs(
-                    HrField,
-                    {
-                      key,
-                      label: 'Branch',
-                      required: true,
-                      children: [
-                        jsx('input', { type: 'hidden', name: 'branch', value: lockedBr }),
-                        jsx(
-                          'select',
-                          {
-                            className: 'select',
-                            value: lockedBr,
-                            disabled: true,
-                            'aria-disabled': 'true',
-                            title: `Locked to your login branch: ${lockedBr}`
-                          },
-                          [jsx('option', { value: lockedBr, key: lockedBr, children: lockedBr })]
-                        )
-                      ]
-                    }
-                  );
-                }
                 const current = (snap && snap.branch !== undefined) ? snap.branch : (staff && staff.branch ? staff.branch : '');
-                return jsx(
-                  HrField,
-                  { key, label: 'Branch', required: true },
-                  jsx(
-                    'select',
-                    {
-                      className: 'select',
-                      name: 'branch',
-                      value: current,
-                      onChange: (ev) => {
-                        const val = ev.target.value;
-                        const avail = (Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [])
-                          .filter((r) => isRoleAvailableForBranch(r, val))
-                          .map((r) => r.name);
-                        if (setSnap) {
-                          setSnap((prev) => {
-                            const next = { ...prev, branch: val };
-                            if (next.accessLevel && !avail.includes(next.accessLevel)) next.accessLevel = '';
-                            return next;
-                          });
-                        }
-                        const roleSel = document.querySelector('#hr-staff-form select[name="accessLevel"]');
-                        if (roleSel && roleSel.value && !avail.includes(roleSel.value)) {
-                          roleSel.value = '';
-                        }
-                      }
-                    },
-                    branchOptions(branchList, current, false).map((opt) =>
-                      jsx('option', { value: opt, key: opt || '__none', children: opt || 'Select branch' })
-                    )
-                  )
-                );
+                return jsx(BranchSelectField, {
+                  key,
+                  label: 'Branch',
+                  name: 'branch',
+                  required: true,
+                  autoDefault: !isEdit,
+                  value: current,
+                  extraOptions: branchList,
+                  onChange: (ev) => {
+                    const val = ev && ev.target ? ev.target.value : ev;
+                    const avail = (Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [])
+                      .filter((r) => isRoleAvailableForBranch(r, val))
+                      .map((r) => r.name);
+                    if (setSnap) {
+                      setSnap((prev) => {
+                        const next = { ...prev, branch: val };
+                        if (next.accessLevel && !avail.includes(next.accessLevel)) next.accessLevel = '';
+                        return next;
+                      });
+                    }
+                    const roleSel = document.querySelector('#hr-staff-form select[name="accessLevel"]');
+                    if (roleSel && roleSel.value && !avail.includes(roleSel.value)) {
+                      roleSel.value = '';
+                    }
+                  }
+                });
               }
               if (key === 'status') {
                 return staffSelect('status', 'Status', ['', ...STAFF_STATUSES], staff && staff.status ? staff.status : 'Active');
@@ -1643,10 +1594,15 @@ function renderStaffField(key, ctx) {
                       className: 'select',
                       name: 'accessLevel',
                       'data-testid': 'staff-role-select',
+                      'data-role-id': (() => {
+                        const matched = allRoleOpts.find((r) => String(r.name || '').toLowerCase() === String(curVal || '').toLowerCase());
+                        return matched && matched._id ? String(matched._id) : '';
+                      })(),
                       value: curVal,
                       onChange: (ev) => {
                         const val = ev.target.value;
-                        if (setSnap) setSnap((prev) => ({ ...prev, accessLevel: val }));
+                        const matched = allRoleOpts.find((r) => String(r.name || '').toLowerCase() === String(val || '').toLowerCase());
+                        if (setSnap) setSnap((prev) => ({ ...prev, accessLevel: val, roleId: matched && matched._id ? String(matched._id) : '' }));
                       }
                     },
                     [
@@ -1812,6 +1768,12 @@ function StaffFormPage({ editId }) {
       return;
     }
     delete payload.confirmPassword;
+    const roleMatch = roleOptions.find((r) => String(r.name || '').toLowerCase() === String(payload.accessLevel || '').toLowerCase());
+    if (roleMatch && roleMatch._id) {
+      payload.roleId = String(roleMatch._id);
+    } else if (snap && snap.roleId) {
+      payload.roleId = snap.roleId;
+    }
     if (isEdit) {
       delete payload.staffCode;
       delete payload.employeeCode;
@@ -2168,11 +2130,12 @@ const ATTENDANCE_STATUSES = ['Present', 'Late', 'Absent', 'Half Day', 'On Leave'
 
 function AttendancePage() {
   const { branchParam: gBranch } = useGlobalBranch();
+  const df = useDateFilter();
   const [month, setMonth] = useState('');
   const [status, setStatus] = useState('All');
   const [query, setQuery] = useState('');
 
-  const paged = usePaged('/api/hr/staff-attendance', { month, status: status === 'All' ? '' : status, branch: gBranch, q: query.trim() }, { noun: 'records' });
+  const paged = usePaged('/api/hr/staff-attendance', { month, startDate: (!month && df.isFiltered) ? df.startDate : '', endDate: (!month && df.isFiltered) ? df.endDate : '', status: status === 'All' ? '' : status, branch: gBranch, q: query.trim() }, { noun: 'records' });
   const { rows, kpis, loading, error, reload } = paged;
   const staff = useStaffOptions(true);
   const kpiData = kpis || {};
@@ -2435,8 +2398,9 @@ function AttendancePage() {
 
 function LeavePage() {
   const { branchParam: gBranch } = useGlobalBranch();
+  const df = useDateFilter();
   const [query, setQuery] = useState('');
-  const paged = usePaged('/api/hr/leave', { q: query.trim(), branch: gBranch }, { noun: 'requests' });
+  const paged = usePaged('/api/hr/leave', { q: query.trim(), branch: gBranch, startDate: df.isFiltered ? df.startDate : '', endDate: df.isFiltered ? df.endDate : '' }, { noun: 'requests' });
   const { rows, kpis, loading, error, reload } = paged;
   const staff = useStaffOptions(true);
   const leaveTypes = useCollection('/api/hr/leave-types');
@@ -2944,16 +2908,17 @@ function PayslipDoc({ run, slip }) {
 }
 
 function PayrollPage() {
-  const { activeBranch: gActiveBranch, branchParam: gBranch } = useGlobalBranch();
+  const { activeBranch: gActiveBranch, branchParam: gBranch, defaultBranch: gDefaultBranch } = useGlobalBranch();
   const { rows, kpis, loading, error, reload } = useCollection(`/api/hr/payroll${gBranch ? `?branch=${encodeURIComponent(gBranch)}` : ''}`);
   const branches = useBranches();
   const kpiData = kpis || {};
 
+  const initPayBranch = (gActiveBranch && gActiveBranch !== 'All Branches') ? gActiveBranch : (gDefaultBranch || 'All Branches');
   const [period, setPeriod] = useState('');
-  const [branch, setBranch] = useState(gActiveBranch || 'All Branches');
+  const [branch, setBranch] = useState(initPayBranch);
   useEffect(() => {
-    setBranch(gActiveBranch || 'All Branches');
-  }, [gActiveBranch]);
+    setBranch((gActiveBranch && gActiveBranch !== 'All Branches') ? gActiveBranch : (gDefaultBranch || 'All Branches'));
+  }, [gActiveBranch, gDefaultBranch]);
   const [autoReconcile, setAutoReconcile] = useState(false);
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -3109,17 +3074,13 @@ function PayrollPage() {
                 onChange: (ev) => setPeriod(ev.target.value)
               })
             ),
-            jsx(
-              HrField,
-              { label: 'Branch' },
-              jsx(
-                'select',
-                { className: 'select', value: branch, onChange: (ev) => setBranch(ev.target.value) },
-                ['All Branches', ...branches].map((opt) =>
-                  jsx('option', { value: opt, key: opt, children: opt })
-                )
-              )
-            ),
+            jsx(BranchSelectField, {
+              label: 'Branch',
+              allowAll: true,
+              value: branch,
+              extraOptions: branches,
+              onChange: (ev) => setBranch(ev && ev.target ? ev.target.value : ev)
+            }),
             jsx(
               HrField,
               { label: 'Reconciliation' },
@@ -3889,45 +3850,14 @@ function OfferLettersPage() {
                   ]
                 )
               ),
-              // Branch
-              (() => {
-                const tbSnap = window.TesslyBranch?.snapshot?.() || {};
-                const brLocked = Boolean(tbSnap.locked);
-                const lockedBr = brLocked ? ((tbSnap.branches && tbSnap.branches[0]) || (branchList && branchList[0]) || '') : '';
-                if (brLocked && lockedBr && state.branch !== lockedBr) {
-                  setTimeout(() => update("branch", lockedBr), 0);
-                }
-                return jsx(
-                  HrField,
-                  { label: "Branch Location", required: true },
-                  (brLocked && lockedBr)
-                    ? jsx(
-                        "select",
-                        {
-                          className: "select",
-                          value: lockedBr,
-                          disabled: true,
-                          "aria-disabled": "true",
-                          title: `Locked to your login branch: ${lockedBr}`
-                        },
-                        [jsx("option", { value: lockedBr, key: lockedBr, children: lockedBr })]
-                      )
-                    : jsx(
-                        "select",
-                        {
-                          className: "select",
-                          value: state.branch,
-                          onChange: (e) => update("branch", e.target.value)
-                        },
-                        [
-                          jsx("option", { value: "", key: "__none", children: "Select branch…" }),
-                          ...[...(branchList || [])].map((b) =>
-                            jsx("option", { value: b, key: b, children: b })
-                          )
-                        ]
-                      )
-                );
-              })(),
+              jsx(BranchSelectField, {
+                label: 'Branch Location',
+                required: true,
+                allowAll: false,
+                value: state.branch,
+                extraOptions: branchList,
+                onChange: (e) => update('branch', e && e.target ? e.target.value : e)
+              }),
               // Joining Date
               jsx(
                 HrField,
@@ -4338,8 +4268,8 @@ function renderOlSwatch(tpl, activeColor) {
 }
 
 function OfferLetterTemplatesStudioPage() {
-  const { branchParam: gBranch, locked, branches } = useGlobalBranch();
-  const defaultNewBranch = locked && branches[0] ? branches[0] : 'All Branches';
+  const { branchParam: gBranch, locked, branches, defaultBranch } = useGlobalBranch();
+  const defaultNewBranch = locked && branches[0] ? branches[0] : (defaultBranch || branches[0] || '');
   const tplEndpoint = gBranch ? `/api/hr/offer-letter-templates?branch=${encodeURIComponent(gBranch)}` : "/api/hr/offer-letter-templates";
   const { rows: templates, loading, reload } = useCollection(tplEndpoint);
   const { rows: liveOffers } = useCollection(gBranch ? `/api/hr/offer-letters?branch=${encodeURIComponent(gBranch)}` : "/api/hr/offer-letters");
@@ -4884,8 +4814,8 @@ const ROLE_COLORS = [
 ];
 
 const ROLE_PRESETS = {
-  Staff: ['/today', '/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach', '/library', '/profile', '/support'],
-  Manager: ['/today', '/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach', '/finance', '/accounts', '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/leave', '/team', '/library', '/profile', '/support']
+  Staff: ['/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach', '/library', '/profile', '/support'],
+  Manager: ['/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach', '/finance', '/accounts', '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/leave', '/team', '/library', '/profile', '/support']
 };
 
 const PAGE_SHORT_CODES = {
@@ -4894,6 +4824,7 @@ const PAGE_SHORT_CODES = {
   '/projects': 'PR',
   '/deals': 'DL',
   '/inbox': 'IB',
+  '/team-chat': 'TC',
   '/calendar': 'CA',
   '/outreach': 'OR',
   '/finance': 'IN',
@@ -6423,7 +6354,11 @@ function UserLoginsPage() {
     const params = new URLSearchParams();
     if (query.trim()) params.set('q', query.trim());
     if (branchFilter && branchFilter !== 'All' && branchFilter !== 'All Branches') params.set('branch', branchFilter);
-    if (roleFilter !== 'All') params.set('role', roleFilter);
+    if (roleFilter !== 'All') {
+      params.set('role', roleFilter);
+      const matchedRF = rolesCatalog.find((r) => String(r.name || '').toLowerCase() === String(roleFilter).toLowerCase());
+      if (matchedRF && matchedRF._id) params.set('roleId', String(matchedRF._id));
+    }
     if (statusFilter !== 'All') params.set('status', statusFilter);
     const qs = params.toString();
     const res = await apiFetch('/api/hr/logins' + (qs ? '?' + qs : ''));
@@ -6502,6 +6437,7 @@ function UserLoginsPage() {
       email: '',
       phone: '',
       accessLevel: '',
+      roleId: '',
       branch: defaultLoginBr,
       active: true,
       password: ''
@@ -6510,6 +6446,7 @@ function UserLoginsPage() {
 
   const openEdit = (row) => {
     setShowPwd(false);
+    const matchedRoleObj = rolesCatalog.find((r) => String(r._id || '') === String(row.roleId || '') || String(r.name || '').toLowerCase() === String(row.accessLevel || row.role || '').toLowerCase());
     setModal({
       id: row._id,
       staffRef: row.staffRef || '',
@@ -6518,7 +6455,8 @@ function UserLoginsPage() {
       username: row.username || '',
       email: row.email || '',
       phone: row.phone || '',
-      accessLevel: displayRoleName(row.accessLevel || row.role || '', rolesCatalog),
+      accessLevel: matchedRoleObj ? matchedRoleObj.name : displayRoleName(row.accessLevel || row.role || '', rolesCatalog),
+      roleId: row.roleId || (matchedRoleObj ? matchedRoleObj._id : ''),
       branch: row.branch || '',
       active: row.active !== false,
       password: ''
@@ -6597,12 +6535,14 @@ function UserLoginsPage() {
     setSaving(true);
     try {
       const url = modal.id ? `/api/hr/logins/${modal.id}` : '/api/hr/logins';
+      const matchedModalRole = rolesCatalog.find((r) => String(r._id || '') === String(modal.roleId || '') || String(r.name || '').toLowerCase() === String(modal.accessLevel || '').toLowerCase());
       const payload = {
         name: modal.name.trim(),
         username: modal.username.trim(),
         email: modal.email.trim(),
         phone: modal.phone.trim(),
         accessLevel: modal.accessLevel,
+        ...(matchedModalRole && matchedModalRole._id ? { roleId: String(matchedModalRole._id) } : modal.roleId ? { roleId: modal.roleId } : {}),
         branch: modal.branch,
         active: modal.active
       };
@@ -6905,12 +6845,14 @@ function UserLoginsPage() {
                                             email: '',
                                             phone: '',
                                             branch: '',
-                                            accessLevel: ''
+                                            accessLevel: '',
+                                            roleId: ''
                                           }));
                                           return;
                                         }
                                         const fullName = staffDisplayName(chosen);
                                         const staffRole = resolveStaffRole(chosen);
+                                        const matchedStaffRoleObj = rolesCatalog.find((r) => String(r._id || '') === String(chosen.roleId || '') || String(r.name || '').toLowerCase() === String(staffRole || '').toLowerCase());
                                         const suggestedUser =
                                           chosen.username ||
                                           fullName.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
@@ -6922,7 +6864,8 @@ function UserLoginsPage() {
                                           email: chosen.email || '',
                                           phone: chosen.phone || p.phone || '',
                                           branch: chosen.branch || p.branch || '',
-                                          accessLevel: staffRole,
+                                          accessLevel: matchedStaffRoleObj ? matchedStaffRoleObj.name : staffRole,
+                                          roleId: chosen.roleId || (matchedStaffRoleObj ? matchedStaffRoleObj._id : ''),
                                           username: p.username || suggestedUser
                                         }));
                                       },
@@ -6983,43 +6926,19 @@ function UserLoginsPage() {
                                 })
                               ]
                             }),
-                            (() => {
-                              const tbSnap = window.TesslyBranch?.snapshot?.() || {};
-                              const brLocked = Boolean(tbSnap.locked);
-                              const lockedBr = brLocked ? ((tbSnap.branches && tbSnap.branches[0]) || (activeBranches[0]?.name) || '') : '';
-                              return jsxs('label', {
-                                className: 'field',
-                                children: [
-                                  jsx('span', { children: 'Home Branch *' }),
-                                  (brLocked && lockedBr)
-                                    ? jsx('select', {
-                                        className: 'select',
-                                        name: 'loginBranch',
-                                        disabled: true,
-                                        'aria-disabled': 'true',
-                                        title: `Locked to your login branch: ${lockedBr}`,
-                                        value: lockedBr,
-                                        children: [jsx('option', { value: lockedBr, key: lockedBr, children: lockedBr })]
-                                      })
-                                    : jsx('select', {
-                                        className: 'select',
-                                        name: 'loginBranch',
-                                        disabled: isOwnOnly,
-                                        value: modal.branch,
-                                        onChange: (ev) => {
-                                          const nextBranch = ev.target.value;
-                                          setModal((p) => ({ ...p, branch: nextBranch }));
-                                        },
-                                        children: [
-                                          jsx('option', { value: '', key: '__none', children: 'Select branch…' }),
-                                          ...activeBranches.map((b) =>
-                                            jsx('option', { value: b.name, key: b.name, children: b.name })
-                                          )
-                                        ]
-                                      })
-                                ]
-                              });
-                            })(),
+                            jsx(BranchSelectField, {
+                              label: 'Home Branch',
+                              name: 'loginBranch',
+                              required: true,
+                              allowAll: false,
+                              disabled: isOwnOnly,
+                              value: modal.branch,
+                              extraOptions: activeBranches.map((b) => b.name),
+                              onChange: (ev) => {
+                                const nextBranch = ev && ev.target ? ev.target.value : ev;
+                                setModal((p) => ({ ...p, branch: nextBranch }));
+                              }
+                            }),
                             jsxs('label', {
                               className: 'field',
                               children: [

@@ -26,6 +26,7 @@
 
 import {
   useLiveSync,
+  BranchSelectField,
   a as NumberMorph,
   D as toast,
   Ft as ReactHooks,
@@ -558,9 +559,15 @@ function useApi(url) {
  */
 function useDateRange() {
   const store = typeof window !== 'undefined' ? window.TesslyDateRange : null;
-  const [range, setRange] = useState(() => (store ? store.get() : { preset: 'all', from: '', to: '', label: 'All time' }));
+  const [range, setRange] = useState(() => (store ? store.get() : { mode: 'all', preset: 'all', filterType: 'all', from: '', to: '', startDate: '', endDate: '', label: 'All Dates', badgeText: '', isFiltered: false }));
   useEffect(() => (store ? store.subscribe(setRange) : undefined), [store]);
-  return range;
+  return {
+    ...range,
+    matchesDateFilter: (d) => (store && store.matchesDateFilter ? store.matchesDateFilter(d) : true),
+    setDateFilter: (p) => store?.setDateFilter?.(p),
+    clearDateFilter: () => store?.clearDateFilter?.(),
+    getCurrentBillingCycleRange: (dt) => store?.getCurrentBillingCycleRange?.(dt)
+  };
 }
 
 function useGlobalBranch() {
@@ -841,10 +848,10 @@ function validateAcctBranch(branch) {
   return store.validate(branch || (allowAll ? 'All Branches' : ''), { allowAll });
 }
 
-/** Theme-styled branch dropdown fed by the HR branch master (locks to user login branch when restricted). */
-function BranchSelect({ value, onChange }) {
+/** Theme-styled multi-branch dropdown fed by the HR branch master (locks to user login branch when restricted). */
+function BranchSelect({ value, onChange, allowAll = true }) {
   const [list, setList] = useState([]);
-  const { branchParam: gBranch, activeBranch, allowAll, locked, branches } = useGlobalBranch();
+  const { branchParam: gBranch } = useGlobalBranch();
   const [brTick, setBrTick] = useState(0);
   useLiveSync(() => setBrTick((n) => n + 1), ['branches', 'hr', 'roles', 'logins']);
   useEffect(() => {
@@ -859,42 +866,13 @@ function BranchSelect({ value, onChange }) {
       alive = false;
     };
   }, [gBranch, brTick]);
-  const lockedBr = locked ? (branches[0] || list[0] || (activeBranch && activeBranch !== 'All Branches' ? activeBranch : '') || '') : '';
-  useEffect(() => {
-    if (locked && lockedBr && value !== lockedBr) {
-      onChange(lockedBr);
-    }
-  }, [locked, lockedBr, value]);
-  if (locked && lockedBr) {
-    return jsx(
-      'select',
-      withChildren(
-        {
-          className: 'select',
-          value: lockedBr,
-          disabled: true,
-          'aria-disabled': 'true',
-          title: `Locked to your login branch: ${lockedBr}`,
-          onChange: () => onChange(lockedBr)
-        },
-        [jsx('option', { value: lockedBr, key: lockedBr, children: lockedBr })]
-      )
-    );
-  }
-  const current = value !== undefined && value !== null ? value : '';
-  const baseList = list.length ? list : branches;
-  const options = allowAll ? ['All Branches', ...baseList] : [...baseList];
-  if (current && options.indexOf(current) < 0) options.push(current);
-  return jsx(
-    'select',
-    withChildren(
-      { className: 'select', value: current, onChange: (ev) => onChange(ev.target.value) },
-      [
-        jsx('option', { value: '', key: '__none', children: 'Select branch…' }),
-        ...options.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
-      ]
-    )
-  );
+  return jsx(BranchSelectField, {
+    value: value === undefined || value === null ? '' : value,
+    hideLabel: true,
+    allowAll,
+    extraOptions: list,
+    onChange: (ev) => onChange(ev && ev.target ? ev.target.value : ev)
+  });
 }
 
 function MasterControl({ field, values, setValue, config }) {
@@ -1396,9 +1374,20 @@ const PENDING_ACTIONS = [
 function DashboardPage() {
   const globalRange = useDateRange();
   const { branchParam: gBranch } = useGlobalBranch();
+  const effRange = (() => {
+    if (globalRange.isFiltered && globalRange.startDate) {
+      return { from: globalRange.startDate, to: globalRange.endDate || globalRange.startDate };
+    }
+    const cyc = globalRange.getCurrentBillingCycleRange ? globalRange.getCurrentBillingCycleRange(new Date()) : null;
+    return cyc ? { from: cyc.startDate, to: cyc.endDate } : { from: '', to: '' };
+  })();
   const rangeQuery = [
-    globalRange.from ? `from=${globalRange.from}` : '',
-    globalRange.to ? `to=${globalRange.to}` : '',
+    effRange.from ? `from=${effRange.from}` : '',
+    effRange.to ? `to=${effRange.to}` : '',
+    effRange.from ? `startDate=${effRange.from}` : '',
+    effRange.to ? `endDate=${effRange.to}` : '',
+    globalRange.label ? `label=${encodeURIComponent(globalRange.label)}` : '',
+    `isFiltered=${globalRange.isFiltered ? '1' : '0'}`,
     gBranch ? `branch=${encodeURIComponent(gBranch)}` : ''
   ].filter(Boolean).join('&');
   const { data, loading, error } = useApi(`/api/accounts/dashboard${rangeQuery ? `?${rangeQuery}` : ''}`);
@@ -2353,9 +2342,10 @@ function InvoicePrintDoc({ invoice }) {
 
 function SalesPage() {
   const { branchParam: gBranch } = useGlobalBranch();
+  const globalRange = useDateRange();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
-  const paged = usePaged('/api/accounts/sales', { q: query.trim(), status: status === 'All' ? '' : status, branch: gBranch });
+  const paged = usePaged('/api/accounts/sales', { q: query.trim(), status: status === 'All' ? '' : status, branch: gBranch, from: globalRange.from || '', to: globalRange.to || '' });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -2542,6 +2532,9 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
   }, [gBranch, clientsTick]);
 
   const initialType = expense && ['Client', 'Employee'].includes(expense.expenseType) ? expense.expenseType : 'Normal';
+  const initExpCat = expense
+    ? (categories || []).find((c) => (expense.categoryId && String(c._id) === String(expense.categoryId)) || String(c.name || '').toLowerCase() === String(expense.category || '').toLowerCase())
+    : null;
   const [values, setValues] = useState(() => ({
     name: expense && initialType === 'Normal' ? (expense.name || '') : '',
     purpose: expense ? (expense.purpose || (initialType !== 'Normal' ? (expense.name || '') : '')) : '',
@@ -2551,7 +2544,8 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
     staffId: expense ? expense.staffId || '' : '',
     staffName: expense ? expense.staffName || '' : '',
     staffRole: expense ? expense.staffRole || '' : '',
-    category: expense ? expense.category || '' : '',
+    categoryId: (expense && expense.categoryId) || (initExpCat ? String(initExpCat._id) : ''),
+    category: (initExpCat ? initExpCat.name : '') || (expense ? expense.category || '' : ''),
     amount: expense ? (expense.amount != null ? expense.amount : '') : '',
     paymentMode: expense ? expense.paymentMode || '' : '',
     branch: expense ? expense.branch || '' : '',
@@ -2612,7 +2606,7 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
       toast('Expense purpose is required', { icon: 'x' });
       return;
     }
-    if (!values.category) {
+    if (!values.category && !values.categoryId) {
       toast('Expense category is required', { icon: 'x' });
       return;
     }
@@ -2642,6 +2636,7 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
         staffId: isEmpExp ? String(values.staffId || '').trim() : '',
         staffName: isEmpExp ? String(values.staffName || '').trim() : '',
         staffRole: isEmpExp ? String(values.staffRole || '').trim() : '',
+        ...(values.categoryId ? { categoryId: values.categoryId } : {}),
         category: values.category,
         amount: toNum(values.amount),
         paymentMode: values.paymentMode,
@@ -2751,10 +2746,29 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
           }) }),
           jsx(AcctField, { label: 'Category', required: true, children: jsx(
             'select', withChildren(
-            { className: 'select', value: values.category, onChange: (ev) => setValue('category', ev.target.value) }, 
-            categories.length
-              ? [jsx('option', { value: '', key: '__none', children: 'Select category…' }), ...categories.map((c) => jsx('option', { value: c.name, key: c._id, children: c.name }))]
-              : [jsx('option', { value: '', key: '__none', children: 'No categories yet' })]
+            {
+              className: 'select',
+              value: values.categoryId || (categories.find((c) => String(c.name || '').toLowerCase() === String(values.category || '').toLowerCase())?._id || ''),
+              onChange: (ev) => {
+                const chosenId = ev.target.value;
+                const matched = categories.find((c) => String(c._id) === String(chosenId));
+                setValues((prev) => ({
+                  ...prev,
+                  categoryId: matched ? String(matched._id) : chosenId,
+                  category: matched ? matched.name : ''
+                }));
+              }
+            },
+            (() => {
+              const opts = categories.map((c) => jsx('option', { value: String(c._id), key: String(c._id), children: c.name }));
+              const curId = values.categoryId || (categories.find((c) => String(c.name || '').toLowerCase() === String(values.category || '').toLowerCase())?._id || '');
+              if (values.category && !curId) {
+                opts.push(jsx('option', { value: values.category, key: '__legacy_cat', children: values.category }));
+              }
+              return categories.length || values.category
+                ? [jsx('option', { value: '', key: '__none', children: 'Select category…' }), ...opts]
+                : [jsx('option', { value: '', key: '__none', children: 'No categories yet' })];
+            })()
           )) }),
           jsx(AcctField, { label: 'Amount', required: true, children: jsx('input', {
             className: 'input',
@@ -2915,14 +2929,28 @@ function ExpensesPage() {
                   type: 'date',
                   value: from,
                   'aria-label': 'From date',
-                  onChange: (ev) => setFrom(ev.target.value)
+                  onChange: (ev) => {
+                    const nv = ev.target.value;
+                    setFrom(nv);
+                    if (globalRange.setDateFilter) {
+                      if (!nv && !to) globalRange.clearDateFilter?.();
+                      else globalRange.setDateFilter({ mode: nv && to && nv !== to ? 'custom_range' : 'custom_date', startDate: nv || to, endDate: to || nv });
+                    }
+                  }
                 }),
                 jsx('input', {
                   className: 'input acct-date',
                   type: 'date',
                   value: to,
                   'aria-label': 'To date',
-                  onChange: (ev) => setTo(ev.target.value)
+                  onChange: (ev) => {
+                    const nv = ev.target.value;
+                    setTo(nv);
+                    if (globalRange.setDateFilter) {
+                      if (!from && !nv) globalRange.clearDateFilter?.();
+                      else globalRange.setDateFilter({ mode: from && nv && from !== nv ? 'custom_range' : 'custom_date', startDate: from || nv, endDate: nv || from });
+                    }
+                  }
                 }),
                 jsx('button', {
                   type: 'button',
@@ -4170,9 +4198,10 @@ function ApplyCreditDrawer({ note, onDone }) {
 
 function CreditNotesPage() {
   const { branchParam: gBranch } = useGlobalBranch();
+  const globalRange = useDateRange();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
-  const paged = usePaged('/api/accounts/credit-notes', { q: query.trim(), status: status === 'All' ? '' : status, branch: gBranch });
+  const paged = usePaged('/api/accounts/credit-notes', { q: query.trim(), status: status === 'All' ? '' : status, branch: gBranch, from: globalRange.from || '', to: globalRange.to || '' });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
 
@@ -4304,10 +4333,14 @@ function CreditNotesPage() {
 
 function AssetDrawer({ asset, categories, onDone }) {
   const editing = Boolean(asset);
+  const initAssetCat = asset
+    ? (categories || []).find((c) => (asset.categoryId && String(c._id) === String(asset.categoryId)) || String(c.name || '').toLowerCase() === String(asset.category || '').toLowerCase())
+    : null;
   const [values, setValues] = useState(() => ({
     assetId: asset ? asset.assetId || '' : '',
     assetName: asset ? asset.assetName || '' : '',
-    category: asset ? asset.category || '' : '',
+    categoryId: (asset && asset.categoryId) || (initAssetCat ? String(initAssetCat._id) : ''),
+    category: (initAssetCat ? initAssetCat.name : '') || (asset ? asset.category || '' : ''),
     quantity: asset ? (asset.quantity != null ? asset.quantity : '') : '',
     purchaseDate: asset ? asset.purchaseDate || '' : '',
     purchaseCost: asset ? (asset.purchaseCost != null ? asset.purchaseCost : '') : '',
@@ -4340,7 +4373,7 @@ function AssetDrawer({ asset, categories, onDone }) {
       toast('Asset name is required', { icon: 'x' });
       return;
     }
-    if (!values.category) {
+    if (!values.category && !values.categoryId) {
       toast('Asset category is required', { icon: 'x' });
       return;
     }
@@ -4352,6 +4385,7 @@ function AssetDrawer({ asset, categories, onDone }) {
     if (brErr) { toast(brErr, { icon: 'x' }); return; }
     const payload = {
       assetName: values.assetName.trim(),
+      ...(values.categoryId ? { categoryId: values.categoryId } : {}),
       category: values.category,
       quantity: Math.max(1, toNum(values.quantity)),
       purchaseDate: values.purchaseDate,
@@ -4426,10 +4460,29 @@ function AssetDrawer({ asset, categories, onDone }) {
               }) }),
               jsx(AcctField, { label: 'Category', required: true, children: jsx(
                 'select', withChildren(
-                { className: 'select', value: values.category, onChange: (ev) => setValue('category', ev.target.value) }, 
-                categories.length
-                  ? [jsx('option', { value: '', key: '__none', children: 'Select category…' }), ...categories.map((c) => jsx('option', { value: c.name, key: c._id, children: c.name }))]
-                  : [jsx('option', { value: '', key: '__none', children: 'No categories yet' })]
+                {
+                  className: 'select',
+                  value: values.categoryId || (categories.find((c) => String(c.name || '').toLowerCase() === String(values.category || '').toLowerCase())?._id || ''),
+                  onChange: (ev) => {
+                    const chosenId = ev.target.value;
+                    const matched = categories.find((c) => String(c._id) === String(chosenId));
+                    setValues((prev) => ({
+                      ...prev,
+                      categoryId: matched ? String(matched._id) : chosenId,
+                      category: matched ? matched.name : ''
+                    }));
+                  }
+                },
+                (() => {
+                  const opts = categories.map((c) => jsx('option', { value: String(c._id), key: String(c._id), children: c.name }));
+                  const curId = values.categoryId || (categories.find((c) => String(c.name || '').toLowerCase() === String(values.category || '').toLowerCase())?._id || '');
+                  if (values.category && !curId) {
+                    opts.push(jsx('option', { value: values.category, key: '__legacy_cat', children: values.category }));
+                  }
+                  return categories.length || values.category
+                    ? [jsx('option', { value: '', key: '__none', children: 'Select category…' }), ...opts]
+                    : [jsx('option', { value: '', key: '__none', children: 'No categories yet' })];
+                })()
               )) }),
               jsx(AcctField, { label: 'Quantity', children: jsx('input', {
                 className: 'input',
@@ -5165,7 +5218,13 @@ function ReportRow({ label, value, tone, strong }) {
 
 function BalanceSheetReport() {
   const { branchParam: gBranch } = useGlobalBranch();
-  const { data, loading, error } = useApi(`/api/accounts/reports/balance-sheet${gBranch ? `?branch=${encodeURIComponent(gBranch)}` : ''}`);
+  const globalRange = useDateRange();
+  const bsParams = [
+    globalRange.from ? `from=${encodeURIComponent(globalRange.from)}` : '',
+    globalRange.to ? `to=${encodeURIComponent(globalRange.to)}` : '',
+    gBranch ? `branch=${encodeURIComponent(gBranch)}` : ''
+  ].filter(Boolean).join('&');
+  const { data, loading, error } = useApi(`/api/accounts/reports/balance-sheet${bsParams ? `?${bsParams}` : ''}`);
   const r = data || {};
   const assets = r.assets || {};
   const current = assets.current || {};
@@ -5237,7 +5296,13 @@ function BalanceSheetReport() {
 
 function ProfitLossReport() {
   const { branchParam: gBranch } = useGlobalBranch();
-  const { data, loading, error } = useApi(`/api/accounts/reports/profit-loss${gBranch ? `?branch=${encodeURIComponent(gBranch)}` : ''}`);
+  const globalRange = useDateRange();
+  const plParams = [
+    globalRange.from ? `from=${encodeURIComponent(globalRange.from)}` : '',
+    globalRange.to ? `to=${encodeURIComponent(globalRange.to)}` : '',
+    gBranch ? `branch=${encodeURIComponent(gBranch)}` : ''
+  ].filter(Boolean).join('&');
+  const { data, loading, error } = useApi(`/api/accounts/reports/profit-loss${plParams ? `?${plParams}` : ''}`);
   const r = data || {};
   const revenue = r.revenue || {};
   const opex = r.opex || {};
@@ -5430,14 +5495,28 @@ function GeneralLedgerReport() {
                   type: 'date',
                   value: from,
                   'aria-label': 'From date',
-                  onChange: (ev) => setFrom(ev.target.value)
+                  onChange: (ev) => {
+                    const nv = ev.target.value;
+                    setFrom(nv);
+                    if (globalRange.setDateFilter) {
+                      if (!nv && !to) globalRange.clearDateFilter?.();
+                      else globalRange.setDateFilter({ mode: nv && to && nv !== to ? 'custom_range' : 'custom_date', startDate: nv || to, endDate: to || nv });
+                    }
+                  }
                 }),
                 jsx('input', {
                   className: 'input acct-date',
                   type: 'date',
                   value: to,
                   'aria-label': 'To date',
-                  onChange: (ev) => setTo(ev.target.value)
+                  onChange: (ev) => {
+                    const nv = ev.target.value;
+                    setTo(nv);
+                    if (globalRange.setDateFilter) {
+                      if (!from && !nv) globalRange.clearDateFilter?.();
+                      else globalRange.setDateFilter({ mode: from && nv && from !== nv ? 'custom_range' : 'custom_date', startDate: from || nv, endDate: nv || from });
+                    }
+                  }
                 })
               ]
             }),

@@ -1911,6 +1911,8 @@ function O(){let n=l(u()),
       [savedInit,setSavedInit]=(0,C.useState)(()=>({name:n.name||``,email:n.email||``,username:n.username||(n.email||``).split(`@`)[0],phone:n.phone||``,branch:n.branch||``,password:``,confirm:``})),
       [secInfo,setSecInfo]=(0,C.useState)(()=>({passwordChangedAt:n.passwordChangedAt||null,lastLogin:n.lastLogin||null})),
       [saving,setSaving]=(0,C.useState)(!1),
+      [showPw,setShowPw]=(0,C.useState)(!1),
+      [showCf,setShowCf]=(0,C.useState)(!1),
       r=e(savedInit),
       i=r.v.name!==savedInit.name||r.v.email!==savedInit.email||r.v.username!==savedInit.username||r.v.phone!==savedInit.phone||r.v.branch!==savedInit.branch||!!r.v.password||!!r.v.confirm;
 
@@ -1992,7 +1994,188 @@ function O(){let n=l(u()),
     }finally{
       setSaving(!1);
     }
-  };return(0,w.jsxs)(`div`,{className:`st-grid`,children:[(0,w.jsx)(h,{title:`Your profile`,sub:`How teammates and clients see you`,children:(0,w.jsxs)(`form`,{noValidate:!0,id:`profile-form`,onSubmit:e=>{e.preventDefault(),a()},children:[(0,w.jsxs)(`div`,{className:`st-me`,"data-row":``,children:[(0,w.jsx)(g,{name:r.v.name||n.name,tone:n.tone,size:64,status:`online`}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:r.v.name||`—`}),(0,w.jsx)(`small`,{children:`${n.role}${r.v.branch?` · ${r.v.branch}`:``}`})]})]}),(0,w.jsxs)(`div`,{className:`form-grid form-grid--3`,children:[(0,w.jsx)(p,{label:`Full name`,err:r.err.name,children:(0,w.jsx)(`input`,{className:`input`,name:`name`,value:r.v.name,onChange:r.set(`name`)})}),(0,w.jsx)(p,{label:`Username`,err:r.err.username,children:(0,w.jsx)(`input`,{className:`input`,name:`username`,autoComplete:`username`,value:r.v.username,onChange:r.set(`username`)})}),(0,w.jsx)(p,{label:`Email`,err:r.err.email,children:(0,w.jsx)(`input`,{className:`input`,name:`email`,type:`email`,value:r.v.email,onChange:r.set(`email`)})}),(0,w.jsx)(p,{label:`Phone number`,children:(0,w.jsx)(`input`,{className:`input`,name:`phone`,type:`tel`,placeholder:`+91 98200 00000`,value:r.v.phone,onChange:r.set(`phone`)})}),(0,w.jsx)(p,{label:`Role (view only)`,children:(0,w.jsx)(`input`,{className:`input`,name:`role`,value:n.role,readOnly:!0,disabled:!0,"aria-readonly":`true`})}),(0,w.jsx)(BranchSelectField,{value:r.v.branch,onChange:r.set(`branch`),label:`Home Branch`}),(0,w.jsx)(p,{label:`Password`,children:(0,w.jsx)(`input`,{className:`input`,name:`password`,type:`password`,autoComplete:`new-password`,placeholder:`Leave blank to keep current`,value:r.v.password,onChange:r.set(`password`)})}),(0,w.jsx)(p,{label:`Confirm password`,children:(0,w.jsx)(`input`,{className:`input`,name:`confirm`,type:`password`,autoComplete:`new-password`,placeholder:`Re-enter the password`,value:r.v.confirm,onChange:r.set(`confirm`)})})]}),(0,w.jsxs)(`div`,{className:`st-actions`,children:[(0,w.jsx)(`button`,{className:`btn btn--ghost`,type:`button`,disabled:!i||saving,onClick:()=>r.setV(savedInit),children:`Discard`}),(0,w.jsx)(`button`,{className:`btn btn--primary`,type:`submit`,disabled:!i||saving,children:saving?`Saving...`:`Save changes`})]})]})}),(0,w.jsx)(h,{title:`Sign-in`,sub:`Security for your account`,children:(0,w.jsxs)(`div`,{className:`list`,children:[(0,w.jsxs)(`div`,{className:`li`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:`lock`})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:`Password`}),(0,w.jsx)(`small`,{children:secInfo.passwordChangedAt?`Changed `+new Date(secInfo.passwordChangedAt).toLocaleDateString():`Secured in MongoDB`})]}),(0,w.jsx)(`button`,{className:`btn btn--sm`,type:`button`,onClick:()=>{let el=document.querySelector('#profile-form input[name="password"]');if(el){el.focus();el.scrollIntoView({behavior:'smooth',block:'center'});}},children:`Change`})]}),(0,w.jsxs)(`div`,{className:`li`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:`user`})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:`Role policy`}),(0,w.jsx)(`small`,{children:n.role||`Standard session`})]}),(0,w.jsx)(f,{kind:`good`,children:`JWT Active`})]}),(0,w.jsxs)(`div`,{className:`li`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:`globe`})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:`Last sign-in`}),(0,w.jsx)(`small`,{children:secInfo.lastLogin?new Date(secInfo.lastLogin).toLocaleString():`Active authenticated session`})]})]})]})})]})}
+  };
+  const eyeIcon = (on) => (0, w.jsx)(`svg`, { className: `ico`, viewBox: `0 0 24 24`, style: { width: 15, height: 15 }, children: on
+    ? [(0, w.jsx)(`path`, { d: `M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94` }, `p1`), (0, w.jsx)(`path`, { d: `M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19` }, `p2`), (0, w.jsx)(`line`, { x1: `1`, y1: `1`, x2: `23`, y2: `23` }, `l1`)]
+    : [(0, w.jsx)(`path`, { d: `M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z` }, `p1`), (0, w.jsx)(`circle`, { cx: `12`, cy: `12`, r: `3` }, `c1`)]
+  });
+  const branchText = r.v.branch || savedInit.branch || `Unassigned`;
+  const pwdStatus = secInfo.passwordChangedAt ? `Changed ${new Date(secInfo.passwordChangedAt).toLocaleDateString()}` : `Secured in MongoDB`;
+  const lastLoginText = secInfo.lastLogin ? new Date(secInfo.lastLogin).toLocaleString() : `Active authenticated session`;
+
+  return (0, w.jsxs)(`div`, {
+    className: `pr-layout st-section`,
+    children: [
+      (0, w.jsxs)(`aside`, {
+        className: `pr-rail`,
+        children: [
+          (0, w.jsxs)(`section`, {
+            className: `card pr-summary-card`,
+            children: [
+              (0, w.jsx)(`div`, { className: `pr-summary-cover`, 'aria-hidden': `true` }),
+              (0, w.jsxs)(`div`, {
+                className: `pr-summary-head`,
+                children: [
+                  (0, w.jsx)(`div`, { className: `pr-summary-avatar`, children: (0, w.jsx)(g, { name: r.v.name || n.name, tone: n.tone, size: 72, status: `online` }) }),
+                  (0, w.jsx)(`h2`, { className: `pr-summary-name`, children: r.v.name || `—` }),
+                  (0, w.jsx)(`p`, { className: `pr-summary-role`, children: n.role || `Team member` }),
+                  (0, w.jsxs)(`div`, {
+                    className: `pr-summary-badges`,
+                    children: [
+                      (0, w.jsx)(`span`, { className: `pr-meta-tag`, children: branchText }),
+                      (0, w.jsx)(f, { kind: `good`, children: `JWT Active` })
+                    ]
+                  })
+                ]
+              }),
+              (0, w.jsxs)(`dl`, {
+                className: `pr-summary-meta`,
+                children: [
+                  (0, w.jsxs)(`div`, { className: `pr-meta-row`, children: [(0, w.jsx)(`dt`, { children: `Username` }), (0, w.jsx)(`dd`, { title: r.v.username || `—`, children: r.v.username || `—` })] }),
+                  (0, w.jsxs)(`div`, { className: `pr-meta-row`, children: [(0, w.jsx)(`dt`, { children: `Email` }), (0, w.jsx)(`dd`, { title: r.v.email || `—`, children: r.v.email || `—` })] }),
+                  (0, w.jsxs)(`div`, { className: `pr-meta-row`, children: [(0, w.jsx)(`dt`, { children: `Phone` }), (0, w.jsx)(`dd`, { title: r.v.phone || `Not set`, children: r.v.phone || `Not set` })] })
+                ]
+              })
+            ]
+          }),
+          (0, w.jsx)(`div`, {
+            className: `pr-sec-card`,
+            children: (0, w.jsx)(h, {
+              title: `Sign-in`,
+              sub: `Security for your account`,
+              children: (0, w.jsxs)(`div`, {
+                className: `pr-sec-list`,
+                children: [
+                  (0, w.jsxs)(`div`, {
+                    className: `pr-sec-row`,
+                    'data-row': ``,
+                    children: [
+                      (0, w.jsx)(`span`, { className: `tico`, children: (0, w.jsx)(v, { name: `lock` }) }),
+                      (0, w.jsxs)(`div`, { className: `pr-sec-main`, children: [(0, w.jsx)(`strong`, { children: `Password` }), (0, w.jsx)(`span`, { children: pwdStatus })] }),
+                      (0, w.jsx)(`button`, {
+                        className: `btn btn--sm btn--ghost pr-change-pw-btn`,
+                        type: `button`,
+                        onClick: () => {
+                          let el = document.querySelector('#profile-form input[name="password"]');
+                          if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+                        },
+                        children: `Change`
+                      })
+                    ]
+                  }),
+                  (0, w.jsxs)(`div`, {
+                    className: `pr-sec-row`,
+                    'data-row': ``,
+                    children: [
+                      (0, w.jsx)(`span`, { className: `tico`, children: (0, w.jsx)(v, { name: `user` }) }),
+                      (0, w.jsxs)(`div`, { className: `pr-sec-main`, children: [(0, w.jsx)(`strong`, { children: `Role policy` }), (0, w.jsx)(`span`, { children: n.role || `Standard session` })] }),
+                      (0, w.jsx)(f, { kind: `good`, children: `JWT Active` })
+                    ]
+                  }),
+                  (0, w.jsxs)(`div`, {
+                    className: `pr-sec-row`,
+                    'data-row': ``,
+                    children: [
+                      (0, w.jsx)(`span`, { className: `tico`, children: (0, w.jsx)(v, { name: `globe` }) }),
+                      (0, w.jsxs)(`div`, { className: `pr-sec-main`, children: [(0, w.jsx)(`strong`, { children: `Last sign-in` }), (0, w.jsx)(`span`, { children: lastLoginText })] })
+                    ]
+                  })
+                ]
+              })
+            })
+          })
+        ]
+      }),
+      (0, w.jsx)(`div`, {
+        className: `pr-main-wrap`,
+        children: (0, w.jsx)(h, {
+          title: `Your profile`,
+          sub: `How teammates and clients see you`,
+          children: (0, w.jsxs)(`form`, {
+            noValidate: !0,
+            id: `profile-form`,
+            onSubmit: e => { e.preventDefault(); a(); },
+            children: [
+              (0, w.jsxs)(`fieldset`, {
+                className: `pr-section`,
+                children: [
+                  (0, w.jsx)(`legend`, { className: `pr-section__legend`, children: `Personal information` }),
+                  (0, w.jsxs)(`div`, {
+                    className: `form-grid pr-form-grid`,
+                    children: [
+                      (0, w.jsx)(p, { label: `Full name`, err: r.err.name, children: (0, w.jsx)(`input`, { className: `input`, name: `name`, autoComplete: `name`, value: r.v.name, onChange: r.set(`name`) }) }),
+                      (0, w.jsx)(p, { label: `Username`, err: r.err.username, children: (0, w.jsx)(`input`, { className: `input`, name: `username`, autoComplete: `username`, autoCorrect: `off`, autoCapitalize: `none`, spellCheck: !1, value: r.v.username, onChange: r.set(`username`) }) }),
+                      (0, w.jsx)(p, { label: `Email`, err: r.err.email, children: (0, w.jsx)(`input`, { className: `input`, name: `email`, type: `email`, autoComplete: `email`, autoCorrect: `off`, autoCapitalize: `none`, spellCheck: !1, value: r.v.email, onChange: r.set(`email`) }) }),
+                      (0, w.jsx)(p, { label: `Phone number`, children: (0, w.jsx)(`input`, { className: `input`, name: `phone`, type: `tel`, autoComplete: `tel`, placeholder: `+91 98200 00000`, value: r.v.phone, onChange: r.set(`phone`) }) })
+                    ]
+                  })
+                ]
+              }),
+              (0, w.jsxs)(`fieldset`, {
+                className: `pr-section`,
+                children: [
+                  (0, w.jsx)(`legend`, { className: `pr-section__legend`, children: `Workspace & access` }),
+                  (0, w.jsxs)(`div`, {
+                    className: `form-grid pr-form-grid`,
+                    children: [
+                      (0, w.jsx)(p, { label: `Role (view only)`, children: (0, w.jsx)(`input`, { className: `input`, name: `role`, value: n.role, readOnly: !0, disabled: !0, 'aria-readonly': `true` }) }),
+                      (0, w.jsx)(BranchSelectField, { value: r.v.branch, onChange: r.set(`branch`), label: `Home Branch` })
+                    ]
+                  })
+                ]
+              }),
+              (0, w.jsxs)(`fieldset`, {
+                className: `pr-section`,
+                children: [
+                  (0, w.jsx)(`legend`, { className: `pr-section__legend`, children: `Change password` }),
+                  (0, w.jsx)(`p`, { className: `pr-section__hint`, children: `Leave blank to keep your current password. Minimum 6 characters.` }),
+                  (0, w.jsxs)(`div`, {
+                    className: `form-grid pr-form-grid`,
+                    children: [
+                      (0, w.jsx)(p, {
+                        label: `Password`,
+                        children: (0, w.jsxs)(`div`, {
+                          className: `pr-pw-wrap`,
+                          children: [
+                            (0, w.jsx)(`input`, { className: `input`, name: `password`, type: showPw ? `text` : `password`, autoComplete: `new-password`, placeholder: `Leave blank to keep current`, value: r.v.password, onChange: r.set(`password`) }),
+                            (0, w.jsx)(`button`, { type: `button`, className: `pr-eye-btn`, 'aria-pressed': showPw, 'aria-label': showPw ? `Hide password` : `Show password`, onClick: () => setShowPw(v => !v), children: eyeIcon(showPw) })
+                          ]
+                        })
+                      }),
+                      (0, w.jsx)(p, {
+                        label: `Confirm password`,
+                        children: (0, w.jsxs)(`div`, {
+                          className: `pr-pw-wrap`,
+                          children: [
+                            (0, w.jsx)(`input`, { className: `input`, name: `confirm`, type: showCf ? `text` : `password`, autoComplete: `new-password`, placeholder: `Re-enter the password`, value: r.v.confirm, onChange: r.set(`confirm`) }),
+                            (0, w.jsx)(`button`, { type: `button`, className: `pr-eye-btn`, 'aria-pressed': showCf, 'aria-label': showCf ? `Hide confirm password` : `Show confirm password`, onClick: () => setShowCf(v => !v), children: eyeIcon(showCf) })
+                          ]
+                        })
+                      })
+                    ]
+                  })
+                ]
+              }),
+              (0, w.jsxs)(`div`, {
+                className: `st-actions pr-footer`,
+                children: [
+                  (0, w.jsx)(`span`, { className: `pr-dirty-hint${i ? ` is-dirty` : ``}`, children: i ? `You have unsaved profile changes` : `Profile details up to date` }),
+                  (0, w.jsxs)(`div`, {
+                    className: `pr-footer__btns`,
+                    children: [
+                      (0, w.jsx)(`button`, { className: `btn btn--ghost`, type: `button`, disabled: !i || saving, onClick: () => r.setV(savedInit), children: `Discard` }),
+                      (0, w.jsx)(`button`, { className: `btn btn--primary`, type: `submit`, disabled: !i || saving, children: saving ? `Saving...` : `Save changes` })
+                    ]
+                  })
+                ]
+              })
+            ]
+          })
+        })
+      })
+    ]
+  });
+}
 
 var M=[{key:`deals`,title:`Deal changes`,text:`When a deal you own moves stage, is won or lost.`,icon:`deals`},{key:`tasks`,title:`Tasks due`,text:`A reminder at 8am for what is due today.`,icon:`calendar`},{key:`invoices`,title:`Invoices`,text:`When an invoice is paid or goes overdue.`,icon:`finance`},{key:`mentions`,title:`Mentions & replies`,text:`When a client replies or a teammate mentions you.`,icon:`inbox`},{key:`digest`,title:`Weekly digest`,text:`A Monday email with last week’s numbers.`,icon:`mail`}];function N(){let e=u();return(0,w.jsx)(h,{title:`Notifications`,sub:`Choose what reaches you`,children:(0,w.jsx)(`div`,{className:`list`,children:M.map(n=>(0,w.jsxs)(`div`,{className:`li st-note`,"data-row":``,children:[(0,w.jsx)(`span`,{className:`tico`,children:(0,w.jsx)(v,{name:n.icon})}),(0,w.jsxs)(`span`,{className:`li__main`,children:[(0,w.jsx)(`b`,{children:n.title}),(0,w.jsx)(`small`,{style:{whiteSpace:`normal`},children:n.text})]}),(0,w.jsx)(_,{on:e.settings.notify[n.key],label:n.title,onChange:e=>{s(t=>{t.settings.notify[n.key]=e}),t(`${n.title} ${e?`on`:`off`}`,{icon:`bell`})}})]},n.key))})})}function P(){try{let srv=window.__tlPreferences?.themeMode;if(srv===`dark`||srv===`system`||srv===`light`)return srv;let e=JSON.parse(localStorage.getItem(`tessly:theme`)||`"light"`);return e===`dark`||e===`system`?e:`light`}catch{return`light`}}
 // Theme & Typography: lives on the Appearance tab (Settings & Platform Configuration)

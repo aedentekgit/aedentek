@@ -1,5 +1,9 @@
 import Emi from '../../models/accounts/Emi.js';
-import { nextEntryNumber, round2 } from '../../utils/accountsEngine.js';
+import ExpenseCategory from '../../models/accounts/ExpenseCategory.js';
+import {
+  nextEntryNumber, round2,
+  resolveCategoryRef, buildCategoryQueryFilter
+} from '../../utils/accountsEngine.js';
 import { computeEmi, progressOf, validateEmiInput } from '../../utils/emiEngine.js';
 import {
   validateBranchSelection,
@@ -12,7 +16,7 @@ import {
 
 const escapeRx = (v) => new RegExp(String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
-const FIELDS = ['productName', 'category', 'principal', 'emiCount', 'interestRate', 'startDate', 'emiDate', 'paidCount', 'initialPayment', 'processingCharges', 'transactionFee', 'branch', 'notes', 'attachments'];
+const FIELDS = ['productName', 'category', 'categoryId', 'principal', 'emiCount', 'interestRate', 'startDate', 'emiDate', 'paidCount', 'initialPayment', 'processingCharges', 'transactionFee', 'branch', 'notes', 'attachments'];
 
 /** Plain object with the live progress fields merged in (derived money is always recomputed, so older records without fees stay correct). */
 const decorate = (doc) => {
@@ -51,7 +55,7 @@ const badRequest = (res, errors) =>
 // GET /api/accounts/emi?category=&status=&branch=&q=
 export const getAllEmis = async (req, res, next) => {
   try {
-    const { category, status, branch, q } = req.query;
+    const { category, categoryId, status, branch, q } = req.query;
     const brCheck = branchScopeMongoFilter(req.user, branch);
     if (brCheck.unauthorized) {
       return res.status(200).json({
@@ -62,7 +66,15 @@ export const getAllEmis = async (req, res, next) => {
       });
     }
     const query = {};
-    if (category && category !== 'All') query.category = category;
+    const catFilter = buildCategoryQueryFilter({ categoryId, category });
+    if (catFilter) {
+      if (catFilter.$or) {
+        query.$and = query.$and || [];
+        query.$and.push(catFilter);
+      } else {
+        Object.assign(query, catFilter);
+      }
+    }
     if (brCheck.filter) query.branch = brCheck.filter;
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
@@ -122,7 +134,12 @@ export const createEmi = async (req, res, next) => {
     const branchRes = await validateBranchSelection(rawBranch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) return res.status(400).json({ success: false, message: branchRes.message });
     if (!canUserWriteBranch(req.user, branchRes.branch)) return denyBranchAccess(res, req, branchRes.branch, 'EMI plan');
-    const body = clean({ ...(req.body || {}), branch: branchRes.branch });
+    const catDoc = await resolveCategoryRef(ExpenseCategory, req.body || {});
+    const body = clean({
+      ...(req.body || {}),
+      branch: branchRes.branch,
+      ...(catDoc ? { categoryId: catDoc._id, category: catDoc.name } : {})
+    });
     const errors = validateEmiInput(body);
     if (errors.length) return badRequest(res, errors);
     const emiNumber = await nextEntryNumber(Emi, 'EMI', 'emiNumber');
@@ -144,8 +161,14 @@ export const updateEmi = async (req, res, next) => {
       if (!canUserWriteBranch(req.user, branchRes.branch)) return denyBranchAccess(res, req, branchRes.branch, 'EMI plan');
       req.body.branch = branchRes.branch;
     }
-    const merged = clean(req.body, {
-      productName: doc.productName, category: doc.category, principal: doc.principal, emiCount: doc.emiCount,
+    const catDoc = (req.body?.categoryId !== undefined || req.body?.category !== undefined)
+      ? await resolveCategoryRef(ExpenseCategory, req.body || {})
+      : null;
+    const merged = clean({
+      ...(req.body || {}),
+      ...(catDoc ? { categoryId: catDoc._id, category: catDoc.name } : {})
+    }, {
+      productName: doc.productName, category: doc.category, categoryId: doc.categoryId || null, principal: doc.principal, emiCount: doc.emiCount,
       interestRate: doc.interestRate, startDate: doc.startDate, emiDate: doc.emiDate || doc.startDate, paidCount: doc.paidCount,
       initialPayment: doc.initialPayment || 0, processingCharges: doc.processingCharges || 0, transactionFee: doc.transactionFee || 0,
       branch: doc.branch, notes: doc.notes, attachments: doc.attachments || []

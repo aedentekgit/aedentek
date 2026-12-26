@@ -21,6 +21,7 @@ import {
 import {
   validateBranchSelection,
   branchScopeMongoFilter,
+  branchMatchFilter,
   canUserAccessBranch,
   canUserWriteBranch,
   resolveScopedWriteBranch,
@@ -186,10 +187,11 @@ export const runPayroll = async (req, res, next) => {
     }
 
     // "All Branches" overlaps every branch-specific run for the same period, so
-    // running both would pay the same staff twice.
-    const overlap = branch === 'All Branches'
-      ? await PayrollRun.findOne({ period })
-      : await PayrollRun.findOne({ period, branch: 'All Branches' });
+    // running both would pay the same staff twice. Also check overlapping multi-branch runs.
+    const overlapFilter = branch === 'All Branches'
+      ? { period }
+      : { period, $or: [{ branch: 'All Branches' }, ...(branchMatchFilter(branch) ? [{ branch: branchMatchFilter(branch) }] : [])] };
+    const overlap = await PayrollRun.findOne(overlapFilter);
     if (overlap) {
       return res.status(409).json({
         success: false,
@@ -198,7 +200,10 @@ export const runPayroll = async (req, res, next) => {
     }
 
     const staffQuery = { status: 'Active' };
-    if (branch !== 'All Branches') staffQuery.branch = branch;
+    if (branch !== 'All Branches') {
+      const bf = branchMatchFilter(branch);
+      if (bf) staffQuery.branch = bf;
+    }
     const staffList = await Staff.find(staffQuery).sort({ name: 1 });
 
     if (!staffList.length) {

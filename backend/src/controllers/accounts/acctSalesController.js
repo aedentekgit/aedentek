@@ -105,7 +105,9 @@ const resolveCostOfGoods = async (invoice) => {
 // ---------------------------------------------------------------------------
 export const getAllSales = async (req, res, next) => {
   try {
-    const { status, branch, q } = req.query;
+    const { status, branch, q, from, to, startDate, endDate, date } = req.query;
+    const effFrom = from || startDate || date || '';
+    const effTo = to || endDate || date || '';
     const brCheck = branchScopeMongoFilter(req.user, branch);
     if (brCheck.unauthorized) {
       return res.status(200).json({
@@ -118,6 +120,11 @@ export const getAllSales = async (req, res, next) => {
     const query = {};
     if (status && status !== 'All') query.status = status;
     if (brCheck.filter) query.branch = brCheck.filter;
+    if (effFrom || effTo) {
+      query.invoiceDate = {};
+      if (effFrom) query.invoiceDate.$gte = effFrom;
+      if (effTo) query.invoiceDate.$lte = effTo;
+    }
     if (q && q.trim()) {
       const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ invoiceNumber: rx }, { customer: rx }, { notes: rx }];
@@ -341,7 +348,9 @@ export const collectPayment = async (req, res, next) => {
 // ---------------------------------------------------------------------------
 export const getAllCreditNotes = async (req, res, next) => {
   try {
-    const { status, branch, q } = req.query;
+    const { status, branch, q, from, to, startDate, endDate, date } = req.query;
+    const effFrom = from || startDate || date || '';
+    const effTo = to || endDate || date || '';
     const brCheck = branchScopeMongoFilter(req.user, branch);
     if (brCheck.unauthorized) {
       return res.status(200).json({
@@ -354,6 +363,11 @@ export const getAllCreditNotes = async (req, res, next) => {
     const query = {};
     if (status && status !== 'All') query.status = status;
     if (brCheck.filter) query.branch = brCheck.filter;
+    if (effFrom || effTo) {
+      query.date = {};
+      if (effFrom) query.date.$gte = effFrom;
+      if (effTo) query.date.$lte = effTo;
+    }
     if (q && q.trim()) {
       const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ creditNoteNumber: rx }, { customer: rx }, { referenceInvoice: rx }];

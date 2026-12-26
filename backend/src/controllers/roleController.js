@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 import Role from '../models/Role.js';
 import User from '../models/User.js';
 import Branch from '../models/Branch.js';
-import { parseBranchQueryFilter, userAllowedBranches } from '../utils/branchHelper.js';
+import Staff from '../models/Staff.js';
+import { parseBranchQueryFilter, userAllowedBranches, splitBranchList } from '../utils/branchHelper.js';
 import {
   ROLES,
   ROLE_ALLOWED_PAGES,
@@ -41,10 +42,10 @@ export function derivePermissionsFromPages(pages = [], isAdminRole = false, acce
   const canEdit = (p) => (access && access[p] ? Boolean(access[p].edit) : set.has(p));
   const canDel = (p) => (access && access[p] ? Boolean(access[p].delete) : false);
 
-  const wsPages = ['/today', '/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach'];
+  const wsPages = ['/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach'];
   const hasWorkspace = wsPages.some((p) => set.has(p));
-  const wsWrite = ['/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach'].some((p) => canEdit(p));
-  const wsDel = ['/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach'].some((p) => canDel(p));
+  const wsWrite = ['/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach'].some((p) => canEdit(p));
+  const wsDel = ['/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach'].some((p) => canDel(p));
 
   const hasFinance = set.has('/finance');
   const hasFinanceSettings = set.has('/finance/settings');
@@ -234,14 +235,14 @@ export function roleAssignDenial(actor, targetRoleDoc) {
 export function roleSupportsBranch(roleDoc, branchName) {
   if (!roleDoc) return false;
   if (roleDoc.isSystem && (roleDoc.key === 'branchadmin' || roleDoc.slug === 'branch-admin')) return true;
-  const target = String(branchName || '').trim();
-  if (!target || /^all(\s+branches)?$/i.test(target)) return true;
+  const targets = splitBranchList(branchName);
+  if (!targets.length || targets.some((t) => /^all(\s+branches)?$/i.test(t))) return true;
   const branches = Array.isArray(roleDoc.branches) ? roleDoc.branches : [];
   const scope = roleDoc.accessScope || (branches.some((b) => /^all(\s+branches)?$/i.test(String(b || ''))) ? 'global' : 'branch');
   if (scope === 'global') return true;
   if (!branches.length || branches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')))) return true;
-  const lower = target.toLowerCase();
-  return branches.some((b) => String(b || '').trim().toLowerCase() === lower);
+  const allowedLow = new Set(branches.map((b) => String(b || '').trim().toLowerCase()));
+  return targets.every((t) => allowedLow.has(t.toLowerCase()));
 }
 
 // ---------------------------------------------------------------------------
@@ -305,7 +306,7 @@ const SYSTEM_ROLE_SEEDS = [
     permissionTokens: [],
     access: (() => {
       const a = buildAccessFromPages(ROLE_ALLOWED_PAGES[ROLES.MANAGER], { edit: true, del: false, isSuperAdmin: false });
-      for (const wp of ['/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach']) {
+      for (const wp of ['/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach']) {
         if (a[wp]) a[wp].delete = true;
       }
       return a;
@@ -428,6 +429,20 @@ export const seedRoles = async () => {
             existing.access = { ...(existing.access || {}), '/hr/logins': { view: true, edit: true, delete: true, own: false } };
             dirty = true;
           }
+        }
+        if (['branchadmin', 'manager', 'staff'].includes(effectiveSeed.key) && existing.allowedPages?.includes('/inbox') && (!existing.access || !existing.access['/team-chat'])) {
+          if (!existing.allowedPages.includes('/team-chat')) {
+            existing.allowedPages = [...existing.allowedPages, '/team-chat'];
+          }
+          existing.access = {
+            ...(existing.access || {}),
+            '/team-chat': {
+              view: true,
+              edit: true,
+              delete: effectiveSeed.key === 'branchadmin' || effectiveSeed.key === 'manager'
+            }
+          };
+          dirty = true;
         }
         if (dirty) await existing.save();
       }
@@ -929,7 +944,14 @@ export const updateRole = async (req, res, next) => {
     await role.save();
 
     if (!role.isSystem && oldName !== role.name) {
-      await User.updateMany({ role: oldName }, { $set: { role: role.name, accessLevel: role.name } });
+      await User.updateMany(
+        { $or: [{ roleId: role._id }, { role: oldName }] },
+        { $set: { role: role.name, accessLevel: role.name, roleId: role._id } }
+      );
+      await Staff.updateMany(
+        { $or: [{ roleId: role._id }, { accessLevel: oldName }] },
+        { $set: { accessLevel: role.name, roleId: role._id } }
+      );
     }
 
     return res.status(200).json({

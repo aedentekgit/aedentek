@@ -98,7 +98,7 @@ export const RBAC_PERMISSIONS = {
 // Explicit page/route access matrix per role (mirrors frontend route guard)
 export const ROLE_ALLOWED_PAGES = {
   [ROLES.ADMIN]: [
-    '/today', '/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach',
+    '/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach',
     '/finance', '/finance/settings', '/accounts', '/hr', '/hr/staff', '/hr/offer-letters',
     '/hr/attendance', '/hr/leave', '/hr/salary', '/hr/advances', '/hr/adjustments', '/hr/payroll',
     '/masters', '/hr/branches', '/hr/shifts', '/hr/leave-types', '/hr/roles', '/hr/offer-letter-templates',
@@ -106,12 +106,12 @@ export const ROLE_ALLOWED_PAGES = {
     '/team', '/hr/logins', '/library', '/settings', '/profile', '/support'
   ],
   [ROLES.MANAGER]: [
-    '/today', '/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach',
+    '/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach',
     '/finance', '/accounts', '/hr', '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/leave',
     '/team', '/library', '/profile', '/support'
   ],
   [ROLES.STAFF]: [
-    '/today', '/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach',
+    '/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach',
     '/library', '/profile', '/support'
   ]
 };
@@ -216,7 +216,7 @@ export const isPageOwnOnly = (user, page) => {
  * Resolves live policy (allowedPages, access matrix, branch scope, full-access flags) from MongoDB,
  * falling back to static defaults when DB is unavailable or no role doc exists.
  */
-export const resolveRolePolicy = async (roleName) => {
+export const resolveRolePolicy = async (roleName, roleId = null) => {
   const role = normalizeRole(roleName);
   const fallbackPages = ROLE_ALLOWED_PAGES[role] || ROLE_ALLOWED_PAGES[ROLES.STAFF];
   const fallbackPerms = RBAC_PERMISSIONS[role] || RBAC_PERMISSIONS[ROLES.STAFF];
@@ -225,10 +225,12 @@ export const resolveRolePolicy = async (roleName) => {
 
   if (mongoose.connection.readyState !== 1) {
     return {
+      roleId: '',
       role,
       roleKey: defaultKey,
       allowedPages: fallbackPages,
       allowedBranches: ['All Branches'],
+      allowedBranchIds: [],
       accessScope: 'global',
       branchUniversalAccess: true,
       hasFullAccess: defaultFull,
@@ -241,10 +243,16 @@ export const resolveRolePolicy = async (roleName) => {
     };
   }
   try {
-    const escaped = role.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const doc = await Role.findOne({
-      $or: [{ name: new RegExp(`^${escaped}$`, 'i') }, { key: role.toLowerCase() }]
-    }).lean();
+    let doc = null;
+    if (roleId && mongoose.Types.ObjectId.isValid(String(roleId))) {
+      doc = await Role.findById(roleId).lean();
+    }
+    if (!doc) {
+      const escaped = role.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      doc = await Role.findOne({
+        $or: [{ name: new RegExp(`^${escaped}$`, 'i') }, { key: role.toLowerCase() }]
+      }).lean();
+    }
     if (doc) {
       const inactive = doc.isActive === false || doc.status === 'Inactive';
       const branches = Array.isArray(doc.branches) && doc.branches.length ? doc.branches : ['All Branches'];
@@ -257,11 +265,13 @@ export const resolveRolePolicy = async (roleName) => {
         ? normalizeClientSections(doc.allowedClientSections)
         : (hasClientsInDoc ? [...CLIENT_SECTION_IDS] : []);
       return {
+        roleId: doc._id ? String(doc._id) : '',
         role: doc.name,
         roleKey: doc.key || doc.slug || defaultKey,
         allowedPages: Array.isArray(doc.allowedPages) && doc.allowedPages.length ? doc.allowedPages : fallbackPages,
         allowedClientSections: clientSections,
         allowedBranches: branches,
+        allowedBranchIds: Array.isArray(doc.branchIds) ? doc.branchIds.map(String) : [],
         accessScope: scope,
         branchUniversalAccess: doc.branchUniversalAccess !== false,
         hasFullAccess: full,
@@ -276,10 +286,12 @@ export const resolveRolePolicy = async (roleName) => {
     }
   } catch {}
   return {
+    roleId: '',
     role,
     roleKey: defaultKey,
     allowedPages: fallbackPages,
     allowedBranches: ['All Branches'],
+    allowedBranchIds: [],
     accessScope: 'global',
     branchUniversalAccess: true,
     hasFullAccess: defaultFull,
@@ -306,6 +318,7 @@ export const generateToken = (user, { sessionStart } = {}) => {
     username: user.username || user.email || 'user',
     name: user.name || 'User',
     email: user.email || '',
+    roleId: user.roleId ? String(user.roleId) : '',
     role: role,
     accessLevel: role
   };
@@ -397,6 +410,7 @@ export const authenticateUser = async (req, res, next) => {
         detectedRole = normalizeRole(
           allowInsecureAuth ? (roleHeader || decoded.role || decoded.accessLevel) : (decoded.role || decoded.accessLevel)
         );
+        var detectedRoleId = decoded.roleId || null;
         userId = decoded.id || decoded.userId || userId;
         userUsername = decoded.username || '';
         userName = decoded.name || decoded.username || userName;
@@ -405,7 +419,7 @@ export const authenticateUser = async (req, res, next) => {
 
         // Live database verification for real persisted users (checks active status, authKey revocation, and role sync)
         if (userId && mongoose.Types.ObjectId.isValid(String(userId)) && mongoose.connection.readyState === 1) {
-          const dbUser = await User.findById(userId).select('username name email phone branch role accessLevel active authKey passwordChangedAt lastLogin');
+          const dbUser = await User.findById(userId).select('username name email phone branch branchIds allBranches roleId role accessLevel active authKey passwordChangedAt lastLogin');
           if (!dbUser) {
             if (decoded.ak || !allowInsecureAuth) {
               res.clearCookie('tessly_jwt');
@@ -437,12 +451,14 @@ export const authenticateUser = async (req, res, next) => {
             }
             if (!allowInsecureAuth || !roleHeader) {
               detectedRole = normalizeRole(dbUser.role || dbUser.accessLevel);
+              if (dbUser.roleId) detectedRoleId = String(dbUser.roleId);
             }
             userUsername = dbUser.username || userUsername;
             userName = dbUser.name || dbUser.username || userName;
             userEmail = dbUser.email || userEmail;
             userPhone = dbUser.phone || '';
             var userBranch = dbUser.branch || '';
+            var userBranchIds = Array.isArray(dbUser.branchIds) ? dbUser.branchIds.map(String) : [];
             passwordChangedAt = dbUser.passwordChangedAt || null;
             lastLogin = dbUser.lastLogin || null;
           }
@@ -478,7 +494,7 @@ export const authenticateUser = async (req, res, next) => {
     else detectedRole = ROLES.ADMIN;
   }
 
-  const policy = await resolveRolePolicy(detectedRole);
+  const policy = await resolveRolePolicy(detectedRole, (allowInsecureAuth && roleHeader) ? null : (typeof detectedRoleId !== 'undefined' ? detectedRoleId : null));
 
   if (policy.inactive) {
     res.clearCookie('tessly_jwt');
@@ -505,8 +521,10 @@ export const authenticateUser = async (req, res, next) => {
     email: userEmail,
     phone: typeof userPhone === 'string' ? userPhone : '',
     branch: cleanUserBranch,
+    branchIds: typeof userBranchIds !== 'undefined' ? userBranchIds : [],
     passwordChangedAt: typeof passwordChangedAt !== 'undefined' ? passwordChangedAt : null,
     lastLogin: typeof lastLogin !== 'undefined' ? lastLogin : null,
+    roleId: policy.roleId || '',
     role: policy.role,
     roleKey: policy.roleKey,
     accessLevel: policy.role,
@@ -523,6 +541,7 @@ export const authenticateUser = async (req, res, next) => {
     allowedPages: policy.allowedPages,
     allowedClientSections: Array.isArray(policy.allowedClientSections) ? policy.allowedClientSections : [...CLIENT_SECTION_IDS],
     allowedBranches: effectiveBranches,
+    allowedBranchIds: Array.isArray(policy.allowedBranchIds) ? policy.allowedBranchIds : [],
     permissions: policy.permissions
   };
 
@@ -574,6 +593,7 @@ export function resolveEndpointPageAction(req) {
   if (path.startsWith('/api/deals')) return { page: '/deals', action };
   if (path.startsWith('/api/projects')) return { page: '/projects', action };
   if (path.startsWith('/api/inbox')) return { page: '/inbox', action };
+  if (path.startsWith('/api/team-chat')) return { page: '/team-chat', action };
   if (path.startsWith('/api/calendar/tasks')) return { page: '/calendar', action };
   if (path.startsWith('/api/outreach')) return { page: '/outreach', action };
   if (path.startsWith('/api/playbooks')) return { page: '/library', action };

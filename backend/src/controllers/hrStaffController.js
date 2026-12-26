@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Staff from '../models/Staff.js';
+import Client from '../models/Client.js';
 import SalaryStructure from '../models/SalaryStructure.js';
 import User, { generateAuthKey } from '../models/User.js';
 import SalaryAdvance from '../models/SalaryAdvance.js';
@@ -12,16 +13,25 @@ import {
   branchScopeMongoFilter,
   canUserAccessBranch,
   canUserWriteBranch,
-  denyBranchAccess
+  denyBranchAccess,
+  splitBranchList
 } from '../utils/branchHelper.js';
 import Role from '../models/Role.js';
 import { roleAssignDenial, roleBranchesDenial, roleSupportsBranch } from './roleController.js';
 
 const escapeRegex = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-async function findRoleDoc(roleName) {
+async function findRoleDoc(roleName, roleId = null) {
+  if (roleId && mongoose.Types.ObjectId.isValid(String(roleId))) {
+    const byId = await Role.findById(roleId).lean();
+    if (byId) return byId;
+  }
   const clean = String(roleName || '').trim();
   if (!clean) return null;
+  if (mongoose.Types.ObjectId.isValid(clean)) {
+    const byId = await Role.findById(clean).lean();
+    if (byId) return byId;
+  }
   const rx = new RegExp(`^${escapeRegex(clean)}$`, 'i');
   return Role.findOne({ $or: [{ name: rx }, { slug: clean.toLowerCase() }, { key: clean.toLowerCase() }] }).lean();
 }
@@ -120,10 +130,12 @@ const syncUserAccount = async (staff, rawPassword = null) => {
     return existing || null;
   }
 
+  const roleDoc = await findRoleDoc(normalizedRole, staff.roleId || null);
   const payload = {
     username,
     email,
     branch: staff.branch || '',
+    roleId: staff.roleId || (roleDoc ? roleDoc._id : null),
     role: normalizedRole,
     accessLevel: normalizedRole,
     staffRef: staff._id,
@@ -190,7 +202,7 @@ export const getAllStaff = async (req, res, next) => {
         activeStaff: all.filter((s) => s.status === 'Active').length,
         onLeave: all.filter((s) => s.status === 'On Leave').length,
         trainers: trainers.length,
-        branches: [...new Set(all.map((s) => s.branch).filter(Boolean))]
+        branches: [...new Set(all.flatMap((s) => splitBranchList(s.branch)))]
       }
     });
   } catch (error) {
@@ -203,7 +215,9 @@ export const getAllStaff = async (req, res, next) => {
 // ---------------------------------------------------------------------------
 export const getStaffBranches = async (req, res, next) => {
   try {
-    const branches = (await Staff.distinct('branch')).filter((b) => b && canUserAccessBranch(req.user, b));
+    const rawBranches = await Staff.distinct('branch');
+    const branches = [...new Set(rawBranches.flatMap((b) => splitBranchList(b)))]
+      .filter((b) => b && canUserAccessBranch(req.user, b));
     return res.status(200).json({
       success: true,
       message: 'Branches retrieved successfully',
@@ -291,19 +305,20 @@ export const createStaff = async (req, res, next) => {
       }
     }
     const rawPassword = body.password ? String(body.password) : '';
-    const normalizedAccess = normalizeRole(body.accessLevel || 'Staff');
+    const requestedRoleDoc = await findRoleDoc(body.accessLevel || body.role || 'Staff', body.roleId || null);
+    const normalizedAccess = requestedRoleDoc ? requestedRoleDoc.name : normalizeRole(body.accessLevel || 'Staff');
     const cleanUsername = String(body.username || '').trim().toLowerCase();
     const cleanEmail = String(body.email || '').trim().toLowerCase();
 
     if (body.createLogin) {
-      const targetRoleDoc = await findRoleDoc(normalizedAccess);
+      const targetRoleDoc = requestedRoleDoc || (await findRoleDoc(normalizedAccess, body.roleId || null));
       if (targetRoleDoc && !roleSupportsBranch(targetRoleDoc, body.branch)) {
         return res.status(400).json({
           success: false,
           message: `Role '${targetRoleDoc.name}' is restricted to branch(es): ${(targetRoleDoc.branches || []).join(', ')}. It cannot be assigned to '${body.branch}'.`
         });
       }
-      const targetPolicy = await resolveRolePolicy(normalizedAccess);
+      const targetPolicy = await resolveRolePolicy(normalizedAccess, targetRoleDoc?._id || body.roleId || null);
       const isAdminTierRole =
         normalizedAccess === ROLES.ADMIN ||
         targetPolicy.isSuperAdmin ||
@@ -323,7 +338,7 @@ export const createStaff = async (req, res, next) => {
         if (assignErr) {
           return res.status(403).json({ success: false, message: assignErr });
         }
-        const brErr = roleBranchesDenial(req.user, [body.branch]);
+        const brErr = roleBranchesDenial(req.user, splitBranchList(body.branch));
         if (brErr) {
           return res.status(403).json({ success: false, message: brErr });
         }
@@ -358,7 +373,14 @@ export const createStaff = async (req, res, next) => {
     const staffCode = body.staffCode || (await nextStaffCode(body.branch));
     const employeeCode = body.employeeCode || (await nextEmployeeCode());
 
-    const staffPayload = { ...body, staffCode, employeeCode, password: '' };
+    const staffPayload = {
+      ...body,
+      staffCode,
+      employeeCode,
+      password: '',
+      roleId: requestedRoleDoc ? requestedRoleDoc._id : null,
+      accessLevel: normalizedAccess
+    };
     if (body.createLogin) {
       staffPayload.username = cleanUsername;
       staffPayload.accessLevel = normalizedAccess;
@@ -441,19 +463,25 @@ export const updateStaff = async (req, res, next) => {
     const effectiveCreateLogin = body.createLogin !== undefined ? Boolean(body.createLogin) : Boolean(staff.createLogin);
     const effectiveUsername = String(body.username !== undefined ? body.username : (staff.username || '')).trim().toLowerCase();
     const effectiveEmail = String(body.email !== undefined ? body.email : (staff.email || '')).trim().toLowerCase();
-    const effectiveAccess = normalizeRole(body.accessLevel !== undefined ? body.accessLevel : (staff.accessLevel || 'Staff'));
+    const requestedRoleDoc = await findRoleDoc(
+      body.accessLevel !== undefined ? body.accessLevel : (staff.accessLevel || 'Staff'),
+      body.roleId !== undefined ? body.roleId : (staff.roleId || null)
+    );
+    const effectiveAccess = requestedRoleDoc
+      ? requestedRoleDoc.name
+      : normalizeRole(body.accessLevel !== undefined ? body.accessLevel : (staff.accessLevel || 'Staff'));
 
     if (effectiveCreateLogin) {
       const effectiveBranch = body.branch || staff.branch;
-      const targetRoleDoc = await findRoleDoc(effectiveAccess);
+      const targetRoleDoc = requestedRoleDoc || (await findRoleDoc(effectiveAccess, body.roleId || staff.roleId || null));
       if (targetRoleDoc && effectiveBranch && !roleSupportsBranch(targetRoleDoc, effectiveBranch)) {
         return res.status(400).json({
           success: false,
           message: `Role '${targetRoleDoc.name}' is restricted to branch(es): ${(targetRoleDoc.branches || []).join(', ')}. It cannot be assigned to '${effectiveBranch}'.`
         });
       }
-      const targetPolicy = await resolveRolePolicy(effectiveAccess);
-      const prevPolicy = await resolveRolePolicy(normalizeRole(staff.accessLevel || 'Staff'));
+      const targetPolicy = await resolveRolePolicy(effectiveAccess, targetRoleDoc?._id || body.roleId || staff.roleId || null);
+      const prevPolicy = await resolveRolePolicy(normalizeRole(staff.accessLevel || 'Staff'), staff.roleId || null);
       const isAdminTier = (roleName, pol) =>
         roleName === ROLES.ADMIN ||
         pol.isSuperAdmin ||
@@ -513,9 +541,10 @@ export const updateStaff = async (req, res, next) => {
       }
     }
 
+    const prevName = staff.name;
     const allowed = [
       'salutation', 'firstName', 'middleName', 'lastName', 'email', 'phone', 'dob', 'gender', 'maritalStatus',
-      'nationality', 'bloodGroup', 'department', 'role', 'branch', 'branchRef', 'shift', 'shiftName',
+      'nationality', 'bloodGroup', 'department', 'role', 'roleId', 'branch', 'branchRef', 'shift', 'shiftName',
       'employmentType', 'joiningDate', 'status', 'basic', 'hra', 'transportAllowance',
       'telephoneAllowance', 'foodAllowance', 'specialAllowance', 'otherEarnings', 'otherDeductions',
       'bankName', 'accountNumber', 'ifscCode', 'iban', 'createLogin', 'username', 'accessLevel',
@@ -526,11 +555,23 @@ export const updateStaff = async (req, res, next) => {
       if (body[field] !== undefined) staff[field] = body[field];
     }
     if (body.username !== undefined) staff.username = effectiveUsername;
-    if (body.accessLevel !== undefined) staff.accessLevel = effectiveAccess;
+    if (body.accessLevel !== undefined || body.roleId !== undefined) {
+      staff.accessLevel = effectiveAccess;
+      if (requestedRoleDoc) staff.roleId = requestedRoleDoc._id;
+    } else if (!staff.roleId && requestedRoleDoc) {
+      staff.roleId = requestedRoleDoc._id;
+    }
     if (body.documents !== undefined) staff.documents = body.documents;
     staff.password = '';
 
     await staff.save();
+    if (staff.name && staff.name !== prevName) {
+      await Client.updateMany(
+        { 'projects.leadEngineerId': staff._id },
+        { $set: { 'projects.$[p].leadEngineer': staff.name } },
+        { arrayFilters: [{ 'p.leadEngineerId': staff._id }] }
+      );
+    }
     await syncSalaryStructure(staff);
     await syncUserAccount(staff, rawPassword || null);
     staff.password = '';

@@ -761,7 +761,7 @@ function ClientDirectoryMaster({ openId }) {
                           })
                         ]
                       }),
-                      jsx(BranchSelectField, { value: formBranch, onChange: (e) => setFormBranch(e.target.value) }),
+                      jsx(BranchSelectField, { value: formBranch, multiple: false, onChange: (e) => setFormBranch(e.target.value) }),
                       jsxs('label', {
                         className: 'field',
                         children: [
@@ -870,8 +870,9 @@ function Client360CommandCenter({ id }) {
   const [showAddCredModal, setShowAddCredModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [previewInvoice, setPreviewInvoice] = useState(null);
-  // --- Service types (active only), projects, contracts, invoice filter ---
+  // --- Service types (active only), staff list, projects, contracts, invoice filter ---
   const [serviceTypes, setServiceTypes] = useState([]);
+  const [staffList, setStaffList] = useState([]);
   const [projModal, setProjModal] = useState(null); // { id?, ...form }
   const [docModal, setDocModal] = useState(null); // { id?, ...form }
   const [invProjFilter, setInvProjFilter] = useState('all');
@@ -924,6 +925,7 @@ function Client360CommandCenter({ id }) {
   const [newHosting, setNewHosting] = useState('');
   const [newSslExpiry, setNewSslExpiry] = useState('');
   const [newCredType, setNewCredType] = useState('');
+  const [newCredServiceTypeId, setNewCredServiceTypeId] = useState('');
   const [newCredUrl, setNewCredUrl] = useState('');
   const [newCredUser, setNewCredUser] = useState('');
   const [newCredPass, setNewCredPass] = useState('');
@@ -953,7 +955,8 @@ function Client360CommandCenter({ id }) {
     loadClientDetails({ silent: true });
     apiFetch('/api/project-stages?status=Active').then((r) => { if (r.ok) setActiveStages(r.data.data || []); });
     apiFetch('/api/service-types?status=Active').then((r) => { if (r.ok) setServiceTypes(r.data.data || []); });
-  }, ['clients', 'invoices', 'propagations', 'projects', 'service-types', 'project-stages', 'accounts', 'branches']);
+    apiFetch('/api/staff?status=Active').then((r) => { if (r.ok) setStaffList(r.data?.data || []); }).catch(() => {});
+  }, ['clients', 'invoices', 'propagations', 'projects', 'service-types', 'project-stages', 'accounts', 'branches', 'staff']);
 
   // Copy to clipboard helper
   const copyToClipboard = (text, label) => {
@@ -1070,10 +1073,13 @@ function Client360CommandCenter({ id }) {
     e.preventDefault();
     if (!newCredUser.trim()) return;
     const editingCred = !!editCredId;
+    const isHexId = /^[0-9a-fA-F]{24}$/.test(String(newCredServiceTypeId || ''));
+    const chosenSt = serviceTypes.find((t) => String(t._id) === String(newCredServiceTypeId || ''));
     const res = await apiFetch(editingCred ? `${API_BASE}/${id}/credentials/${editCredId}` : `${API_BASE}/${id}/credentials`, {
       method: editingCred ? 'PUT' : 'POST',
       body: JSON.stringify({
-        type: newCredType,
+        serviceTypeId: isHexId ? newCredServiceTypeId : null,
+        type: chosenSt ? chosenSt.name : (newCredType || newCredServiceTypeId || 'Cloud Console'),
         loginUrl: newCredUrl.trim(),
         username: newCredUser.trim(),
         password: newCredPass.trim(),
@@ -1121,9 +1127,10 @@ function Client360CommandCenter({ id }) {
   const summary = client?.financialSummary || { totalBilled: 0, totalPaid: 0, totalOutstanding: 0 };
   const hasDebt = summary.totalOutstanding > 0;
 
-  // Active service types feed the Login Credentials dropdown
+  // Active service types & staff feed the Credentials and Project Lead Engineer dropdowns
   useEffect(() => {
     apiFetch('/api/service-types?status=Active').then((r) => { if (r.ok) setServiceTypes(r.data.data || []); });
+    apiFetch('/api/staff?status=Active').then((r) => { if (r.ok) setStaffList(r.data?.data || []); }).catch(() => {});
   }, []);
 
   const projects = client?.projects || [];
@@ -1207,10 +1214,22 @@ function Client360CommandCenter({ id }) {
     if (res.ok) { toast('Billing month deleted', { icon: 'trash' }); await loadClientDetails(); }
   };
 
-  const blankProj = { title: '', description: '', contractValue: '', totalMilestones: '', milestonesCompleted: '', leadEngineer: '', startDate: '', targetDate: '', status: '', stageIds: [] };
+  const blankProj = { title: '', description: '', contractValue: '', totalMilestones: '', milestonesCompleted: '', leadEngineerId: '', leadEngineer: '', startDate: '', targetDate: '', status: '', stageIds: [] };
   const openProjModal = (p) => {
     setFormErr('');
-    setProjModal(p ? { id: p.id, title: p.title || '', description: p.description || '', contractValue: p.contractValue ?? 0, totalMilestones: p.totalMilestones || 1, milestonesCompleted: p.milestonesCompleted || 0, leadEngineer: p.leadEngineer || '', startDate: p.startDate || '', targetDate: p.targetDate || '', status: p.status || 'In Progress', stageIds: [...(p.stages || [])].sort((a, b) => a.order - b.order).map((st) => st.stageId) } : { ...blankProj });
+    if (!p) { setProjModal({ ...blankProj }); return; }
+    const matchedStaff = staffList.find((s) =>
+      (p.leadEngineerId && String(s._id) === String(p.leadEngineerId)) ||
+      (p.leadEngineer && String(s.name || '').trim().toLowerCase() === String(p.leadEngineer).trim().toLowerCase())
+    );
+    setProjModal({
+      id: p.id, title: p.title || '', description: p.description || '', contractValue: p.contractValue ?? 0,
+      totalMilestones: p.totalMilestones || 1, milestonesCompleted: p.milestonesCompleted || 0,
+      leadEngineerId: p.leadEngineerId || (matchedStaff ? String(matchedStaff._id) : ''),
+      leadEngineer: p.leadEngineer || (matchedStaff ? matchedStaff.name : ''),
+      startDate: p.startDate || '', targetDate: p.targetDate || '', status: p.status || 'In Progress',
+      stageIds: [...(p.stages || [])].sort((a, b) => a.order - b.order).map((st) => st.stageId)
+    });
   };
   const saveProject = async (e) => {
     e.preventDefault();
@@ -1218,9 +1237,19 @@ function Client360CommandCenter({ id }) {
     if (!m.title.trim()) { setFormErr('Project title is required'); return; }
     if (Number(m.milestonesCompleted) > Number(m.totalMilestones)) { setFormErr('Completed milestones cannot exceed total milestones'); return; }
     if (m.startDate && m.targetDate && m.targetDate < m.startDate) { setFormErr('Target date cannot be before the start date'); return; }
+    const matchedStaff = staffList.find((s) => String(s._id) === String(m.leadEngineerId || ''));
     const res = await apiFetch(m.id ? `${API_BASE}/${id}/projects/${m.id}` : `${API_BASE}/${id}/projects`, {
       method: m.id ? 'PUT' : 'POST',
-      body: JSON.stringify({ ...m, id: undefined, title: m.title.trim(), contractValue: Number(m.contractValue) || 0, totalMilestones: Number(m.totalMilestones) || 1, milestonesCompleted: Number(m.milestonesCompleted) || 0 })
+      body: JSON.stringify({
+        ...m,
+        id: undefined,
+        leadEngineerId: m.leadEngineerId || null,
+        leadEngineer: matchedStaff ? matchedStaff.name : (m.leadEngineer || ''),
+        title: m.title.trim(),
+        contractValue: Number(m.contractValue) || 0,
+        totalMilestones: Number(m.totalMilestones) || 1,
+        milestonesCompleted: Number(m.milestonesCompleted) || 0
+      })
     });
     if (res.ok) { toast(m.id ? 'Project updated' : 'Project created', { icon: 'check' }); setProjModal(null); loadClientDetails(); }
     else setFormErr(res.data?.message || res.error || 'Failed to save project');
@@ -2097,7 +2126,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
           title: 'Login Credentials',
           sub: 'Login credentials (service, URL, username and password) for the client\'s cloud infrastructure, databases and deployment repos.',
           tools: jsx('button', {
-            type: 'button', onClick: () => { setEditCredId(null); setNewCredType(''); setNewCredUrl(''); setNewCredUser(''); setNewCredPass(''); setNewCredNotes(''); setShowAddCredModal(true); },
+            type: 'button', onClick: () => { setEditCredId(null); const firstSt = serviceTypes[0]; setNewCredServiceTypeId(firstSt ? String(firstSt._id) : ''); setNewCredType(firstSt ? firstSt.name : ''); setNewCredUrl(''); setNewCredUser(''); setNewCredPass(''); setNewCredNotes(''); setShowAddCredModal(true); },
             className: 'btn btn--sm btn--primary',
             children: jsxs('span', {
               style: { display: 'flex', alignItems: 'center', gap: 6 },
@@ -2206,7 +2235,20 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                                     type: 'button',
                                     className: 'ibtn ibtn--sm ibtn--bare',
                                     title: 'Edit Login',
-                                    onClick: () => { setEditCredId(c.id); setNewCredType(c.type || 'AWS Cloud'); setNewCredUrl(c.loginUrl || ''); setNewCredUser(c.username || ''); setNewCredPass(''); setNewCredNotes(c.notes || ''); setShowAddCredModal(true); },
+                                    onClick: () => {
+                                      const matchedSt = serviceTypes.find((t) =>
+                                        (c.serviceTypeId && String(t._id) === String(c.serviceTypeId)) ||
+                                        (c.type && String(t.name || '').toLowerCase() === String(c.type).toLowerCase())
+                                      );
+                                      setEditCredId(c.id);
+                                      setNewCredServiceTypeId(c.serviceTypeId ? String(c.serviceTypeId) : (matchedSt ? String(matchedSt._id) : ''));
+                                      setNewCredType(c.type || (matchedSt ? matchedSt.name : ''));
+                                      setNewCredUrl(c.loginUrl || '');
+                                      setNewCredUser(c.username || '');
+                                      setNewCredPass('');
+                                      setNewCredNotes(c.notes || '');
+                                      setShowAddCredModal(true);
+                                    },
                                     children: jsx(Icon, { name: 'edit' })
                                   }),
                                   jsx('button', {
@@ -2893,11 +2935,25 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                           jsx('span', { children: 'Service Type' }),
                           jsxs('select', {
                             className: 'select',
-                            value: newCredType,
-                            onChange: (e) => setNewCredType(e.target.value),
+                            'data-service-type-id': newCredServiceTypeId || '',
+                            value: newCredServiceTypeId || (newCredType ? '__legacy:' + newCredType : ''),
+                            onChange: (e) => {
+                              const v = e.target.value;
+                              if (v.startsWith('__legacy:')) {
+                                setNewCredServiceTypeId('');
+                                setNewCredType(v.slice(9));
+                              } else {
+                                const picked = serviceTypes.find((t) => String(t._id) === String(v));
+                                setNewCredServiceTypeId(v);
+                                setNewCredType(picked ? picked.name : '');
+                              }
+                            },
                             children: [
-                              ...(newCredType && !serviceTypes.some((t) => t.name === newCredType) ? [jsx('option', { value: newCredType, children: newCredType + ' (inactive)' }, '__cur')] : []),
-                              ...serviceTypes.map((t) => jsx('option', { value: t.name, children: t.name }, t._id))
+                              jsx('option', { value: '', children: 'Select service type...' }, '__empty'),
+                              ...(newCredType && !newCredServiceTypeId && !serviceTypes.some((t) => String(t.name || '').toLowerCase() === String(newCredType).toLowerCase())
+                                ? [jsx('option', { value: '__legacy:' + newCredType, children: newCredType + ' (inactive)' }, '__cur')]
+                                : []),
+                              ...serviceTypes.map((t) => jsx('option', { value: String(t._id), children: t.name }, t._id))
                             ]
                           })
                         ]
@@ -2961,7 +3017,30 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                   field('Project Title *', jsx('input', { className: 'input', id: 'proj-title', value: projModal.title, onChange: (e) => setProjModal({ ...projModal, title: e.target.value }) }), true),
                   field('Description', jsx('input', { className: 'input', id: 'proj-desc', value: projModal.description, onChange: (e) => setProjModal({ ...projModal, description: e.target.value }) }), true),
                   field('Contract Value (₹)', jsx('input', { className: 'input', id: 'proj-value', type: 'number', min: 0, value: projModal.contractValue, onChange: (e) => setProjModal({ ...projModal, contractValue: e.target.value }) })),
-                  field('Lead Engineer', jsx('input', { className: 'input', id: 'proj-lead', value: projModal.leadEngineer, onChange: (e) => setProjModal({ ...projModal, leadEngineer: e.target.value }) })),
+                  field('Lead Engineer', staffList.length
+                    ? jsxs('select', {
+                        className: 'select',
+                        id: 'proj-lead',
+                        'data-lead-engineer-id': projModal.leadEngineerId || '',
+                        value: projModal.leadEngineerId || (projModal.leadEngineer ? '__legacy:' + projModal.leadEngineer : ''),
+                        onChange: (e) => {
+                          const v = e.target.value;
+                          if (v.startsWith('__legacy:')) {
+                            setProjModal({ ...projModal, leadEngineerId: '', leadEngineer: v.slice(9) });
+                          } else {
+                            const picked = staffList.find((s) => String(s._id) === String(v));
+                            setProjModal({ ...projModal, leadEngineerId: v, leadEngineer: picked ? picked.name : '' });
+                          }
+                        },
+                        children: [
+                          jsx('option', { value: '', children: 'Select lead engineer...' }, '__empty'),
+                          ...(projModal.leadEngineer && !projModal.leadEngineerId && !staffList.some((s) => String(s.name || '').toLowerCase() === String(projModal.leadEngineer).toLowerCase())
+                            ? [jsx('option', { value: '__legacy:' + projModal.leadEngineer, children: projModal.leadEngineer }, '__cur_le')]
+                            : []),
+                          ...staffList.map((s) => jsx('option', { value: String(s._id), children: s.role ? `${s.name} (${s.role})` : s.name }, s._id))
+                        ]
+                      })
+                    : jsx('input', { className: 'input', id: 'proj-lead', value: projModal.leadEngineer, onChange: (e) => setProjModal({ ...projModal, leadEngineer: e.target.value }) })),
                   field('Total Milestones', jsx('input', { className: 'input', id: 'proj-total', type: 'number', min: 1, value: projModal.totalMilestones, onChange: (e) => setProjModal({ ...projModal, totalMilestones: e.target.value }) })),
                   field('Completed Milestones', jsx('input', { className: 'input', id: 'proj-done', type: 'number', min: 0, value: projModal.milestonesCompleted, onChange: (e) => setProjModal({ ...projModal, milestonesCompleted: e.target.value }) })),
                   field('Start Date', jsx('input', { className: 'input', id: 'proj-start', type: 'date', value: projModal.startDate, onChange: (e) => setProjModal({ ...projModal, startDate: e.target.value }) })),
@@ -3621,7 +3700,7 @@ function ClientFormPage({ editId }) {
   const validateAll = () => {
     const er = {};
     if (!f.company.trim()) er.company = 'Company legal name is required';
-    const brErr = window.TesslyBranch ? window.TesslyBranch.validate(f.branch, { allowAll: false }) : (String(f.branch || '').trim() ? '' : 'Branch is required');
+    const brErr = window.TesslyBranch ? window.TesslyBranch.validate(f.branch, { allowAll: false, allowMultiple: false }) : (String(f.branch || '').trim() ? '' : 'Branch is required');
     if (brErr) er.branch = brErr;
     if (!f.name.trim()) er.name = 'Primary contact name is required';
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) er.email = 'A valid corporate email is required';
@@ -3699,47 +3778,62 @@ function ClientFormPage({ editId }) {
 
   const stepIdentity = jsxs(Fragment, {
     children: [
-      jsx(Panel, {
-        label: 'Brand logo', icon: 'building',
-        children: jsxs('div', {
-          style: { display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' },
-          children: [
-            f.logo
-              ? jsx('img', { id: 'logo-preview', src: f.logo, alt: 'Logo preview', style: { width: 72, height: 72, objectFit: 'contain', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--card)' } })
-              : jsx('div', { id: 'logo-preview-empty', style: { width: 72, height: 72, borderRadius: 14, border: '1px dashed var(--line-2)', display: 'grid', placeItems: 'center', color: 'var(--muted)', background: 'var(--card)' }, children: jsx(Icon, { name: 'building' }) }),
-            jsxs('div', {
-              style: { display: 'grid', gap: 8 },
-              children: [
-                jsx('small', { style: { color: 'var(--muted)' }, children: 'Shown in the Client Directory. PNG, JPG, SVG or WebP up to 1 MB.' }),
-                jsxs('div', {
-                  style: { display: 'flex', gap: 8, flexWrap: 'wrap' },
+      jsxs('div', {
+        className: 'cf-id-top',
+        children: [
+          jsxs('div', {
+            className: 'cf-id-left',
+            children: [
+              jsx(Panel, {
+                label: 'Legal identity', icon: 'note',
+                children: jsxs('div', {
+                  className: 'form-grid form-grid--3', id: 'cf-corporate',
                   children: [
-                    jsxs('label', { className: 'btn btn--sm btn--primary', style: { cursor: 'pointer' }, children: [jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'upload' }), f.logo ? 'Change Logo' : 'Upload Logo'] }), jsx('input', { type: 'file', id: 'logo-input', accept: 'image/*', onChange: onLogo, style: { display: 'none' } })] }),
-                    f.logo ? jsx('button', { type: 'button', className: 'btn btn--sm btn--ghost', id: 'logo-remove', onClick: () => setF((p) => ({ ...p, logo: '' })), children: 'Remove' }) : null
+                    fld('Company Legal Name *', 'company', { placeholder: 'e.g. Acme Technologies Private Limited' }, ''),
+                    fieldS('Category Tier', jsxs('select', { className: 'select', value: f.category, onChange: set('category'), children: [jsx('option', { value: '', children: 'Select category…' }, '__none'), ...['Enterprise', 'SMB', 'Startup'].map((c) => jsx('option', { value: c, children: c }, c))] })),
+                    jsx(BranchSelectField, { value: f.branch, autoDefault: !isEdit, multiple: false, onChange: set('branch'), err: errs.branch })
                   ]
                 })
-              ]
-            })
-          ]
-        })
-      }),
-      jsx(Panel, {
-        label: 'Legal identity', icon: 'note',
-        children: jsxs('div', {
-          className: 'form-grid form-grid--3', id: 'cf-corporate',
-          children: [
-            fld('Company Legal Name *', 'company', { placeholder: 'e.g. Acme Technologies Private Limited' }, ''),
-            fieldS('Category Tier', jsxs('select', { className: 'select', value: f.category, onChange: set('category'), children: [jsx('option', { value: '', children: 'Select category…' }, '__none'), ...['Enterprise', 'SMB', 'Startup'].map((c) => jsx('option', { value: c, children: c }, c))] })),
-            jsx(BranchSelectField, { value: f.branch, onChange: set('branch'), err: errs.branch })
-          ]
-        })
-      }),
-      jsx(Panel, {
-        label: 'Primary contact person', icon: 'user',
-        children: jsxs('div', {
-          className: 'form-grid form-grid--3',
-          children: [fld('Primary Contact Full Name *', 'name'), fld('Official Corporate Email *', 'email', { type: 'email' }), fld('Phone / Hotline *', 'phone')]
-        })
+              }),
+              jsx(Panel, {
+                label: 'Primary contact person', icon: 'user',
+                children: jsxs('div', {
+                  className: 'form-grid form-grid--3',
+                  children: [fld('Primary Contact Full Name *', 'name'), fld('Official Corporate Email *', 'email', { type: 'email' }), fld('Phone / Hotline *', 'phone')]
+                })
+              })
+            ]
+          }),
+          jsxs('div', {
+            className: 'wz-panel cf-logo-panel',
+            children: [
+              jsxs('div', { className: 'wz-panel__label', children: [jsx(Icon, { name: 'building' }), 'Brand logo'] }),
+              jsxs('div', {
+                className: 'cf-logo-drop',
+                children: [
+                  f.logo
+                    ? jsx('img', { id: 'logo-preview', src: f.logo, alt: 'Logo preview', className: 'cf-logo-drop__img' })
+                    : jsx('div', { id: 'logo-preview-empty', className: 'cf-logo-drop__empty', children: jsx(Icon, { name: 'building' }) }),
+                  jsxs('div', {
+                    className: 'cf-logo-drop__actions',
+                    children: [
+                      jsxs('label', {
+                        className: 'btn btn--sm btn--primary cf-logo-drop__btn',
+                        title: 'Shown in the Client Directory. PNG, JPG, SVG or WebP up to 1 MB.',
+                        children: [
+                          jsxs('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 5 }, children: [jsx(Icon, { name: 'upload' }), f.logo ? 'Change Logo' : 'Upload Logo'] }),
+                          jsx('input', { type: 'file', id: 'logo-input', accept: 'image/*', onChange: onLogo, className: 'sr' })
+                        ]
+                      }),
+                      f.logo ? jsx('button', { type: 'button', className: 'btn btn--sm btn--ghost cf-logo-drop__rm', id: 'logo-remove', onClick: () => setF((p) => ({ ...p, logo: '' })), children: 'Remove' }) : null
+                    ]
+                  }),
+                  jsx('small', { className: 'cf-logo-drop__hint', children: 'PNG, JPG, SVG or WebP · 1 MB' })
+                ]
+              })
+            ]
+          })
+        ]
       }),
       jsx(Panel, {
         label: 'Statutory identifiers & location', icon: 'building',
@@ -3886,9 +3980,9 @@ const SVC_API = '/api/service-types';
 
 function ServiceTypesPage() {
   const scopeRef = useScopeRef();
-  const { activeBranch, locked, branches } = useBranch();
+  const { activeBranch, locked, branches, defaultBranch } = useBranch();
   const branchParam = activeBranch && activeBranch !== 'All Branches' ? activeBranch : '';
-  const defaultNewBranch = locked && branches[0] ? branches[0] : 'All Branches';
+  const defaultNewBranch = locked && branches[0] ? branches[0] : (defaultBranch || branches[0] || '');
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [modal, setModal] = useState(null); // null | { id?, name, description, branch, status }
@@ -4018,9 +4112,9 @@ const STG_API = '/api/project-stages';
 
 function ProjectStagesPage() {
   const scopeRef = useScopeRef();
-  const { activeBranch, locked, branches } = useBranch();
+  const { activeBranch, locked, branches, defaultBranch } = useBranch();
   const branchParam = activeBranch && activeBranch !== 'All Branches' ? activeBranch : '';
-  const defaultNewBranch = locked && branches[0] ? branches[0] : 'All Branches';
+  const defaultNewBranch = locked && branches[0] ? branches[0] : (defaultBranch || branches[0] || '');
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [modal, setModal] = useState(null);

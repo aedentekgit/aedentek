@@ -45,7 +45,9 @@ const usedPaidDays = async (staffRef, leaveTypeId, excludeId = null) => {
 // ---------------------------------------------------------------------------
 export const getAllLeaveRequests = async (req, res, next) => {
   try {
-    const { status, staffRef, branch, q } = req.query;
+    const { status, staffRef, branch, q, from, to, startDate, endDate, date } = req.query;
+    const effFrom = String(from || startDate || date || '').trim();
+    const effTo = String(to || endDate || date || '').trim();
     const brCheck = branchScopeMongoFilter(req.user, branch);
     if (brCheck.unauthorized) {
       return res.status(200).json({
@@ -59,6 +61,14 @@ export const getAllLeaveRequests = async (req, res, next) => {
     if (status && status !== 'All') query.status = status;
     if (staffRef) query.staffRef = staffRef;
     if (brCheck.filter) query.branch = brCheck.filter;
+    if (effFrom && effTo) {
+      query.fromDate = { $lte: effTo };
+      query.toDate = { $gte: effFrom };
+    } else if (effFrom) {
+      query.toDate = { $gte: effFrom };
+    } else if (effTo) {
+      query.fromDate = { $lte: effTo };
+    }
     if (q && q.trim()) {
       const rx = safeContains(q.trim());
       query.$or = [{ staffName: rx }, { staffId: rx }, { leaveTypeName: rx }];

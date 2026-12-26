@@ -1,4 +1,5 @@
 import ServiceType from '../models/ServiceType.js';
+import Client from '../models/Client.js';
 import { demoSeedEnabled } from '../utils/demoSeed.js';
 import {
   validateBranchSelection,
@@ -72,6 +73,7 @@ export const updateServiceType = async (req, res, next) => {
     if (!doc) return res.status(404).json({ success: false, message: 'Service type not found' });
     if (!canUserAccessBranch(req.user, doc.branch)) return denyBranchAccess(res, req, doc.branch, 'service type');
     const b = req.body || {};
+    const prevName = doc.name;
     if ('branch' in b) {
       const brRes = await validateBranchSelection(resolveScopedWriteBranch(req.user, b.branch), { allowAll: true, defaultToPrimary: false, fallbackAll: true });
       if (!brRes.ok) return res.status(400).json({ success: false, message: brRes.message });
@@ -91,6 +93,13 @@ export const updateServiceType = async (req, res, next) => {
     if ('description' in b) doc.description = b.description;
     doc.set('code', undefined, { strict: false });
     await doc.save();
+    if (doc.name && doc.name !== prevName) {
+      await Client.updateMany(
+        { 'credentials.serviceTypeId': doc._id },
+        { $set: { 'credentials.$[el].type': doc.name } },
+        { arrayFilters: [{ 'el.serviceTypeId': doc._id }] }
+      );
+    }
     res.json({ success: true, message: 'Service type updated', data: doc });
   } catch (e) { next(e); }
 };
@@ -100,6 +109,11 @@ export const deleteServiceType = async (req, res, next) => {
     const existing = await ServiceType.findById(req.params.id).catch(() => null);
     if (!existing) return res.status(404).json({ success: false, message: 'Service type not found' });
     if (!canUserAccessBranch(req.user, existing.branch)) return denyBranchAccess(res, req, existing.branch, 'service type');
+    await Client.updateMany(
+      { 'credentials.serviceTypeId': existing._id },
+      { $set: { 'credentials.$[el].serviceTypeId': null } },
+      { arrayFilters: [{ 'el.serviceTypeId': existing._id }] }
+    );
     await ServiceType.findByIdAndDelete(req.params.id);
     res.json({ success: true, message: `Service type '${existing.name}' deleted`, data: { _id: existing._id } });
   } catch (e) { next(e); }

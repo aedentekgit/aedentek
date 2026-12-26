@@ -1,11 +1,13 @@
 import Expense from '../../models/accounts/Expense.js';
 import ExpenseCategory from '../../models/accounts/ExpenseCategory.js';
 import StockInward from '../../models/accounts/StockInward.js';
+import Emi from '../../models/accounts/Emi.js';
 import Client from '../../models/Client.js';
 import Staff from '../../models/Staff.js';
 import {
   postJournal, replaceJournalForSource, removeJournalForSource,
-  nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2
+  nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2,
+  resolveCategoryRef, buildCategoryQueryFilter
 } from '../../utils/accountsEngine.js';
 import {
   validateBranchSelection,
@@ -108,6 +110,11 @@ export const getEmployeeExpenseOptions = async (req, res, next) => {
     }
     const query = { status: 'Active' };
     if (brCheck.filter) query.branch = brCheck.filter;
+    if (effFrom || effTo) {
+      query.date = {};
+      if (effFrom) query.date.$gte = effFrom;
+      if (effTo) query.date.$lte = effTo;
+    }
     const docs = await Staff.find(query)
       .select('firstName middleName lastName name role staffCode employeeCode branch status')
       .sort({ name: 1, firstName: 1 })
@@ -128,7 +135,9 @@ export const getEmployeeExpenseOptions = async (req, res, next) => {
 
 export const getAllExpenses = async (req, res, next) => {
   try {
-    const { category, branch, q, from, to, expenseType, clientId, staffId } = req.query;
+    const { category, categoryId, branch, q, from, to, startDate, endDate, date, expenseType, clientId, staffId } = req.query;
+    const effFrom = from || startDate || date || '';
+    const effTo = to || endDate || date || '';
     const brCheck = branchScopeMongoFilter(req.user, branch);
     if (brCheck.unauthorized) {
       return res.status(200).json({
@@ -139,17 +148,30 @@ export const getAllExpenses = async (req, res, next) => {
       });
     }
     const query = {};
-    if (category && category !== 'All') query.category = category;
+    const catFilter = buildCategoryQueryFilter({ categoryId, category });
+    if (catFilter) {
+      if (catFilter.$or) {
+        query.$and = query.$and || [];
+        query.$and.push(catFilter);
+      } else {
+        Object.assign(query, catFilter);
+      }
+    }
     if (expenseType && VALID_EXPENSE_TYPES.includes(expenseType)) {
       query.expenseType = expenseType === 'Normal' ? { $in: ['Normal', null, ''] } : expenseType;
     }
     if (clientId && String(clientId).trim()) query.clientId = String(clientId).trim();
     if (staffId && String(staffId).trim()) query.staffId = String(staffId).trim();
     if (brCheck.filter) query.branch = brCheck.filter;
-    if (from || to) {
+    if (effFrom || effTo) {
       query.date = {};
-      if (from) query.date.$gte = from;
-      if (to) query.date.$lte = to;
+      if (effFrom) query.date.$gte = effFrom;
+      if (effTo) query.date.$lte = effTo;
+    }
+    if (effFrom || effTo) {
+      query.date = {};
+      if (effFrom) query.date.$gte = effFrom;
+      if (effTo) query.date.$lte = effTo;
     }
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
@@ -239,14 +261,19 @@ export const createExpense = async (req, res, next) => {
       return res.status(400).json({ success: false, message: party.error });
     }
 
-    const category = await ExpenseCategory.findOne({ name: body.category });
+    const catDoc = await resolveCategoryRef(ExpenseCategory, body);
+    if (body.categoryId && !catDoc) {
+      return res.status(400).json({ success: false, message: 'Selected expense category was not found' });
+    }
     const expense = await Expense.create({
       ...body,
       expenseType,
       name: titleInfo.name,
       purpose: titleInfo.purpose,
       ...party,
-      accountCode: body.accountCode || category?.accountCode || '5000'
+      categoryId: catDoc ? catDoc._id : null,
+      category: catDoc ? catDoc.name : body.category,
+      accountCode: body.accountCode || catDoc?.accountCode || '5000'
     });
     await syncExpenseJournal(expense);
 
@@ -279,9 +306,23 @@ export const updateExpense = async (req, res, next) => {
       }
       req.body.branch = branchRes.branch;
     }
-    const allowed = ['name', 'purpose', 'description', 'expenseType', 'clientId', 'clientName', 'staffId', 'staffName', 'staffRole', 'category', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
+    const allowed = ['name', 'purpose', 'description', 'expenseType', 'clientId', 'clientName', 'staffId', 'staffName', 'staffRole', 'category', 'categoryId', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
     for (const field of allowed) {
       if (req.body?.[field] !== undefined) expense[field] = req.body[field];
+    }
+    if (req.body?.categoryId !== undefined || req.body?.category !== undefined) {
+      const catDoc = await resolveCategoryRef(ExpenseCategory, {
+        categoryId: req.body?.categoryId,
+        category: req.body?.category
+      });
+      if (req.body?.categoryId && !catDoc) {
+        return res.status(400).json({ success: false, message: 'Selected expense category was not found' });
+      }
+      if (catDoc) {
+        expense.categoryId = catDoc._id;
+        expense.category = catDoc.name;
+        if (!req.body?.accountCode && catDoc.accountCode) expense.accountCode = catDoc.accountCode;
+      }
     }
     expense.expenseType = normalizeExpenseType(expense.expenseType);
     const party = await resolveExpenseParty({
@@ -417,10 +458,27 @@ export const updateExpenseCategory = async (req, res, next) => {
       }
       req.body.branch = branchRes.branch;
     }
+    const oldName = category.name;
     for (const field of ['code', 'name', 'description', 'accountCode', 'branch', 'status']) {
       if (req.body?.[field] !== undefined) category[field] = req.body[field];
     }
     await category.save();
+    if (category.name !== oldName) {
+      await Promise.all([
+        Expense.updateMany(
+          { $or: [{ categoryId: category._id }, { category: oldName }] },
+          { $set: { category: category.name, categoryId: category._id } }
+        ),
+        StockInward.updateMany(
+          { $or: [{ categoryId: category._id }, { category: oldName }] },
+          { $set: { category: category.name, categoryId: category._id } }
+        ),
+        Emi.updateMany(
+          { $or: [{ categoryId: category._id }, { category: oldName }] },
+          { $set: { category: category.name, categoryId: category._id } }
+        )
+      ]);
+    }
     return res.status(200).json({
       success: true,
       message: `Expense category ${category.code} updated successfully`,
@@ -437,11 +495,17 @@ export const deleteExpenseCategory = async (req, res, next) => {
     if (!category) {
       return res.status(404).json({ success: false, message: 'Expense category not found' });
     }
-    const used = await Expense.countDocuments({ category: category.name });
+    const refFilter = { $or: [{ categoryId: category._id }, { category: category.name }] };
+    const [usedExp, usedStock, usedEmi] = await Promise.all([
+      Expense.countDocuments(refFilter),
+      StockInward.countDocuments(refFilter),
+      Emi.countDocuments(refFilter)
+    ]);
+    const used = usedExp + usedStock + usedEmi;
     if (used > 0) {
       return res.status(409).json({
         success: false,
-        message: `Cannot delete "${category.name}" — ${used} expense(s) still use this category`
+        message: `Cannot delete "${category.name}" — ${used} record(s) still use this category`
       });
     }
     await ExpenseCategory.findByIdAndDelete(category._id);
@@ -461,7 +525,9 @@ export const deleteExpenseCategory = async (req, res, next) => {
 
 export const getAllStockInwards = async (req, res, next) => {
   try {
-    const { category, status, branch, q } = req.query;
+    const { category, categoryId, status, branch, q, from, to, startDate, endDate, date } = req.query;
+    const effFrom = from || startDate || date || '';
+    const effTo = to || endDate || date || '';
     const brCheck = branchScopeMongoFilter(req.user, branch);
     if (brCheck.unauthorized) {
       return res.status(200).json({
@@ -472,9 +538,22 @@ export const getAllStockInwards = async (req, res, next) => {
       });
     }
     const query = {};
-    if (category && category !== 'All') query.category = category;
+    const catFilter = buildCategoryQueryFilter({ categoryId, category });
+    if (catFilter) {
+      if (catFilter.$or) {
+        query.$and = query.$and || [];
+        query.$and.push(catFilter);
+      } else {
+        Object.assign(query, catFilter);
+      }
+    }
     if (status && status !== 'All') query.status = status;
     if (brCheck.filter) query.branch = brCheck.filter;
+    if (effFrom || effTo) {
+      query.date = {};
+      if (effFrom) query.date.$gte = effFrom;
+      if (effTo) query.date.$lte = effTo;
+    }
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
       query.$or = [{ inwardNumber: rx }, { supplier: rx }, { supplierInvoice: rx }];
@@ -561,8 +640,16 @@ export const createStockInward = async (req, res, next) => {
       return denyBranchAccess(res, req, body.branch, 'stock inward');
     }
 
+    const catDoc = (body.categoryId || body.category)
+      ? await resolveCategoryRef(ExpenseCategory, body)
+      : null;
     const inwardNumber = await nextEntryNumber(StockInward, 'SI', 'inwardNumber');
-    const inward = await StockInward.create({ ...body, inwardNumber });
+    const inward = await StockInward.create({
+      ...body,
+      categoryId: catDoc ? catDoc._id : null,
+      ...(catDoc ? { category: catDoc.name } : {}),
+      inwardNumber
+    });
     await syncStockJournal(inward);
 
     return res.status(201).json({
@@ -594,9 +681,19 @@ export const updateStockInward = async (req, res, next) => {
       }
       req.body.branch = branchRes.branch;
     }
-    const allowed = ['supplier', 'supplierInvoice', 'date', 'category', 'branch', 'items', 'payments', 'status', 'notes', 'attachments'];
+    const allowed = ['supplier', 'supplierInvoice', 'date', 'category', 'categoryId', 'branch', 'items', 'payments', 'status', 'notes', 'attachments'];
     for (const field of allowed) {
       if (req.body?.[field] !== undefined) inward[field] = req.body[field];
+    }
+    if (req.body?.categoryId !== undefined || req.body?.category !== undefined) {
+      const catDoc = await resolveCategoryRef(ExpenseCategory, {
+        categoryId: req.body?.categoryId,
+        category: req.body?.category
+      });
+      if (catDoc) {
+        inward.categoryId = catDoc._id;
+        inward.category = catDoc.name;
+      }
     }
     await inward.save();
     await syncStockJournal(inward);

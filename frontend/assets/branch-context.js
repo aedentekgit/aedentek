@@ -10,7 +10,12 @@
   var state = {
     activeBranch: 'All Branches',
     branches: [],
+    branchItems: [],
+    nameToId: {},
+    idToName: {},
     defaultBranch: '',
+    defaultBranchId: '',
+    userBranchIds: [],
     loaded: false
   };
   var userSetThisLoad = false;
@@ -20,6 +25,88 @@
     var saved = localStorage.getItem(CACHE_KEY);
     if (saved) state.activeBranch = saved;
   } catch (e) {}
+
+  var ALL_RX = /^all(\s+branches)?$/i;
+
+  function splitList(rawBranch) {
+    var items = Array.isArray(rawBranch)
+      ? rawBranch
+      : (typeof rawBranch === 'string'
+          ? rawBranch.split(',')
+          : (rawBranch == null ? [] : [String(rawBranch)]));
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < items.length; i++) {
+      var clean = String(items[i] == null ? '' : items[i]).trim().replace(/\s+/g, ' ');
+      if (!clean) continue;
+      if (ALL_RX.test(clean)) return ['All Branches'];
+      var low = clean.toLowerCase();
+      if (!seen[low]) {
+        seen[low] = true;
+        out.push(clean);
+      }
+    }
+    return out;
+  }
+
+  function syncBranchMaps(items) {
+    var n2i = {};
+    var i2n = {};
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it || !it.name) continue;
+      var id = String(it._id || it.id || '').trim();
+      var nm = String(it.name).trim();
+      if (id) {
+        n2i[nm.toLowerCase()] = id;
+        i2n[id] = nm;
+      }
+    }
+    state.nameToId = n2i;
+    state.idToName = i2n;
+  }
+
+  function resolveIds(rawBranch) {
+    var tokens = splitList(rawBranch);
+    if (!tokens.length) return { allBranches: false, branchIds: [] };
+    if (tokens.some(function (t) { return ALL_RX.test(t) || /^all$/i.test(t); })) {
+      return { allBranches: true, branchIds: [] };
+    }
+    var ids = [];
+    var seen = {};
+    for (var i = 0; i < tokens.length; i++) {
+      var tok = String(tokens[i] || '').trim();
+      var mapped = state.idToName[tok] ? tok : (state.nameToId[tok.toLowerCase()] || '');
+      if (mapped && !seen[mapped]) {
+        seen[mapped] = true;
+        ids.push(mapped);
+      }
+    }
+    return { allBranches: false, branchIds: ids };
+  }
+
+  function resolveNames(rawIds) {
+    var arr = Array.isArray(rawIds)
+      ? rawIds
+      : (typeof rawIds === 'string' ? rawIds.split(',') : []);
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < arr.length; i++) {
+      var tok = String(arr[i] || '').trim();
+      if (!tok) continue;
+      if (ALL_RX.test(tok) || /^all$/i.test(tok)) return 'All Branches';
+      var nm = state.idToName[tok] || '';
+      if (nm && !seen[nm.toLowerCase()]) {
+        seen[nm.toLowerCase()] = true;
+        out.push(nm);
+      }
+    }
+    return out.join(', ');
+  }
+
+  function formatList(rawBranch) {
+    return splitList(rawBranch).join(', ');
+  }
 
   function getUserBranchMeta() {
     try {
@@ -45,10 +132,11 @@
           if (Array.isArray(parsed) && parsed.length) rawArr = parsed;
         }
       }
-      var hasExplicitMulti = Array.isArray(rawArr) && rawArr.length > 1 && !rawArr.some(function (b) { return /^all(\s+branches)?$/i.test(String(b || '')); });
+      var hasExplicitMulti = Array.isArray(rawArr) && rawArr.length > 1 && !rawArr.some(function (b) { return ALL_RX.test(String(b || '')); });
       if (hasExplicitMulti) return rawArr;
-      if (meta.userBranch && !/^all(\s+branches)?$/i.test(meta.userBranch)) {
-        return [meta.userBranch];
+      var loginTokens = splitList(meta.userBranch).filter(function (b) { return !ALL_RX.test(b); });
+      if (loginTokens.length) {
+        return loginTokens;
       }
       if (Array.isArray(rawArr) && rawArr.length) return rawArr;
     } catch (e) {}
@@ -88,14 +176,23 @@
       }
     }
     var meta = getUserBranchMeta();
+    var scopedSet = new Set(avail.map(function (b) { return String(b || '').trim().toLowerCase(); }));
+    var visibleItems = (state.branchItems || []).filter(function (it) {
+      return allowAll || scopedSet.has(String(it.name || '').trim().toLowerCase());
+    });
+    var defName = avail.includes(state.defaultBranch) ? state.defaultBranch : (avail[0] || state.defaultBranch);
+    var defItem = visibleItems.find(function (it) { return it.name === defName; });
     return {
       activeBranch: active,
       branches: avail,
+      branchItems: visibleItems,
       allBranches: state.branches.slice(),
       allowAll: allowAll,
       locked: locked,
       userBranch: meta.userBranch,
-      defaultBranch: avail.includes(state.defaultBranch) ? state.defaultBranch : (avail[0] || state.defaultBranch),
+      userBranchIds: state.userBranchIds.slice(),
+      defaultBranch: defName,
+      defaultBranchId: (defItem && defItem._id) || state.defaultBranchId || '',
       loaded: state.loaded
     };
   }
@@ -129,7 +226,11 @@
       var json = await res.json();
       if (json && json.success) {
         state.branches = Array.isArray(json.data) ? json.data : [];
+        state.branchItems = Array.isArray(json.branchItems) ? json.branchItems : [];
+        syncBranchMaps(state.branchItems);
         state.defaultBranch = json.defaultBranch || state.branches[0] || '';
+        state.defaultBranchId = json.defaultBranchId || (state.nameToId[String(state.defaultBranch || '').toLowerCase()] || '');
+        state.userBranchIds = Array.isArray(json.userBranchIds) ? json.userBranchIds : [];
         state.loaded = true;
         var avail = scopedBranches(state.branches);
         if (!hasAllBranchesAccess()) {
@@ -149,13 +250,21 @@
 
   function validate(branch, opts) {
     var allowAll = !opts || opts.allowAll !== false;
-    var val = String(branch || '').trim();
-    if (!val) return allowAll ? '' : 'Please select an active branch';
-    if (val === 'All Branches') {
+    var allowMultiple = !opts || opts.allowMultiple !== false;
+    var tokens = splitList(branch);
+    if (!tokens.length) return allowAll ? '' : 'Please select at least one active branch';
+    if (tokens.some(function (t) { return ALL_RX.test(t); })) {
       return allowAll ? '' : 'Please select a specific active branch';
     }
-    if (state.branches.length > 0 && !state.branches.includes(val)) {
-      return 'Selected branch "' + val + '" is inactive or invalid';
+    if (!allowMultiple && tokens.length > 1) {
+      return 'Only 1 branch can be selected';
+    }
+    if (state.branches.length > 0) {
+      for (var i = 0; i < tokens.length; i++) {
+        if (!state.branches.includes(tokens[i])) {
+          return 'Selected branch "' + tokens[i] + '" is inactive or invalid';
+        }
+      }
     }
     return '';
   }
@@ -191,9 +300,10 @@
 
   function matches(recordBranch) {
     if (!state.activeBranch || state.activeBranch === 'All Branches') return true;
-    var b = String(recordBranch || '').trim();
-    if (!b || b === 'All Branches') return true;
-    return b.toLowerCase() === state.activeBranch.toLowerCase();
+    var tokens = splitList(recordBranch);
+    if (!tokens.length || tokens.some(function (b) { return ALL_RX.test(b); })) return true;
+    var target = state.activeBranch.toLowerCase();
+    return tokens.some(function (b) { return b.toLowerCase() === target; });
   }
 
   function subscribe(fn) {
@@ -226,18 +336,30 @@
   window.TesslyBranch = {
     get: function () { return snapshot().activeBranch; },
     list: function () { return snapshot().branches; },
+    items: function () { return snapshot().branchItems; },
     allowAll: hasAllBranchesAccess,
     isLocked: isBranchLocked,
     defaultBranch: function () { return snapshot().defaultBranch; },
+    defaultBranchId: function () { return snapshot().defaultBranchId; },
+    resolveIds: resolveIds,
+    resolveNames: resolveNames,
     snapshot: snapshot,
     set: set,
     refresh: refresh,
     validate: validate,
     matches: matches,
+    splitList: splitList,
+    formatList: formatList,
     subscribe: subscribe,
     queryParam: function () {
       var cur = snapshot().activeBranch;
       return cur && cur !== 'All Branches' ? cur : '';
+    },
+    idParam: function () {
+      var cur = snapshot().activeBranch;
+      if (!cur || cur === 'All Branches') return '';
+      var r = resolveIds(cur);
+      return r.branchIds.length ? r.branchIds.join(',') : '';
     }
   };
 

@@ -10,6 +10,8 @@ const roleSchema = new mongoose.Schema({
   status: { type: String, enum: ['Active', 'Inactive'], default: 'Active', index: true },
   color: { type: String, enum: ['primary', 'cobalt', 'teal', 'amber', 'good', 'slate'], default: 'primary' },
   accessScope: { type: String, enum: ['global', 'branch'], default: 'global', index: true },
+  branchIds: { type: [mongoose.Schema.Types.ObjectId], ref: 'Branch', default: [], index: true },
+  allBranches: { type: Boolean, default: false, index: true },
   branches: { type: [String], default: ['All Branches'], index: true },
   branchUniversalAccess: { type: Boolean, default: true },
   hasFullAccess: { type: Boolean, default: false },

@@ -1,4 +1,5 @@
 import { GstTaxRate } from '../models/GstTaxRate.js';
+import Invoice from '../models/Invoice.js';
 import { getOrInitSettings } from './settingsController.js';
 import {
   validateBranchSelection,
@@ -171,6 +172,7 @@ export const updateTaxRate = async (req, res, next) => {
       await GstTaxRate.updateMany({ _id: { $ne: rate._id } }, { isDefault: false });
     }
 
+    const prevHsn = rate.hsnCode;
     if (hsnCode !== undefined) rate.hsnCode = hsnCode;
     if (gstRate !== undefined) rate.gstRate = gstRate;
     if (taxType !== undefined) rate.taxType = taxType;
@@ -180,6 +182,9 @@ export const updateTaxRate = async (req, res, next) => {
 
     await rate.save();
     if (rate.isDefault) await syncDefaultSlab();
+    if (rate.hsnCode !== undefined && rate.hsnCode !== prevHsn) {
+      await Invoice.updateMany({ gstTaxRateId: rate._id }, { $set: { hsn: rate.hsnCode } });
+    }
 
     return res.status(200).json({
       success: true,
@@ -206,6 +211,13 @@ export const deleteTaxRate = async (req, res, next) => {
     }
     if (!canUserAccessBranch(req.user, existing.branch)) {
       return denyBranchAccess(res, req, existing.branch, 'GST slab');
+    }
+    const inUse = await Invoice.exists({ gstTaxRateId: existing._id });
+    if (inUse) {
+      return res.status(409).json({
+        success: false,
+        message: `Cannot delete GST slab '${existing.hsnCode || existing.serviceName}': referenced by existing invoices`
+      });
     }
     const rate = await GstTaxRate.findByIdAndDelete(req.params.id);
 

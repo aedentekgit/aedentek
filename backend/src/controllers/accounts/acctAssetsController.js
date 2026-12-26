@@ -3,7 +3,8 @@ import AssetCategory from '../../models/accounts/AssetCategory.js';
 import JournalVoucher from '../../models/accounts/JournalVoucher.js';
 import {
   postJournal, replaceJournalForSource, removeJournalForSource, reverseJournalEntry,
-  nextEntryNumber, CASH_ACCOUNT_FOR_MODE, annualDepreciation, bookValue, round2
+  nextEntryNumber, CASH_ACCOUNT_FOR_MODE, annualDepreciation, bookValue, round2,
+  resolveCategoryRef, buildCategoryQueryFilter
 } from '../../utils/accountsEngine.js';
 import {
   validateBranchSelection,
@@ -38,14 +39,22 @@ const syncAssetJournal = async (asset) => {
 
 export const getAllAssets = async (req, res, next) => {
   try {
-    const { category, status, branch, q } = req.query;
+    const { category, categoryId, status, branch, q } = req.query;
     const scopeCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
     if (scopeCheck.unauthorized) {
       return denyBranchAccess(res, req, branch, 'assets');
     }
     const query = {};
     if (scopeCheck.filter) query.branch = scopeCheck.filter;
-    if (category && category !== 'All') query.category = category;
+    const catFilter = buildCategoryQueryFilter({ categoryId, category });
+    if (catFilter) {
+      if (catFilter.$or) {
+        query.$and = query.$and || [];
+        query.$and.push(catFilter);
+      } else {
+        Object.assign(query, catFilter);
+      }
+    }
     if (status && status !== 'All') query.status = status;
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
@@ -77,8 +86,16 @@ export const createAsset = async (req, res, next) => {
     if (!body.assetName || !String(body.assetName).trim()) {
       return res.status(400).json({ success: false, message: 'Asset name is required' });
     }
-    if (!body.category) {
+    if (!body.category && !body.categoryId) {
       return res.status(400).json({ success: false, message: 'Asset category is required' });
+    }
+    const catDoc = await resolveCategoryRef(AssetCategory, body);
+    if (body.categoryId && !catDoc) {
+      return res.status(400).json({ success: false, message: 'Selected asset category was not found' });
+    }
+    if (catDoc) {
+      body.categoryId = catDoc._id;
+      body.category = catDoc.name;
     }
     if (!body.purchaseDate) {
       return res.status(400).json({ success: false, message: 'Purchase date is required' });
@@ -138,12 +155,25 @@ export const updateAsset = async (req, res, next) => {
       req.body.branch = branchRes.branch;
     }
     const allowed = [
-      'assetName', 'category', 'quantity', 'purchaseDate', 'purchaseCost',
+      'assetName', 'category', 'categoryId', 'quantity', 'purchaseDate', 'purchaseCost',
       'usefulLifeYears', 'depreciationMethod', 'depreciationRate', 'salvageValue',
       'location', 'assignedEmployee', 'paymentType', 'paymentMode', 'status', 'branch', 'notes', 'attachments'
     ];
     for (const field of allowed) {
       if (req.body?.[field] !== undefined) asset[field] = req.body[field];
+    }
+    if (req.body?.categoryId !== undefined || req.body?.category !== undefined) {
+      const catDoc = await resolveCategoryRef(AssetCategory, {
+        categoryId: req.body?.categoryId,
+        category: req.body?.category
+      });
+      if (req.body?.categoryId && !catDoc) {
+        return res.status(400).json({ success: false, message: 'Selected asset category was not found' });
+      }
+      if (catDoc) {
+        asset.categoryId = catDoc._id;
+        asset.category = catDoc.name;
+      }
     }
     await asset.save();
     asset.currentValue = bookValue(asset);
@@ -305,10 +335,17 @@ export const updateAssetCategory = async (req, res, next) => {
       }
       req.body.branch = branchRes.branch;
     }
+    const oldName = category.name;
     for (const field of ['code', 'name', 'description', 'branch', 'status']) {
       if (req.body?.[field] !== undefined) category[field] = req.body[field];
     }
     await category.save();
+    if (category.name !== oldName) {
+      await Asset.updateMany(
+        { $or: [{ categoryId: category._id }, { category: oldName }] },
+        { $set: { category: category.name, categoryId: category._id } }
+      );
+    }
     return res.status(200).json({
       success: true,
       message: `Asset category ${category.code} updated successfully`,
@@ -325,7 +362,7 @@ export const deleteAssetCategory = async (req, res, next) => {
     if (!category) {
       return res.status(404).json({ success: false, message: 'Asset category not found' });
     }
-    const used = await Asset.countDocuments({ category: category.name });
+    const used = await Asset.countDocuments({ $or: [{ categoryId: category._id }, { category: category.name }] });
     if (used > 0) {
       return res.status(409).json({
         success: false,

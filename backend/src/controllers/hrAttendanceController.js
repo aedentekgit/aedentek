@@ -34,9 +34,16 @@ export const getAllAttendance = async (req, res, next) => {
       });
     }
     const month = qstr(req.query.month);
+    const effFrom = qstr(req.query.from || req.query.startDate || req.query.date);
+    const effTo = qstr(req.query.to || req.query.endDate || req.query.date);
     const q = qstr(req.query.q);
     const query = {};
     if (month) query.date = new RegExp(`^${escapeRegex(month)}`);
+    else if (effFrom || effTo) {
+      query.date = {};
+      if (effFrom) query.date.$gte = effFrom;
+      if (effTo) query.date.$lte = effTo;
+    }
     if (status && status !== 'All') query.status = status;
     if (staffId) query.staffId = staffId;
     if (brCheck.filter) query.branch = brCheck.filter;

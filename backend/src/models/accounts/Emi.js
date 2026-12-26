@@ -4,6 +4,7 @@ import { attachmentSubSchema } from './attachmentSchema.js';
 const emiSchema = new mongoose.Schema({
   emiNumber: { type: String, required: true, unique: true, index: true },
   productName: { type: String, required: true, trim: true },
+  categoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcctExpenseCategory', default: null, index: true },
   category: { type: String, required: true, trim: true, index: true },
   principal: { type: Number, required: true, min: 0.01 },
   emiCount: { type: Number, required: true, min: 1 },

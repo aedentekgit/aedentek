@@ -16,6 +16,7 @@ export const PAGE_CATALOG = [
     group: 'Reach',
     pages: [
       { path: '/inbox', label: 'Inbox', desc: 'Client messages & threads', ownScopable: true },
+      { path: '/team-chat', label: 'Team Chat', desc: 'Internal Cliq-style channels, direct messages & mentions' },
       { path: '/calendar', label: 'Calendar', desc: 'Tasks, calls & schedule', ownScopable: true },
       { path: '/outreach', label: 'Outreach', desc: 'Email sequences & templates', ownScopable: true }
     ]

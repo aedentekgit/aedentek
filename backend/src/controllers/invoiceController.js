@@ -1,4 +1,7 @@
+import mongoose from 'mongoose';
 import Invoice from '../models/Invoice.js';
+import { GstTaxRate } from '../models/GstTaxRate.js';
+import Client from '../models/Client.js';
 import { getOrInitSettings } from './settingsController.js';
 import { liveInvoices } from '../utils/seedFinance.js';
 import { generateNextInvoiceNumber } from './propagationController.js';
@@ -62,10 +65,62 @@ export const syncFinanceInvoiceJournal = async (invoice) => {
   }
 };
 
+async function resolveInvoiceMasterRefs(target, body, isNoGst) {
+  if (isNoGst) {
+    target.gstTaxRateId = null;
+  } else if (body.gstTaxRateId !== undefined) {
+    if (!body.gstTaxRateId) {
+      target.gstTaxRateId = null;
+    } else {
+      if (!mongoose.Types.ObjectId.isValid(String(body.gstTaxRateId))) {
+        return 'Selected GST tax slab ID is invalid';
+      }
+      const slab = await GstTaxRate.findById(body.gstTaxRateId).lean();
+      if (!slab) return 'Selected GST tax slab does not exist';
+      if (slab.status === 'Inactive' && String(target.gstTaxRateId || '') !== String(slab._id)) {
+        return `GST tax slab '${slab.hsnCode || slab.serviceName}' is inactive`;
+      }
+      target.gstTaxRateId = slab._id;
+      if (body.gstRate === undefined) target.gstRate = Number(slab.gstRate) || 0;
+      if (body.hsn === undefined && slab.hsnCode) target.hsn = slab.hsnCode;
+    }
+  } else if (!target.gstTaxRateId && (Number(target.gstRate) > 0 || target.hsn)) {
+    const q = { status: 'Active' };
+    if (Number(target.gstRate) > 0) q.gstRate = Number(target.gstRate);
+    if (target.hsn) q.hsnCode = String(target.hsn).trim();
+    const matchedSlab = (await GstTaxRate.findOne(q).sort({ isDefault: -1 }).lean())
+      || (Number(target.gstRate) > 0 ? await GstTaxRate.findOne({ status: 'Active', gstRate: Number(target.gstRate) }).sort({ isDefault: -1 }).lean() : null);
+    if (matchedSlab) target.gstTaxRateId = matchedSlab._id;
+  }
+
+  const cid = body.clientId !== undefined ? body.clientId : target.clientId;
+  const pid = body.projectId !== undefined ? body.projectId : target.projectId;
+  const pname = body.projectName !== undefined ? body.projectName : target.projectName;
+  if (cid && (pid || pname)) {
+    const cl = await Client.findOne({
+      $or: [{ clientId: cid }, ...(mongoose.Types.ObjectId.isValid(String(cid)) ? [{ _id: cid }] : [])]
+    }).select('clientId projects').lean();
+    if (cl && Array.isArray(cl.projects)) {
+      const prj = pid
+        ? cl.projects.find((p) => String(p.id) === String(pid))
+        : cl.projects.find((p) => String(p.title || '').trim().toLowerCase() === String(pname || '').trim().toLowerCase());
+      if (prj) {
+        target.projectId = prj.id;
+        target.projectName = prj.title;
+      }
+    }
+  } else if (body.projectId === '' || (!cid && body.projectId === '')) {
+    target.projectId = '';
+  }
+  return null;
+}
+
 // GET /api/invoices
 export const getInvoices = async (req, res, next) => {
   try {
-    const { q, status } = req.query;
+    const { q, status, from, to, startDate, endDate, date, gstTaxRateId, projectId } = req.query;
+    const effFrom = from || startDate || date || '';
+    const effTo = to || endDate || date || '';
     const brCheck = branchScopeMongoFilter(req.user, req.query.branch);
     if (brCheck.unauthorized) {
       return res.status(200).json({ success: true, count: 0, data: [] });
@@ -73,6 +128,13 @@ export const getInvoices = async (req, res, next) => {
     const query = {};
     if (status && status !== 'all' && status !== 'All') query.status = new RegExp(`^${String(status).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
     if (brCheck.filter) query.branch = brCheck.filter;
+    if (gstTaxRateId && mongoose.Types.ObjectId.isValid(String(gstTaxRateId))) query.gstTaxRateId = gstTaxRateId;
+    if (projectId) query.projectId = String(projectId);
+    if (effFrom || effTo) {
+      query.issueDate = {};
+      if (effFrom) query.issueDate.$gte = effFrom;
+      if (effTo) query.issueDate.$lte = effTo;
+    }
     if (q && String(q).trim()) {
       const rx = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ invoiceNumber: rx }, { clientName: rx }, { title: rx }, { branch: rx }];
@@ -156,6 +218,10 @@ export const createInvoice = async (req, res, next) => {
       return denyBranchAccess(res, req, payload.branch, 'invoice');
     }
 
+    const isCreateNoGst = payload.gstCategory === 'Export LUT' || payload.gstType === 'Export LUT' || payload.gstType === 'Exempted';
+    const refErr = await resolveInvoiceMasterRefs(payload, payload, isCreateNoGst);
+    if (refErr) return res.status(400).json({ success: false, message: refErr });
+
     // New invoices snapshot the DEFAULT invoice-sender and bank profile (Settings) unless the caller
     // supplied its own values, so every new document carries the current defaults.
     try {
@@ -221,8 +287,8 @@ export const updateInvoice = async (req, res, next) => {
 
     // Only these fields are editable; invoice number, payments and company defaults are not.
     const editable = ['clientName', 'title', 'issueDate', 'dueDate', 'gstCategory', 'gstType', 'buyerGstin', 'buyerPan',
-      'buyerAddress', 'hsn', 'notes', 'lutNumber', 'exemptionReason', 'status',
-      'clientId', 'branch', 'clientMode', 'clientEmail', 'clientPhone', 'projectName',
+      'buyerAddress', 'hsn', 'gstTaxRateId', 'notes', 'lutNumber', 'exemptionReason', 'status',
+      'clientId', 'branch', 'clientMode', 'clientEmail', 'clientPhone', 'projectId', 'projectName',
       'companyName', 'companyTagline', 'companyContactPerson', 'companyEmail', 'companyPhone', 'companyGst', 'companyPan',
       'companyAddress', 'companyLogo', 'signatoryName', 'signatoryDesignation', 'signatorySeal',
       'senderProfileId', 'bankProfileId', 'discountType', 'discountValue'];
@@ -246,6 +312,10 @@ export const updateInvoice = async (req, res, next) => {
 
     const formatError = validateInvoiceFields(invoice);
     if (formatError) return bad(formatError);
+
+    const isUpdateNoGst = invoice.gstCategory === 'Export LUT' || invoice.gstType === 'Export LUT' || invoice.gstType === 'Exempted';
+    const refErr = await resolveInvoiceMasterRefs(invoice, body, isUpdateNoGst);
+    if (refErr) return bad(refErr);
 
     if (!String(invoice.clientName || '').trim()) return bad('Client name is required');
     if (invoice.issueDate && !isYmd(invoice.issueDate)) return bad('Issue date must be a valid date (YYYY-MM-DD)');

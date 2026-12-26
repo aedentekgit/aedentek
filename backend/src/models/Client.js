@@ -40,6 +40,7 @@ const socialSubSchema = new mongoose.Schema({
 const credentialSubSchema = new mongoose.Schema({
   id: { type: String, default: () => `cred-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
   clientId: { type: String },
+  serviceTypeId: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceType', default: null },
   type: { type: String, default: '' }, // AWS Cloud | GitHub | Vercel | MySQL | cPanel | API Key
   label: { type: String, default: '' },
   loginUrl: { type: String },
@@ -70,6 +71,7 @@ const projectSubSchema = new mongoose.Schema({
   totalMilestones: { type: Number, default: 1 },
   progress: { type: Number, default: 0 },
   targetDate: { type: String },
+  leadEngineerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Staff', default: null },
   leadEngineer: { type: String, default: '' },
   description: { type: String, default: '' },
   startDate: { type: String, default: '' },

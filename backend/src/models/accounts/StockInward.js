@@ -28,6 +28,7 @@ const stockInwardSchema = new mongoose.Schema({
   supplier: { type: String, required: true, index: true },
   supplierInvoice: { type: String, default: '' },
   date: { type: String, required: true, index: true },
+  categoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcctExpenseCategory', default: null, index: true },
   category: {
     type: String,
     enum: ['Supplements', 'Equipment Spares', 'Gym Merchandise', 'Consumables', 'Facility Goods', 'Other'],

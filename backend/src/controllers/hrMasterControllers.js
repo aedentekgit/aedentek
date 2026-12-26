@@ -5,7 +5,7 @@ import SalaryAdvance from '../models/SalaryAdvance.js';
 import PayrollAdjustment from '../models/PayrollAdjustment.js';
 import Staff from '../models/Staff.js';
 import { buildCrud, safeContains } from '../utils/hrCrud.js';
-import { validateBranchSelection } from '../utils/branchHelper.js';
+import { validateBranchSelection, branchMatchFilter } from '../utils/branchHelper.js';
 
 const hrStrictDb = (req) => process.env.NODE_ENV !== 'test' || Boolean(req?.headers?.['x-strict-branch']);
 
@@ -36,7 +36,10 @@ const leaveTypeCrud = buildCrud({
   buildQuery: (req) => {
     const query = {};
     if (req.query.status) query.status = req.query.status;
-    if (req.query.branch && req.query.branch !== 'All Branches') query.branch = req.query.branch;
+    if (req.query.branch && req.query.branch !== 'All Branches') {
+      const bf = branchMatchFilter(req.query.branch);
+      if (bf) query.branch = bf;
+    }
     if (req.query.q) query.name = safeContains(req.query.q);
     return query;
   },
@@ -65,7 +68,10 @@ const shiftCrud = buildCrud({
   buildQuery: (req) => {
     const query = {};
     if (req.query.status) query.status = req.query.status;
-    if (req.query.branch && req.query.branch !== 'All Branches') query.branch = req.query.branch;
+    if (req.query.branch && req.query.branch !== 'All Branches') {
+      const bf = branchMatchFilter(req.query.branch);
+      if (bf) query.branch = bf;
+    }
     if (req.query.q) query.name = safeContains(req.query.q);
     return query;
   },
@@ -112,7 +118,10 @@ const salaryStructureCrud = buildCrud({
   buildQuery: (req) => {
     const query = {};
     if (req.query.status) query.status = req.query.status;
-    if (req.query.branch && req.query.branch !== 'All Branches') query.branch = req.query.branch;
+    if (req.query.branch && req.query.branch !== 'All Branches') {
+      const bf = branchMatchFilter(req.query.branch);
+      if (bf) query.branch = bf;
+    }
     if (req.query.staffRef) query.staffRef = req.query.staffRef;
     if (req.query.q) query.staffName = safeContains(req.query.q);
     return query;
@@ -147,7 +156,8 @@ const salaryAdvanceCrud = buildCrud({
     if (req.query.status) query.status = req.query.status;
     if (req.query.staffRef) query.staffRef = req.query.staffRef;
     else if (req.query.branch && req.query.branch !== 'All Branches') {
-      const staffIds = await Staff.find({ branch: req.query.branch }).distinct('_id');
+      const bf = branchMatchFilter(req.query.branch);
+      const staffIds = bf ? await Staff.find({ branch: bf }).distinct('_id') : [];
       query.staffRef = { $in: staffIds };
     }
     if (req.query.q) query.staffName = safeContains(req.query.q);
@@ -183,7 +193,8 @@ const payrollAdjustmentCrud = buildCrud({
     if (req.query.type) query.type = req.query.type;
     if (req.query.staffRef) query.staffRef = req.query.staffRef;
     else if (req.query.branch && req.query.branch !== 'All Branches') {
-      const staffIds = await Staff.find({ branch: req.query.branch }).distinct('_id');
+      const bf = branchMatchFilter(req.query.branch);
+      const staffIds = bf ? await Staff.find({ branch: bf }).distinct('_id') : [];
       query.staffRef = { $in: staffIds };
     }
     if (req.query.q) query.staffName = safeContains(req.query.q);

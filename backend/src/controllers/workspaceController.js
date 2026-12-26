@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import Client from '../models/Client.js';
 import Invoice from '../models/Invoice.js';
 import User from '../models/User.js';
@@ -24,6 +25,7 @@ import { demoSeedEnabled } from '../utils/demoSeed.js';
 import {
   validateBranchSelection,
   parseBranchQueryFilter,
+  branchMatchFilter,
   matchesBranch,
   resolveUserBranchScope,
   canUserAccessBranch,
@@ -112,21 +114,26 @@ const STAGE_PROBS = {
   lost: 0
 };
 
-async function computeDashboardAnalytics({ deals, users, meId, metricDocs }) {
+async function computeDashboardAnalytics({ deals, users, meId, metricDocs, startDate = '', endDate = '' }) {
   let rows = Array.isArray(metricDocs) ? metricDocs : [];
   if (!rows.length && demoSeedEnabled()) {
     await DashboardMonthlyMetric.insertMany(SEED_DASHBOARD_METRICS, { ordered: false }).catch(() => {});
     rows = await DashboardMonthlyMetric.find().sort({ order: 1 }).lean();
   }
   const cleanMetrics = buildCleanList(rows).sort((a, b) => (a.order || 0) - (b.order || 0));
-  // "Month to date" is the real current month (the seeded metric series only runs to its last seeded month).
-  const currentMonthKey = todayStr().slice(0, 7);
+  // "Month to date" is the real current month (or explicit global date window if supplied).
+  const currentMonthKey = (startDate && String(startDate).slice(0, 7)) || todayStr().slice(0, 7);
 
   const openDeals = deals.filter((d) => d.stage !== 'won' && d.stage !== 'lost');
   const wonDeals = deals.filter((d) => d.stage === 'won');
   const lostDeals = deals.filter((d) => d.stage === 'lost');
 
-  const wonMtdDeals = wonDeals.filter((d) => String(d.close || '').startsWith(currentMonthKey));
+  const wonMtdDeals = (startDate || endDate)
+    ? wonDeals.filter((d) => {
+        const dt = String(d.close || '').slice(0, 10);
+        return dt && (!startDate || dt >= startDate) && (!endDate || dt <= endDate);
+      })
+    : wonDeals.filter((d) => String(d.close || '').startsWith(currentMonthKey));
   const wonMtd = wonMtdDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
   const openPipeline = openDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
   const weightedPipeline = openDeals.reduce(
@@ -385,7 +392,9 @@ export const getWorkspaceDashboard = async (req, res, next) => {
     if (isPageOwnOnly(req.user, '/deals')) {
       deals = deals.filter((d) => matchesUserOwner(d.owner, req.user));
     }
-    const dashboard = await computeDashboardAnalytics({ deals, users, meId, metricDocs });
+    const effStart = String(req.query.startDate || req.query.from || '').trim();
+    const effEnd = String(req.query.endDate || req.query.to || '').trim();
+    const dashboard = await computeDashboardAnalytics({ deals, users, meId, metricDocs, startDate: effStart, endDate: effEnd });
     res.json({ success: true, data: { ...dashboard, activeBranch: brScope.filterBranch || (brScope.restricted ? brScope.allowedBranches.join(', ') : 'All Branches') } });
   } catch (err) {
     next(err);
@@ -583,7 +592,10 @@ export const listDeals = async (req, res, next) => {
     const filter = {};
     if (req.query.stage) filter.stage = String(req.query.stage);
     if (req.query.owner) filter.owner = String(req.query.owner);
-    if (brScope.filterBranch) filter.branch = new RegExp(`^${brScope.filterBranch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    if (brScope.filterBranch) {
+      const bf = branchMatchFilter(brScope.filterBranch);
+      if (bf) filter.branch = bf;
+    }
     let deals = (await Deal.find(filter).sort({ createdAt: -1 })).map((d) => d.toJSON());
     deals = deals.filter((d) => canUserAccessBranch(req.user, d.branch));
     if (isPageOwnOnly(req.user, '/deals')) {
@@ -793,7 +805,10 @@ export const listProjects = async (req, res, next) => {
     if (brScope.unauthorized) return res.json({ success: true, data: [] });
     const filter = {};
     if (req.query.stage) filter.stage = String(req.query.stage);
-    if (brScope.filterBranch) filter.branch = new RegExp(`^${brScope.filterBranch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    if (brScope.filterBranch) {
+      const bf = branchMatchFilter(brScope.filterBranch);
+      if (bf) filter.branch = bf;
+    }
     let list = (await WorkspaceProject.find(filter).sort({ start: 1 })).map((p) => p.toJSON());
     list = list.filter((p) => canUserAccessBranch(req.user, p.branch));
     if (isPageOwnOnly(req.user, '/projects')) {
@@ -1018,7 +1033,10 @@ export const listTasks = async (req, res, next) => {
     const brScope = resolveUserBranchScope(req.user, req.query.branch);
     if (brScope.unauthorized) return res.json({ success: true, data: [] });
     const filter = {};
-    if (brScope.filterBranch) filter.branch = new RegExp(`^${brScope.filterBranch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    if (brScope.filterBranch) {
+      const bf = branchMatchFilter(brScope.filterBranch);
+      if (bf) filter.branch = bf;
+    }
     let tasks = (await CalendarTask.find(filter).sort({ due: 1 })).map((t) => t.toJSON());
     tasks = tasks.filter((t) => canUserAccessBranch(req.user, t.branch));
     if (isPageOwnOnly(req.user, '/calendar')) {
@@ -1537,7 +1555,30 @@ export const inviteTeamMember = async (req, res, next) => {
 
 export const updateTeamMember = async (req, res, next) => {
   try {
-    const member = await TeamMember.findOne({ id: req.params.id });
+    let member = await TeamMember.findOne({ id: req.params.id });
+    if (!member && mongoose.Types.ObjectId.isValid(String(req.params.id))) {
+      const dbUser = await User.findById(req.params.id).lean();
+      if (dbUser) {
+        const cleanEmail = String(dbUser.email || '').trim().toLowerCase();
+        member = cleanEmail ? await TeamMember.findOne({ email: cleanEmail }) : null;
+        if (!member) {
+          const count = await TeamMember.countDocuments();
+          const roleName = dbUser.accessLevel || dbUser.role || 'Staff';
+          member = new TeamMember({
+            id: String(dbUser._id),
+            name: dbUser.name || dbUser.username || 'User',
+            email: cleanEmail || `${dbUser.username || String(dbUser._id)}@crm.local`,
+            role: `Team member (${roleName})`,
+            accessLevel: roleName,
+            region: 'National',
+            branch: dbUser.branch || 'All Branches',
+            quota: 0,
+            tone: TONES[count % TONES.length],
+            status: 'online'
+          });
+        }
+      }
+    }
     if (!member) return res.status(404).json({ success: false, message: 'Team member not found' });
     if (!canUserAccessBranch(req.user, member.branch)) {
       return denyBranchAccess(res, req, member.branch, 'team member');
@@ -1553,7 +1594,13 @@ export const updateTeamMember = async (req, res, next) => {
     }
     if (role !== undefined) member.role = String(role);
     if (region !== undefined) member.region = String(region);
-    if (quota !== undefined && Number.isFinite(Number(quota))) member.quota = Number(quota);
+    if (quota !== undefined) {
+      const qNum = Number(quota);
+      if (!Number.isFinite(qNum) || qNum < 0) {
+        return res.status(400).json({ success: false, message: 'Sales quota must be a non-negative number' });
+      }
+      member.quota = qNum;
+    }
     if (['online', 'away', 'off'].includes(status)) member.status = status;
     await member.save();
     res.json({ success: true, data: member.toJSON() });

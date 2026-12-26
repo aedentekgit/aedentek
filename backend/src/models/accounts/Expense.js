@@ -16,6 +16,7 @@ const expenseSchema = new mongoose.Schema({
   staffId: { type: String, default: '', trim: true, index: true },
   staffName: { type: String, default: '', trim: true },
   staffRole: { type: String, default: '', trim: true },
+  categoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcctExpenseCategory', default: null, index: true },
   category: { type: String, required: true, index: true },
   amount: { type: Number, required: true, min: 0.01 },
   paymentMode: {

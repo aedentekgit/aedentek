@@ -7,8 +7,10 @@ import { hashBcrypt } from '../utils/password.js';
 import { escapeRegex, qstr } from '../middleware/sanitize.js';
 import {
   validateBranchSelection,
+  branchMatchFilter,
   resolveUserBranchScope,
   canUserAccessBranch,
+  canUserWriteBranch,
   userAllowedBranches
 } from '../utils/branchHelper.js';
 import {
@@ -64,6 +66,8 @@ export const getAllLogins = async (req, res, next) => {
       ? activeBranchDocs.filter((b) => actorAllowed.some((ab) => ab.toLowerCase() === b.name.toLowerCase()))
       : activeBranchDocs;
     const branchCatalog = visibleBranches.map((b) => ({
+      _id: String(b._id),
+      id: String(b._id),
       name: b.name,
       code: (b.code || toBranchCode(b.name)).toUpperCase().slice(0, 3)
     }));
@@ -73,12 +77,15 @@ export const getAllLogins = async (req, res, next) => {
     const rolesCatalog = allRoles
       .filter((r) => actorIsSuper || (!hasFullAccessGrant(r) && r.key !== 'admin' && r.slug !== 'admin'))
       .map((r) => ({
+        _id: String(r._id),
+        id: String(r._id),
         name: r.name,
         slug: r.slug,
         key: r.key,
         color: r.color || 'primary',
         accessScope: r.accessScope || 'global',
-        branches: r.branches || ['All Branches']
+        branches: r.branches || ['All Branches'],
+        branchIds: Array.isArray(r.branchIds) ? r.branchIds.map(String) : []
       }));
 
     const ownOnly = isPageOwnOnly(req.user, '/hr/logins');
@@ -96,9 +103,20 @@ export const getAllLogins = async (req, res, next) => {
 
     const filter = {};
     if (brScope.filterBranch) {
-      filter.branch = new RegExp(`^${escapeRegex(brScope.filterBranch)}$`, 'i');
+      const bf = branchMatchFilter(brScope.filterBranch);
+      if (bf) filter.branch = bf;
     }
-    if (roleFilter && roleFilter !== 'All') {
+    const roleIdFilter = qstr(req.query.roleId);
+    if (roleIdFilter && mongoose.Types.ObjectId.isValid(roleIdFilter)) {
+      const orClauses = [{ roleId: roleIdFilter }];
+      if (roleFilter && roleFilter !== 'All') {
+        orClauses.push(
+          { role: new RegExp(`^${escapeRegex(roleFilter)}$`, 'i') },
+          { accessLevel: new RegExp(`^${escapeRegex(roleFilter)}$`, 'i') }
+        );
+      }
+      filter.$or = orClauses;
+    } else if (roleFilter && roleFilter !== 'All') {
       filter.$or = [
         { role: new RegExp(`^${escapeRegex(roleFilter)}$`, 'i') },
         { accessLevel: new RegExp(`^${escapeRegex(roleFilter)}$`, 'i') }
@@ -195,7 +213,13 @@ export const createLogin = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Please provide a valid email address.' });
     }
 
-    const roleDoc = await findRoleByNameOrKey(requestedRole);
+    let roleDoc = null;
+    if (body.roleId && mongoose.Types.ObjectId.isValid(String(body.roleId))) {
+      roleDoc = await Role.findById(body.roleId).lean();
+    }
+    if (!roleDoc) {
+      roleDoc = await findRoleByNameOrKey(requestedRole);
+    }
     const finalRoleName = roleDoc ? roleDoc.name : requestedRole;
     const roleErr = roleAssignDenial(req.user, finalRoleName);
     if (roleErr) {
@@ -218,7 +242,7 @@ export const createLogin = async (req, res, next) => {
         message: `Role '${roleDoc.name}' is restricted to branch(es): ${(roleDoc.branches || []).join(', ')}. It cannot be assigned to '${branchRes.branch}'.`
       });
     }
-    if (!canUserAccessBranch(req.user, branchRes.branch)) {
+    if (!canUserWriteBranch(req.user, branchRes.branch)) {
       return res.status(403).json({
         success: false,
         message: `Access restricted: cannot create login account in branch '${branchRes.branch}'.`
@@ -242,6 +266,7 @@ export const createLogin = async (req, res, next) => {
       email,
       phone,
       password: hashBcrypt(password),
+      roleId: roleDoc ? roleDoc._id : null,
       role: finalRoleName,
       accessLevel: finalRoleName,
       branch: branchRes.branch,
@@ -334,12 +359,20 @@ export const updateLogin = async (req, res, next) => {
       target.phone = String(body.phone || '').trim();
     }
 
-    if (body.accessLevel !== undefined || body.role !== undefined) {
-      const requestedRole = normalizeRole(body.accessLevel || body.role);
+    if (body.roleId !== undefined || body.accessLevel !== undefined || body.role !== undefined) {
+      let roleDoc = null;
+      if (body.roleId && mongoose.Types.ObjectId.isValid(String(body.roleId))) {
+        roleDoc = await Role.findById(body.roleId).lean();
+      }
+      const requestedRole = roleDoc
+        ? roleDoc.name
+        : normalizeRole(body.accessLevel || body.role);
       if (ownOnly && requestedRole.toLowerCase() !== String(target.role || '').toLowerCase()) {
         return res.status(403).json({ success: false, message: 'You cannot change your own role assignment.' });
       }
-      const roleDoc = await findRoleByNameOrKey(requestedRole);
+      if (!roleDoc) {
+        roleDoc = await findRoleByNameOrKey(requestedRole);
+      }
       const finalRoleName = roleDoc ? roleDoc.name : requestedRole;
       const roleErr = roleAssignDenial(req.user, finalRoleName);
       if (roleErr) {
@@ -351,6 +384,7 @@ export const updateLogin = async (req, res, next) => {
           return res.status(403).json({ success: false, message: brDenial });
         }
       }
+      target.roleId = roleDoc ? roleDoc._id : null;
       target.role = finalRoleName;
       target.accessLevel = finalRoleName;
     }
@@ -363,7 +397,7 @@ export const updateLogin = async (req, res, next) => {
       if (ownOnly && branchRes.branch.toLowerCase() !== String(target.branch || '').toLowerCase()) {
         return res.status(403).json({ success: false, message: 'You cannot reassign your own branch.' });
       }
-      if (!canUserAccessBranch(req.user, branchRes.branch)) {
+      if (!canUserWriteBranch(req.user, branchRes.branch)) {
         return res.status(403).json({
           success: false,
           message: `Access restricted: cannot move user to branch '${branchRes.branch}'.`
@@ -372,7 +406,12 @@ export const updateLogin = async (req, res, next) => {
       target.branch = branchRes.branch;
     }
 
-    const effectiveRoleDoc = await findRoleByNameOrKey(normalizeRole(target.accessLevel || target.role));
+    const effectiveRoleDoc = target.roleId
+      ? (await Role.findById(target.roleId).lean()) || (await findRoleByNameOrKey(normalizeRole(target.accessLevel || target.role)))
+      : await findRoleByNameOrKey(normalizeRole(target.accessLevel || target.role));
+    if (effectiveRoleDoc && !target.roleId) {
+      target.roleId = effectiveRoleDoc._id;
+    }
     if (effectiveRoleDoc && target.branch && !roleSupportsBranch(effectiveRoleDoc, target.branch)) {
       return res.status(400).json({
         success: false,
@@ -409,6 +448,7 @@ export const updateLogin = async (req, res, next) => {
         {
           $set: {
             username: target.username,
+            roleId: target.roleId || null,
             accessLevel: target.accessLevel || target.role,
             branch: target.branch,
             createLogin: target.active !== false

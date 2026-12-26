@@ -94,17 +94,17 @@
     })(document.documentElement);
   </script>
   <script type="module" crossorigin src="/assets/index-DG0_cRQu.js"></script>
-  <script type="module" src="/assets/global-themed-controls.js?v=20261217f"></script>
+  <script type="module" src="/assets/global-themed-controls.js?v=20261226p"></script>
   <script src="/assets/date-range.js"></script>
-  <script src="/assets/branch-context.js?v=20261217f"></script>
+  <script src="/assets/branch-context.js?v=20261226p"></script>
   <script src="/assets/form-defaults.js?v=20261217f"></script>
   <script src="/assets/sidebar-scroll-hint.js"></script>
   <script src="/assets/responsive.js?v=20261203b"></script>
   <link rel="modulepreload" crossorigin href="/assets/ui-D4_WaMI9.js">
   <link rel="stylesheet" crossorigin href="/assets/index-B3aW9d7K.css">
-  <link rel="stylesheet" crossorigin href="/assets/signin-styles.css?v=20261217d">
+  <link rel="stylesheet" crossorigin href="/assets/signin-styles.css?v=20261226o">
   <link rel="stylesheet" href="/assets/glassy-login-v3.css">
-  <link rel="stylesheet" crossorigin href="/assets/responsive.css?v=20261217d">
+  <link rel="stylesheet" crossorigin href="/assets/responsive.css?v=20261226k">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -223,6 +223,15 @@
     :focus-visible, .input:focus, .select:focus, .textarea:focus {
       outline-color: var(--primary) !important;
       border-color: var(--primary) !important;
+    }
+    html body .theme-dropdown,
+    html body .tl-branch-ms__menu,
+    html body .tc-multi-dd__menu,
+    html body .menu,
+    html body .tc-mention-pop,
+    html body .theme-calendar,
+    html body .theme-calendar--days {
+      z-index: 2147483000 !important;
     }
     .st-theme.is-on {
       border-color: var(--primary) !important;

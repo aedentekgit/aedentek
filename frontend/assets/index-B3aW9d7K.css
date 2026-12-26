@@ -1017,6 +1017,111 @@ select, .select {
   color: var(--primary, #7627c4);
 }
 
+/* Multi-branch dropdown trigger & pill chips (Global Forms) */
+.tl-branch-ms {
+  position: relative;
+  width: 100%;
+}
+.tl-branch-ms__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  height: auto !important;
+  padding: 5px 30px 5px 10px !important;
+  text-align: left;
+  cursor: pointer;
+}
+.tl-branch-ms__trigger:disabled,
+.tl-branch-ms__trigger[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+.tl-branch-ms__trigger:focus-visible {
+  outline: 2px solid var(--primary, #7627c4);
+  outline-offset: 2px;
+}
+.tl-branch-ms__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+.tl-branch-ms__ph {
+  color: var(--muted, #6b7280);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tl-branch-ms__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  background: color-mix(in srgb, var(--primary, #7627c4) 13%, transparent);
+  color: var(--primary-ink, #5b1d9c);
+  border: 1px solid color-mix(in srgb, var(--primary, #7627c4) 26%, transparent);
+  max-width: 100%;
+}
+.tl-branch-ms__chip.is-all {
+  background: color-mix(in srgb, var(--muted, #64748b) 12%, transparent);
+  color: var(--text);
+  border-color: var(--line-2, rgba(20, 28, 45, 0.16));
+}
+.tl-branch-ms__chip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: currentColor;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.72;
+}
+.tl-branch-ms__chip-x:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--primary, #7627c4) 18%, transparent);
+}
+:root[data-theme="dark"] .tl-branch-ms__chip {
+  background: color-mix(in srgb, var(--primary, #b88bf8) 20%, transparent);
+  color: var(--primary-ink, #e9d5ff);
+  border-color: color-mix(in srgb, var(--primary, #b88bf8) 38%, transparent);
+}
+:root[data-theme="dark"] .tl-branch-ms__chip.is-all {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.tl-branch-ms__menu {
+  padding: 6px;
+}
+.tl-branch-ms__hint {
+  padding: 4px 10px 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted, #6b7280);
+  border-bottom: 1px solid var(--line, rgba(20, 28, 45, 0.08));
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 /* 7. Theme-based monthly calendar picker */
 .theme-calendar {
   position: fixed;

@@ -4,6 +4,7 @@ import { attachmentSubSchema } from './attachmentSchema.js';
 const assetSchema = new mongoose.Schema({
   assetId: { type: String, required: true, unique: true, index: true },
   assetName: { type: String, required: true },
+  categoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcctAssetCategory', default: null, index: true },
   category: { type: String, required: true, index: true },
   quantity: { type: Number, default: 1, min: 1 },
 

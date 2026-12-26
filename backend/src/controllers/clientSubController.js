@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Client from '../models/Client.js';
 import ProjectStage from '../models/ProjectStage.js';
+import Staff from '../models/Staff.js';
 import Invoice from '../models/Invoice.js';
 import Expense from '../models/accounts/Expense.js';
 import { paginateArray } from '../middleware/paginate.js';
@@ -23,11 +24,31 @@ const PROJECT_STATUSES = ['Planning', 'In Progress', 'On Hold', 'Completed'];
 const readProject = (b, existing = {}) => {
   const out = { ...existing };
   ['title', 'description', 'leadEngineer', 'startDate', 'targetDate', 'status'].forEach((k) => { if (b[k] !== undefined) out[k] = b[k]; });
+  if (b.leadEngineerId !== undefined) out.leadEngineerId = b.leadEngineerId || null;
   if (b.contractValue !== undefined) out.contractValue = Number(b.contractValue);
   if (b.totalMilestones !== undefined) out.totalMilestones = Number(b.totalMilestones);
   if (b.milestonesCompleted !== undefined) out.milestonesCompleted = Number(b.milestonesCompleted);
   return out;
 };
+
+async function resolveLeadEngineerRef(p) {
+  if (p.leadEngineerId && mongoose.Types.ObjectId.isValid(String(p.leadEngineerId))) {
+    const st = await Staff.findById(p.leadEngineerId).select('_id name').lean();
+    if (!st) return 'Selected lead engineer does not exist';
+    p.leadEngineerId = st._id;
+    p.leadEngineer = st.name;
+    return null;
+  }
+  if (p.leadEngineerId === null || p.leadEngineerId === '') p.leadEngineerId = null;
+  if (!p.leadEngineerId && p.leadEngineer && String(p.leadEngineer).trim()) {
+    const st = await Staff.findOne({ name: String(p.leadEngineer).trim() }).collation({ locale: 'en', strength: 2 }).select('_id name').lean();
+    if (st) {
+      p.leadEngineerId = st._id;
+      p.leadEngineer = st.name;
+    }
+  }
+  return null;
+}
 
 const validateProject = (p) => {
   if (!p.title || !String(p.title).trim()) return 'Project title is required';
@@ -88,6 +109,8 @@ export const addProject = async (req, res, next) => {
     const p = readProject(req.body || {}, { contractValue: 0, milestonesCompleted: 0, totalMilestones: 1, status: 'In Progress' });
     const err = validateProject(p);
     if (err) return bad(res, err);
+    const leErr = await resolveLeadEngineerRef(p);
+    if (leErr) return bad(res, leErr);
     if (req.body.stageIds !== undefined) {
       const sErr = await applyStageIds(p, req.body.stageIds);
       if (sErr) return bad(res, sErr);
@@ -106,9 +129,14 @@ export const updateProject = async (req, res, next) => {
     if (!client) return bad(res, 'Client not found', 404);
     const proj = client.projects.find((p) => p.id === req.params.projId);
     if (!proj) return bad(res, 'Project not found', 404);
+    const prevTitle = proj.title;
     const merged = readProject(req.body || {}, proj.toObject());
     const err = validateProject(merged);
     if (err) return bad(res, err);
+    if (req.body.leadEngineerId !== undefined || req.body.leadEngineer !== undefined) {
+      const leErr = await resolveLeadEngineerRef(merged);
+      if (leErr) return bad(res, leErr);
+    }
     if (req.body.stageIds !== undefined) {
       const sErr = await applyStageIds(merged, req.body.stageIds);
       if (sErr) return bad(res, sErr);
@@ -118,6 +146,12 @@ export const updateProject = async (req, res, next) => {
     client.markModified('projects');
     log(client, 'Project Updated', `Project '${merged.title}' modified`, 'edit', req.body.operator);
     await client.save();
+    if (merged.title && merged.title !== prevTitle) {
+      await Invoice.updateMany(
+        { clientId: client.clientId, projectId: proj.id },
+        { $set: { projectName: merged.title } }
+      );
+    }
     res.json({ success: true, message: `Project '${merged.title}' updated`, data: client });
   } catch (e) { next(e); }
 };
