@@ -107,7 +107,13 @@ docker image inspect "$STAGING_IMG" >/dev/null 2>&1 && docker tag "$STAGING_IMG"
 echo "==> Build & (re)start containers (live 127.0.0.1:5063 / staging 127.0.0.1:5064)"
 docker compose build
 docker compose up -d
-sleep 8
+echo "==> Waiting for startup readiness (up to 40s)"
+for i in $(seq 1 20); do
+  if [ "$(code "$LIVE_URL/api/health")" = 200 ] && [ "$(code "$STAGING_URL/api/health")" = 200 ]; then
+    break
+  fi
+  sleep 2
+done
 docker compose ps
 
 echo "==> Database"
