@@ -39,7 +39,22 @@ async function runTests() {
   console.log('--- STARTING DASHBOARD DATE-RANGE TESTS ---');
   await connectDB();
   server = app.listen(PORT, () => console.log(`[TEST-SERVER] Listening on ${BASE_URL}`));
+  const fx = { expenses: [], sales: [] };
+  const fxTag = `QARANGE-${Date.now()}`;
   try {
+    const reqJson = (method, p, body) => new Promise((resolve, reject) => {
+      const r = http.request(new URL(p, BASE_URL), { method, headers: { 'Content-Type': 'application/json' } }, (res) => {
+        let d = ''; res.on('data', (c) => (d += c));
+        res.on('end', () => resolve({ status: res.statusCode, body: d ? JSON.parse(d) : {} }));
+      });
+      r.on('error', reject); if (body) r.write(JSON.stringify(body)); r.end();
+    });
+    for (const dt of ['2026-10-15', '2026-11-15']) {
+      const e = await reqJson('POST', '/api/accounts/expenses', { name: `${fxTag}-Exp-${dt}`, category: 'Other', amount: 1500, paymentMode: 'Cash', date: dt });
+      if (e.body?.data?._id) fx.expenses.push(e.body.data._id);
+      const s = await reqJson('POST', '/api/accounts/sales', { customer: `${fxTag}-Cust-${dt}`, invoiceDate: dt, dueDate: dt, status: 'Sent', items: [{ productService: 'Item', quantity: 1, rate: 3000 }] });
+      if (s.body?.data?._id) fx.sales.push(s.body.data._id);
+    }
     const dash = async (qs = '') => (await request('GET', `/api/accounts/dashboard${qs}`)).body.data;
     const expenses = (await request('GET', '/api/accounts/expenses')).body.data;
     const sumExp = (from, to) => expenses
@@ -80,6 +95,14 @@ async function runTests() {
     failed += 1;
     console.error('\n[TEST-FAILURE]', error);
   }
+  try {
+    const { default: Expense } = await import('../src/models/accounts/Expense.js');
+    const { default: SalesInvoice } = await import('../src/models/accounts/SalesInvoice.js');
+    const { default: JournalEntry } = await import('../src/models/accounts/JournalEntry.js');
+    await JournalEntry.deleteMany({ sourceId: { $in: [...fx.expenses, ...fx.sales].map(String) } });
+    await Expense.deleteMany({ _id: { $in: fx.expenses } });
+    await SalesInvoice.deleteMany({ _id: { $in: fx.sales } });
+  } catch {}
   console.log(`\nDASHBOARD RANGE TEST RESULT: ${passed} passed, ${failed} failed`);
   server.close();
   await disconnectDB();

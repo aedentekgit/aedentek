@@ -570,7 +570,8 @@ export const createTouch = async (req, res, next) => {
     if (person) {
       person.lastContact = at;
       person.lastTime = time;
-      person.health = Math.min(100, (Number(person.health) || 50) + 3);
+      const curHealth = Number.isFinite(Number(person.health)) ? Number(person.health) : 0;
+      person.health = Math.min(100, curHealth + 3);
       await person.save();
     }
 

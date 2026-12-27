@@ -59,14 +59,20 @@ const N2 = `QA Renamed ${stamp}`;
 async function runTests() {
   console.log('--- STARTING HR BRANCH MASTER INTEGRATION TESTS ---');
   await connectDB();
+  const S1 = `SeedA-${stamp}`;
+  const S2 = `SeedB-${stamp}`;
+  await Branch.create([
+    { name: S1, city: 'Mumbai', status: 'Active', isDefault: true },
+    { name: S2, city: 'Mumbai', status: 'Active', isDefault: false }
+  ]);
   server = app.listen(PORT, () => console.log(`[TEST-SERVER] Listening on ${BASE_URL}`));
   let id; let staffId;
   try {
     console.log('\nTest 1: Seed + list');
     const list = await request('GET', '/api/hr/branches');
     check(list.status === 200 && list.body.success, 'GET /api/hr/branches returns 200');
-    check(Array.isArray(list.body.data) && list.body.data.length >= 2, 'seeded branches are present');
-    check(list.body.data.some((b) => b.name === 'Bandra') && list.body.data.some((b) => b.name === 'Andheri'), 'Bandra and Andheri are seeded');
+    check(Array.isArray(list.body.data) && list.body.data.length >= 2, 'active branches are present');
+    check(list.body.data.some((b) => b.name === S1) && list.body.data.some((b) => b.name === S2), 'fixture branches are returned');
     check(list.body.kpis && list.body.kpis.total >= 2 && list.body.kpis.active >= 2, 'KPI payload has total/active/inactive');
     check(typeof list.body.data[0].staffCount === 'number', 'each branch carries a staffCount');
 
@@ -110,12 +116,12 @@ async function runTests() {
     opts = await request('GET', '/api/hr/branches/options');
     check(opts.body.defaultBranch === N1, 'newly set default branch is reflected in /options defaultBranch');
     
-    // Switch default back to Bandra
-    const bandra = (await request('GET', '/api/hr/branches')).body.data.find((b) => b.name === 'Bandra');
-    if (bandra) {
-      await request('PUT', `/api/hr/branches/${bandra._id}/default`);
-      const checkBandraDef = await request('GET', '/api/hr/branches/options');
-      check(checkBandraDef.body.defaultBranch === 'Bandra', 'switching default back to Bandra succeeds');
+    // Switch default back to S1
+    const defA = (await request('GET', '/api/hr/branches')).body.data.find((b) => b.name === S1);
+    if (defA) {
+      await request('PUT', `/api/hr/branches/${defA._id}/default`);
+      const checkDefA = await request('GET', '/api/hr/branches/options');
+      check(checkDefA.body.defaultBranch === S1, 'switching default back to fixture branch succeeds');
       const unsetDefault = await request('GET', `/api/hr/branches/${id}`);
       check(unsetDefault.body.data.isDefault === false, 'previously default branch is now isDefault: false');
     }
@@ -138,7 +144,7 @@ async function runTests() {
     const renamed = await request('PUT', `/api/hr/branches/${id}`, { name: N2, city: 'Nashik' });
     check(renamed.status === 200 && renamed.body.data.name === N2 && renamed.body.data.city === 'Nashik', 'PUT updates fields');
     check((await Staff.findById(staffId)).branch === N2, 'renaming cascades to employees');
-    const clash = await request('PUT', `/api/hr/branches/${id}`, { name: 'Bandra' });
+    const clash = await request('PUT', `/api/hr/branches/${id}`, { name: S1 });
     check(clash.status === 409, 'renaming onto an existing name is rejected');
     const put404 = await request('PUT', '/api/hr/branches/000000000000000000000000', { city: 'x' });
     check(put404.status === 404, 'PUT on unknown id returns 404');
@@ -156,7 +162,7 @@ async function runTests() {
     console.error('\n[TEST-FAILURE]', error);
   }
   await Staff.deleteMany({ firstName: 'Branchtest' });
-  await Branch.deleteMany({ name: { $in: [N1, N2, `${N1} x`] } });
+  await Branch.deleteMany({ name: { $in: [S1, S2, N1, N2, `${N1} x`] } });
   console.log(`\nHR BRANCH TEST RESULT: ${passed} passed, ${failed} failed`);
   server.close();
   await disconnectDB();

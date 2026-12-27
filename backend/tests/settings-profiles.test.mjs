@@ -43,14 +43,23 @@ await connectDB();
 const origSettings = await AdminSettings.findOne({ identifier: 'master_admin_settings' }).lean();
 const origProfiles = await SettingsProfile.find({}).lean();
 const origSlabs = await GstTaxRate.find({}).lean();
-const wasEmptyProfiles = origProfiles.length === 0;
+const wasEmptySenders = origProfiles.filter((x) => x.type === 'invoiceSender').length === 0;
+const wasEmptyBanks = origProfiles.filter((x) => x.type === 'bankDetails').length === 0;
 const wasEmptySlabs = origSlabs.length === 0;
+if (origSettings && (wasEmptySenders || wasEmptyBanks)) {
+  const s = await AdminSettings.findOne({ identifier: 'master_admin_settings' });
+  if (s) {
+    if (wasEmptySenders) s.invoiceSender = {};
+    if (wasEmptyBanks) s.bankDetails = {};
+    await s.save();
+  }
+}
 const server = app.listen(PORT);
 try {
   console.log('\nINVOICE SENDER PROFILES');
   let r = await req('POST', base, { type: 'invoiceSender', data: sender('A') });
   const a = r.body.data || {};
-  check('S-01', wasEmptyProfiles ? 'create first profile → 201 and it becomes the default' : 'create profile → 201', r.status === 201 && (!wasEmptyProfiles || a.isDefault === true), `HTTP ${r.status}`);
+  check('S-01', wasEmptySenders ? 'create first profile → 201 and it becomes the default' : 'create profile → 201', r.status === 201 && (!wasEmptySenders || a.isDefault === true), `HTTP ${r.status}`);
   if (!a.isDefault) await req('POST', `${base}/${a._id}/default`);
   check('S-02', 'default is mirrored into settings.invoiceSender', (await settings()).invoiceSender.companyName === `${TAG} A`);
   r = await req('POST', base, { type: 'invoiceSender', data: sender('B') });
@@ -117,7 +126,7 @@ try {
   check('K-04', 'deleting the default bank promotes another and mirrors it', r.status === 200 && !!dk && (await settings()).bankDetails.accountNumber === dk.data.accountNumber, JSON.stringify(dk && dk.data.accountNumber));
   r = await req('DELETE', `${base}/${k1._id}`);
   const dk2 = await defOf('bankDetails');
-  check('K-05', wasEmptyProfiles ? 'deleting the last bank profile clears the mirrored bank details' : 'deleting another bank profile keeps one default mirrored', r.status === 200 && (wasEmptyProfiles ? !(await settings()).bankDetails.accountNumber : (!!dk2 && (await settings()).bankDetails.accountNumber === dk2.data.accountNumber)));
+  check('K-05', wasEmptyBanks ? 'deleting the last bank profile clears the mirrored bank details' : 'deleting another bank profile keeps one default mirrored', r.status === 200 && (wasEmptyBanks ? !(await settings()).bankDetails.accountNumber : (!!dk2 && (await settings()).bankDetails.accountNumber === dk2.data.accountNumber)));
 
   console.log('\nDELETE (sender)');
   r = await req('DELETE', `${base}/${a._id}`);
@@ -127,7 +136,7 @@ try {
   check('D-03', 'second delete → 404', (await req('DELETE', `${base}/${a._id}`)).status === 404);
   await req('DELETE', `${base}/${b._id}`);
   const ds2 = await defOf('invoiceSender');
-  check('D-04', wasEmptyProfiles ? 'deleting the last sender clears settings.invoiceSender' : 'deleting another sender keeps one default mirrored', wasEmptyProfiles ? (!ds2 && !(await settings()).invoiceSender.companyName) : (!!ds2 && (await settings()).invoiceSender.companyName === ds2.data.companyName));
+  check('D-04', wasEmptySenders ? 'deleting the last sender clears settings.invoiceSender' : 'deleting another sender keeps one default mirrored', wasEmptySenders ? (!ds2 && !(await settings()).invoiceSender.companyName) : (!!ds2 && (await settings()).invoiceSender.companyName === ds2.data.companyName));
 
   console.log('\nGST SLABS: SET AS DEFAULT');
   r = await req('POST', '/api/gst-rates', { hsnCode: '998001', gstRate: 18, serviceName: `${TAG} One`, taxType: 'Standard' });

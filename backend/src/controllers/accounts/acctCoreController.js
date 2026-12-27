@@ -122,10 +122,10 @@ const computeCogs = async (invoices) => {
 // ---------------------------------------------------------------------------
 export const getDashboard = async (req, res, next) => {
   try {
-    const { branch, from, to, startDate, endDate, all } = req.query;
+    const { branch, from, to, startDate, endDate, date, all } = req.query;
     const isAll = all === '1' || all === 'true';
-    const effFrom = isAll ? '' : (from || startDate || '');
-    const effTo = isAll ? '' : (to || endDate || effFrom || '');
+    const effFrom = isAll ? '' : (from || startDate || date || '');
+    const effTo = isAll ? '' : (to || endDate || date || '');
     const scopeCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
     if (scopeCheck.unauthorized) {
       return denyBranchAccess(res, req, branch, 'accounts dashboard');

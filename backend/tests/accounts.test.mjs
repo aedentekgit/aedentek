@@ -26,6 +26,7 @@ const { default: JournalVoucher } = await import('../src/models/accounts/Journal
 const { default: BankAccount } = await import('../src/models/accounts/BankAccount.js');
 const { default: BankTransfer } = await import('../src/models/accounts/BankTransfer.js');
 const { default: Account } = await import('../src/models/accounts/Account.js');
+const { default: Branch } = await import('../src/models/Branch.js');
 const {
   annualDepreciation, bookValue, round2, CHART_OF_ACCOUNTS
 } = await import('../src/utils/accountsEngine.js');
@@ -68,6 +69,10 @@ const check = (condition, label) => {
 async function runTests() {
   console.log('--- STARTING ACCOUNTS & FINANCE INTEGRATION TESTS ---');
   await connectDB();
+  let createdBandra = null;
+  if (!(await Branch.findOne({ name: 'Bandra', status: 'Active' }))) {
+    createdBandra = await Branch.create({ name: 'Bandra', city: 'Mumbai', status: 'Active' });
+  }
   server = app.listen(PORT, () => console.log(`[TEST-SERVER] Listening on ${BASE_URL}`));
 
   try {
@@ -400,6 +405,21 @@ async function runTests() {
     // 10. FINANCIAL REPORTS
     // ================================================================
     console.log('\nTest 10: Financial reports — trial balance, P&L, balance sheet, GL book');
+    // Post opening capital injection so Cash at Bank starts funded even on a wiped ledger
+    await JournalEntry.create({
+      entryNumber: `JE-${TAG}-OPEN`,
+      date: '2026-10-01',
+      description: `${TAG} Opening Capital`,
+      sourceModule: 'AccountsTest',
+      sourceId: `${TAG}-OPEN`,
+      totalDebit: 300000,
+      totalCredit: 300000,
+      balanced: true,
+      lines: [
+        { accountCode: '1020', accountName: 'Bank Account', debit: 300000, credit: 0 },
+        { accountCode: '3000', accountName: 'Owner Capital', debit: 0, credit: 300000 }
+      ]
+    });
     const trial = await request('GET', '/api/accounts/reports/trial-balance');
     check(trial.status === 200, 'GET reports/trial-balance returns 200');
     check(trial.body.data.totals.balanced === true,
@@ -442,7 +462,7 @@ async function runTests() {
     // 11. CLEANUP
     // ================================================================
     console.log('\nTest 11: Cleanup');
-    const sources = [invoice._id.toString(), targetInvoice._id.toString(), stock._id.toString(), assetDoc._id.toString(), jv._id.toString()];
+    const sources = [invoice._id.toString(), targetInvoice._id.toString(), stock._id.toString(), assetDoc._id.toString(), jv._id.toString(), `${TAG}-OPEN`];
     for (const id of sources) {
       await JournalEntry.deleteMany({ sourceId: id });
     }
@@ -460,6 +480,7 @@ async function runTests() {
     await CreditNote.deleteMany({ customer: new RegExp(TAG) });
     await BankTransfer.deleteMany({ fromAccountName: new RegExp(TAG) });
     await BankAccount.deleteMany({ accountName: new RegExp(TAG) });
+    if (createdBandra) await Branch.deleteOne({ _id: createdBandra._id });
     console.log('  · test fixtures cleaned up');
 
     console.log('\n--- ALL ACCOUNTS & FINANCE INTEGRATION TESTS PASSED ---');

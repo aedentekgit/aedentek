@@ -240,7 +240,7 @@ async function run() {
       assert.equal((await request('PUT', `/api/clients/${clientId}/billing`, { amount: -1 })).status, 400);
       assert.equal((await request('PUT', `/api/clients/${clientId}/billing`, { gstMode: 'Inclusive' })).status, 400);
       assert.equal((await request('PUT', `/api/clients/${clientId}/billing`, { gstRate: 150 })).status, 400);
-      const nodates = (await request('POST', '/api/clients', { company: `${TAG} NoDates`, name: 'n', email: 'n@zz.io' })).body.data.clientId;
+      const nodates = (await request('POST', '/api/clients', { company: `${TAG} NoDates`, name: 'n', email: 'n@zz.io', phone: '9876543210' })).body.data.clientId;
       assert.equal((await request('PUT', `/api/clients/${nodates}/billing`, { amount: 5 })).status, 400);
     });
     await test('BL-05', 'Monthly billing', 'billing list is paged on the server: page 1 = 10 months, page 2 = 2 months', async () => {
@@ -295,10 +295,10 @@ async function run() {
       assert.ok(b.body.data.find((x) => x.id === paidId && x.status === 'Paid'), 'paid month preserved');
     });
     await test('BL-10', 'Monthly billing', 'registering a client WITH monthly billing generates the schedule at once', async () => {
-      const r = await request('POST', '/api/clients', { company: `${TAG} Billed`, name: 'b', email: 'b@zz.io', agreementFrom: '2026-01-01', agreementTo: '2026-06-30', monthlyBilling: { amount: 2500, gstMode: 'With GST', gstRate: 18 } });
+      const r = await request('POST', '/api/clients', { company: `${TAG} Billed`, name: 'b', email: 'b@zz.io', phone: '9876543210', agreementFrom: '2026-01-01', agreementTo: '2026-06-30', monthlyBilling: { amount: 2500, gstMode: 'With GST', gstRate: 18 } });
       assert.equal(r.status, 201); assert.equal(r.body.data.monthlySchedule.length, 6);
       assert.equal(r.body.data.monthlySchedule[0].totalAmount, 2950);
-      assert.equal((await request('POST', '/api/clients', { company: `${TAG} Bad`, name: 'b', email: 'b@zz.io', monthlyBilling: { amount: 1, gstMode: 'Nope' } })).status, 400);
+      assert.equal((await request('POST', '/api/clients', { company: `${TAG} Bad`, name: 'b', email: 'b@zz.io', phone: '9876543210', monthlyBilling: { amount: 1, gstMode: 'Nope' } })).status, 400);
     });
     await test('BL-11', 'Monthly billing', 'clear billing removes unpaid months and keeps paid ones', async () => {
       const r = await request('DELETE', `/api/clients/${clientId}/billing`);

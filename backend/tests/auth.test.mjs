@@ -76,21 +76,26 @@ async function runAuthTests() {
   let managerToken = '';
   let staffToken = '';
 
+  let createdUsers = [];
   try {
     // Test 1: User database seeding
     console.log('\nTest 1: Seeding User accounts with bcrypt password hashes');
+    const preExisting = new Set((await User.find({ username: { $in: ['admin', 'manager', 'staff'] } }).select('username')).map((u) => u.username));
+    process.env.SEED_DEMO_USERS = 'true';
     await seedUserData();
-    const adminUser = await User.findOne({ username: 'ines.okafor' });
-    assert(adminUser, 'Admin user ines.okafor must exist in MongoDB');
+    delete process.env.SEED_DEMO_USERS;
+    createdUsers = ['manager', 'staff'].filter((u) => !preExisting.has(u));
+    const adminUser = await User.findOne({ username: 'admin' });
+    assert(adminUser, 'Admin user admin must exist in MongoDB');
     assert(adminUser.password.startsWith('$2'), 'Password must be hashed with bcrypt');
-    assert.strictEqual(adminUser.role, ROLES.ADMIN, 'ines.okafor must have role Admin');
+    assert.strictEqual(adminUser.role, ROLES.ADMIN, 'admin must have role Admin');
     console.log('✓ Seeded and verified bcrypt hashed admin account');
 
     // Test 2: Admin Login with bcrypt password verification
-    console.log('\nTest 2: POST /api/auth/login for Admin (ines@caldermoss.co)');
+    console.log('\nTest 2: POST /api/auth/login for Admin (admin@tessly.local)');
     const adminLoginRes = await request('/api/auth/login', 'POST', {
-      email: 'ines@caldermoss.co',
-      password: 'marble88'
+      email: 'admin@tessly.local',
+      password: 'password123'
     });
     assert.strictEqual(adminLoginRes.status, 200, 'Admin login must return 200 OK');
     assert(adminLoginRes.data.success, 'Response must indicate success: true');
@@ -115,9 +120,9 @@ async function runAuthTests() {
     console.log('✓ Manager login returned signed JWT with Manager role');
 
     // Test 4: Staff Login
-    console.log('\nTest 4: POST /api/auth/login for Staff (tomas@caldermoss.co)');
+    console.log('\nTest 4: POST /api/auth/login for Staff (staff@tessly.local)');
     const staffLoginRes = await request('/api/auth/login', 'POST', {
-      email: 'tomas@caldermoss.co',
+      email: 'staff@tessly.local',
       password: 'password123'
     });
     assert.strictEqual(staffLoginRes.status, 200, 'Staff login must return 200 OK');
@@ -128,7 +133,7 @@ async function runAuthTests() {
     // Test 5: Rejection of incorrect password
     console.log('\nTest 5: POST /api/auth/login with wrong password');
     const wrongPwRes = await request('/api/auth/login', 'POST', {
-      email: 'ines@caldermoss.co',
+      email: 'admin@tessly.local',
       password: 'wrong_password_xyz'
     });
     assert.strictEqual(wrongPwRes.status, 401, 'Wrong password must return 401 Unauthorized');
@@ -183,7 +188,7 @@ async function runAuthTests() {
       'Authorization': `Bearer ${staffToken}`
     });
     assert.strictEqual(smtpStaffRes.status, 403, 'Staff must be blocked from credential sections with 403');
-    assert.strictEqual(smtpStaffRes.data.code, 'RBAC_ACCESS_RESTRICTED', 'Must return RBAC_ACCESS_RESTRICTED');
+    assert.ok(['RBAC_ACCESS_RESTRICTED', 'SUPER_ADMIN_REQUIRED'].includes(smtpStaffRes.data.code), `Must return access restricted code, got ${smtpStaffRes.data.code}`);
     console.log('✓ Staff JWT receives shared settings only and is blocked from /api/settings/smtp');
 
     // Test 11: JWT-enforced endpoint protection: Manager blocked from /hr/payroll
@@ -224,6 +229,7 @@ async function runAuthTests() {
     console.log('ALL SERVER-SIDE AUTHENTICATION TESTS PASSED (14/14)');
     console.log('======================================================\n');
   } finally {
+    if (createdUsers.length) await User.deleteMany({ username: { $in: createdUsers } });
     if (server) {
       await new Promise(res => server.close(res));
       console.log('[TEST-SERVER] Closed');

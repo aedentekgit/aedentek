@@ -13,6 +13,7 @@ process.env.PORT = '5097';
 const { default: app } = await import('../src/server.js');
 const { connectDB, disconnectDB } = await import('../src/config/db.js');
 const { default: Client } = await import('../src/models/Client.js');
+const { default: Branch } = await import('../src/models/Branch.js');
 const BASE = 'http://localhost:5097';
 let server;
 const request = (method, p, body) => new Promise((resolve, reject) => {
@@ -28,11 +29,12 @@ const TAG = `ZZDOC${Date.now().toString().slice(-6)}`;
 const pdf = (t) => 'data:application/pdf;base64,' + Buffer.from(`%PDF-1.4 ${t} `.repeat(200)).toString('base64');
 
 await connectDB();
+const tempBranch = await Branch.create({ name: `${TAG} Branch`, city: 'Mumbai', status: 'Active' });
 server = app.listen(5097);
 let id; let docA; let docB;
 try {
   await test('DOC-01', 'register with several document rows (name + file) stores them as contracts', async () => {
-    const r = await request('POST', '/api/clients', { company: `${TAG} Co`, name: 'n', email: 'n@zz.io', documents: [{ name: 'MSA', data: pdf('a'), type: 'PDF' }, { name: 'NDA', data: pdf('b'), type: 'PDF' }] });
+    const r = await request('POST', '/api/clients', { company: `${TAG} Co`, name: 'n', email: 'n@zz.io', phone: '9876543210', branch: tempBranch.name, documents: [{ name: 'MSA', data: pdf('a'), type: 'PDF' }, { name: 'NDA', data: pdf('b'), type: 'PDF' }] });
     assert.equal(r.status, 201); id = r.body.data.clientId;
     assert.equal(r.body.data.documents.length, 2);
     assert.deepEqual(r.body.data.documents.map((d) => d.name), ['MSA', 'NDA']);
@@ -40,7 +42,7 @@ try {
     docA = r.body.data.documents[0].id; docB = r.body.data.documents[1].id;
   });
   await test('DOC-02', 'validation: missing name, missing file for a new row, malformed file → 400', async () => {
-    const base = { company: `${TAG} Bad`, name: 'n', email: 'n@zz.io' };
+    const base = { company: `${TAG} Bad`, name: 'n', email: 'n@zz.io', phone: '9876543210', branch: tempBranch.name };
     assert.equal((await request('POST', '/api/clients', { ...base, documents: [{ name: ' ', data: pdf('x') }] })).status, 400);
     assert.equal((await request('POST', '/api/clients', { ...base, documents: [{ name: 'X' }] })).status, 400);
     assert.equal((await request('POST', '/api/clients', { ...base, documents: [{ name: 'X', data: 'not-a-data-url' }] })).status, 400);
@@ -76,6 +78,7 @@ try {
   });
 } finally {
   await Client.deleteMany({ company: new RegExp(`^${TAG}`) });
+  await Branch.deleteMany({ _id: tempBranch._id });
   await new Promise((r) => server.close(r));
   await disconnectDB();
 }

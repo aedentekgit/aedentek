@@ -28,6 +28,8 @@ const { default: app } = await import('../src/server.js');
 const { connectDB, disconnectDB } = await import('../src/config/db.js');
 const { default: User } = await import('../src/models/User.js');
 const { default: Role } = await import('../src/models/Role.js');
+const { default: Branch } = await import('../src/models/Branch.js');
+const { default: LeaveType } = await import('../src/models/LeaveType.js');
 const { default: Client } = await import('../src/models/Client.js');
 const { default: Invoice } = await import('../src/models/Invoice.js');
 const { default: Propagation } = await import('../src/models/Propagation.js');
@@ -104,6 +106,8 @@ async function test(name, fn) {
 }
 
 const cleanup = {
+  branches: [],
+  leaveTypes: [],
   users: [],
   roles: [],
   clients: [],
@@ -144,9 +148,17 @@ async function runTests() {
 
   try {
     const adminTok = await loginAs('admin@tessly.local', 'password123');
-    const brRes = await request('GET', '/api/hr/branches/options', null, adminTok);
+    let brRes = await request('GET', '/api/hr/branches/options', null, adminTok);
     assert.equal(brRes.status, 200);
-    const branches = Array.isArray(brRes.data?.data) ? brRes.data.data : [];
+    let branches = Array.isArray(brRes.data?.data) ? brRes.data.data : [];
+    if (branches.length < 3) {
+      for (const suffix of ['A', 'B', 'C'].slice(0, 3 - branches.length)) {
+        const createdBr = await Branch.create({ name: `FixBr_${stamp}_${suffix}`, city: 'Mumbai', status: 'Active' });
+        cleanup.branches.push(createdBr._id);
+      }
+      brRes = await request('GET', '/api/hr/branches/options', null, adminTok);
+      branches = Array.isArray(brRes.data?.data) ? brRes.data.data : [];
+    }
     assert(branches.length >= 3, `Need at least 3 active branches, got: ${JSON.stringify(branches)}`);
     const branchA = branches.find((b) => /^bandra$/i.test(b)) || branches[0];
     const branchB = branches.find((b) => b.toLowerCase() !== branchA.toLowerCase()) || branches[1];
@@ -213,8 +225,13 @@ async function runTests() {
     assert.equal(attBRes.status, 201);
     cleanup.attendance.push(attBRes.data.data._id);
 
-    const ltRes = await request('GET', '/api/hr/leave-types', null, adminTok);
-    const activeLeaveType = (ltRes.data?.data || [])[0]?._id;
+    let ltRes = await request('GET', '/api/hr/leave-types', null, adminTok);
+    let activeLeaveType = (ltRes.data?.data || [])[0]?._id;
+    if (!activeLeaveType) {
+      const ltDoc = await LeaveType.create({ name: `FixLeave_${stamp}`, branch: 'All Branches', daysAllowed: 12, status: 'Active' });
+      activeLeaveType = ltDoc._id;
+      cleanup.leaveTypes.push(ltDoc._id);
+    }
     assert(activeLeaveType, 'Need at least one active LeaveType in DB');
     const leaveBRes = await request('POST', '/api/hr/leave', {
       staffRef: staffB._id, leaveType: activeLeaveType, fromDate: '2026-12-20', toDate: '2026-12-21', reason: 'Personal'
@@ -529,7 +546,9 @@ async function runTests() {
       cleanup.tickets.length && SupportTicket.deleteMany({ _id: { $in: cleanup.tickets } }),
       cleanup.team.length && TeamMember.deleteMany({ _id: { $in: cleanup.team } }),
       cleanup.users.length && User.deleteMany({ _id: { $in: cleanup.users } }),
-      cleanup.roles.length && Role.deleteMany({ _id: { $in: cleanup.roles } })
+      cleanup.roles.length && Role.deleteMany({ _id: { $in: cleanup.roles } }),
+      cleanup.branches.length && Branch.deleteMany({ _id: { $in: cleanup.branches } }),
+      cleanup.leaveTypes.length && LeaveType.deleteMany({ _id: { $in: cleanup.leaveTypes } })
     ].filter(Boolean);
     await Promise.allSettled(ops);
     if (server) await new Promise((r) => server.close(r));

@@ -477,13 +477,19 @@ const priced = (base, settings) => {
 };
 
 export const validateBillingSettings = (b) => {
-  if (b.amount !== undefined) {
+  if (!b || typeof b !== 'object') return null;
+  if (b.amount !== undefined && b.amount !== null && b.amount !== '') {
     const a = Number(b.amount);
     if (!Number.isFinite(a) || a < 0) return 'Monthly amount must be 0 or more';
     if (a > 1e9) return 'Monthly amount is too large';
   }
-  if (b.gstMode !== undefined && !GST_MODES.includes(b.gstMode)) return `GST option must be one of ${GST_MODES.join(', ')}`;
-  if (b.gstRate !== undefined) {
+  if (b.gstMode !== undefined && b.gstMode !== null) {
+    const hasAmount = Number(b.amount || 0) > 0;
+    if ((b.gstMode !== '' || hasAmount) && !GST_MODES.includes(b.gstMode)) {
+      return `GST option must be one of ${GST_MODES.join(', ')}`;
+    }
+  }
+  if (b.gstRate !== undefined && b.gstRate !== null && b.gstRate !== '') {
     const g = Number(b.gstRate);
     if (!Number.isFinite(g) || g < 0 || g > 100) return 'GST rate must be between 0 and 100';
   }

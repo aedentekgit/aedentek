@@ -88,6 +88,16 @@ async function runTests() {
 
     // ============================================================ API
     console.log('\nTest 4: Seed + list');
+    const seedIds = [];
+    const existingEmis = await request('GET', '/api/accounts/emi');
+    if (!existingEmis.body.data || existingEmis.body.data.length < 3) {
+      for (const idx of [1, 2, 3]) {
+        const s = await request('POST', '/api/accounts/emi', {
+          productName: `${TAG} Seed-${idx}`, category: 'Other', principal: 12000 * idx, emiCount: 6, interestRate: 10, startDate: '2026-12-01'
+        });
+        if (s.body?.data?._id) seedIds.push(s.body.data._id);
+      }
+    }
     const list = await request('GET', '/api/accounts/emi');
     check(list.status === 200 && list.body.success && list.body.data.length >= 3, 'GET /api/accounts/emi returns seeded plans');
     check(list.body.kpis && ['totalPlans', 'activeEmis', 'monthlyOutflow', 'outstanding'].every((k) => k in list.body.kpis), 'KPI payload present');
@@ -183,6 +193,7 @@ async function runTests() {
     console.log('\nTest 13: Delete');
     const del = await request('DELETE', `/api/accounts/emi/${id}`);
     check(del.status === 200 && del.body.success, 'DELETE succeeds');
+    for (const sid of seedIds) await request('DELETE', `/api/accounts/emi/${sid}`);
     check((await request('GET', `/api/accounts/emi/${id}`)).status === 404, 'record is gone');
     check((await request('DELETE', `/api/accounts/emi/${id}`)).status === 404, 'second delete → 404');
     id = null;

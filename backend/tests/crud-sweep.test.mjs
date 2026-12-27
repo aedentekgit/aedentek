@@ -86,9 +86,9 @@ const PAY = {
 };
 // [name, base, model, update field, payload fn|null, has GET by id, has PUT]
 const R = [
-  ['Clients', '/api/clients', 'Client', 'company', () => ({ name: `QA Contact ${stamp}`, company: `QA Co ${stamp}`, email: `qa${stamp}@example.com` }), true, true],
-  ['Invoices', '/api/invoices', 'Invoice', 'title', () => gen(models.Invoice, { items: [{ description: 'QA item', price: 100, qty: 1 }] }), true, true],
-  ['Propagations (Quotations)', '/api/propagations', 'Propagation', 'title', null, true, true],
+  ['Clients', '/api/clients', 'Client', 'company', () => ({ name: `QA Contact ${stamp}`, company: `QA Co ${stamp}`, email: `qa${stamp}@example.com`, phone: '9876543210', branch: fx.branch }), true, true],
+  ['Invoices', '/api/invoices', 'Invoice', 'title', () => gen(models.Invoice, { branch: fx.branch, items: [{ description: 'QA item', price: 100, qty: 1 }] }), true, true],
+  ['Propagations (Quotations)', '/api/propagations', 'Propagation', 'title', () => gen(models.Propagation, { branch: fx.branch }), true, true],
   ['GST rates', '/api/gst-rates', 'GstTaxRate', 'serviceName', () => ({ hsnCode: `99${String(stamp).slice(-4)}`, gstRate: 18, serviceName: `QA Svc ${stamp}`, taxType: 'Standard' }), false, true],
   ['Sales invoices', '/api/accounts/sales', 'SalesInvoice', 'notes', PAY.sales, true, true],
   ['Credit notes', '/api/accounts/credit-notes', 'CreditNote', 'customer', PAY.credit, false, true],
@@ -121,7 +121,8 @@ await connectDB();
 const server = app.listen(PORT);
 try {
   // fixtures
-  let f = await req('POST', '/api/staff', gen(models.Staff)); fx.staff = idOf(f.body);
+  let f = await req('POST', '/api/hr/branches', { name: `QA Branch ${stamp}`, city: 'Mumbai', status: 'Active' }); fx.branchId = idOf(f.body); fx.branch = (f.body.data || {}).name || `QA Branch ${stamp}`;
+  f = await req('POST', '/api/staff', gen(models.Staff, { branch: fx.branch })); fx.staff = idOf(f.body);
   f = await req('POST', '/api/hr/leave-types', gen(models.LeaveType)); fx.leaveType = idOf(f.body);
   f = await req('POST', '/api/accounts/asset-categories', gen(models.AssetCategory, { code: `FX${String(stamp).slice(-6)}`, name: `QA FX Cat ${stamp}` })); fx.assetCategory = (f.body.data || {}).name || idOf(f.body);
   f = await req('POST', '/api/accounts/banking/accounts', { accountNumber: `A${stamp}`, accountName: `QA A ${stamp}`, openingBalance: 5000 }); fx.bankA = idOf(f.body);
@@ -173,7 +174,7 @@ try {
 
   // ---- Client sub-resources: websites + credentials (nested CRUD) ----
   {
-    const c = await req('POST', '/api/clients', { name: `QA Sub ${stamp}`, company: `QA Sub Co ${stamp}`, email: `sub${stamp}@example.com` });
+    const c = await req('POST', '/api/clients', { name: `QA Sub ${stamp}`, company: `QA Sub Co ${stamp}`, email: `sub${stamp}@example.com`, phone: '9876543210', branch: fx.branch });
     const cid = idOf(c.body);
     console.log('\n# Client websites / credentials (nested)');
     let r = await req('POST', `/api/clients/${cid}/websites`, { domain: `qa${stamp}.example.com` });
@@ -200,7 +201,7 @@ try {
     await req('DELETE', `/api/clients/${cid}`);
   }
 } finally {
-  for (const [p, id] of [['/api/accounts/banking/accounts', fx.bankA], ['/api/accounts/banking/accounts', fx.bankB], ['/api/hr/leave-types', fx.leaveType], ['/api/staff', fx.staff]]) { if (id) await req('DELETE', `${p}/${id}`); }
+  for (const [p, id] of [['/api/accounts/banking/accounts', fx.bankA], ['/api/accounts/banking/accounts', fx.bankB], ['/api/hr/leave-types', fx.leaveType], ['/api/staff', fx.staff], ['/api/hr/branches', fx.branchId]]) { if (id) await req('DELETE', `${p}/${id}`); }
   // Accounting deletes are reversing entries (audit trail, net zero). Remove this run's QA
   // journal pairs so repeated runs never accumulate noise in the ledger.
   try {

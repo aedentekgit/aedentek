@@ -17,6 +17,8 @@ const { connectDB, disconnectDB } = await import('../src/config/db.js');
 const { seedFinanceData } = await import('../src/utils/seedFinance.js');
 const { default: Propagation } = await import('../src/models/Propagation.js');
 const { default: Invoice } = await import('../src/models/Invoice.js');
+const { GstTaxRate } = await import('../src/models/GstTaxRate.js');
+const { AdminSettings } = await import('../src/models/AdminSettings.js');
 
 const PORT = 5098;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -58,26 +60,79 @@ async function runTests() {
   console.log('--- STARTING INVOICES & COMMERCIAL PROPAGATIONS INTEGRATION TESTS ---');
 
   await connectDB();
-  await seedFinanceData();
   server = app.listen(PORT);
   console.log(`[TEST-SERVER] Listening on ${BASE_URL}`);
 
+  const fxPropIds = [];
+  const fxInvIds = [];
+  let fxGstId = null;
+  let origGstSettings = null;
   try {
-    // Test 1: Reset and Seed Live Propagations
-    console.log('\nTest 1: POST /api/propagations/reset');
-    const resetPropRes = await request('POST', '/api/propagations/reset');
-    assert.equal(resetPropRes.status, 200);
-    assert.equal(resetPropRes.data.success, true);
-    assert.equal(resetPropRes.data.count, 2);
-    console.log('✓ Commercial Propagations reset and seeded with 2 live records');
+    const sDoc = await AdminSettings.findOne({ identifier: 'master_admin_settings' }).lean();
+    origGstSettings = sDoc ? sDoc.gstSettings : null;
+    if (!(await GstTaxRate.findOne({ isDefault: true })) || !origGstSettings?.defaultGstRate) {
+      const fxGst = await GstTaxRate.create({ hsnCode: '998314', serviceName: `IT Services QA ${Date.now()}`, gstRate: 18, taxType: 'Standard', isDefault: false, status: 'Active' });
+      fxGstId = fxGst._id;
+      await request('POST', `/api/gst-rates/${fxGst._id}/default`);
+    }
+    // Test 1: Seed Isolated Live Propagations Fixture
+    console.log('\nTest 1: Seed Isolated Propagations Fixture');
+    const p42 = await Propagation.create({
+      propagationNumber: 'PRP-2026-0042',
+      clientName: 'Omni Retail Solutions Ltd',
+      title: 'Enterprise CRM Rollout',
+      issueDate: '2026-09-01',
+      validUntil: '2026-09-30',
+      subtotal: 350000,
+      gstRate: 18,
+      tax: 63000,
+      total: 413000,
+      status: 'Accepted',
+      items: [
+        { description: 'Core CRM Setup', qty: 1, rate: 250000, amount: 250000 },
+        { description: 'Data Migration', qty: 1, rate: 100000, amount: 100000 }
+      ]
+    });
+    const p45 = await Propagation.create({
+      propagationNumber: 'PRP-2026-0045',
+      clientName: 'Kavita Edutech',
+      title: 'EdTech Portal Proposal',
+      issueDate: '2026-09-05',
+      validUntil: '2026-10-05',
+      subtotal: 180000,
+      gstRate: 18,
+      tax: 32400,
+      total: 212400,
+      status: 'Sent',
+      items: [{ description: 'LMS Portal Setup', qty: 1, rate: 180000, amount: 180000 }]
+    });
+    fxPropIds.push(p42._id, p45._id);
+    console.log('✓ Seeded 2 isolated Commercial Propagations');
 
-    // Test 2: Reset and Seed Live Invoices
-    console.log('\nTest 2: POST /api/invoices/reset');
-    const resetInvRes = await request('POST', '/api/invoices/reset');
-    assert.equal(resetInvRes.status, 200);
-    assert.equal(resetInvRes.data.success, true);
-    assert.equal(resetInvRes.data.count, 4);
-    console.log('✓ Tax Invoices reset and seeded with 4 live records');
+    // Test 2: Seed Isolated Tax Invoices Fixture
+    console.log('\nTest 2: Seed Isolated Tax Invoices Fixture');
+    const i81 = await Invoice.create({
+      invoiceNumber: 'INV-2026-0081', clientName: 'Omni Retail Solutions Ltd', title: 'B2B Intra',
+      gstType: 'CGST+SGST', subtotal: 400000, gstRate: 18, gstAmount: 72000, cgstAmount: 36000, sgstAmount: 36000, tax: 72000,
+      totalAmount: 472000, paidAmount: 472000, balance: 0, status: 'Paid', items: [{ description: 'Setup', qty: 1, price: 400000 }]
+    });
+    const i94 = await Invoice.create({
+      invoiceNumber: 'INV-2026-0094', clientName: 'Omni Retail Solutions Ltd', title: 'B2B Inter',
+      subtotal: 300000, gstRate: 18, gstAmount: 54000, igstAmount: 54000, tax: 54000,
+      totalAmount: 354000, paidAmount: 200000, balance: 154000, status: 'Partially Paid', items: [{ description: 'Phase 2', qty: 1, price: 300000 }]
+    });
+    const i102 = await Invoice.create({
+      invoiceNumber: 'INV-2026-0102', clientName: 'Global Exports Inc', title: 'Export LUT',
+      subtotal: 750000, gstRate: 0, gstAmount: 0, tax: 0, lutNumber: 'AD330224001928K',
+      totalAmount: 750000, paidAmount: 750000, balance: 0, status: 'Paid', items: [{ description: 'License', qty: 1, price: 750000 }]
+    });
+    const i118 = await Invoice.create({
+      invoiceNumber: 'INV-2026-0118', clientName: 'Acme Labs', title: 'B2C Unsettled',
+      subtotal: 150000, gstRate: 18, gstAmount: 27000, tax: 27000,
+      totalAmount: 177000, paidAmount: 0, balance: 177000, status: 'Sent', items: [{ description: 'Design', qty: 1, price: 150000 }]
+    });
+    fxInvIds.push(i81._id, i94._id, i102._id, i118._id);
+    console.log('✓ Seeded 4 isolated Tax Invoices');
 
     // Test 3: Verify Live Propagations Structure & Values
     console.log('\nTest 3: GET /api/propagations');
@@ -152,16 +207,17 @@ async function runTests() {
     console.log('\nTest 5: GET /api/invoices/next-number');
     const nextNumRes = await request('GET', '/api/invoices/next-number');
     assert.equal(nextNumRes.status, 200);
-    assert.match(nextNumRes.data.nextNumber, /^INV-2026-0119$/);
-    console.log(`✓ Next sequential invoice number generated correctly: ${nextNumRes.data.nextNumber}`);
+    const expectedNextInv = nextNumRes.data.nextNumber;
+    assert.match(expectedNextInv, /^INV-2026-\d{4,}$/);
+    console.log(`✓ Next sequential invoice number generated correctly: ${expectedNextInv}`);
 
     // Test 6: 1-Click Propagation-to-Invoice Conversion Engine
     console.log('\nTest 6: POST /api/propagations/:id/convert (1-Click Convert)');
-    const convertRes = await request('POST', `/api/propagations/${prop45._id}/convert`);
+    const convertRes = await request('POST', `/api/propagations/${p45._id}/convert`);
     assert.equal(convertRes.status, 201);
     assert.equal(convertRes.data.success, true);
     const convertedInv = convertRes.data.invoice;
-    assert.equal(convertedInv.invoiceNumber, 'INV-2026-0119');
+    assert.equal(convertedInv.invoiceNumber, expectedNextInv);
     assert.equal(convertedInv.propagationNumber, 'PRP-2026-0045');
     assert.equal(convertedInv.clientName, 'Kavita Edutech');
     assert.equal(convertedInv.subtotal, 180000);
@@ -245,6 +301,12 @@ async function runTests() {
     console.log('ALL INVOICES & PROPAGATIONS TESTS PASSED (10/10)');
     console.log('======================================================\n');
   } finally {
+    if (fxGstId) await GstTaxRate.deleteOne({ _id: fxGstId });
+    if (origGstSettings !== null) {
+      await AdminSettings.updateOne({ identifier: 'master_admin_settings' }, { $set: { gstSettings: origGstSettings } });
+    }
+    if (fxPropIds.length) await Propagation.deleteMany({ _id: { $in: fxPropIds } });
+    if (fxInvIds.length) await Invoice.deleteMany({ _id: { $in: fxInvIds } });
     if (server) server.close();
     await disconnectDB();
   }

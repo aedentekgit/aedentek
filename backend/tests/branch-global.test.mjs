@@ -112,8 +112,28 @@ try {
   assert.equal(customBrRes.status, 201, `Failed creating active test branch: ${JSON.stringify(customBrRes.data)}`);
   const customBranchId = customBrRes.data.data._id;
   cleanup.branches.push(customBranchId);
+  const primBrRes = await request('POST', '/api/hr/branches', {
+    name: `PrimBranch-${stamp}`,
+    code: `PR${String(stamp).slice(-4)}`,
+    city: 'Mumbai',
+    status: 'Active'
+  }, adminTok);
+  assert.equal(primBrRes.status, 201, `Failed creating primary active branch: ${JSON.stringify(primBrRes.data)}`);
+  const primaryBranch = primBrRes.data.data.name;
+  cleanup.branches.push(primBrRes.data.data._id);
+
+  const altBrRes = await request('POST', '/api/hr/branches', {
+    name: `AltBranch-${stamp}`,
+    code: `AL${String(stamp).slice(-4)}`,
+    city: 'Chennai',
+    status: 'Active'
+  }, adminTok);
+  assert.equal(altBrRes.status, 201, `Failed creating alt active branch: ${JSON.stringify(altBrRes.data)}`);
+  const altBranch = altBrRes.data.data.name;
+  cleanup.branches.push(altBrRes.data.data._id);
+
   const optRes = await request('GET', '/api/hr/branches/options', null, adminTok);
-  const altBranch = (optRes.data.data || []).find((b) => b && b.toLowerCase() !== 'bandra' && b !== activeCustomName && b !== renamedCustomName) || 'Chennai';
+  assert.equal(optRes.status, 200);
 
   await run('1. Global Settings activeBranch preference persists and rejects invalid/inactive branches', async () => {
     const rBad = await request('PUT', '/api/settings/preferences', { activeBranch: 'NoSuchBranch_999' }, adminTok);
@@ -156,7 +176,7 @@ try {
     assert.equal(listMatch.data.data.length, 1);
     assert.equal(listMatch.data.data[0].branch, activeCustomName);
 
-    const listOther = await request('GET', `/api/clients?branch=Bandra&q=${encodeURIComponent(client.company)}`, null, adminTok);
+    const listOther = await request('GET', `/api/clients?branch=${encodeURIComponent(primaryBranch)}&q=${encodeURIComponent(client.company)}`, null, adminTok);
     assert.equal(listOther.status, 200);
     assert.equal(listOther.data.data.length, 0);
   });
@@ -264,24 +284,25 @@ try {
   });
 
   await run('5. Branch query filters work across Accounts & HR endpoints', async () => {
+    const pbQ = encodeURIComponent(primaryBranch);
     for (const ep of [
-      '/api/accounts/dashboard?branch=Bandra',
-      '/api/accounts/sales?branch=Bandra',
-      '/api/accounts/expenses?branch=Bandra',
-      '/api/accounts/inward-expenses?branch=Bandra',
-      '/api/accounts/emi?branch=Bandra',
-      '/api/accounts/credit-notes?branch=Bandra',
-      '/api/accounts/assets?branch=Bandra',
-      '/api/accounts/adjustment-entry?branch=Bandra',
-      '/api/accounts/reports/balance-sheet?branch=Bandra',
-      '/api/accounts/reports/profit-loss?branch=Bandra',
-      '/api/accounts/reports/trial-balance?branch=Bandra',
-      '/api/accounts/reports/general-ledger?branch=Bandra',
-      '/api/staff?branch=Bandra',
-      '/api/hr/staff-attendance?branch=Bandra',
-      '/api/hr/leave?branch=Bandra',
-      '/api/hr/payroll?branch=Bandra',
-      '/api/hr/offer-letters?branch=Bandra'
+      `/api/accounts/dashboard?branch=${pbQ}`,
+      `/api/accounts/sales?branch=${pbQ}`,
+      `/api/accounts/expenses?branch=${pbQ}`,
+      `/api/accounts/inward-expenses?branch=${pbQ}`,
+      `/api/accounts/emi?branch=${pbQ}`,
+      `/api/accounts/credit-notes?branch=${pbQ}`,
+      `/api/accounts/assets?branch=${pbQ}`,
+      `/api/accounts/adjustment-entry?branch=${pbQ}`,
+      `/api/accounts/reports/balance-sheet?branch=${pbQ}`,
+      `/api/accounts/reports/profit-loss?branch=${pbQ}`,
+      `/api/accounts/reports/trial-balance?branch=${pbQ}`,
+      `/api/accounts/reports/general-ledger?branch=${pbQ}`,
+      `/api/staff?branch=${pbQ}`,
+      `/api/hr/staff-attendance?branch=${pbQ}`,
+      `/api/hr/leave?branch=${pbQ}`,
+      `/api/hr/payroll?branch=${pbQ}`,
+      `/api/hr/offer-letters?branch=${pbQ}`
     ]) {
       const r = await request('GET', ep, null, adminTok);
       assert.equal(r.status, 200, `Expected 200 on GET ${ep}, got ${r.status}`);
@@ -331,7 +352,7 @@ try {
     const pbUnknown = await request('PATCH', `/api/playbooks/${pbTargetId}`, { branch: 'NonExistentBranch_999' }, adminTok);
     assert.equal(pbUnknown.status, 400, 'Playbook PATCH rejects unknown branch');
 
-    const pbOrigRes = await request('GET', '/api/playbooks?branch=Bandra', null, adminTok);
+    const pbOrigRes = await request('GET', `/api/playbooks?branch=${encodeURIComponent(primaryBranch)}`, null, adminTok);
     assert.equal(pbOrigRes.status, 200);
     assert.ok(pbOrigRes.data.data.some((b) => b.id === pbTargetId || b.branch === 'All Branches'));
     if (tempPbCreated) {
@@ -361,7 +382,7 @@ try {
     assert.equal(profOk.data.user.branch, altBranch);
 
     await request('PUT', '/api/auth/profile', {
-      name: origUser.name, username: origUser.username, email: origUser.email, branch: origUser.branch || 'Bandra'
+      name: origUser.name, username: origUser.username, email: origUser.email, branch: origUser.branch || primaryBranch
     }, adminTok);
 
     // HR strict branch validation (reject inactive & unknown branches across Staff, Shift, LeaveType, Offer, Payroll)
@@ -384,7 +405,7 @@ try {
     const shiftListAlt = await request('GET', `/api/hr/shifts?branch=${encodeURIComponent(altBranch)}`, null, adminTok);
     assert.equal(shiftListAlt.status, 200);
     assert.ok(shiftListAlt.data.data.some((s) => s._id === shiftId));
-    const shiftListBandra = await request('GET', '/api/hr/shifts?branch=Bandra', null, adminTok);
+    const shiftListBandra = await request('GET', `/api/hr/shifts?branch=${encodeURIComponent(primaryBranch)}`, null, adminTok);
     assert.ok(!shiftListBandra.data.data.some((s) => s._id === shiftId));
     await request('DELETE', `/api/hr/shifts/${shiftId}`, null, adminTok);
 
@@ -398,7 +419,8 @@ try {
     }, adminTok);
     assert.equal(hrBadPayroll.status, 400, 'POST /api/hr/payroll/run rejects inactive branch');
 
-    for (const ep of ['/api/hr/shifts?branch=Bandra', '/api/hr/advances?branch=Bandra', '/api/hr/adjustments?branch=Bandra']) {
+    const pbQ = encodeURIComponent(primaryBranch);
+    for (const ep of [`/api/hr/shifts?branch=${pbQ}`, `/api/hr/advances?branch=${pbQ}`, `/api/hr/adjustments?branch=${pbQ}`]) {
       const r = await request('GET', ep, null, adminTok);
       assert.equal(r.status, 200, `Expected 200 on ${ep}`);
     }
@@ -430,9 +452,9 @@ try {
     }, adminTok);
     assert.equal(jvBad.status, 400, 'POST /api/accounts/adjustment-entry rejects inactive branch');
 
-    // Create two expenses in Bandra & Andheri and check branch-scoped KPIs
+    // Create two expenses in primaryBranch & altBranch and check branch-scoped KPIs
     const expBRes = await request('POST', '/api/accounts/expenses', {
-      name: `ScopeExpB-${stamp}`, category: 'Office Supplies', amount: 1234, date: '2026-12-02', branch: 'Bandra', paymentMode: 'Cash'
+      name: `ScopeExpB-${stamp}`, category: 'Office Supplies', amount: 1234, date: '2026-12-02', branch: primaryBranch, paymentMode: 'Cash'
     }, adminTok);
     const expARes = await request('POST', '/api/accounts/expenses', {
       name: `ScopeExpA-${stamp}`, category: 'Office Supplies', amount: 5678, date: '2026-12-02', branch: altBranch, paymentMode: 'Cash'
@@ -440,11 +462,11 @@ try {
     assert.equal(expBRes.status, 201);
     assert.equal(expARes.status, 201);
 
-    const kpiB = await request('GET', '/api/accounts/expenses?branch=Bandra', null, adminTok);
+    const kpiB = await request('GET', `/api/accounts/expenses?branch=${encodeURIComponent(primaryBranch)}`, null, adminTok);
     const kpiA = await request('GET', `/api/accounts/expenses?branch=${encodeURIComponent(altBranch)}`, null, adminTok);
     const kpiAll = await request('GET', '/api/accounts/expenses', null, adminTok);
     assert.ok(kpiAll.data.kpis.totalExpenses >= kpiB.data.kpis.totalExpenses + kpiA.data.kpis.totalExpenses - 0.01);
-    assert.ok(kpiB.data.data.every((e) => e.branch === 'Bandra'));
+    assert.ok(kpiB.data.data.every((e) => e.branch === primaryBranch));
     assert.ok(kpiA.data.data.every((e) => e.branch === altBranch));
 
     await request('DELETE', `/api/accounts/expenses/${expBRes.data.data._id}`, null, adminTok);
@@ -475,12 +497,12 @@ try {
 
     const roleBandra = await request('POST', '/api/roles', {
       name: `BandraAuditor-${stamp}`,
-      branches: ['Bandra'],
+      branches: [primaryBranch],
       allowedPages: ['/today', '/accounts', '/profile']
     }, adminTok);
     assert.equal(roleBandra.status, 201, `POST /api/roles with valid branch failed: ${JSON.stringify(roleBandra.data)}`);
     const roleBandraId = roleBandra.data.data._id;
-    assert.deepEqual(roleBandra.data.data.branches, ['Bandra']);
+    assert.deepEqual(roleBandra.data.data.branches, [primaryBranch]);
 
     const roleRenamedBr = await request('POST', '/api/roles', {
       name: `CustomBranchRole-${stamp}`,
@@ -490,8 +512,8 @@ try {
     assert.equal(roleRenamedBr.status, 201);
     const roleCustomId = roleRenamedBr.data.data._id;
 
-    // Filter by Bandra -> includes BandraAuditor + All Branches system roles, excludes CustomBranchRole
-    const listBandra = await request('GET', '/api/roles?branch=Bandra', null, adminTok);
+    // Filter by primaryBranch -> includes BandraAuditor + All Branches system roles, excludes CustomBranchRole
+    const listBandra = await request('GET', `/api/roles?branch=${encodeURIComponent(primaryBranch)}`, null, adminTok);
     assert.equal(listBandra.status, 200);
     assert.ok(Array.isArray(listBandra.data.branchCatalog) && listBandra.data.branchCatalog.length >= 2);
     assert.ok(listBandra.data.data.some((r) => r._id === roleBandraId));
@@ -504,7 +526,7 @@ try {
     assert.ok(listAlt.data.data.some((r) => r.slug === 'admin'));
 
     // Admin role branches stay locked to ['All Branches']
-    const admUpd = await request('PUT', '/api/roles/admin', { branches: ['Bandra'] }, adminTok);
+    const admUpd = await request('PUT', '/api/roles/admin', { branches: [primaryBranch] }, adminTok);
     assert.equal(admUpd.status, 200);
     assert.deepEqual(admUpd.data.data.branches, ['All Branches']);
 

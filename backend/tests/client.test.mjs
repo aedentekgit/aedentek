@@ -60,10 +60,57 @@ async function runTests() {
     console.log(`[TEST-SERVER] Listening on ${BASE_URL}`);
   });
 
+  const { default: Branch } = await import('../src/models/Branch.js');
+  const tempBr = await Branch.create({ name: `ClientTestBr-${Date.now()}`, city: 'Mumbai', status: 'Active' });
+  const fxIds = ['client-omni-retail', 'client-apex-fitness', 'client-kavita-edutech'];
+  await Client.deleteMany({ clientId: { $in: fxIds } });
+  await Client.insertMany([
+    {
+      clientId: 'client-omni-retail',
+      company: 'Omni Retail Solutions Ltd',
+      name: 'Arjun Mehta',
+      email: 'arjun@omniretail.example.com',
+      phone: '9820011001',
+      category: 'Enterprise',
+      branch: tempBr.name,
+      status: 'Active',
+      compliance: { gstinValid: true },
+      financialSummary: { totalBilled: 826000, totalPaid: 672000, totalOutstanding: 154000 },
+      contacts: [{ id: 'c1', clientId: 'client-omni-retail', name: 'Arjun Mehta', email: 'arjun@omniretail.example.com', isPrimary: true }],
+      websites: [{ id: 'w1', domain: 'omniretail.example.com' }, { id: 'w2', domain: 'shop.omniretail.example.com' }],
+      social: [{ id: 's1', name: 'LinkedIn' }, { id: 's2', name: 'Instagram' }, { id: 's3', name: 'GitHub' }],
+      credentials: [{ id: 'cr1', label: 'Prod DB', username: 'u1', password: 'p1' }, { id: 'cr2', label: 'CDN', username: 'u2', password: 'p2' }],
+      projects: [{ id: 'p1', title: 'Portal v2' }, { id: 'p2', title: 'POS Sync' }],
+      invoices: [{ id: 'i1', invoiceNumber: 'INV-1', totalAmount: 472000 }, { id: 'i2', invoiceNumber: 'INV-2', totalAmount: 354000 }],
+      payments: [{ id: 'pay1', receiptId: 'REC-1', amount: 472000 }, { id: 'pay2', receiptId: 'REC-2', amount: 200000 }],
+      monthlySchedule: [{ id: 'm1', month: '2026-01' }, { id: 'm2', month: '2026-02' }, { id: 'm3', month: '2026-03' }]
+    },
+    {
+      clientId: 'client-apex-fitness',
+      company: 'Apex Fitness Pvt Ltd',
+      name: 'Riya Kapoor',
+      email: 'riya@apexfit.example.com',
+      phone: '9820011002',
+      category: 'Enterprise',
+      branch: tempBr.name,
+      status: 'Active'
+    },
+    {
+      clientId: 'client-kavita-edutech',
+      company: 'Kavita Edutech',
+      name: 'Kavita Nair',
+      email: 'kavita@edutech.example.com',
+      phone: '9820011003',
+      category: 'SMB',
+      branch: tempBr.name,
+      status: 'Active'
+    }
+  ]);
+
   try {
-    // TEST 1: Reset & Seed
-    console.log('\nTest 1: POST /api/clients/reset');
-    const resetRes = await request('POST', '/api/clients/reset');
+    // TEST 1: Verify Fixture Directory & Array Form Collections
+    console.log('\nTest 1: Verify Fixture Directory & 11 Submodule Collections');
+    const resetRes = await request('GET', '/api/clients');
     assert.equal(resetRes.status, 200);
     assert.equal(resetRes.body.success, true);
     assert.equal(Array.isArray(resetRes.body.data), true);
@@ -347,6 +394,8 @@ async function runTests() {
     console.log('ALL CLIENT 360 MANAGEMENT TESTS PASSED (10/10)');
     console.log('======================================================\n');
   } finally {
+    await Client.deleteMany({ clientId: { $in: fxIds } });
+    await Branch.deleteMany({ _id: tempBr._id });
     if (server) {
       await new Promise((resolve) => server.close(resolve));
     }
