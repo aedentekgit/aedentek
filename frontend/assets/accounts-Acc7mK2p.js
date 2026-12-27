@@ -3230,7 +3230,7 @@ function InexGroupDrawer({ kind, label, rows }) {
           children: jsxs('table', {
             className: 'table',
             children: [
-              jsx('thead', { children: jsx('tr', { children: ['S NO', 'Date', isInward ? 'Reference' : 'Details', isInward ? 'Status' : 'Payment', 'Amount', 'Actions'].map((h) => jsx('th', { key: h, children: h })) }) }),
+              jsx('thead', { children: jsx('tr', { children: ['S NO', 'Date', isInward ? 'Reference' : 'Details', 'Branch', isInward ? 'Status' : 'Payment', 'Amount', 'Actions'].map((h) => jsx('th', { key: h, children: h })) }) }),
               jsx('tbody', {
                 children: rows.map((r, i) =>
                   jsx('tr', {
@@ -3239,7 +3239,8 @@ function InexGroupDrawer({ kind, label, rows }) {
                     children: [
                       jsx('td', { children: jsx('span', { className: `sno-pill ${i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: i + 1 }) }),
                       jsx('td', { children: shortDate(r.date) }),
-                      jsx('td', { children: isInward ? asText(r.reference) : `${asText(r.category)} · ${asText(r.branch)}` }),
+                      jsx('td', { children: isInward ? asText(r.reference) : asText(r.category) }),
+                      jsx('td', { children: asText(r.branch) }),
                       jsx('td', { children: isInward ? jsx(StatusCell, { value: r.status }) : asText(r.paymentMode) }),
                       jsx('td', { children: jsx('b', { children: fmtINR(r.amount) }) }),
                       jsx(ActionCell, {
@@ -3323,8 +3324,12 @@ function InwardExpensesPage() {
     });
 
   const uniq = (list, fn) => [...new Set(list.map(fn).filter(Boolean))];
+  const branchText = (list) => {
+    const brs = uniq(list, (r) => r.branch);
+    return brs.length ? brs.join(', ') : '—';
+  };
   const inwardTable = jsx(AcctTable, {
-    head: ['Date', 'Supplier', 'Amount', 'Balance due', 'Status', 'Actions'],
+    head: ['Date', 'Supplier', 'Branch', 'Amount', 'Balance due', 'Status', 'Actions'],
     rows: inwardGroups,
     emptyIcon: 'archive',
     emptyTitle: filtered ? 'No matching stock inward' : 'No stock inward yet',
@@ -3350,6 +3355,7 @@ function InwardExpensesPage() {
               ]
             })
           }),
+          jsx('td', { children: branchText(g.rows) }),
           jsx('td', { children: jsx('b', { children: fmtINR(amount) }) }),
           jsx('td', {
             children: jsx('span', {
@@ -3365,7 +3371,7 @@ function InwardExpensesPage() {
   });
 
   const expenseTable = jsx(AcctTable, {
-    head: ['Date', 'Name', 'Payment', 'Amount', 'Actions'],
+    head: ['Date', 'Name', 'Branch', 'Payment', 'Amount', 'Actions'],
     rows: expenseGroups,
     emptyIcon: 'card',
     emptyTitle: filtered ? 'No matching expenses' : 'No expenses yet',
@@ -3386,10 +3392,11 @@ function InwardExpensesPage() {
               className: 'li__main',
               children: [
                 jsxs('b', { children: [asText(latest.reference), ' ', countPill(g.rows.length)] }),
-                jsx('small', { children: `${cats.length === 1 ? cats[0] : 'Multiple categories'} · ${g.rows.length > 1 ? `${g.rows.length} entries` : asText(latest.branch)}` })
+                jsx('small', { children: g.rows.length > 1 ? `${cats.length === 1 ? cats[0] : 'Multiple categories'} · ${g.rows.length} entries` : (cats[0] || 'Operating Expense') })
               ]
             })
           }),
+          jsx('td', { children: branchText(g.rows) }),
           jsx('td', { children: modes.length === 1 ? asText(modes[0]) : 'Mixed' }),
           jsx('td', { children: jsx('b', { children: fmtINR(sum(g.rows, 'amount')) }) }),
           groupButton('Expense', latest.reference, g.rows)
