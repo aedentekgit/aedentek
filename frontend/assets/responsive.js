@@ -265,8 +265,22 @@
     if (b) {
       b.classList.add('msheet__brand');
       b.removeAttribute('data-tip');
-      // The sidebar's GSAP entrance leaves inline opacity/transform on these nodes; drop them.
-      [b].concat([].slice.call(b.querySelectorAll('[style]'))).forEach(function (n) { n.removeAttribute('style'); });
+      // Drop GSAP inline transform/opacity only; keep explicit image sizing styles intact.
+      [b].concat([].slice.call(b.querySelectorAll('[style]'))).forEach(function (n) {
+        if (n.tagName === 'IMG') return;
+        n.style.opacity = '';
+        n.style.transform = '';
+        if (!n.getAttribute('style')) n.removeAttribute('style');
+      });
+      var img = b.querySelector('.brand__mark img, img');
+      if (img) {
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.maxWidth = '100%';
+        img.style.maxHeight = '100%';
+        img.style.objectFit = 'contain';
+        img.style.display = 'block';
+      }
       return b.outerHTML;
     }
     return '<a class="brand msheet__brand" href="/today" aria-label="Tessly — Dashboard">' +

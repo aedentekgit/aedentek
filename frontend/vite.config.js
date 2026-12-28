@@ -43,7 +43,9 @@ export default defineConfig({
       // when explicitly opted in via VITE_HMR=true, and strictly for app source files.
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
-          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+          res.setHeader('Pragma', 'no-cache');
+          res.setHeader('Expires', '0');
           next();
         });
         if (process.env.VITE_HMR !== 'true') return;

@@ -1489,49 +1489,55 @@
     input.dataset.uploadReady = '1';
     field.classList.add('has-upload');
     input.classList.add('has-upload__input');
+    input.setAttribute('tabindex', '-1');
+    input.setAttribute('aria-hidden', 'true');
 
-    // Extra row placed AFTER the input (the input itself is never re-parented,
-    // so React's reconciliation is unaffected).
-    const wrap = document.createElement('div');
-    wrap.className = 'tl-upload';
-    input.insertAdjacentElement('afterend', wrap);
+    // Unified horizontal upload + preview control (no raw URL or base64 text shown).
+    const box = document.createElement('div');
+    box.className = 'tl-upload__tile is-empty';
 
-    // Visible preview tile under the field (uploaded logo / seal / QR), with a remove button.
-    const tile = document.createElement('div');
-    tile.className = 'tl-upload__tile';
-    tile.style.display = 'none';
+    const thumbWrap = document.createElement('div');
+    thumbWrap.className = 'tl-upload__thumb';
     const preview = document.createElement('img');
     preview.className = 'tl-upload__prev';
     preview.alt = 'Uploaded image preview';
+    const placeholderIco = document.createElement('span');
+    placeholderIco.className = 'tl-upload__ph';
+    placeholderIco.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
+    thumbWrap.appendChild(placeholderIco);
+    thumbWrap.appendChild(preview);
+
     const meta = document.createElement('div');
     meta.className = 'tl-upload__meta';
-    meta.innerHTML = '<b>Image added</b><span></span>';
-    const rm = document.createElement('button');
-    rm.type = 'button';
-    rm.className = 'tl-upload__rm';
-    rm.textContent = 'Remove';
-    rm.addEventListener('click', () => { setReactValue(input, ''); syncPreview(); place(); });
-    tile.appendChild(preview); tile.appendChild(meta); tile.appendChild(rm);
-    wrap.insertAdjacentElement('afterend', tile);
-    const syncPreview = () => {
-      const v = input.value || '';
-      if (/^(data:image|https?:|\/)/.test(v)) {
-        preview.src = v;
-        const kb = v.startsWith('data:') ? Math.max(1, Math.round(v.length * 0.75 / 1024)) + ' KB uploaded' : 'Linked image';
-        meta.querySelector('span').textContent = kb;
-        tile.style.display = 'flex';
-      } else { tile.style.display = 'none'; }
-    };
+    meta.innerHTML = '<b>No image uploaded</b><span>PNG, JPG, SVG or WebP · max 2 MB</span>';
+
+    const actions = document.createElement('div');
+    actions.className = 'tl-upload__actions';
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'tl-upload__btn';
-    btn.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Upload</span>';
     const file = document.createElement('input');
     file.type = 'file';
     file.accept = 'image/png,image/jpeg,image/svg+xml,image/webp';
     file.style.display = 'none';
-    btn.addEventListener('click', () => file.click());
+    btn.addEventListener('click', () => {
+      if (input.disabled || input.closest('fieldset:disabled')) return;
+      file.click();
+    });
+
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'tl-upload__rm';
+    rm.setAttribute('aria-label', 'Remove image');
+    rm.setAttribute('title', 'Remove image');
+    rm.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+    rm.addEventListener('click', () => {
+      if (input.disabled || input.closest('fieldset:disabled')) return;
+      setReactValue(input, '');
+      syncPreview();
+    });
+
     file.addEventListener('change', () => {
       const f = file.files && file.files[0];
       if (!f) return;
@@ -1541,21 +1547,49 @@
       reader.readAsDataURL(f);
       file.value = '';
     });
-    wrap.appendChild(btn);
-    wrap.appendChild(file);
-    // Keep the button vertically centred ON the input, whatever the label height is.
-    const place = () => {
-      if (!input.offsetHeight) return;
-      const h = wrap.offsetHeight || 24;
-      wrap.style.bottom = 'auto';
-      wrap.style.top = (input.offsetTop + Math.round((input.offsetHeight - h) / 2)) + 'px';
+
+    actions.appendChild(btn);
+    actions.appendChild(rm);
+    actions.appendChild(file);
+    box.appendChild(thumbWrap);
+    box.appendChild(meta);
+    box.appendChild(actions);
+    input.insertAdjacentElement('afterend', box);
+
+    const setBtnLabel = (txt) => {
+      btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>' + txt + '</span>';
     };
-    input.addEventListener('input', () => { syncPreview(); place(); });
+
+    const syncPreview = () => {
+      const v = input.value || '';
+      const hasImg = /^(data:image|https?:|\/)/.test(v);
+      const isDisabled = Boolean(input.disabled || input.closest('fieldset:disabled'));
+      box.classList.toggle('is-empty', !hasImg);
+      box.classList.toggle('is-disabled', isDisabled);
+      if (hasImg) {
+        if (preview.src !== v) preview.src = v;
+        preview.style.display = 'block';
+        placeholderIco.style.display = 'none';
+        const kb = v.startsWith('data:') ? Math.max(1, Math.round(v.length * 0.75 / 1024)) + ' KB uploaded' : 'Image uploaded';
+        meta.querySelector('b').textContent = 'Image added';
+        meta.querySelector('span').textContent = kb;
+        setBtnLabel('Replace');
+        rm.style.display = isDisabled ? 'none' : 'inline-grid';
+      } else {
+        preview.removeAttribute('src');
+        preview.style.display = 'none';
+        placeholderIco.style.display = 'inline-grid';
+        meta.querySelector('b').textContent = 'No image uploaded';
+        meta.querySelector('span').textContent = 'PNG, JPG, SVG or WebP · max 2 MB';
+        setBtnLabel('Upload');
+        rm.style.display = 'none';
+      }
+      btn.style.display = isDisabled ? 'none' : 'inline-flex';
+    };
+
+    input.addEventListener('input', syncPreview);
     syncPreview();
-    place();
-    if (window.ResizeObserver) { const ro = new ResizeObserver(place); ro.observe(field); ro.observe(input); }
-    window.addEventListener('resize', place);
-    setInterval(() => { syncPreview(); place(); }, 1500);
+    setInterval(syncPreview, 1500);
   }
   function scanUploads(root) {
     (root || document).querySelectorAll('label.field input, .field input').forEach(enhanceUpload);
@@ -1685,7 +1719,7 @@
         }
         return;
       }
-      if (el.classList.contains('lb-card__open') || el.classList.contains('lb-cont')) {
+      if (el.classList.contains('lb-card__open') || el.classList.contains('lb-cont') || el.classList.contains('tl-upload__rm') || el.classList.contains('tl-upload__btn')) {
         if (el.dataset.tlAct) {
           delete el.dataset.tlAct;
           el.classList.remove('tl-act', 'tl-act--delete', 'tl-act--edit', 'tl-act--view', 'tl-act--download', 'tl-act--send', 'tl-act--star', 'tl-act--text');
@@ -2772,12 +2806,7 @@
 
   var stateMap = new WeakMap();
   var barRegistry = new Set();
-  var activePopover = null; // { kind: 'cols'|'fltlist'|'flt', table, colIdx, anchorEl, el, cleanup }
-
-  var FUNNEL_SVG =
-    '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
-      '<path d="M2.5 3.5h11l-4.2 4.8v3.9l-2.6 1.3V8.3L2.5 3.5z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/>' +
-    '</svg>';
+  var activePopover = null; // { kind: 'cols', table, colIdx, anchorEl, el, cleanup }
 
   var COLS_SVG =
     '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
@@ -2955,44 +2984,20 @@
     return st;
   }
 
-  function ensureHeaderFilterButtons(table, st) {
-    for (var i = 0; i < st.cols.length; i++) {
-      var col = st.cols[i];
-      if (!col.filterable) continue;
-      var existing = col.th.querySelector('.tl-th-flt-btn');
-      if (!existing) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'tl-th-flt-btn';
-        btn.setAttribute('aria-label', 'Filter ' + col.label);
-        btn.setAttribute('title', 'Filter ' + col.label);
-        btn.setAttribute('data-tl-colkey', col.key);
-        btn.innerHTML = FUNNEL_SVG;
-        (function (cMeta, targetBtn) {
-          targetBtn.addEventListener('click', function (ev) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            if (activePopover && activePopover.kind === 'flt' && activePopover.table === table && activePopover.colKey === cMeta.key) {
-              closePopover();
-              return;
-            }
-            openColFilterPopover(table, cMeta.key, targetBtn);
-          });
-        })(col, btn);
-        col.th.classList.add('tl-th-has-flt');
-        col.th.appendChild(btn);
-        existing = btn;
-      }
-      var hasFlt = Boolean(st.filters.get(col.key));
-      existing.classList.toggle('is-active', hasFlt);
-      existing.setAttribute('aria-pressed', hasFlt ? 'true' : 'false');
+  function removeHeaderFilterButtons(table) {
+    var btns = table.querySelectorAll('.tl-th-flt-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var th = btns[i].parentElement;
+      if (th) th.classList.remove('tl-th-has-flt');
+      btns[i].parentNode.removeChild(btns[i]);
     }
   }
 
   function applyVisibilityAndFilters(table) {
     var st = ensureTableState(table);
     table.setAttribute('data-tl-enhanced', '1');
-    ensureHeaderFilterButtons(table, st);
+    if (st.filters && st.filters.size) st.filters.clear();
+    removeHeaderFilterButtons(table);
 
     // 1) Column hide state on <thead>, <tfoot>, <tbody>
     var hiddenIdxSet = new Set();
@@ -3066,8 +3071,7 @@
     syncTableBar(table, st, dataRows.length, shownCount, activeFilterEntries);
     syncEmptyFilterNote(table, st, dataRows.length, shownCount, activeFilterEntries.length > 0);
     if (typeof window.__responsiveSweep === 'function') {
-      clearTimeout(table.__tlRespTmr || 0);
-      table.__tlRespTmr = setTimeout(window.__responsiveSweep, 20);
+      window.__responsiveSweep();
     }
   }
 
@@ -3096,28 +3100,15 @@
 
     var dock = findToolbarDock(table);
 
-    if (!st.fltBtnEl || !st.colBtnEl) {
-      var fltBtn = document.createElement('button');
-      fltBtn.type = 'button';
-      fltBtn.className = 'tl-tbl-btn';
-      fltBtn.setAttribute('data-tl-filter-btn', '1');
-      fltBtn.setAttribute('aria-haspopup', 'true');
-      fltBtn.innerHTML = FUNNEL_SVG + '<span>Filter</span>';
-      fltBtn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        if (activePopover && activePopover.kind === 'fltlist' && activePopover.table === table) {
-          closePopover();
-          return;
-        }
-        openFilterColumnPicker(table, fltBtn);
-      });
-
+    if (!st.colBtnEl) {
       var colBtn = document.createElement('button');
       colBtn.type = 'button';
-      colBtn.className = 'tl-tbl-btn';
+      colBtn.className = 'tl-tbl-btn tl-tbl-btn--icon';
       colBtn.setAttribute('data-tl-columns-btn', '1');
       colBtn.setAttribute('aria-haspopup', 'true');
-      colBtn.innerHTML = COLS_SVG + '<span>Columns</span><b class="tl-tbl-badge"></b>';
+      colBtn.setAttribute('aria-label', 'Show / Hide Columns');
+      colBtn.setAttribute('title', 'Show / Hide Columns');
+      colBtn.innerHTML = COLS_SVG;
       colBtn.addEventListener('click', function (ev) {
         ev.stopPropagation();
         if (activePopover && activePopover.kind === 'cols' && activePopover.table === table) {
@@ -3127,9 +3118,11 @@
         openColumnsPopover(table, colBtn);
       });
 
-      st.fltBtnEl = fltBtn;
       st.colBtnEl = colBtn;
     }
+
+    if (st.fltBtnEl && st.fltBtnEl.parentNode) st.fltBtnEl.parentNode.removeChild(st.fltBtnEl);
+    st.fltBtnEl = null;
 
     if (!st.inlineCtlsEl) {
       var ctls = document.createElement('span');
@@ -3160,7 +3153,6 @@
     }
 
     if (dock) {
-      st.inlineCtlsEl.appendChild(st.fltBtnEl);
       st.inlineCtlsEl.appendChild(st.colBtnEl);
       if (st.inlineCtlsEl.parentNode !== dock) {
         var anchorCta = dock.querySelector('.btn--primary');
@@ -3172,7 +3164,6 @@
       }
     } else {
       if (st.inlineCtlsEl.parentNode) st.inlineCtlsEl.parentNode.removeChild(st.inlineCtlsEl);
-      st.barEl._rightEl.appendChild(st.fltBtnEl);
       st.barEl._rightEl.appendChild(st.colBtnEl);
     }
 
@@ -3243,17 +3234,16 @@
       }
     }
 
-    // Hide the secondary bar completely when inline controls fit on a single top line & no filter chips are active
-    bar.style.display = (ctls.docked && !activeFilterEntries.length) ? 'none' : '';
+    // Hide the secondary bar completely when inline controls fit on a single top line
+    bar.style.display = ctls.docked ? 'none' : '';
     bar._rightEl.style.display = ctls.docked ? 'none' : '';
 
-    var fltBtn = st.fltBtnEl;
-    fltBtn.classList.toggle('is-accent', activeFilterEntries.length > 0);
-    fltBtn.innerHTML = FUNNEL_SVG + '<span>Filter</span>' + (activeFilterEntries.length ? '<b class="tl-tbl-badge">' + activeFilterEntries.length + '</b>' : '');
-
     var colBtn = st.colBtnEl;
+    var colTip = 'Show / Hide Columns (' + visibleCount + '/' + toggleable.length + ')';
     colBtn.classList.toggle('is-accent', hiddenCount > 0);
-    colBtn.innerHTML = COLS_SVG + '<span>Columns</span><b class="tl-tbl-badge">' + visibleCount + '/' + toggleable.length + '</b>';
+    colBtn.setAttribute('aria-label', colTip);
+    colBtn.setAttribute('title', colTip);
+    if (colBtn.innerHTML !== COLS_SVG) colBtn.innerHTML = COLS_SVG;
   }
 
   function syncEmptyFilterNote(table, st, totalRows, shownRows, hasActiveFilter) {
@@ -3434,196 +3424,6 @@
     });
   }
 
-  function openFilterColumnPicker(table, anchorEl) {
-    var st = ensureTableState(table);
-    mountPopover('fltlist', table, '', anchorEl, function (pop) {
-      var head = document.createElement('div');
-      head.className = 'tl-tbl-pop__head';
-      head.innerHTML = '<span>Filter by Column</span>';
-      if (st.filters.size) {
-        var clrBtn = document.createElement('button');
-        clrBtn.type = 'button';
-        clrBtn.className = 'tl-tbl-pop__link';
-        clrBtn.textContent = 'Clear all';
-        clrBtn.addEventListener('click', function () {
-          st.filters.clear();
-          applyVisibilityAndFilters(table);
-          closePopover();
-        });
-        head.appendChild(clrBtn);
-      }
-      pop.appendChild(head);
-
-      var list = document.createElement('div');
-      list.className = 'tl-tbl-pop__list';
-      st.cols.filter(function (c) { return c.filterable && !st.hidden.has(c.key); }).forEach(function (col) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'tl-tbl-pop__colpick' + (st.filters.has(col.key) ? ' is-active' : '');
-        btn.innerHTML = '<span>' + col.label.replace(/</g, '&lt;') + '</span>' + (st.filters.has(col.key) ? '<b class="tl-tbl-dot">Active</b>' : '');
-        btn.addEventListener('click', function () {
-          openColFilterPopover(table, col.key, anchorEl);
-        });
-        list.appendChild(btn);
-      });
-      pop.appendChild(list);
-    });
-  }
-
-  function openColFilterPopover(table, colKey, anchorEl) {
-    var st = ensureTableState(table);
-    var colMeta = st.cols.find(function (c) { return c.key === colKey; });
-    if (!colMeta) return;
-    var values = getDistinctValues(table, colMeta.idx);
-    var existing = st.filters.get(colKey) || { query: '', selected: null };
-    var draftQuery = existing.query || '';
-    var draftSelected = existing.selected ? new Set(existing.selected) : null;
-
-    function commit() {
-      var qTrim = draftQuery.trim();
-      if (!qTrim && !draftSelected) {
-        st.filters.delete(colKey);
-      } else {
-        st.filters.set(colKey, { query: draftQuery, selected: draftSelected ? new Set(draftSelected) : null });
-      }
-      applyVisibilityAndFilters(table);
-    }
-
-    mountPopover('flt', table, colKey, anchorEl, function (pop) {
-      var head = document.createElement('div');
-      head.className = 'tl-tbl-pop__head';
-      var titleEl = document.createElement('span');
-      titleEl.textContent = 'Filter: ' + colMeta.label;
-      head.appendChild(titleEl);
-      var clearBtn = document.createElement('button');
-      clearBtn.type = 'button';
-      clearBtn.className = 'tl-tbl-pop__link';
-      clearBtn.textContent = 'Clear';
-      clearBtn.addEventListener('click', function () {
-        st.filters.delete(colKey);
-        applyVisibilityAndFilters(table);
-        closePopover();
-      });
-      head.appendChild(clearBtn);
-      pop.appendChild(head);
-
-      var searchWrap = document.createElement('div');
-      searchWrap.className = 'tl-tbl-pop__search';
-      var input = document.createElement('input');
-      input.type = 'search';
-      input.className = 'tl-tbl-pop__input';
-      input.placeholder = 'Search ' + colMeta.label.toLowerCase() + '...';
-      input.value = draftQuery;
-      searchWrap.appendChild(input);
-      pop.appendChild(searchWrap);
-
-      var list = document.createElement('div');
-      list.className = 'tl-tbl-pop__list';
-      pop.appendChild(list);
-
-      function renderValues() {
-        list.innerHTML = '';
-        var q = draftQuery.trim().toLowerCase();
-        var filteredVals = q
-          ? values.filter(function (pair) { return pair[0].toLowerCase().indexOf(q) !== -1; })
-          : values;
-
-        if (!values.length) {
-          var emp = document.createElement('div');
-          emp.className = 'tl-tbl-pop__empty';
-          emp.textContent = 'No values on current page.';
-          list.appendChild(emp);
-          return;
-        }
-
-        // Select All toggle
-        var allRow = document.createElement('label');
-        allRow.className = 'tl-tbl-pop__item tl-tbl-pop__item--all';
-        var allCb = document.createElement('input');
-        allCb.type = 'checkbox';
-        allCb.checked = !draftSelected || draftSelected.size === values.length;
-        allCb.indeterminate = Boolean(draftSelected && draftSelected.size > 0 && draftSelected.size < values.length);
-        allCb.addEventListener('change', function () {
-          if (allCb.checked) {
-            draftSelected = null;
-          } else {
-            draftSelected = new Set();
-          }
-          commit();
-          renderValues();
-        });
-        var allTxt = document.createElement('span');
-        allTxt.textContent = 'Select all (' + values.length + ')';
-        allRow.appendChild(allCb);
-        allRow.appendChild(allTxt);
-        list.appendChild(allRow);
-
-        if (!filteredVals.length) {
-          var noMatch = document.createElement('div');
-          noMatch.className = 'tl-tbl-pop__empty';
-          noMatch.textContent = 'No matching values.';
-          list.appendChild(noMatch);
-          return;
-        }
-
-        filteredVals.forEach(function (pair) {
-          var val = pair[0];
-          var cnt = pair[1];
-          var row = document.createElement('label');
-          row.className = 'tl-tbl-pop__item';
-          var cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.checked = !draftSelected || draftSelected.has(val);
-          cb.setAttribute('data-tl-val', val);
-          cb.addEventListener('change', function () {
-            if (!draftSelected) {
-              draftSelected = new Set(values.map(function (p) { return p[0]; }));
-            }
-            if (cb.checked) draftSelected.add(val);
-            else draftSelected.delete(val);
-            if (draftSelected.size === values.length) draftSelected = null;
-            commit();
-            // Update select-all state
-            allCb.checked = !draftSelected || draftSelected.size === values.length;
-            allCb.indeterminate = Boolean(draftSelected && draftSelected.size > 0 && draftSelected.size < values.length);
-          });
-          var lbl = document.createElement('span');
-          lbl.className = 'tl-tbl-pop__valtxt';
-          lbl.textContent = val;
-          var countEl = document.createElement('em');
-          countEl.className = 'tl-tbl-pop__cnt';
-          countEl.textContent = String(cnt);
-          row.appendChild(cb);
-          row.appendChild(lbl);
-          row.appendChild(countEl);
-          list.appendChild(row);
-        });
-      }
-
-      input.addEventListener('input', function () {
-        draftQuery = input.value;
-        commit();
-        renderValues();
-      });
-
-      renderValues();
-
-      var foot = document.createElement('div');
-      foot.className = 'tl-tbl-pop__foot';
-      var doneBtn = document.createElement('button');
-      doneBtn.type = 'button';
-      doneBtn.className = 'tl-tbl-pop__done';
-      doneBtn.textContent = 'Done';
-      doneBtn.addEventListener('click', closePopover);
-      foot.appendChild(doneBtn);
-      pop.appendChild(foot);
-
-      requestAnimationFrame(function () {
-        try { input.focus(); } catch {}
-      });
-    });
-  }
-
   function cleanupOrphans() {
     barRegistry.forEach(function (node) {
       if (!node.isConnected || !node._tlTable || !node._tlTable.isConnected) {
@@ -3671,4 +3471,49 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
   window.__tlSweepTableCols = sweepTables;
+})();
+
+/* ========================================================================== */
+/* BUILD VERSION GUARD — auto-loads updated assets on navigation after deploy */
+/* ========================================================================== */
+(function initBuildVersionGuard() {
+  if (typeof window === 'undefined' || window.__tlBuildGuard) return;
+  window.__tlBuildGuard = true;
+  var meta = document.querySelector('meta[name="app-build"]');
+  var bootVer = meta ? (meta.getAttribute('content') || '') : '';
+  if (!bootVer) return; // only active in deployed builds with meta[name="app-build"]
+  var stale = false;
+  var lastCheck = 0;
+
+  function checkBuild() {
+    var now = Date.now();
+    if (stale || now - lastCheck < 15000) return;
+    lastCheck = now;
+    fetch('/api/health?t=' + now, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && d.buildVersion && d.buildVersion !== bootVer) {
+          stale = true;
+        }
+      })
+      .catch(function () {});
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') checkBuild();
+  });
+
+  // When a newer deploy is detected, cleanly perform a full navigation on the next route click
+  document.addEventListener('click', function (e) {
+    if (!stale) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="/"]') : null;
+    if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+    var href = a.getAttribute('href') || '';
+    if (!href || href.startsWith('/uploads/') || href.startsWith('/api/')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.location.assign(href);
+  }, true);
+
+  setTimeout(checkBuild, 8000);
 })();

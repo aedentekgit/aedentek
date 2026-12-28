@@ -234,7 +234,6 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
   let [settings, setSettings] = (0, C.useState)(null);
   let [loading, setLoading] = (0, C.useState)(!0);
   let [saving, setSaving] = (0, C.useState)(!1);
-  let [dbStatus, setDbStatus] = (0, C.useState)({ connected: !1, name: 'connecting...' });
   let [gstRates, setGstRates] = (0, C.useState)([]);
   let [newRate, setNewRate] = (0, C.useState)({
     hsnCode: '',
@@ -270,15 +269,6 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
       if (data.success && data.data) {
         setSettings(data.data);
         emitBrandUpdate(data.data);
-      }
-      
-      let hRes = await fetch('/api/health');
-      let hData = await hRes.json();
-      if (hData.database) {
-        setDbStatus({
-          connected: hData.database.connection === 'connected',
-          name: hData.database.name || ''
-        });
       }
 
       let rRes = await fetch('/api/gst-rates');
@@ -453,57 +443,6 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
   return (0, w.jsxs)('div', {
     className: 'admin-hub',
     children: [
-      // BENTO TELEMETRY CARDS (MATCHING DASHBOARD & CLIENT 360 AESTHETIC)
-      (0, w.jsxs)('div', {
-        className: 'kpis',
-        style: { marginBottom: '20px' },
-        children: [
-          (0, w.jsxs)('div', {
-            className: 'kpi',
-            'data-tone': 'cobalt',
-            children: [
-              (0, w.jsx)('div', { className: 'kpi__label', children: 'DATABASE ENGINE' }),
-              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: dbStatus.connected ? 'MongoDB' : 'Checking…' }),
-              (0, w.jsxs)('div', {
-                className: 'kpi__meta',
-                style: { display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' },
-                children: [
-                  (0, w.jsx)('span', { style: { width: 7, height: 7, borderRadius: '50%', background: dbStatus.connected ? '#10b981' : '#f59e0b', display: 'inline-block', flexShrink: 0 } }),
-                  (0, w.jsx)('span', { style: { color: dbStatus.connected ? 'var(--good)' : 'var(--warn)', fontWeight: 600 }, children: dbStatus.connected ? 'Connected' : 'Disconnected' }),
-                  dbStatus.name ? (0, w.jsx)('span', { style: { opacity: 0.65 }, children: `· ${dbStatus.name}` }) : null
-                ]
-              })
-            ]
-          }),
-          (0, w.jsxs)('div', {
-            className: 'kpi',
-            'data-tone': 'citron',
-            children: [
-              (0, w.jsx)('div', { className: 'kpi__label', children: 'CONFIGURED SECTIONS' }),
-              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: `${ADMIN_SECTIONS.length} Modules` }),
-              (0, w.jsx)('div', { className: 'kpi__meta', children: settings?.general?.siteName ? `Site: ${settings.general.siteName}` : 'Platform Identity unset' })
-            ]
-          }),
-          (0, w.jsxs)('div', {
-            className: 'kpi',
-            children: [
-              (0, w.jsx)('div', { className: 'kpi__label', children: 'GATEWAYS & COMMS' }),
-              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: (settings?.smtp?.smtpHost || settings?.razorpay?.razorpayStatus || settings?.msg91?.msg91Status) ? 'Configured' : 'Not Set' }),
-              (0, w.jsx)('div', { className: 'kpi__meta', children: [settings?.smtp?.smtpHost ? 'SMTP' : '', settings?.msg91?.msg91Status ? 'MSG91' : '', settings?.razorpay?.razorpayStatus ? 'Razorpay' : ''].filter(Boolean).join(' · ') || 'No external gateway active' })
-            ]
-          }),
-          (0, w.jsxs)('div', {
-            className: 'kpi',
-            children: [
-              (0, w.jsx)('div', { className: 'kpi__label', children: 'SECURITY GUARD' }),
-              (0, w.jsx)('div', { className: 'kpi__value', style: { fontSize: 'var(--fs-2xl)' }, children: (settings?.security?.devModeProtection || settings?.security?.screenshotProtection || settings?.security?.recaptchaEnabled) ? 'Guarded' : 'Standard' }),
-              (0, w.jsx)('div', { className: 'kpi__meta', children: [settings?.security?.devModeProtection ? 'DevTools Guard' : '', settings?.security?.screenshotProtection ? 'Screen Guard' : '', settings?.security?.recaptchaEnabled ? 'reCAPTCHA' : ''].filter(Boolean).join(' · ') || 'No extra locks enabled' })
-            ]
-          })
-        ]
-      }),
-
-
       // SECTION CONTENT CARD
       (0, w.jsxs)(h, {
         title: activeDef.id === 'theme' ? undefined : activeDef.label,
@@ -1144,13 +1083,13 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
                     ]
                   }),
                   (0, w.jsxs)(p, {
-                    label: 'Platform Logo (URL / Asset Path)',
+                    label: 'Platform Logo',
                     className: 'span-2',
                     children: [
                       (0, w.jsx)('input', {
                         className: 'input',
                         value: gd.logo || '',
-                        placeholder: 'Enter logo URL or asset path',
+                        placeholder: 'Upload logo image',
                         onChange: ev => updateField('general', 'logo', ev.target.value)
                       }),
                       (0, w.jsx)('small', { className: 'admin-field-desc', children: 'Brand header logo image asset' })

@@ -214,6 +214,7 @@ export const CLIENT_SECTIONS = [
   { id: 'Expenses', label: 'Expenses', desc: 'Client-tagged expenses & spend ledger' },
   { id: 'Billing', label: 'Monthly Billing', desc: 'Retainer schedule & GST billing setup' },
   { id: 'Estimations', label: 'Project Estimation', desc: 'Project-wise quoted cost, GST & remaining estimate' },
+  { id: 'Pnl', label: 'Client & Project P/L', desc: 'Inward receipts vs. client expenses, project estimations & net P/L' },
   { id: 'Documents', label: 'Contracts & Documents', desc: 'Signed agreements & file repository' }
 ];
 

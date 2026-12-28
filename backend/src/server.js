@@ -58,6 +58,29 @@ const UPLOAD_DIR = process.env.UPLOAD_DIR || path.resolve(__dirname, '../uploads
 const HAS_SPA = fs.existsSync(PUBLIC_DIR);
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
+let __cachedBuildVersion = null;
+const getBuildVersion = () => {
+  if (__cachedBuildVersion) return __cachedBuildVersion;
+  let maxMtime = 0;
+  try {
+    const idxStat = fs.statSync(path.join(PUBLIC_DIR, 'index.html'));
+    maxMtime = Math.max(maxMtime, idxStat.mtimeMs || 0);
+  } catch {}
+  try {
+    const assetsDir = path.join(PUBLIC_DIR, 'assets');
+    if (fs.existsSync(assetsDir)) {
+      for (const f of fs.readdirSync(assetsDir)) {
+        if (/\.(js|mjs|css)$/i.test(f)) {
+          try { maxMtime = Math.max(maxMtime, fs.statSync(path.join(assetsDir, f)).mtimeMs || 0); } catch {}
+        }
+      }
+    }
+  } catch {}
+  __cachedBuildVersion = maxMtime > 0 ? Math.floor(maxMtime).toString(36) : Date.now().toString(36);
+  return __cachedBuildVersion;
+};
+const BUILD_VERSION = HAS_SPA ? getBuildVersion() : String(Date.now());
+
 app.disable('x-powered-by');
 app.set('etag', false);
 // Behind a reverse proxy set TRUST_PROXY (e.g. "1") so req.ip is the real client address.
@@ -165,10 +188,28 @@ const apiOverview = (res) => res.status(200).json({
     },
   });
 
+let __cachedSpaHtml = null;
+const getSpaHtml = () => {
+  if (__cachedSpaHtml) return __cachedSpaHtml;
+  let html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+  html = html.replace(
+    /((?:href|src)="\/assets\/[^"?]+\.(?:css|js))(?:\?v=[^"]*)?(")/gi,
+    (_, p1, p2) => (p1.endsWith('index-DG0_cRQu.js') || p1.endsWith('ui-D4_WaMI9.js') ? `${p1}${p2}` : `${p1}?v=${BUILD_VERSION}${p2}`)
+  );
+  if (!html.includes('name="app-build"')) {
+    html = html.replace('</head>', `  <meta name="app-build" content="${BUILD_VERSION}" />\n</head>`);
+  }
+  __cachedSpaHtml = html;
+  return __cachedSpaHtml;
+};
+
 const sendSpaIndex = (res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
+  if (HAS_SPA) {
+    try { return res.type('html').send(getSpaHtml()); } catch {}
+  }
   return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
 };
 
@@ -189,6 +230,7 @@ app.get('/api/health', (req, res) => {
 
   res.status(200).json({
     status: 'healthy',
+    buildVersion: BUILD_VERSION,
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     database: {
@@ -244,9 +286,13 @@ const UPLOAD_MAX_BYTES = Number(process.env.UPLOAD_MAX_BYTES) || 15 * 1024 * 102
 if (HAS_SPA) {
   app.use(express.static(PUBLIC_DIR, {
     index: false,
+    etag: false,
+    lastModified: false,
     setHeaders: (res, filePath) => {
-      if (/\.(html|js|css)$/i.test(filePath)) {
-        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      if (/\.(html|js|mjs|css|webmanifest)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
       }
     }
   }));

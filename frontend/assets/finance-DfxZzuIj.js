@@ -2312,13 +2312,13 @@ function InvoiceBuilderPage({ invoice, onClose }) {
         f.gstOption !== 'NOGST' ? fld('Company GSTIN', inp('companyGst', 'e.g. 33AAAAA0000A1Z5'), '', false, 'companyGst') : null,
         f.gstOption !== 'NOGST' ? fld('Company PAN', inp('companyPan', 'e.g. AABCA9988C'), '', false, 'companyPan') : null,
         fld('Corporate / registered address', inp('companyAddress', 'e.g. #1, Thomas Street, Narimedu, Madurai - 625002'), f.gstOption === 'NOGST' ? 'ivb-span-1' : 'ivb-span-2'),
-        fld('Company brand logo (URL or upload)', inp('companyLogo', 'https://... or upload'), 'ivb-span-3')
+        fld('Company brand logo', inp('companyLogo', 'Upload logo image'), 'ivb-span-3')
       ] }),
       jsxs('div', { className: 'ivb-subhead', children: [jsx('b', { children: 'Authorised signatory & official seal' }), jsx('small', { children: (f.signatoryName || 'No signatory set') + (f.signatoryDesignation ? ' · ' + f.signatoryDesignation : '') })] }),
       jsxs('div', { className: 'ivb-grid ivb-grid--2', children: [
       fld('Signatory name', inp('signatoryName', 'e.g. Rahul Sen')),
       fld('Designation / capacity', jsxs('div', { className: 'ivb-chipbox', children: [inp('signatoryDesignation', 'Authorised Signatory'), jsx('div', { className: 'ivb-chips', children: IB_DESIGNATIONS.map((d) => jsx('button', { type: 'button', className: 'ivb-chip' + (f.signatoryDesignation === d ? ' is-on' : ''), onClick: () => set({ signatoryDesignation: d }), children: d }, d)) })] })),
-      fld('Official seal / stamp & signature image (URL or upload)', inp('signatorySeal', 'https://... or upload'), 'ivb-span-2')
+      fld('Official seal / stamp & signature image', inp('signatorySeal', 'Upload seal / signature image'), 'ivb-span-2')
     ] })] })], 'company'),
     // 7. bank
     card('Bank & wire remittance details', (f.bankName || 'No bank set') + (f.accountNumber ? ' · A/c ••••' + String(f.accountNumber).slice(-4) : '') + (f.ifsc ? ' · ' + f.ifsc : ''), 'finance',
@@ -2332,7 +2332,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
         fld('Branch name', inp('branch', 'e.g. BKC Branch, Mumbai')),
         fld('UPI ID / VPA', inp('upiId', 'e.g. aedentek@hdfcbank'), 'ivb-span-2'),
         fld('Branch physical address', inp('bankAddress', 'e.g. Ground Floor, Trade Centre, Bandra Kurla Complex, Mumbai - 400051'), 'ivb-span-4'),
-        fld('Payment QR code (URL or upload)', inp('qrCode', 'https://... or upload'), 'ivb-span-4')
+        fld('Payment QR code', inp('qrCode', 'Upload QR code image'), 'ivb-span-4')
       ] }) }), 'bank')
     ] })
   ] });
@@ -3812,11 +3812,11 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                 jsxs('label', {
                   className: 'field',
                   children: [
-                    jsx('span', { children: 'Company Brand Logo (URL / Base64)' }),
+                    jsx('span', { children: 'Company Brand Logo' }),
                     jsx('input', {
                       className: 'input',
                       value: curSender.companyLogo || '',
-                      placeholder: 'https://... or Base64 data URL',
+                      placeholder: 'Upload company logo image',
                       onChange: e => updateField('invoiceSender', 'companyLogo', e.target.value)
                     }),
                     jsx('small', { className: 'admin-field-desc', children: 'High-resolution PNG or SVG logo for invoice branding' })
@@ -3825,11 +3825,11 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                 jsxs('label', {
                   className: 'field',
                   children: [
-                    jsx('span', { children: 'Official Company Seal & Signature (URL / Base64)' }),
+                    jsx('span', { children: 'Official Company Seal & Signature' }),
                     jsx('input', {
                       className: 'input',
                       value: curSender.signatorySeal || '',
-                      placeholder: 'https://... or digital signature stamp',
+                      placeholder: 'Upload digital signature stamp',
                       onChange: e => updateField('invoiceSender', 'signatorySeal', e.target.value)
                     }),
                     jsx('small', { className: 'admin-field-desc', children: 'Digital signature stamp displayed on invoice sign-off' })
@@ -4022,11 +4022,11 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
                 jsxs('label', {
                   className: 'field',
                   children: [
-                    jsx('span', { children: 'UPI Payment QR Code (Data URL / Image)' }),
+                    jsx('span', { children: 'UPI Payment QR Code' }),
                     jsx('input', {
                       className: 'input',
                       value: curBank.qrCode || '',
-                      placeholder: 'https://... or Base64 QR image',
+                      placeholder: 'Upload UPI QR image',
                       onChange: e => updateField('bankDetails', 'qrCode', e.target.value)
                     }),
                     jsx('small', { className: 'admin-field-desc', children: 'Scan & Pay QR code rendered on customer invoices' })

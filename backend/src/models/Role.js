@@ -20,7 +20,7 @@ const roleSchema = new mongoose.Schema({
   allowedPages: { type: [String], default: [] },
   allowedClientSections: {
     type: [String],
-    default: ['General', 'Projects', 'Credentials', 'Social', 'Complaints', 'Invoices', 'Payments', 'Billing', 'Estimations', 'Documents']
+    default: ['General', 'Projects', 'Credentials', 'Social', 'Complaints', 'Invoices', 'Payments', 'Billing', 'Estimations', 'Pnl', 'Documents']
   },
   permissions: {
     workspace: {

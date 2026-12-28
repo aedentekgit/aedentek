@@ -374,17 +374,6 @@ const DEFAULT_SUB = 'dashboard';
 const SALES_STATUSES = ['Draft', 'Approved', 'Sent', 'Partially Paid', 'Paid', 'Overdue', 'Cancelled'];
 const SALES_PAYMENT_TERMS = ['Net 15', 'Net 30', 'Net 60', 'Due on Receipt'];
 const SALES_PAYMENT_MODES = ['Cash', 'Card', 'Bank Transfer', 'UPI', 'Cheque'];
-const INWARD_CATEGORIES = [
-  'Sales Revenue',
-  'Service Retainer',
-  'Project Milestone',
-  'AMC / Maintenance',
-  'Consultation',
-  'Product Sale',
-  'Reimbursement',
-  'Commission',
-  'Other'
-];
 const ENTRY_TYPES = ['Normal', 'Client', 'Employee'];
 const normalizeEntryType = (val) => (ENTRY_TYPES.includes(val) ? val : 'Normal');
 
@@ -2137,11 +2126,9 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
     }));
 
   const categoryOptions = useMemo(() => {
-    const list = masterCategories.map((c) => ({ value: String(c._id), label: c.name, isDoc: true }));
-    const existingNames = new Set(masterCategories.map((c) => String(c.name || '').toLowerCase()));
-    INWARD_CATEGORIES.forEach((name) => {
-      if (!existingNames.has(name.toLowerCase())) list.push({ value: name, label: name, isDoc: false });
-    });
+    const list = masterCategories
+      .filter((c) => !c.status || c.status === 'Active' || String(c._id) === String(values.categoryId) || String(c.name || '').toLowerCase() === String(values.category || '').toLowerCase())
+      .map((c) => ({ value: String(c._id), label: c.name, isDoc: true }));
     if (values.category && !list.some((o) => o.label.toLowerCase() === values.category.toLowerCase() || o.value === values.categoryId)) {
       list.push({ value: values.category, label: values.category, isDoc: false });
     }
@@ -2768,7 +2755,7 @@ function SalesPage() {
   const total = paged.pagination ? paged.pagination.total : 0;
 
   const categoryNames = useMemo(
-    () => Array.from(new Set([...categories.rows.map((c) => c.name).filter(Boolean), ...INWARD_CATEGORIES])),
+    () => Array.from(new Set(categories.rows.map((c) => c.name).filter(Boolean))).sort(),
     [categories.rows]
   );
 
@@ -3067,10 +3054,6 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
       toast('Please select an employee for an employee expense', { icon: 'x' });
       return;
     }
-    if (!values.purpose.trim()) {
-      toast('Expense purpose is required', { icon: 'x' });
-      return;
-    }
     if (!values.category && !values.categoryId) {
       toast('Expense category is required', { icon: 'x' });
       return;
@@ -3163,7 +3146,7 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
             normalLabel: 'Name',
             normalPlaceholder: 'e.g. YES Connect, TNEB'
           }),
-          jsx(AcctField, { className: 'span-2', label: 'Purpose', required: true, children: jsx('input', {
+          jsx(AcctField, { className: 'span-2', label: 'Purpose', children: jsx('input', {
             className: 'input',
             'aria-label': 'Purpose',
             value: values.purpose,

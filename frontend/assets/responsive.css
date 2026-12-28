@@ -13,6 +13,33 @@
 /* -----------------------------------------------------------------------------
    1. GLOBAL SAFETY NETS (all widths)
    ----------------------------------------------------------------------------- */
+html body :is(.btn, .ibtn, .chip, .tab, .action-btn, .tl-tbl-btn, .pager__btn, .nav__item, .nav__sub, .msheet__link, .msheet__sub, .menu__item, .tabbar__item, [data-perpage-btn], .tl-perpage__opt, button, [role="button"]) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+html body :is(.btn, .ibtn, .chip, .action-btn, .tl-tbl-btn, .pager__btn, .msheet__link, .msheet__sub, [data-perpage-btn]) {
+  transition-duration: 70ms !important;
+  transition-timing-function: cubic-bezier(.2, 0, 0, 1) !important;
+}
+html body :is(.btn, .ibtn, .chip, .action-btn, .tl-tbl-btn, .pager__btn, [data-perpage-btn]):active:not(:disabled) {
+  transform: scale(.97);
+  transition-duration: 35ms !important;
+}
+
+/* Brand logo mark safety net (desktop sidebar, rail, and cloned mobile/tablet drawer). */
+.brand__mark { overflow: hidden; flex: none; }
+.brand__mark.has-logo { background: #ffffff; padding: 3px; }
+.brand__mark img,
+.msheet__brand img {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: inherit;
+}
+
 /* Media never forces a layout wider than its column. */
 html body .main img,
 html body .main video,
@@ -488,7 +515,7 @@ html body :is(.ol-doc__meta, .ol-doc__footer) :is(strong, b) { white-space: nowr
     background: #0b1020;
     opacity: 0;
     pointer-events: none;
-    transition: opacity .22s ease;
+    transition: opacity .1s ease;
   }
   html.msheet-open .msheet-scrim { opacity: .42; pointer-events: auto; }
   html.msheet-open, html.msheet-open body { overflow: hidden; }
@@ -507,31 +534,36 @@ html body :is(.ol-doc__meta, .ol-doc__footer) :is(strong, b) { white-space: nowr
     background: var(--side);
     color: var(--side-text);
     box-shadow: inset 0 0 0 1px var(--side-line), 0 24px 60px -20px #080e1ecc;
-    transform: translateY(16px) scale(.98);
+    transform: translateY(12px) scale(.99);
     transform-origin: 50% 100%;
     opacity: 0;
     visibility: hidden;
-    transition: transform .26s cubic-bezier(.2, .9, .3, 1.1), opacity .18s ease, visibility 0s linear .26s;
+    transition: transform .11s cubic-bezier(.2, .9, .3, 1), opacity .09s ease, visibility 0s linear .11s;
   }
   html.msheet-open .msheet {
     transform: none;
     opacity: 1;
     visibility: visible;
-    transition: transform .26s cubic-bezier(.2, .9, .3, 1.1), opacity .18s ease;
+    transition: transform .11s cubic-bezier(.2, .9, .3, 1), opacity .09s ease;
   }
-  .msheet__grip { width: 38px; height: 4px; border-radius: 99px; margin: 4px auto 2px; background: var(--side-line-2, var(--side-line)); opacity: .9; }
-  .msheet__head { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px 8px 20px; }
+  .msheet__grip { flex: none; width: 38px; height: 4px; border-radius: 99px; margin: 4px auto 2px; background: var(--side-line-2, var(--side-line)); opacity: .9; }
+  .msheet__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px 8px 20px; overflow: hidden; }
   .msheet__head b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
-  .msheet__head:has(.msheet__brand) { padding: 8px 12px 14px 16px; margin-bottom: 4px; border-bottom: 1px solid var(--side-line); }
-  .msheet__head .msheet__brand { flex: 1; min-width: 0; color: var(--side-text); text-decoration: none; }
-  html .msheet__head .msheet__brand .brand__name { display: grid; }
-  .msheet__head .msheet__brand .brand__name b { font-size: 20px; }
+  .msheet__head:has(.msheet__brand) { padding: 8px 12px 12px 16px; margin-bottom: 4px; border-bottom: 1px solid var(--side-line); }
+  .msheet__head .msheet__brand { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; overflow: hidden; color: var(--side-text); text-decoration: none; }
+  .msheet__head .msheet__brand .brand__mark { width: 38px; height: 38px; flex: none; border-radius: 12px; overflow: hidden; }
+  .msheet__head .msheet__brand .brand__mark.has-logo { background: #ffffff; padding: 3px; }
+  .msheet__head .msheet__brand .brand__mark img { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: inherit; }
+  html .msheet__head .msheet__brand .brand__name { display: grid; gap: 2px; min-width: 0; }
+  .msheet__head .msheet__brand .brand__name b { font-size: 18px; line-height: 1.15; color: var(--side-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .msheet__head .msheet__brand .brand__name small { font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--side-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .msheet__close {
+    flex: none;
     width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
     background: transparent; color: var(--side-text); border: 1px solid var(--side-line); cursor: pointer;
   }
   .msheet__close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-  .msheet__body { overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 6px; scrollbar-width: none; }
+  .msheet__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 12px 10px; scrollbar-width: none; }
   .msheet__body::-webkit-scrollbar { display: none; }
   .msheet__group + .msheet__group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--side-line); }
   .msheet__label {
@@ -556,13 +588,12 @@ html body :is(.ol-doc__meta, .ol-doc__footer) :is(strong, b) { white-space: nowr
   .msheet__txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .msheet__chev { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--side-dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
   .msheet__item.is-open .msheet__chev { transform: rotate(90deg); }
-  .msheet__subs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 6px 4px 8px 46px; }
+  .msheet__subs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; padding: 6px 6px 10px 44px; }
   .msheet__subs[hidden] { display: none; }
   .msheet__sub {
-    min-height: 40px; display: flex; align-items: center; padding: 0 10px; border-radius: 10px;
+    min-height: 40px; display: flex; align-items: center; gap: 9px; padding: 6px 10px; border-radius: 10px;
     color: var(--side-dim); font: 600 13.5px/1.25 inherit; text-decoration: none;
   }
-  .msheet__sub { gap: 9px; padding: 0 8px; }
   .msheet__sub > span { min-width: 0; }
   .msheet__sub-ico {
     flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8;
@@ -589,7 +620,7 @@ html body :is(.ol-doc__meta, .ol-doc__footer) :is(strong, b) { white-space: nowr
     transform: translate(-50%, 16px) scale(.98);
   }
   html.msheet-open .msheet { transform: translateX(-50%); }
-  .msheet__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .msheet__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .msheet, .msheet-scrim { transition: none !important; } }
 
@@ -647,17 +678,42 @@ html body .tmpl-preview__stage[data-sheet-fit] > .spec-sheet {
   :root { --ctl-h: 40px; --ctl-h-sm: 34px; }
 }
 
-html body :is(.btn, .input, .select, .search, .ibtn, button.chip, .tabs .tab, #rt-ctl):not(textarea):not(.textarea):not(.btn--sm):not(.ibtn--sm):not(.lg-input):not(.side *):not(.tabbar *):not(.msheet *):not(.lg-login *):not(.signin *):not(.ib-conv *):not(.ib-filters *):not(.tc-filters *) {
+html body :is(.btn, .input, .select, .search, .ibtn, button.chip, .tabs .tab, #rt-ctl):not(textarea):not(.textarea):not(.has-upload__input):not(.btn--sm):not(.ibtn--sm):not(.tl-act):not(.action-btn):not(.tl-tbl-btn--icon):not(.lg-input):not(.side *):not(.tabbar *):not(.msheet *):not(.lg-login *):not(.signin *):not(.ib-conv *):not(.ib-filters *):not(.tc-filters *) {
   height: var(--ctl-h) !important;
   min-height: var(--ctl-h) !important;
 }
-html body :is(.btn--sm, .ibtn--sm, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *):not(.ib-conv *) {
+html body .field.has-upload .has-upload__input,
+html body label.field.has-upload .has-upload__input {
+  display: none !important;
+}
+html body :is(.btn--sm, .ibtn--sm, #rt-ctl):not(.tl-act):not(.action-btn):not(.tl-tbl-btn--icon):not(.side *):not(.tabbar *):not(.msheet *):not(.ib-conv *) {
   height: var(--ctl-h-sm) !important;
   min-height: var(--ctl-h-sm) !important;
 }
 /* square icon buttons stay square */
-html body :is(.ibtn, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *):not(.ib-conv *) { width: var(--ctl-h) !important; min-width: var(--ctl-h) !important; }
-html body :is(.ibtn--sm, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *):not(.ib-conv *) { width: var(--ctl-h-sm) !important; min-width: var(--ctl-h-sm) !important; }
+html body :is(.ibtn, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *):not(.ib-conv *) { width: var(--ctl-h) !important; min-width: var(--ctl-h) !important; aspect-ratio: 1 / 1; }
+html body :is(.ibtn--sm, #rt-ctl):not(.side *):not(.tabbar *):not(.msheet *):not(.ib-conv *) { width: var(--ctl-h-sm) !important; min-width: var(--ctl-h-sm) !important; aspect-ratio: 1 / 1; }
+
+/* Round icon buttons (.tl-act, .tl-tbl-btn--icon): never oval or stretched by .btn/.btn--sm rules */
+html body :is(.tl-act, button.tl-act, a.tl-act, .tl-tbl-btn.tl-tbl-btn--icon, .tl-tbl-inline-ctls .tl-tbl-btn.tl-tbl-btn--icon) {
+  width: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  aspect-ratio: 1 / 1 !important;
+  flex: 0 0 34px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  box-sizing: border-box !important;
+}
+html body :is(.action-btn, .acct-row-actions > button, .hr-row-actions > button) {
+  aspect-ratio: 1 / 1 !important;
+  border-radius: 999px !important;
+}
 /* the input inside a search wrapper fills it instead of setting its own height */
 html body :is(.search, #rt-ctl) :is(input, #rt-ctl) { height: 100% !important; min-height: 0 !important; }
 
@@ -844,9 +900,9 @@ html body .dl-card.dl-card--flying {
   }
 
   html body nav.tabbar.tabbar--v5 {
-    --nt5-accent: color-mix(in srgb, var(--primary, #7627c4) 68%, #ffffff);
+    --nt5-accent: color-mix(in srgb, var(--primary, #7627c4) 55%, #ffffff);
     --nt5-wave: var(--primary, #7627c4);
-    --nt5-glow: color-mix(in srgb, var(--primary, #7627c4) 36%, transparent);
+    --nt5-glow: color-mix(in srgb, var(--primary, #7627c4) 32%, transparent);
     display: grid !important;
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     align-items: center !important;
@@ -858,15 +914,15 @@ html body .dl-card.dl-card--flying {
     margin: 0 auto !important;
     width: calc(100vw - 2 * var(--gutter, 16px)) !important;
     max-width: none !important;
-    height: 68px !important;
-    padding: 6px 18px !important;
+    height: 64px !important;
+    padding: 4px 10px !important;
     border: 0 !important;
     border-top: 0 !important;
-    border-radius: 50px !important;
+    border-radius: 22px !important;
     background: var(--side, #141619) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.08), inset 0 0 0 1px var(--side-line, rgba(255, 255, 255, 0.08)) !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.08), inset 0 0 0 1px var(--side-line, rgba(255, 255, 255, 0.08)) !important;
     overflow: hidden !important;
     isolation: isolate;
     -webkit-mask-image: -webkit-radial-gradient(white, black);
@@ -881,38 +937,36 @@ html body .dl-card.dl-card--flying {
 
   html body nav.tabbar.tabbar--v5 .tabbar__indicator {
     position: absolute;
-    top: 0;
+    top: 5px;
+    bottom: 5px;
     left: 0;
-    height: 100%;
-    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    padding: 0 4px;
+    box-sizing: border-box;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
     will-change: transform;
     pointer-events: none;
     z-index: 0;
   }
 
-  html body nav.tabbar.tabbar--v5 .tabbar__wave-svg {
+  html body nav.tabbar.tabbar--v5 .tabbar__top-crest {
     position: absolute;
     top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    overflow: visible;
-  }
-
-  html body nav.tabbar.tabbar--v5 .tabbar__wave-path {
-    stroke: var(--nt5-accent);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    width: 24px;
+    height: 3px;
+    border-radius: 0 0 999px 999px;
+    background: var(--nt5-accent);
+    box-shadow: 0 2px 8px var(--nt5-accent);
   }
 
   html body nav.tabbar.tabbar--v5 .tabbar__ambient-glow {
     position: absolute;
-    top: 6px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 46px;
-    height: 32px;
-    background: radial-gradient(ellipse at center, var(--nt5-glow) 0%, transparent 75%);
-    border-radius: 50%;
+    inset: 0 4px;
+    background: radial-gradient(ellipse at 50% 20%, color-mix(in srgb, var(--nt5-accent) 22%, transparent) 0%, color-mix(in srgb, var(--nt5-accent) 8%, transparent) 62%, transparent 100%);
+    border: 1px solid color-mix(in srgb, var(--nt5-accent) 28%, transparent);
+    border-radius: 15px;
     pointer-events: none;
   }
 
@@ -921,31 +975,31 @@ html body .dl-card.dl-card--flying {
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 0 !important;
-    padding: 6px 4px !important;
+    gap: 4px !important;
+    padding: 6px 4px 4px !important;
     min-height: 0 !important;
     height: 100% !important;
-    border-radius: 20px !important;
+    border-radius: 16px !important;
     background: transparent !important;
     border: none !important;
-    color: var(--side-text, #f1f3ee) !important;
+    color: rgba(241, 243, 238, 0.72) !important;
     font-family: inherit !important;
     text-decoration: none !important;
     cursor: pointer !important;
     position: relative !important;
     z-index: 1 !important;
     box-sizing: border-box !important;
+    min-width: 0 !important;
     -webkit-tap-highlight-color: transparent;
-    transition: color 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    transition: color 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1) !important;
   }
 
   html body nav.tabbar.tabbar--v5 .tabbar__item:hover {
     color: #ffffff !important;
-    transform: translateY(-1px);
   }
 
   html body nav.tabbar.tabbar--v5 .tabbar__item.is-active {
-    color: var(--nt5-accent) !important;
+    color: #ffffff !important;
   }
 
   html body nav.tabbar.tabbar--v5 .tabbar__item:not(.is-active):active .tabbar__icon-wrap {
@@ -957,58 +1011,43 @@ html body .dl-card.dl-card--flying {
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-top: 1px;
-    margin-bottom: 1px;
-    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    margin-top: 2px;
+    margin-bottom: 0;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   html body nav.tabbar.tabbar--v5 .tabbar__icon-wrap > .ico,
   html body nav.tabbar.tabbar--v5 .tabbar__icon-wrap > svg {
-    width: 21px !important;
-    height: 21px !important;
+    width: 20px !important;
+    height: 20px !important;
     margin: 0 !important;
     stroke-width: 1.9px !important;
-    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), stroke-width 0.25s ease, color 0.35s ease;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), stroke-width 0.16s ease, color 0.16s ease;
     color: currentColor !important;
   }
 
   html body nav.tabbar.tabbar--v5 .tabbar__item.is-active .tabbar__icon-wrap > .ico,
   html body nav.tabbar.tabbar--v5 .tabbar__item.is-active .tabbar__icon-wrap > svg {
-    stroke-width: 2.35px !important;
-    transform: scale(1.04) !important;
+    stroke-width: 2.3px !important;
+    transform: translateY(-1px) scale(1.06) !important;
     color: var(--nt5-accent) !important;
-  }
-
-  html body nav.tabbar.tabbar--v5 .tabbar__active-dot {
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    margin-top: 2px;
-    margin-bottom: 2px;
-    background-color: var(--nt5-accent);
-    box-shadow: 0 0 6px var(--nt5-accent), 0 0 8px var(--nt5-glow);
-    opacity: 0;
-    transform: scale(0.4);
-    transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  html body nav.tabbar.tabbar--v5 .tabbar__active-dot.is-visible {
-    opacity: 1;
-    transform: scale(1);
   }
 
   html body nav.tabbar.tabbar--v5 .tabbar__label {
     font-size: 10.5px !important;
     font-weight: 500 !important;
-    letter-spacing: 0.25px !important;
-    line-height: 1 !important;
+    letter-spacing: 0.15px !important;
+    line-height: 1.1 !important;
     white-space: nowrap;
-    transition: color 0.35s ease;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.14s ease;
   }
 
   html body nav.tabbar.tabbar--v5 .tabbar__item.is-active .tabbar__label {
-    font-weight: 600 !important;
-    color: var(--nt5-accent) !important;
+    font-weight: 700 !important;
+    color: #ffffff !important;
   }
 
   html body nav.tabbar.tabbar--v5 .tabbar__dot {
@@ -1028,7 +1067,7 @@ html body .dl-card.dl-card--flying {
 @media (max-width: 430px) {
   html body nav.tabbar.tabbar--v5 {
     width: calc(100vw - 2 * var(--gutter, 16px)) !important;
-    padding: 6px 10px !important;
+    padding: 4px 8px !important;
   }
   html body nav.tabbar.tabbar--v5 .tabbar__label {
     font-size: 10px !important;
@@ -1160,7 +1199,7 @@ html body main.glv3-page {
 @media (max-width: 360px) {
   html body nav.tabbar.tabbar--v5 {
     width: calc(100vw - 2 * var(--gutter, 16px)) !important;
-    padding: 6px 6px !important;
+    padding: 4px 6px !important;
   }
   html body nav.tabbar.tabbar--v5 .tabbar__label { font-size: 9.5px !important; letter-spacing: -0.01em; }
 }

@@ -1100,6 +1100,7 @@ const LISTS = {
   projects: 'projects',
   complaints: 'complaints',
   estimations: 'projectEstimations',
+  pnl: 'pnl',
   invoices: 'invoices',
   payments: 'payments',
   expenses: 'expenses',
@@ -1117,6 +1118,7 @@ const LIST_SECTION_MAP = {
   projects: 'Projects',
   complaints: 'Complaints',
   estimations: 'Estimations',
+  pnl: 'Pnl',
   invoices: 'Invoices',
   payments: 'Payments',
   expenses: 'Expenses',
@@ -1339,6 +1341,188 @@ export const mergeFinanceInvoicesForClient = async (client) => {
   };
 };
 
+export const buildClientPnlReport = async (client, reqUser, { branch = '' } = {}) => {
+  let mergedInvoices = [];
+  let summary = { totalBilled: 0, totalPaid: 0, totalOutstanding: 0 };
+  try {
+    const merged = await mergeFinanceInvoicesForClient(client);
+    mergedInvoices = merged.invoices || [];
+    summary = merged.financialSummary || summary;
+  } catch (err) {
+    mergedInvoices = (client.invoices || []).map((x) => (x.toObject ? x.toObject() : x));
+  }
+
+  let estRows = [];
+  try {
+    const estRes = await buildEstimationRows(client);
+    estRows = estRes.rows || [];
+  } catch (err) {}
+  const estByProj = new Map(estRows.map((r) => [String(r.projectId || ''), r]));
+
+  const expRes = await fetchClientExpenses(client, reqUser, { branch });
+  const allExpenses = expRes.rows || [];
+
+  const projects = Array.isArray(client.projects) ? client.projects : [];
+  const projBuckets = new Map();
+  projects.forEach((p) => {
+    const pid = String(p.id || '').trim();
+    if (!pid) return;
+    projBuckets.set(pid, {
+      id: pid,
+      kind: 'project',
+      title: p.title || 'Untitled Project',
+      sub: p.status || 'Active',
+      invoiced: 0,
+      received: 0,
+      expenses: 0
+    });
+  });
+
+  // Include estimations even if their project was removed/renamed
+  estRows.forEach((est) => {
+    const pid = String(est.projectId || '').trim();
+    if (pid && !projBuckets.has(pid)) {
+      projBuckets.set(pid, {
+        id: pid,
+        kind: 'project',
+        title: est.projectTitle || 'Untitled Project',
+        sub: est.projectStatus || 'Estimated',
+        invoiced: 0,
+        received: 0,
+        expenses: 0
+      });
+    }
+  });
+
+  let unassignedInvoiced = 0;
+  let unassignedReceived = 0;
+  let allocatedInvPaid = 0;
+
+  for (const inv of mergedInvoices) {
+    const amt = Number(inv.totalAmount) || 0;
+    const paid = Number(inv.paidAmount) || (inv.status === 'Paid' ? amt : 0);
+    allocatedInvPaid += paid;
+    const pid = String(inv.projectId || '').trim();
+    if (pid && projBuckets.has(pid)) {
+      const b = projBuckets.get(pid);
+      b.invoiced = r2(b.invoiced + amt);
+      b.received = r2(b.received + paid);
+    } else {
+      unassignedInvoiced = r2(unassignedInvoiced + amt);
+      unassignedReceived = r2(unassignedReceived + paid);
+    }
+  }
+
+  // Reconcile any extra paid receipts (e.g. direct payments / paid monthly billing rows not on invoices)
+  const extraPaid = Math.max(0, r2((Number(summary.totalPaid) || 0) - allocatedInvPaid));
+  if (extraPaid > 0) {
+    unassignedReceived = r2(unassignedReceived + extraPaid);
+    if (unassignedInvoiced < unassignedReceived) {
+      unassignedInvoiced = r2(unassignedInvoiced + extraPaid);
+    }
+  }
+
+  // Allocate client expenses to matching project when explicitly tagged or mentioned cleanly; rest -> general client overhead
+  const matchers = Array.from(projBuckets.values()).map((b) => ({
+    id: b.id,
+    titleLower: String(b.title || '').trim().toLowerCase()
+  })).filter((m) => m.titleLower.length >= 3);
+
+  let unassignedExpenses = 0;
+  for (const ex of allExpenses) {
+    const amt = Number(ex.amount) || 0;
+    let targetId = ex.projectId ? String(ex.projectId).trim() : '';
+    if (!targetId || !projBuckets.has(targetId)) {
+      const hay = `${ex.purpose || ''} ${ex.name || ''} ${ex.notes || ''}`.toLowerCase();
+      const hits = matchers.filter((m) => hay.includes(m.titleLower));
+      targetId = hits.length === 1 ? hits[0].id : '';
+    }
+    if (targetId && projBuckets.has(targetId)) {
+      const b = projBuckets.get(targetId);
+      b.expenses = r2(b.expenses + amt);
+    } else {
+      unassignedExpenses = r2(unassignedExpenses + amt);
+    }
+  }
+
+  const buildRow = (id, kind, title, sub, estimated, invoiced, received, expenses) => {
+    const pending = r2(Math.max(0, invoiced - received));
+    const netPnl = r2(received - expenses);
+    const billedPnl = r2(invoiced - expenses);
+    const estRemaining = estimated > 0 ? r2(estimated - invoiced) : 0;
+    const marginPct = received > 0 ? r2((netPnl / received) * 100) : (expenses > 0 ? -100 : 0);
+    return {
+      id,
+      kind,
+      title,
+      sub,
+      estimated: r2(estimated),
+      invoiced: r2(invoiced),
+      received: r2(received),
+      pending,
+      expenses: r2(expenses),
+      netPnl,
+      billedPnl,
+      estRemaining,
+      marginPct
+    };
+  };
+
+  const rows = [];
+  projBuckets.forEach((b, pid) => {
+    const est = estByProj.get(pid);
+    rows.push(buildRow(
+      b.id,
+      b.kind,
+      b.title,
+      b.sub,
+      Number(est?.totalEstimation || 0),
+      b.invoiced,
+      b.received,
+      b.expenses
+    ));
+  });
+
+  if (unassignedInvoiced > 0 || unassignedReceived > 0 || unassignedExpenses > 0 || rows.length === 0) {
+    rows.push(buildRow(
+      '__general_client__',
+      'general',
+      'General Client Inward & Expenses',
+      'Retainers, unlinked invoices & general client overhead',
+      0,
+      unassignedInvoiced,
+      unassignedReceived,
+      unassignedExpenses
+    ));
+  }
+
+  const totalEstimation = r2(rows.reduce((s, r) => s + r.estimated, 0));
+  const totalInvoiced = r2(rows.reduce((s, r) => s + r.invoiced, 0));
+  const totalInward = r2(rows.reduce((s, r) => s + r.received, 0));
+  const totalPending = r2(rows.reduce((s, r) => s + r.pending, 0));
+  const totalExpenses = r2(expRes.kpis.totalAmount || rows.reduce((s, r) => s + r.expenses, 0));
+  const netProfit = r2(totalInward - totalExpenses);
+  const billedNetProfit = r2(totalInvoiced - totalExpenses);
+  const marginPct = totalInward > 0 ? r2((netProfit / totalInward) * 100) : (totalExpenses > 0 ? -100 : 0);
+
+  return {
+    rows,
+    kpis: {
+      totalEstimation,
+      totalInvoiced,
+      totalInward,
+      totalPending,
+      totalExpenses,
+      netProfit,
+      billedNetProfit,
+      estimationGap: r2(totalInvoiced - totalEstimation),
+      marginPct,
+      projectCount: projects.length,
+      expensesCount: expRes.kpis.count || 0
+    }
+  };
+};
+
 // GET /:id/lists/:name?page=&limit=&projectId=
 export const getClientList = async (req, res, next) => {
   try {
@@ -1369,6 +1553,12 @@ export const getClientList = async (req, res, next) => {
     if (key === 'projectEstimations') {
       const estRes = await buildEstimationRows(client);
       return res.json({ success: true, data: estRes.rows, total: estRes.rows.length, kpis: estRes.kpis });
+    }
+    if (key === 'pnl') {
+      const pnlRes = await buildClientPnlReport(client, req.user, {
+        branch: req.query.branch
+      });
+      return res.json({ success: true, data: pnlRes.rows, total: pnlRes.rows.length, kpis: pnlRes.kpis });
     }
     if (key === 'complaints') {
       const cmpRes = buildComplaintRows(client, {
@@ -1445,7 +1635,7 @@ export const validateDocumentRows = (rows) => {
   if (!Array.isArray(rows)) return 'documents must be a list';
   for (const r of rows) {
     if (!r || !String(r.name || '').trim()) return 'Every document needs a name';
-    if (!r.id && !r.data) return `Document '${r.name}' needs an uploaded file`;
+    if (!r.id && !r.data && (!r.url || r.url === '#')) return `Document '${r.name}' needs an uploaded file`;
     if (r.data && !/^data:[^;]+;base64,/.test(r.data)) return `Document '${r.name}' has an invalid file`;
   }
   return null;
@@ -1458,11 +1648,24 @@ export const syncDocumentRows = (client, rows) => {
   client.documents = rows.map((r, i) => {
     const old = r.id ? existing.get(r.id) : null;
     if (old) {
-      return { ...old, name: String(r.name).trim(), ...(r.data ? { data: r.data, size: fmtSizeOf(r.data), type: r.type || old.type, uploadedAt: today } : {}) };
+      return {
+        ...old,
+        name: String(r.name).trim(),
+        ...(r.fileName ? { fileName: r.fileName } : {}),
+        ...(r.url && r.url !== '#' ? { url: r.url } : {}),
+        ...(r.data ? { data: r.data, size: fmtSizeOf(r.data), type: r.type || old.type, uploadedAt: today } : {})
+      };
     }
     return {
-      id: `doc-${Date.now()}-${i}-${Math.floor(Math.random() * 1000)}`, name: String(r.name).trim(), category: 'Other',
-      type: r.type || 'FILE', size: fmtSizeOf(r.data), uploadedAt: today, url: '#', data: r.data
+      id: r.id || `doc-${Date.now()}-${i}-${Math.floor(Math.random() * 1000)}`,
+      name: String(r.name).trim(),
+      category: r.category || 'Other',
+      type: r.type || 'FILE',
+      size: r.data ? fmtSizeOf(r.data) : (r.size || '—'),
+      uploadedAt: today,
+      url: r.url || '#',
+      fileName: r.fileName || '',
+      data: r.data || ''
     };
   });
 };

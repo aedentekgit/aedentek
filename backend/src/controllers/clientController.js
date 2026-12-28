@@ -157,6 +157,25 @@ export const getAllClients = async (req, res, next) => {
   }
 };
 
+function hydrateClientPrimaryFields(clientObj) {
+  if (!clientObj || typeof clientObj !== 'object') return clientObj;
+  const contacts = Array.isArray(clientObj.contacts) ? clientObj.contacts : [];
+  const primaryContact = contacts.find((ct) => ct && ct.isPrimary) || contacts[0] || null;
+  if (primaryContact) {
+    ['name', 'email', 'phone'].forEach((k) => {
+      if (!String(clientObj[k] || '').trim() && String(primaryContact[k] || '').trim()) {
+        clientObj[k] = String(primaryContact[k]).trim();
+      }
+    });
+  }
+  const websites = Array.isArray(clientObj.websites) ? clientObj.websites : [];
+  const primaryWebsite = websites.find((w) => w && String(w.domain || '').trim()) || null;
+  if (!String(clientObj.website || '').trim() && primaryWebsite) {
+    clientObj.website = String(primaryWebsite.domain).trim();
+  }
+  return clientObj;
+}
+
 // GET /api/clients/:id
 export const getClientById = async (req, res, next) => {
   try {
@@ -204,6 +223,7 @@ export const getClientById = async (req, res, next) => {
     } catch {}
 
     scopeClientObjectByRole(clientData, req.user);
+    hydrateClientPrimaryFields(clientData);
 
     res.status(200).json({
       success: true,
@@ -437,6 +457,50 @@ export const updateClient = async (req, res, next) => {
         client[field] = req.body[field];
       }
     });
+
+    if (req.body.name !== undefined || req.body.email !== undefined || req.body.phone !== undefined) {
+      if (!Array.isArray(client.contacts)) client.contacts = [];
+      let pIdx = client.contacts.findIndex((ct) => ct && ct.isPrimary);
+      if (pIdx < 0 && client.contacts.length > 0) pIdx = 0;
+      const nextName = String(client.name || '').trim();
+      const nextEmail = String(client.email || '').trim();
+      const nextPhone = String(client.phone || '').trim();
+      if (pIdx >= 0) {
+        client.contacts[pIdx].name = nextName;
+        client.contacts[pIdx].email = nextEmail;
+        client.contacts[pIdx].phone = nextPhone;
+        client.contacts[pIdx].isPrimary = true;
+      } else if (nextName || nextEmail || nextPhone) {
+        client.contacts.push({
+          id: `contact-${Date.now()}`,
+          clientId: client.clientId,
+          name: nextName,
+          role: 'Primary Contact',
+          email: nextEmail,
+          phone: nextPhone,
+          isPrimary: true
+        });
+      }
+    }
+
+    if (req.body.website !== undefined) {
+      const cleanDomain = String(req.body.website || '').trim().replace(/^https?:\/\//i, '');
+      if (!Array.isArray(client.websites)) client.websites = [];
+      if (cleanDomain) {
+        if (client.websites.length === 0) {
+          client.websites.push({
+            id: `web-${Date.now()}`,
+            clientId: client.clientId,
+            domain: cleanDomain,
+            status: 'Live',
+            hostingProvider: '',
+            sslExpiry: ''
+          });
+        } else if (!client.websites.some((w) => w && String(w.domain || '').trim().toLowerCase() === cleanDomain.toLowerCase())) {
+          client.websites[0].domain = cleanDomain;
+        }
+      }
+    }
 
     if (req.body.monthlyBilling !== undefined) {
       const bErr = validateBillingSettings(req.body.monthlyBilling);

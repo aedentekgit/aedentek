@@ -84,7 +84,7 @@ const fmtINR = (val) => {
 const API_BASE = '/api/clients';
 // Client deletion is Admin-only (the API enforces it too); hide the controls for other roles.
 const isAdminUser = () => { try { const r = (sessionStorage.getItem('tessly:role') || localStorage.getItem('tessly:role') || '').trim().toLowerCase(); return r === 'admin' || r === 'super admin' || r === 'superadmin'; } catch (e) { return false; } };
-const ALL_CLIENT_SECTION_IDS = ['General', 'Projects', 'Credentials', 'Social', 'Complaints', 'Invoices', 'Payments', 'Expenses', 'Billing', 'Estimations', 'Documents'];
+const ALL_CLIENT_SECTION_IDS = ['General', 'Projects', 'Credentials', 'Social', 'Complaints', 'Invoices', 'Payments', 'Expenses', 'Billing', 'Estimations', 'Pnl', 'Documents'];
 const canClientSection = (secId, clientObj) => {
   if (clientObj && Array.isArray(clientObj.allowedClientSections) && clientObj.allowedClientSections.length) {
     return clientObj.allowedClientSections.some((s) => String(s || '').trim().toLowerCase() === String(secId || '').trim().toLowerCase());
@@ -183,7 +183,7 @@ function ClientDirectoryMaster({ openId }) {
         `"${(c.name || '').replace(/"/g, '""')}"`,
         `"${(c.email || '').replace(/"/g, '""')}"`,
         `"${(c.phone || '').replace(/"/g, '""')}"`,
-        `"${c.category || 'Enterprise'}"`,
+        `"${c.category || ''}"`,
         `"${(c.branch || '').replace(/"/g, '""')}"`,
         `"${c.gstNumber || 'EXEMPT'}"`,
         `"${(c.city || '').replace(/"/g, '""')}"`,
@@ -531,11 +531,11 @@ function ClientDirectoryMaster({ openId }) {
                                 }),
                                 jsx('td', {
                                   style: { textAlign: 'center', verticalAlign: 'middle' },
-                                  children: jsx('span', {
-                                    className: `badge-tier badge-tier--${(c.category || 'smb').toLowerCase()}`,
+                                  children: c.category ? jsx('span', {
+                                    className: `badge-tier badge-tier--${c.category.toLowerCase()}`,
                                     style: { margin: '0 auto', display: 'inline-flex' },
-                                    children: c.category || 'SMB'
-                                  })
+                                    children: c.category
+                                  }) : '—'
                                 }),
                                 jsx('td', {
                                   style: { textAlign: 'center', fontSize: 'var(--fs-sm)', verticalAlign: 'middle' },
@@ -863,6 +863,7 @@ function Client360CommandCenter({ id }) {
   const canSeeInvoices = allowedClientSections.includes('Invoices');
   const canSeePayments = allowedClientSections.includes('Payments');
   const canSeeExpenses = allowedClientSections.includes('Expenses');
+  const canSeePnl = allowedClientSections.includes('Pnl');
   const canSeeDocuments = allowedClientSections.includes('Documents');
   useEffect(() => {
     if (!allowedClientSections.length) return;
@@ -903,6 +904,7 @@ function Client360CommandCenter({ id }) {
     payments: usePaged(`${API_BASE}/${id}/lists/payments`, {}, { enabled: activeTab === 'Payments' && canSeePayments, noun: 'transactions' }),
     expenses: usePaged(`${API_BASE}/${id}/lists/expenses`, { q: expQuery.trim(), category: expCategory === 'All' ? '' : expCategory, branch: activeBranch && activeBranch !== 'All Branches' ? activeBranch : '' }, { enabled: activeTab === 'Expenses' && canSeeExpenses, noun: 'expenses' }),
     estimations: usePaged(`${API_BASE}/${id}/lists/estimations`, {}, { enabled: activeTab === 'Estimations' && allowedClientSections.includes('Estimations'), noun: 'estimations' }),
+    pnl: usePaged(`${API_BASE}/${id}/lists/pnl`, { branch: activeBranch && activeBranch !== 'All Branches' ? activeBranch : '' }, { enabled: activeTab === 'Pnl' && canSeePnl, noun: 'entries' }),
     documents: usePaged(`${API_BASE}/${id}/lists/documents`, {}, { enabled: canSeeDocuments && (activeTab === 'Documents' || (activeTab === 'General' && canSeeGeneral)), noun: 'documents' })
   };
   const billing = usePaged(`${API_BASE}/${id}/billing`, { status: billStatus === 'All' ? '' : billStatus }, { enabled: activeTab === 'Billing' && allowedClientSections.includes('Billing'), noun: 'months' });
@@ -1642,6 +1644,7 @@ function Client360CommandCenter({ id }) {
     { id: 'Expenses', label: 'Expenses' },
     { id: 'Billing', label: 'Monthly Billing' },
     { id: 'Estimations', label: 'Project Estimation' },
+    { id: 'Pnl', label: 'Client & Project P/L' },
     { id: 'Documents', label: 'Contracts & Documents' },
   ];
   const VISIBLE_TABS = TABS.filter((t) => allowedClientSections.includes(t.id));
@@ -1861,7 +1864,7 @@ function Client360CommandCenter({ id }) {
                   jsxs('div', {
                     children: [
                       jsx('small', { className: 'cd-label', children: 'CATEGORY TIER' }),
-                      jsx('div', { className: 'cd-value', children: client.category })
+                      jsx('div', { className: 'cd-value', children: client.category || '—' })
                     ]
                   }),
                   jsxs('div', {
@@ -1935,14 +1938,14 @@ function Client360CommandCenter({ id }) {
                         className: 'cd-row',
                         children: [
                           jsx('span', { className: 'cd-row__k', children: 'Email' }),
-                          jsx('span', { className: 'cd-row__v', children: client.email })
+                          jsx('span', { className: 'cd-row__v', children: client.email || '—' })
                         ]
                       }),
                       jsxs('div', {
                         className: 'cd-row',
                         children: [
                           jsx('span', { className: 'cd-row__k', children: 'Phone' }),
-                          jsx('span', { className: 'cd-row__v', children: client.phone })
+                          jsx('span', { className: 'cd-row__v', children: client.phone || '—' })
                         ]
                       }),
                       jsxs('div', {
@@ -3005,6 +3008,107 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                             }, est.id);
                           }
                         )
+                      })
+                    ]
+                  })
+                })
+              }))
+            ]
+          });
+        })(),
+
+      // TAB: Client & Project P/L (Inward vs Expenses vs Project Estimation)
+      activeTab === 'Pnl' &&
+        (() => {
+          const pnlKpis = lists.pnl.kpis || {
+            totalEstimation: 0, totalInvoiced: 0, totalInward: 0, totalPending: 0,
+            totalExpenses: 0, netProfit: 0, billedNetProfit: 0, marginPct: 0, projectCount: 0, expensesCount: 0
+          };
+          const netPos = Number(pnlKpis.netProfit || 0) >= 0;
+          return jsxs('div', {
+            style: { display: 'grid', gap: 20 },
+            children: [
+              jsx(Card, {
+                title: 'Client & Project P/L Summary',
+                sub: `Compares inward cash collected (${fmtINR(pnlKpis.totalInward || 0)}), client expenses (${pnlKpis.expensesCount || 0} entries), and quoted project estimations.`,
+                children: jsxs('div', {
+                  className: 'cd-grid',
+                  style: { gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' },
+                  children: [
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'PROJECT ESTIMATION' }), jsx('div', { className: 'cd-value', children: fmtINR(pnlKpis.totalEstimation || 0) })] }),
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'TOTAL INVOICED' }), jsx('div', { className: 'cd-value', children: fmtINR(pnlKpis.totalInvoiced || 0) })] }),
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'INWARD RECEIVED' }), jsx('div', { className: 'cd-value', style: { color: 'var(--green, #10b981)', fontWeight: 700 }, children: fmtINR(pnlKpis.totalInward || 0) })] }),
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'CLIENT EXPENSES' }), jsx('div', { className: 'cd-value', style: { color: 'var(--red, #ef4444)', fontWeight: 700 }, children: fmtINR(pnlKpis.totalExpenses || 0) })] }),
+                    jsxs('div', {
+                      children: [
+                        jsx('small', { className: 'cd-label', children: 'NET P/L (INWARD − EXP)' }),
+                        jsxs('div', {
+                          className: 'cd-value',
+                          style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+                          children: [
+                            jsx('b', { style: { color: netPos ? 'var(--green, #10b981)' : 'var(--red, #ef4444)' }, children: fmtINR(pnlKpis.netProfit || 0) }),
+                            jsx(StatusPill, { kind: netPos ? 'good' : 'warn', children: `${Number(pnlKpis.marginPct || 0)}% margin` })
+                          ]
+                        }),
+                        jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)', marginTop: 2 }, children: `Billed P/L: ${fmtINR(pnlKpis.billedNetProfit || 0)}` })
+                      ]
+                    })
+                  ]
+                })
+              }),
+              withPager(lists.pnl, jsx(Card, {
+                title: 'Project-wise P/L & Estimation Breakdown',
+                sub: 'Per-project inward collected vs. allocated client expenses vs. estimation & balance due.',
+                flush: true,
+                children: jsx('div', {
+                  className: 'table-wrap',
+                  children: jsxs('table', {
+                    className: 'table cd-table',
+                    id: 'client-pnl-table',
+                    children: [
+                      jsx('thead', {
+                        children: jsxs('tr', {
+                          children: [
+                            jsx('th', { className: 'col-sno', children: 'S NO' }),
+                            jsx('th', { children: 'Project / Bucket' }),
+                            jsx('th', { children: 'Estimation' }),
+                            jsx('th', { children: 'Invoiced' }),
+                            jsx('th', { children: 'Inward Received' }),
+                            jsx('th', { children: 'Balance Due' }),
+                            jsx('th', { children: 'Expenses' }),
+                            jsx('th', { children: 'Net P/L' }),
+                            jsx('th', { style: { textAlign: 'right' }, children: 'Margin' })
+                          ]
+                        })
+                      }),
+                      jsx('tbody', {
+                        children: __rowsP(lists.pnl, 9, 'finance', 'No project P/L entries yet', 'Add projects, estimations, invoices or client expenses to see live P/L comparison.', (row, __i) => {
+                          const rowPos = Number(row.netPnl || 0) >= 0;
+                          return jsxs('tr', {
+                            'data-pnl-row': row.id,
+                            children: [
+                              jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill ${__i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: __i + 1 }) }),
+                              jsx('td', {
+                                children: jsxs('div', {
+                                  children: [
+                                    jsx('b', { children: row.title || 'Untitled' }),
+                                    row.sub ? jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: row.sub }) : null
+                                  ]
+                                })
+                              }),
+                              jsx('td', { children: row.estimated > 0 ? fmtINR(row.estimated) : jsx('span', { className: 'muted', children: '—' }) }),
+                              jsx('td', { children: fmtINR(row.invoiced || 0) }),
+                              jsx('td', { children: jsx('b', { style: { color: 'var(--green, #10b981)' }, children: fmtINR(row.received || 0) }) }),
+                              jsx('td', { children: row.pending > 0 ? jsx('span', { style: { color: 'var(--amber, #f59e0b)', fontWeight: 600 }, children: fmtINR(row.pending) }) : jsx('span', { className: 'muted', children: '—' }) }),
+                              jsx('td', { children: row.expenses > 0 ? jsx('b', { style: { color: 'var(--red, #ef4444)' }, children: fmtINR(row.expenses) }) : jsx('span', { className: 'muted', children: '—' }) }),
+                              jsx('td', { children: jsx('b', { className: 'pnl-net', style: { color: rowPos ? 'var(--green, #10b981)' : 'var(--red, #ef4444)' }, children: fmtINR(row.netPnl || 0) }) }),
+                              jsx('td', {
+                                style: { textAlign: 'right' },
+                                children: jsx(StatusPill, { kind: rowPos ? 'good' : 'warn', children: `${Number(row.marginPct || 0)}%` })
+                              })
+                            ]
+                          }, row.id);
+                        })
                       })
                     ]
                   })
@@ -4194,6 +4298,14 @@ const rowActions = (onEdit, onDelete, what) =>
 // -------------------------------------------------------------------------
 // PAGE: Register / Edit Client (full page — replaces the old popup)
 // -------------------------------------------------------------------------
+const CLIENT_CATEGORY_OPTIONS = ['Enterprise', 'SMB', 'Startup'];
+const normalizeClientCategory = (raw) => {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const hit = CLIENT_CATEGORY_OPTIONS.find((opt) => opt.toLowerCase() === s.toLowerCase());
+  return hit || s;
+};
+
 const EMPTY_CLIENT_FORM = {
   company: '', name: '', email: '', phone: '', category: '', branch: '', gstNumber: '', panNumber: '',
   city: '', website: '', address: '', notes: '', logo: '', agreementFrom: '', agreementTo: '', agreementDocument: null,
@@ -4202,7 +4314,7 @@ const EMPTY_CLIENT_FORM = {
 };
 
 let __docKey = 0;
-const newDocRow = (over) => ({ key: 'dr' + (++__docKey), id: '', name: '', fileName: '', size: '', type: '', data: '', hasFile: false, ...(over || {}) });
+const newDocRow = (over) => ({ key: 'dr' + (++__docKey), id: '', name: '', fileName: '', url: '', size: '', type: '', data: '', hasFile: false, ...(over || {}) });
 
 // number of monthly bills an agreement period produces (one per month, anchored on the From day)
 function countAgreementMonths(from, to) {
@@ -4241,15 +4353,40 @@ function ClientFormPage({ editId }) {
     apiFetch(`${API_BASE}/${editId}`).then((res) => {
       const c = res.data?.data;
       if (res.ok && c) {
+        const contacts = Array.isArray(c.contacts) ? c.contacts : [];
+        const primaryContact = contacts.find((ct) => ct && ct.isPrimary) || contacts[0] || {};
+        const websites = Array.isArray(c.websites) ? c.websites : [];
+        const primaryWebsite = websites.find((w) => w && String(w.domain || '').trim()) || {};
+        const mb = c.monthlyBilling || {};
         setF({
-          company: c.company || '', name: c.name || '', email: c.email || '', phone: c.phone || '', category: c.category || '', branch: c.branch || '',
-          gstNumber: c.gstNumber || '', panNumber: c.panNumber || '', city: c.city || '', website: c.website || '', address: c.address || '',
-          notes: c.notes || '', logo: c.logo || '', agreementFrom: c.agreementFrom || '', agreementTo: c.agreementTo || '',
+          company: c.company || '',
+          name: c.name || primaryContact.name || '',
+          email: c.email || primaryContact.email || '',
+          phone: c.phone || primaryContact.phone || '',
+          category: normalizeClientCategory(c.category),
+          branch: c.branch || '',
+          gstNumber: c.gstNumber || '',
+          panNumber: c.panNumber || '',
+          city: c.city || '',
+          website: c.website || primaryWebsite.domain || '',
+          address: c.address || '',
+          notes: c.notes || '',
+          logo: c.logo || '',
+          agreementFrom: c.agreementFrom ? String(c.agreementFrom).slice(0, 10) : '',
+          agreementTo: c.agreementTo ? String(c.agreementTo).slice(0, 10) : '',
           agreementDocument: c.agreementDocument && c.agreementDocument.name ? c.agreementDocument : null,
-          billAmount: c.monthlyBilling && c.monthlyBilling.amount ? c.monthlyBilling.amount : '',
-          billGstMode: (c.monthlyBilling && c.monthlyBilling.gstMode) || 'Without GST',
-          billGstRate: c.monthlyBilling && c.monthlyBilling.gstRate !== undefined ? c.monthlyBilling.gstRate : 18,
-          docs: (c.documents || []).map((d) => newDocRow({ id: d.id, name: d.name || '', fileName: d.data || d.hasFile ? `${d.name} (${d.type || 'file'}, ${d.size || ''})` : '', size: d.size || '', type: d.type || '', hasFile: !!(d.data || d.hasFile) }))
+          billAmount: mb.amount !== undefined && mb.amount !== null && Number(mb.amount) > 0 ? String(mb.amount) : '',
+          billGstMode: mb.gstMode || 'Without GST',
+          billGstRate: mb.gstRate !== undefined && mb.gstRate !== null && mb.gstRate !== '' ? String(mb.gstRate) : 18,
+          docs: (c.documents || []).map((d) => newDocRow({
+            id: d.id || '',
+            name: d.name || '',
+            url: d.url || '',
+            fileName: d.fileName || (d.data || d.url || d.hasFile ? `${d.name || 'File'}${d.type || d.size ? ` (${[d.type || 'file', d.size].filter(Boolean).join(', ')})` : ''}` : ''),
+            size: d.size || '',
+            type: d.type || '',
+            hasFile: Boolean(d.data || d.url || d.fileName || d.hasFile)
+          }))
         });
       } else toast('Client not found', { icon: 'warn' });
       setLoaded(true);
@@ -4337,7 +4474,13 @@ function ClientFormPage({ editId }) {
       company: f.company.trim(), name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), category: f.category, branch: f.branch.trim(),
       gstNumber: f.gstNumber.trim(), panNumber: f.panNumber.trim(), city: f.city.trim(), website: f.website.trim(),
       address: f.address.trim(), notes: f.notes.trim(), logo: f.logo, agreementFrom: f.agreementFrom, agreementTo: f.agreementTo,
-      documents: f.docs.filter((d) => d.name.trim() && d.hasFile).map((d) => ({ ...(d.id ? { id: d.id } : {}), name: d.name.trim(), ...(d.data ? { data: d.data, size: d.size, type: d.type } : {}) })),
+      documents: f.docs.filter((d) => d.name.trim() && d.hasFile).map((d) => ({
+        ...(d.id ? { id: d.id } : {}),
+        name: d.name.trim(),
+        ...(d.data ? { data: d.data, size: d.size, type: d.type } : {}),
+        ...(d.url ? { url: d.url } : {}),
+        ...(d.fileName ? { fileName: d.fileName } : {})
+      })),
       ...(Number(f.billAmount) > 0 || isEdit ? { monthlyBilling: { amount: Number(f.billAmount) || 0, gstMode: f.billGstMode, gstRate: Number(f.billGstRate) || 0 } } : {})
     };
     const res = await apiFetch(isEdit ? `${API_BASE}/${editId}` : API_BASE, { method: isEdit ? 'PUT' : 'POST', body: JSON.stringify(payload) });
@@ -4375,7 +4518,15 @@ function ClientFormPage({ editId }) {
                   className: 'form-grid form-grid--3', id: 'cf-corporate',
                   children: [
                     fld('Company Legal Name *', 'company', { placeholder: 'e.g. Acme Technologies Private Limited' }, ''),
-                    fieldS('Category Tier', jsxs('select', { className: 'select', value: f.category, onChange: set('category'), children: [jsx('option', { value: '', children: 'Select category…' }, '__none'), ...['Enterprise', 'SMB', 'Startup'].map((c) => jsx('option', { value: c, children: c }, c))] })),
+                    fieldS('Category Tier', jsxs('select', {
+                      className: 'select',
+                      value: f.category,
+                      onChange: set('category'),
+                      children: [
+                        jsx('option', { value: '', children: 'Select category…' }, '__none'),
+                        ...(f.category && !CLIENT_CATEGORY_OPTIONS.includes(f.category) ? [...CLIENT_CATEGORY_OPTIONS, f.category] : CLIENT_CATEGORY_OPTIONS).map((c) => jsx('option', { value: c, children: c }, c))
+                      ]
+                    })),
                     jsx(BranchSelectField, { value: f.branch, autoDefault: !isEdit, multiple: false, onChange: set('branch'), err: errs.branch })
                   ]
                 })

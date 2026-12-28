@@ -4569,14 +4569,13 @@ html body .finance-settings-hub .gst-add__grid > button,html body .finance-setti
 }
 #sec-gst-slabs>.card+.card{margin-top:20px}
 
-/* Upload button lives INSIDE the input, right side (theme based, global) */
-label.field.has-upload,.field.has-upload{position:relative}
-.has-upload__input{padding-right:118px!important}
-.has-upload .tl-upload{position:absolute;right:5px;bottom:4px;height:24px;margin:0;display:flex;align-items:center;gap:6px;z-index:2}
-.has-upload .tl-upload__prev{width:24px;height:24px;border-radius:6px;padding:1px;border:1px solid var(--line-2);background:var(--raised)}
-.has-upload .tl-upload__btn{height:24px;padding:0 10px;font-size:12px;border-radius:7px;border:1px solid var(--line-2);border-style:solid;background:var(--raised);color:var(--text);gap:5px}
-.has-upload .tl-upload__btn:hover{background:linear-gradient(135deg,var(--primary),var(--secondary));border-color:var(--secondary);color:var(--on-primary,#fff)}
-.has-upload .tl-upload__btn svg{width:13px;height:13px}
+/* Global image upload control: hide raw URL/base64 input and show horizontal uploader + preview row */
+label.field.has-upload,.field.has-upload{position:relative;min-width:0!important;max-width:100%!important}
+html body .field.has-upload .has-upload__input,
+html body label.field.has-upload .has-upload__input{
+  position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;
+  padding:0!important;margin:0!important;border:0!important;opacity:0!important;pointer-events:none!important;overflow:hidden!important;clip-path:inset(50%)!important;
+}
 
 /* Save button sits at the bottom-right of the form itself */
 .form-save-row{justify-content:flex-end;align-items:center;padding-top:18px;margin-top:6px;border-top:1px solid var(--line)}
@@ -4892,14 +4891,45 @@ html body .tl-act--star{--c:#b7791f;--bg:#fff7db;--bg2:#fff;--bd:#f2d27a}
 html body .tl-act--star{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/%3E%3C/svg%3E")}
 tr.is-editing-row td{background:color-mix(in srgb,var(--primary) 6%,var(--card))!important}
 
-/* Upload preview tile (logo / seal / QR) + thumbnails in lists */
-.tl-upload__tile{display:flex;align-items:center;gap:12px;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card-2)}
-.tl-upload__tile .tl-upload__prev{width:auto;height:64px;max-width:180px;object-fit:contain;border-radius:10px;border:1px solid var(--line-2);background:#fff;padding:4px}
-.tl-upload__meta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.tl-upload__meta b{font-size:12.5px;color:var(--text)}
-.tl-upload__meta span{font-size:11.5px;color:var(--muted)}
-.tl-upload__rm{border:1px solid var(--line-2);background:var(--card);color:var(--bad,#b3342b);border-radius:8px;padding:4px 10px;font:600 12px var(--font);cursor:pointer}
-.tl-upload__rm:hover{background:var(--bad,#b3342b);color:#fff;border-color:var(--bad,#b3342b)}
+/* Upload preview tile (logo / seal / QR): always horizontal row, fits cleanly inside any grid column */
+html body .tl-upload__tile{
+  display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;
+  gap:10px;margin-top:4px;padding:6px 10px;border:1px solid var(--line-2);border-radius:12px;background:var(--card-2);
+  width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;
+}
+html body .tl-upload__thumb{
+  flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;
+}
+html body .tl-upload__tile .tl-upload__prev{
+  width:auto;height:36px;max-width:76px;object-fit:contain;border-radius:8px;border:1px solid var(--line-2);background:#fff;padding:2px;display:block;margin:0;
+}
+html body .tl-upload__ph{
+  width:34px;height:34px;border-radius:9px;border:1px dashed var(--line-2);background:var(--card);color:var(--muted);
+  display:inline-grid;place-items:center;flex:none;
+}
+html body .tl-upload__meta{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;text-align:left!important;
+  gap:1px;min-width:0;flex:1 1 auto;
+}
+html body .tl-upload__meta b{font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+html body .tl-upload__meta span{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+html body .tl-upload__actions{
+  flex:none;display:inline-flex;align-items:center;gap:6px;margin-left:auto;
+}
+html body .tl-upload__btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 9px;border-radius:8px;
+  border:1px solid var(--line-2);background:var(--card);color:var(--text);font:600 12px var(--font);cursor:pointer;white-space:nowrap;
+  transition:border-color .08s,color .08s,background .08s;
+}
+html body .tl-upload__btn:hover{background:linear-gradient(135deg,var(--primary),var(--secondary));border-color:var(--secondary);color:var(--on-primary,#fff)}
+html body .tl-upload__rm{
+  width:32px!important;height:32px!important;min-width:32px!important;padding:0!important;border-radius:999px!important;flex:none;
+  display:inline-grid;place-items:center;cursor:pointer;
+  border:1.5px solid color-mix(in srgb,var(--bad,#b3342b) 38%,var(--card))!important;
+  background:color-mix(in srgb,var(--bad,#b3342b) 11%,var(--card))!important;
+  color:var(--bad,#b3342b)!important;
+}
+html body .tl-upload__rm:hover{background:var(--bad,#b3342b)!important;color:#fff!important;border-color:var(--bad,#b3342b)!important}
 .tl-thumb{height:36px;max-width:90px;object-fit:contain;border-radius:8px;border:1px solid var(--line-2);background:#fff;padding:2px;vertical-align:middle}
 
 /* Row actions in saved-profile lists: fixed slots so icons line up in every row */
@@ -5195,10 +5225,7 @@ html body .theme-calendar--days{padding:12px;z-index:99999}
 html body .tl-act-slots{gap:0}
 html body .tl-act-slot{display:inline-block!important;width:35.33px;height:34px;flex:none;visibility:hidden}
 
-/* Uploaded logo / seal / QR: preview centred in its tile and in table cells */
-.tl-upload__tile{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:8px;padding:12px}
-.tl-upload__tile .tl-upload__prev{display:block;margin:0 auto}
-.tl-upload__tile .tl-upload__meta{display:flex;flex-direction:column;align-items:center;text-align:center}
+/* Thumbnail in table cells stays centred */
 .tl-thumb{display:block;margin:0 auto}
 
 /* ===== Action icons — rebuilt: glyph is absolutely centred in a fixed round button, regardless of text/padding ===== */
@@ -9273,6 +9300,7 @@ html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-r
 .tl-tbl-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 30px;
   padding: 0 10px;
@@ -9284,7 +9312,19 @@ html body .table-wrap > table[data-rt="cards"][data-rt][data-rt][data-rt][data-r
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color .14s ease, background .14s ease, color .14s ease;
+  touch-action: manipulation;
+  transition: border-color .07s ease, background .07s ease, color .07s ease, transform .05s ease;
+}
+.tl-tbl-btn.tl-tbl-btn--icon {
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+}
+.tl-tbl-inline-ctls .tl-tbl-btn.tl-tbl-btn--icon {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
 }
 .tl-tbl-btn:hover {
   border-color: color-mix(in srgb, var(--primary) 45%, var(--line));

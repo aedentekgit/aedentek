@@ -155,27 +155,22 @@ export const getAllExpenses = async (req, res, next) => {
   }
 };
 
-/** Resolves name & purpose uniformly across Normal (Name + Purpose) and Client/Employee (Purpose only). */
-const resolveExpenseNameAndPurpose = (expenseType, rawName, rawPurpose) => {
+/** Resolves name & purpose uniformly across Normal (Name required, Purpose optional) and Client/Employee (Purpose optional). */
+const resolveExpenseNameAndPurpose = (expenseType, rawName, rawPurpose, fallbackLabel = '') => {
   const cleanName = String(rawName || '').trim();
   const cleanPurpose = String(rawPurpose || '').trim();
   if (expenseType === 'Normal') {
     if (!cleanName) return { error: 'Expense name is required' };
     return { name: cleanName, purpose: cleanPurpose };
   }
-  const purpose = cleanPurpose || cleanName;
-  if (!purpose) return { error: 'Expense purpose is required' };
-  return { name: purpose, purpose };
+  const resolvedName = cleanPurpose || cleanName || String(fallbackLabel || '').trim() || expenseType;
+  return { name: resolvedName, purpose: cleanPurpose };
 };
 
 export const createExpense = async (req, res, next) => {
   try {
     const body = req.body || {};
     const expenseType = normalizeExpenseType(body.expenseType);
-    const titleInfo = resolveExpenseNameAndPurpose(expenseType, body.name, body.purpose);
-    if (titleInfo.error) {
-      return res.status(400).json({ success: false, message: titleInfo.error });
-    }
     if (!body.category) {
       return res.status(400).json({ success: false, message: 'Expense category is required' });
     }
@@ -213,6 +208,16 @@ export const createExpense = async (req, res, next) => {
     if (body.categoryId && !catDoc) {
       return res.status(400).json({ success: false, message: 'Selected expense category was not found' });
     }
+    const catLabel = catDoc ? catDoc.name : body.category;
+    const titleInfo = resolveExpenseNameAndPurpose(
+      expenseType,
+      body.name,
+      body.purpose,
+      party.clientName || party.staffName || catLabel
+    );
+    if (titleInfo.error) {
+      return res.status(400).json({ success: false, message: titleInfo.error });
+    }
     const expense = await Expense.create({
       ...body,
       expenseType,
@@ -220,7 +225,7 @@ export const createExpense = async (req, res, next) => {
       purpose: titleInfo.purpose,
       ...party,
       categoryId: catDoc ? catDoc._id : null,
-      category: catDoc ? catDoc.name : body.category,
+      category: catLabel,
       accountCode: body.accountCode || catDoc?.accountCode || '5000'
     });
     await syncExpenseJournal(expense);
@@ -288,7 +293,8 @@ export const updateExpense = async (req, res, next) => {
     const titleInfo = resolveExpenseNameAndPurpose(
       expense.expenseType,
       req.body?.name !== undefined ? req.body.name : expense.name,
-      req.body?.purpose !== undefined ? req.body.purpose : expense.purpose
+      req.body?.purpose !== undefined ? req.body.purpose : expense.purpose,
+      party.clientName || party.staffName || expense.category
     );
     if (titleInfo.error) {
       return res.status(400).json({ success: false, message: titleInfo.error });

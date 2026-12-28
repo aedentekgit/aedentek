@@ -397,7 +397,7 @@ export const seedRoles = async () => {
           dirty = true;
         } else if (
           existing.allowedClientSections.length === CLIENT_SECTION_IDS.length - 1 &&
-          ['Expenses', 'Estimations', 'Complaints'].some((addedSec) =>
+          ['Expenses', 'Estimations', 'Complaints', 'Pnl'].some((addedSec) =>
             !existing.allowedClientSections.includes(addedSec) &&
             CLIENT_SECTION_IDS.filter((s) => s !== addedSec).every((s) => existing.allowedClientSections.includes(s))
           )
