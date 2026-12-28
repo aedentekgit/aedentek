@@ -4014,17 +4014,24 @@ td.acct-actions-cell .acct-row-actions, td.hr-actions-cell .hr-row-actions,
    ========================================================================== */
 .inex-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: var(--gap, 16px);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 14px;
   align-items: start;
 }
 @media (max-width: 1180px) {
   .inex-split { grid-template-columns: minmax(0, 1fr); }
 }
 .inex-split .table-wrap { overflow-x: auto; }
-.inex-split .table thead th, .inex-split .table tbody td { padding-left: 10px !important; padding-right: 10px !important; }
-.inex-split .table th:first-child, .inex-split .table td:first-child { padding-left: var(--table-edge, 20px) !important; }
-.inex-split .table th:last-child, .inex-split .table td:last-child { padding-right: var(--table-edge, 20px) !important; }
+html body .inex-split .table thead th,
+html body .inex-split .table tbody td { padding: 10px 5px !important; font-size: 12px !important; }
+html body .inex-split .table thead th { font-size: 10px !important; letter-spacing: 0.02em !important; white-space: nowrap !important; }
+html body .inex-split .table th:first-child,
+html body .inex-split .table td:first-child { padding-left: 10px !important; padding-right: 4px !important; width: 38px !important; min-width: 38px !important; max-width: 38px !important; }
+html body .inex-split .table th:last-child,
+html body .inex-split .table td:last-child { padding-left: 4px !important; padding-right: 10px !important; }
+html body .inex-split .table td.tl-branch-td { padding-left: 4px !important; padding-right: 4px !important; }
+html body .inex-split .rl-circle { width: 28px; height: 28px; font-size: 10px; }
+html body .inex-split .status { padding: 3px 8px !important; font-size: 11px !important; }
 .inex-sum {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -4045,7 +4052,7 @@ td.acct-actions-cell .acct-row-actions, td.hr-actions-cell .hr-row-actions,
 .inex-head__title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
 .inex-head__sub { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
 .inex-head__total { font-size: 18px; font-weight: 700; color: var(--text); }
-.inex-split td.inex-wrap { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; min-width: 150px; text-align: left !important; }
+.inex-split td.inex-wrap { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; min-width: 96px; text-align: left !important; }
 .inex-split td.inex-wrap .li__main { align-items: flex-start; text-align: left; }
 .inex-split .li__main b, .inex-split .li__main small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
 

@@ -3240,7 +3240,7 @@ function InexGroupDrawer({ kind, label, rows }) {
                       jsx('td', { children: jsx('span', { className: `sno-pill ${i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: i + 1 }) }),
                       jsx('td', { children: shortDate(r.date) }),
                       jsx('td', { children: isInward ? asText(r.reference) : asText(r.category) }),
-                      jsx('td', { children: asText(r.branch) }),
+                      jsx('td', { children: jsx('span', { className: 'tl-branch-raw', children: asText(r.branch) }) }),
                       jsx('td', { children: isInward ? jsx(StatusCell, { value: r.status }) : asText(r.paymentMode) }),
                       jsx('td', { children: jsx('b', { children: fmtINR(r.amount) }) }),
                       jsx(ActionCell, {
@@ -3355,7 +3355,7 @@ function InwardExpensesPage() {
               ]
             })
           }),
-          jsx('td', { children: branchText(g.rows) }),
+          jsx('td', { children: jsx('span', { className: 'tl-branch-raw', children: branchText(g.rows) }) }),
           jsx('td', { children: jsx('b', { children: fmtINR(amount) }) }),
           jsx('td', {
             children: jsx('span', {
@@ -3396,7 +3396,7 @@ function InwardExpensesPage() {
               ]
             })
           }),
-          jsx('td', { children: branchText(g.rows) }),
+          jsx('td', { children: jsx('span', { className: 'tl-branch-raw', children: branchText(g.rows) }) }),
           jsx('td', { children: modes.length === 1 ? asText(modes[0]) : 'Mixed' }),
           jsx('td', { children: jsx('b', { children: fmtINR(sum(g.rows, 'amount')) }) }),
           groupButton('Expense', latest.reference, g.rows)
