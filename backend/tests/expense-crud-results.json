@@ -15,7 +15,7 @@
     "id": "C-03",
     "label": "Description stored",
     "ok": true,
-    "detail": "QA-EXP-1796618070729 October office rent"
+    "detail": "QA-EXP-1798450921710 October office rent"
   },
   {
     "id": "C-04",
@@ -75,7 +75,7 @@
     "id": "C-13",
     "label": "Name and description are trimmed",
     "ok": true,
-    "detail": "QA-EXP-1796618070729 Trim|padded"
+    "detail": "QA-EXP-1798450921710 Trim|padded"
   },
   {
     "id": "V-01",
@@ -254,7 +254,7 @@
   {
     "id": "U-06",
     "label": "update Branch",
-    "ok": false,
+    "ok": true,
     "detail": ""
   },
   {
@@ -272,7 +272,7 @@
   {
     "id": "U-09",
     "label": "all updates persisted and untouched fields kept",
-    "ok": false,
+    "ok": true,
     "detail": ""
   },
   {

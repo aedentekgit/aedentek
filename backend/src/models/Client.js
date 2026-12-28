@@ -76,6 +76,8 @@ const projectSubSchema = new mongoose.Schema({
   description: { type: String, default: '' },
   startDate: { type: String, default: '' },
   status: { type: String, default: '' }, // Planning | In Progress | On Hold | Completed
+  websiteId: { type: String, default: '' },
+  domain: { type: String, default: '' },
   stages: { type: [projectStageEntrySchema], default: [] } // completion timeline picked per project
 }, { _id: false });
 
@@ -171,6 +173,43 @@ const billingSettingsSchema = new mongoose.Schema({
   gstRate: { type: Number, default: null }
 }, { _id: false });
 
+const projectEstimationSubSchema = new mongoose.Schema({
+  id: { type: String, default: () => `est-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
+  projectId: { type: String, required: true },
+  projectTitle: { type: String, default: '' },
+  estimatedCost: { type: Number, default: 0 },
+  gstMode: { type: String, default: 'Without GST' }, // Without GST | With GST
+  gstRate: { type: Number, default: 0 },
+  gstAmount: { type: Number, default: 0 },
+  totalEstimation: { type: Number, default: 0 },
+  notes: { type: String, default: '' },
+  updatedAt: { type: String, default: '' }
+}, { _id: false });
+
+const complaintImageSchema = new mongoose.Schema({
+  id: { type: String, default: () => `cimg-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
+  name: { type: String, default: '' },
+  type: { type: String, default: '' },
+  size: { type: String, default: '' },
+  data: { type: String, required: true }
+}, { _id: false });
+
+const complaintSubSchema = new mongoose.Schema({
+  id: { type: String, default: () => `cmp-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
+  complaintNo: { type: String, required: true },
+  projectId: { type: String, required: true },
+  projectTitle: { type: String, default: '' },
+  subject: { type: String, required: true },
+  images: { type: [complaintImageSchema], default: [] },
+  priority: { type: String, default: 'Medium' }, // Urgent | High | Medium | Low
+  status: { type: String, default: 'Open' }, // Open | In Progress | Resolved | Closed
+  assignedStaffId: { type: mongoose.Schema.Types.ObjectId, ref: 'Staff', default: null },
+  assignedTo: { type: String, default: '' },
+  reportedDate: { type: String, default: '' },
+  resolvedDate: { type: String, default: '' },
+  resolutionNotes: { type: String, default: '' }
+}, { _id: false });
+
 const clientSchema = new mongoose.Schema({
   clientId: { type: String, unique: true, index: true }, // e.g. client-1730528400000 or custom ID
   name: { type: String, required: true }, // Primary Contact Person
@@ -203,6 +242,8 @@ const clientSchema = new mongoose.Schema({
   social: { type: [socialSubSchema], default: [] },
   credentials: { type: [credentialSubSchema], default: [] },
   projects: { type: [projectSubSchema], default: [] },
+  projectEstimations: { type: [projectEstimationSubSchema], default: [] },
+  complaints: { type: [complaintSubSchema], default: [] },
   invoices: { type: [invoiceRefSubSchema], default: [] },
   payments: { type: [paymentSubSchema], default: [] },
   tickets: { type: [ticketSubSchema], default: [] },

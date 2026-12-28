@@ -13,10 +13,11 @@ function scopeClientObjectByRole(obj, user) {
   const allowed = CLIENT_SECTION_IDS.filter((sec) => clientSectionAllowed(user, sec));
   const allowSet = new Set(allowed);
   obj.allowedClientSections = allowed;
-  if (!allowSet.has('Websites')) obj.websites = [];
+  if (!allowSet.has('Projects') && !allowSet.has('Websites')) obj.websites = [];
   if (!allowSet.has('Social')) obj.social = [];
   if (!allowSet.has('Credentials')) obj.credentials = [];
   if (!allowSet.has('Projects')) obj.projects = [];
+  if (!allowSet.has('Complaints')) obj.complaints = [];
   if (!allowSet.has('Invoices')) {
     obj.invoices = [];
     if (obj.financialSummary && typeof obj.financialSummary === 'object') {
@@ -35,6 +36,7 @@ function scopeClientObjectByRole(obj, user) {
     obj.monthlySchedule = [];
     obj.monthlyBilling = null;
   }
+  if (!allowSet.has('Estimations')) obj.projectEstimations = [];
   if (!allowSet.has('Expenses')) {
     if (obj.financialSummary && typeof obj.financialSummary === 'object') {
       obj.financialSummary.totalExpenses = null;

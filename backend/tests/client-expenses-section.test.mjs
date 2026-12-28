@@ -1,6 +1,6 @@
 /**
  * Integration tests for Client 360 Expenses Section:
- *  1. Expenses section is registered in /api/roles catalog & CLIENT_SECTIONS (10/10)
+ *  1. Expenses section is registered in /api/roles catalog & CLIENT_SECTIONS (11/11)
  *  2. GET /api/clients/:id returns Expenses in allowedClientSections + financialSummary.totalExpenses
  *  3. GET /api/clients/:id/lists/expenses returns ONLY Client-type expenses matching that client (never Normal or other clients)
  *  4. Search (?q=) and category (?category=) filters work accurately and compute KPIs
@@ -74,8 +74,8 @@ try {
   assert.equal(rolesList.status, 200);
   const secIds = (rolesList.data.clientSectionCatalog || []).map((s) => s.id);
   assert.ok(secIds.includes('Expenses'), 'Roles clientSectionCatalog must include Expenses');
-  assert.equal(secIds.length, 10);
-  console.log('✓ [PASS] 1. RBAC clientSectionCatalog includes Expenses (10 sections)');
+  assert.equal(secIds.length, 11);
+  console.log('✓ [PASS] 1. RBAC clientSectionCatalog includes Expenses (11 sections)');
 
   // Create Client A & Client B
   const clA = await req('POST', '/api/clients', {

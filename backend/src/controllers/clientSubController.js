@@ -20,6 +20,9 @@ const log = (client, title, description, icon, operator) =>
 
 // ---------------------------------------------------------------- PROJECTS
 const PROJECT_STATUSES = ['Planning', 'In Progress', 'On Hold', 'Completed'];
+const WEBSITE_STATUSES = ['Live', 'Staging', 'Development', 'Maintenance'];
+
+const normalizeDomainHost = (raw) => String(raw || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 
 const readProject = (b, existing = {}) => {
   const out = { ...existing };
@@ -31,24 +34,79 @@ const readProject = (b, existing = {}) => {
   return out;
 };
 
-async function resolveLeadEngineerRef(p) {
-  if (p.leadEngineerId && mongoose.Types.ObjectId.isValid(String(p.leadEngineerId))) {
-    const st = await Staff.findById(p.leadEngineerId).select('_id name').lean();
-    if (!st) return 'Selected lead engineer does not exist';
-    p.leadEngineerId = st._id;
-    p.leadEngineer = st.name;
+/** Optionally create or update a Client.websites entry from Project modal domain fields. */
+const syncWebsiteFromProject = (client, b = {}, proj = {}) => {
+  const webPayload = (b.website && typeof b.website === 'object') ? b.website : b;
+  const rawDomain = webPayload.domain !== undefined ? webPayload.domain : undefined;
+  if (rawDomain === undefined) return;
+  const cleanDomain = normalizeDomainHost(rawDomain);
+  if (!cleanDomain) {
+    if (b.domain !== undefined && !proj.websiteId) proj.domain = '';
+    return;
+  }
+  const rawStatus = String(webPayload.websiteStatus ?? webPayload.webStatus ?? (b.website ? webPayload.status : '') ?? '').trim();
+  const status = WEBSITE_STATUSES.includes(rawStatus) ? rawStatus : '';
+  const hostingProvider = webPayload.hostingProvider !== undefined ? String(webPayload.hostingProvider || '').trim() : undefined;
+  const expiryRaw = webPayload.domainExpiry !== undefined ? webPayload.domainExpiry : webPayload.sslExpiry;
+  const domainExpiry = expiryRaw !== undefined ? String(expiryRaw || '').trim() : undefined;
+
+  if (!Array.isArray(client.websites)) client.websites = [];
+  let webDoc = proj.websiteId ? client.websites.find((w) => w.id === proj.websiteId) : null;
+  if (!webDoc) {
+    webDoc = client.websites.find((w) => normalizeDomainHost(w.domain).toLowerCase() === cleanDomain.toLowerCase()) || null;
+  }
+
+  if (webDoc) {
+    webDoc.domain = cleanDomain;
+    if (status) webDoc.status = status;
+    if (hostingProvider !== undefined) webDoc.hostingProvider = hostingProvider;
+    if (domainExpiry !== undefined) {
+      webDoc.domainExpiry = domainExpiry;
+      webDoc.sslExpiry = domainExpiry;
+    }
+    proj.websiteId = webDoc.id;
+    proj.domain = webDoc.domain;
+    client.markModified('websites');
+    return;
+  }
+
+  const newWeb = {
+    id: `web-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    clientId: client.clientId,
+    domain: cleanDomain,
+    status: status || 'Live',
+    hostingProvider: hostingProvider || '',
+    sslExpiry: domainExpiry || '',
+    domainExpiry: domainExpiry || '',
+    hostingExpiry: ''
+  };
+  client.websites.push(newWeb);
+  proj.websiteId = newWeb.id;
+  proj.domain = newWeb.domain;
+  client.markModified('websites');
+  log(client, 'Domain Linked to Asset Catalog', `Domain ${newWeb.domain} added from project '${proj.title || ''}'`, 'globe', b.operator);
+};
+
+async function resolveStaffRef(target, idKey, nameKey, label) {
+  if (target[idKey] && mongoose.Types.ObjectId.isValid(String(target[idKey]))) {
+    const st = await Staff.findById(target[idKey]).select('_id name').lean();
+    if (!st) return `Selected ${label} does not exist`;
+    target[idKey] = st._id;
+    target[nameKey] = st.name;
     return null;
   }
-  if (p.leadEngineerId === null || p.leadEngineerId === '') p.leadEngineerId = null;
-  if (!p.leadEngineerId && p.leadEngineer && String(p.leadEngineer).trim()) {
-    const st = await Staff.findOne({ name: String(p.leadEngineer).trim() }).collation({ locale: 'en', strength: 2 }).select('_id name').lean();
+  if (target[idKey] === null || target[idKey] === '') target[idKey] = null;
+  if (!target[idKey] && target[nameKey] && String(target[nameKey]).trim()) {
+    const st = await Staff.findOne({ name: String(target[nameKey]).trim() }).collation({ locale: 'en', strength: 2 }).select('_id name').lean();
     if (st) {
-      p.leadEngineerId = st._id;
-      p.leadEngineer = st.name;
+      target[idKey] = st._id;
+      target[nameKey] = st.name;
     }
   }
   return null;
 }
+
+const resolveLeadEngineerRef = (p) => resolveStaffRef(p, 'leadEngineerId', 'leadEngineer', 'lead engineer');
 
 const validateProject = (p) => {
   if (!p.title || !String(p.title).trim()) return 'Project title is required';
@@ -116,10 +174,12 @@ export const addProject = async (req, res, next) => {
       if (sErr) return bad(res, sErr);
     }
     finalizeProject(p);
-    client.projects.push({ ...p, id: `proj-${Date.now()}-${Math.floor(Math.random() * 1000)}`, clientId: client.clientId });
-    log(client, 'Project Created', `Project '${p.title}' added`, 'projects', req.body.operator);
+    const newProj = { ...p, id: `proj-${Date.now()}-${Math.floor(Math.random() * 1000)}`, clientId: client.clientId };
+    syncWebsiteFromProject(client, req.body || {}, newProj);
+    client.projects.push(newProj);
+    log(client, 'Project Created', `Project '${newProj.title}' added`, 'projects', req.body.operator);
     await client.save();
-    res.status(201).json({ success: true, message: `Project '${p.title}' created`, data: client });
+    res.status(201).json({ success: true, message: `Project '${newProj.title}' created`, data: client });
   } catch (e) { next(e); }
 };
 
@@ -143,7 +203,20 @@ export const updateProject = async (req, res, next) => {
     }
     finalizeProject(merged);
     Object.assign(proj, merged);
+    syncWebsiteFromProject(client, req.body || {}, proj);
+    (client.projectEstimations || []).forEach((est) => {
+      if (est.projectId === proj.id) est.projectTitle = merged.title;
+    });
+    (client.complaints || []).forEach((cmp) => {
+      if (cmp.projectId === proj.id) {
+        cmp.projectTitle = merged.title;
+        cmp.assignedStaffId = merged.leadEngineerId || null;
+        cmp.assignedTo = merged.leadEngineer || '';
+      }
+    });
     client.markModified('projects');
+    client.markModified('projectEstimations');
+    client.markModified('complaints');
     log(client, 'Project Updated', `Project '${merged.title}' modified`, 'edit', req.body.operator);
     await client.save();
     if (merged.title && merged.title !== prevTitle) {
@@ -163,7 +236,16 @@ export const deleteProject = async (req, res, next) => {
     const proj = client.projects.find((p) => p.id === req.params.projId);
     if (!proj) return bad(res, 'Project not found', 404);
     client.projects = client.projects.filter((p) => p.id !== req.params.projId);
+    client.projectEstimations = (client.projectEstimations || []).filter((e) => e.projectId !== req.params.projId);
+    (client.complaints || []).forEach((cmp) => {
+      if (cmp.projectId === req.params.projId) {
+        cmp.projectTitle = cmp.projectTitle || proj.title;
+        cmp.projectId = '';
+      }
+    });
     client.invoices.forEach((i) => { if (i.projectId === req.params.projId) i.projectId = ''; });
+    client.markModified('projectEstimations');
+    client.markModified('complaints');
     client.markModified('invoices');
     log(client, 'Project Removed', `Project '${proj.title}' deleted; linked invoices were unassigned`, 'trash', req.body?.operator);
     await client.save();
@@ -647,12 +729,338 @@ export const deleteBillingRow = async (req, res, next) => {
   } catch (e) { return next(e); }
 };
 
+// ---------------------------------------------------------------- PROJECT ESTIMATION (PER-PROJECT COST ENTRY)
+const readEstimation = (b = {}, base = {}) => {
+  const out = { ...base };
+  if (b.projectId !== undefined) out.projectId = qstr(b.projectId);
+  if (b.estimatedCost !== undefined) out.estimatedCost = Number(b.estimatedCost);
+  if (b.gstMode !== undefined) out.gstMode = qstr(b.gstMode) || 'Without GST';
+  if (b.gstRate !== undefined) out.gstRate = Number(b.gstRate);
+  if (b.notes !== undefined) out.notes = qstr(b.notes);
+  return out;
+};
+
+const validateEstimation = (e, client, excludeId = null) => {
+  if (!e.projectId) return 'Project is required';
+  const proj = (client.projects || []).find((p) => p.id === e.projectId);
+  if (!proj) return 'Selected project does not belong to this client';
+  if ((client.projectEstimations || []).some((x) => x.projectId === e.projectId && x.id !== excludeId)) {
+    return 'An estimation entry already exists for this project';
+  }
+  const cost = Number(e.estimatedCost);
+  if (!Number.isFinite(cost) || cost < 0) return 'Estimated cost must be 0 or more';
+  if (cost > 1e9) return 'Estimated cost is too large';
+  const gstMode = e.gstMode || 'Without GST';
+  if (!GST_MODES.includes(gstMode)) return `GST option must be one of ${GST_MODES.join(', ')}`;
+  if (gstMode === 'With GST') {
+    const g = Number(e.gstRate ?? 18);
+    if (!Number.isFinite(g) || g < 0 || g > 100) return 'GST rate must be between 0 and 100';
+  }
+  return null;
+};
+
+export const buildEstimationRows = async (client) => {
+  let mergedInvoices = [];
+  try {
+    const m = await mergeFinanceInvoicesForClient(client);
+    mergedInvoices = m.invoices || [];
+  } catch (err) {
+    mergedInvoices = (client.invoices || []).map((x) => (x.toObject ? x.toObject() : x));
+  }
+  const projById = new Map((client.projects || []).map((p) => [p.id, p]));
+  const rows = (client.projectEstimations || []).map((x) => {
+    const r = x.toObject ? x.toObject() : { ...x };
+    const proj = projById.get(r.projectId);
+    const linkedInv = mergedInvoices.filter((i) => i.projectId === r.projectId);
+    const invoicedAmount = r2(linkedInv.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0));
+    const totalEstimation = r2(r.totalEstimation ?? ((Number(r.estimatedCost) || 0) + (Number(r.gstAmount) || 0)));
+    const remainingAmount = r2(totalEstimation - invoicedAmount);
+    return {
+      ...r,
+      projectTitle: (proj && proj.title) || r.projectTitle || 'Untitled Project',
+      projectStatus: (proj && proj.status) || '',
+      invoiceCount: linkedInv.length,
+      invoicedAmount,
+      remainingAmount
+    };
+  });
+  const kpis = {
+    count: rows.length,
+    totalEstimatedCost: r2(rows.reduce((s, r) => s + (Number(r.estimatedCost) || 0), 0)),
+    totalGst: r2(rows.reduce((s, r) => s + (Number(r.gstAmount) || 0), 0)),
+    totalEstimation: r2(rows.reduce((s, r) => s + (Number(r.totalEstimation) || 0), 0)),
+    totalInvoiced: r2(rows.reduce((s, r) => s + (Number(r.invoicedAmount) || 0), 0)),
+    totalRemaining: r2(rows.reduce((s, r) => s + (Number(r.remainingAmount) || 0), 0))
+  };
+  return { rows, kpis };
+};
+
+export const addProjectEstimation = async (req, res, next) => {
+  try {
+    const client = await findClient(req.params.id);
+    if (!client) return bad(res, 'Client not found', 404);
+    const e = readEstimation(req.body || {}, { estimatedCost: 0, gstMode: 'Without GST', gstRate: 0, notes: '' });
+    const err = validateEstimation(e, client);
+    if (err) return res.status(err.includes('already exists') ? 409 : 400).json({ success: false, message: err });
+    const proj = (client.projects || []).find((p) => p.id === e.projectId);
+    const gstMode = e.gstMode || 'Without GST';
+    const gstRate = gstMode === 'With GST' ? r2(req.body?.gstRate !== undefined && req.body?.gstRate !== '' ? req.body.gstRate : 18) : 0;
+    const calc = priced(e.estimatedCost, { gstMode, gstRate });
+    const entry = {
+      id: `est-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      projectId: e.projectId,
+      projectTitle: proj.title,
+      estimatedCost: calc.baseAmount,
+      gstMode,
+      gstRate,
+      gstAmount: calc.gstAmount,
+      totalEstimation: calc.totalAmount,
+      notes: e.notes || '',
+      updatedAt: new Date().toISOString().slice(0, 10)
+    };
+    client.projectEstimations.push(entry);
+    log(client, 'Estimation Added', `Estimation for '${proj.title}' set to ₹${calc.totalAmount.toLocaleString('en-IN')}`, 'finance', req.body?.operator);
+    await client.save();
+    const estList = await buildEstimationRows(client);
+    return res.status(201).json({ success: true, message: `Estimation saved for '${proj.title}'`, data: client, estimations: estList.rows, kpis: estList.kpis });
+  } catch (ex) { return next(ex); }
+};
+
+export const updateProjectEstimation = async (req, res, next) => {
+  try {
+    const client = await findClient(req.params.id);
+    if (!client) return bad(res, 'Client not found', 404);
+    const entry = (client.projectEstimations || []).find((x) => x.id === req.params.estId);
+    if (!entry) return bad(res, 'Estimation entry not found', 404);
+    const merged = readEstimation(req.body || {}, entry.toObject());
+    const err = validateEstimation(merged, client, entry.id);
+    if (err) return res.status(err.includes('already exists') ? 409 : 400).json({ success: false, message: err });
+    const proj = (client.projects || []).find((p) => p.id === merged.projectId);
+    const gstMode = merged.gstMode || 'Without GST';
+    const rawRate = merged.gstRate !== undefined && merged.gstRate !== '' && Number.isFinite(Number(merged.gstRate)) ? merged.gstRate : 18;
+    const gstRate = gstMode === 'With GST' ? r2(rawRate) : 0;
+    const calc = priced(merged.estimatedCost, { gstMode, gstRate });
+    Object.assign(entry, {
+      projectId: merged.projectId,
+      projectTitle: proj.title,
+      estimatedCost: calc.baseAmount,
+      gstMode,
+      gstRate,
+      gstAmount: calc.gstAmount,
+      totalEstimation: calc.totalAmount,
+      notes: merged.notes || '',
+      updatedAt: new Date().toISOString().slice(0, 10)
+    });
+    client.markModified('projectEstimations');
+    log(client, 'Estimation Updated', `Estimation for '${proj.title}' updated to ₹${calc.totalAmount.toLocaleString('en-IN')}`, 'edit', req.body?.operator);
+    await client.save();
+    const estList = await buildEstimationRows(client);
+    return res.json({ success: true, message: `Estimation updated for '${proj.title}'`, data: client, estimations: estList.rows, kpis: estList.kpis });
+  } catch (ex) { return next(ex); }
+};
+
+export const deleteProjectEstimation = async (req, res, next) => {
+  try {
+    const client = await findClient(req.params.id);
+    if (!client) return bad(res, 'Client not found', 404);
+    const entry = (client.projectEstimations || []).find((x) => x.id === req.params.estId);
+    if (!entry) return bad(res, 'Estimation entry not found', 404);
+    client.projectEstimations = client.projectEstimations.filter((x) => x.id !== req.params.estId);
+    client.markModified('projectEstimations');
+    log(client, 'Estimation Removed', `Estimation for '${entry.projectTitle || entry.projectId}' removed`, 'trash', req.body?.operator);
+    await client.save();
+    const estList = await buildEstimationRows(client);
+    return res.json({ success: true, message: 'Estimation removed', data: client, estimations: estList.rows, kpis: estList.kpis });
+  } catch (ex) { return next(ex); }
+};
+
+// ---------------------------------------------------------------- PROJECT-WISE COMPLAINTS
+const COMPLAINT_PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
+const COMPLAINT_STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'];
+
+const normalizeComplaintImages = (raw) => {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(Boolean).map((img, i) => ({
+    id: qstr(img.id) || `cimg-${Date.now()}-${i}-${Math.floor(Math.random() * 1000)}`,
+    name: qstr(img.name) || `image-${i + 1}`,
+    type: qstr(img.type) || 'IMAGE',
+    size: qstr(img.size) || fmtSizeOf(img.data || ''),
+    data: String(img.data || '')
+  }));
+};
+
+const readComplaint = (b = {}, base = {}) => {
+  const out = { ...base };
+  if (b.projectId !== undefined) out.projectId = qstr(b.projectId);
+  if (b.subject !== undefined) out.subject = qstr(b.subject);
+  if (b.images !== undefined) out.images = normalizeComplaintImages(b.images);
+  if (b.priority !== undefined) out.priority = qstr(b.priority) || 'Medium';
+  if (b.status !== undefined) out.status = qstr(b.status) || 'Open';
+  if (b.reportedDate !== undefined) out.reportedDate = qstr(b.reportedDate);
+  if (b.resolvedDate !== undefined) out.resolvedDate = qstr(b.resolvedDate);
+  if (b.resolutionNotes !== undefined) out.resolutionNotes = qstr(b.resolutionNotes);
+  return out;
+};
+
+const validateComplaint = (c, client, { requireProject = true } = {}) => {
+  if (!c.subject || !String(c.subject).trim()) return 'Complaint subject is required';
+  if (requireProject && !c.projectId) return 'Project is required';
+  if (c.projectId && !(client.projects || []).some((p) => p.id === c.projectId)) {
+    return 'Selected project does not belong to this client';
+  }
+  if (!COMPLAINT_PRIORITIES.includes(c.priority || 'Medium')) {
+    return `Priority must be one of ${COMPLAINT_PRIORITIES.join(', ')}`;
+  }
+  if (!COMPLAINT_STATUSES.includes(c.status || 'Open')) {
+    return `Status must be one of ${COMPLAINT_STATUSES.join(', ')}`;
+  }
+  const imgs = Array.isArray(c.images) ? c.images : [];
+  if (imgs.length > 10) return 'Maximum 10 images allowed per complaint';
+  for (let i = 0; i < imgs.length; i += 1) {
+    const d = String(imgs[i]?.data || '');
+    if (!/^data:image\/[a-zA-Z0-9+.-]+;base64,/i.test(d)) {
+      return `Attachment ${i + 1} must be a valid image file`;
+    }
+    const b64 = d.split(',')[1] || '';
+    if (Math.floor((b64.length * 3) / 4) > 5 * 1024 * 1024) {
+      return `Image "${imgs[i].name || `#${i + 1}`}" exceeds the 5 MB size limit`;
+    }
+  }
+  return null;
+};
+
+const nextComplaintNo = (client) => {
+  const maxNum = (client.complaints || []).reduce((mx, c) => {
+    const m = String(c.complaintNo || '').match(/(\d+)$/);
+    return m ? Math.max(mx, Number(m[1]) || 0) : mx;
+  }, 0);
+  return `CMP-${String(maxNum + 1).padStart(3, '0')}`;
+};
+
+export const buildComplaintRows = (client, { projectId = '', status = '', priority = '' } = {}) => {
+  const projById = new Map((client.projects || []).map((p) => [p.id, p]));
+  const all = (client.complaints || []).map((x) => {
+    const r = x.toObject ? x.toObject() : { ...x };
+    const proj = r.projectId ? projById.get(r.projectId) : null;
+    return {
+      ...r,
+      projectTitle: (proj && proj.title) || r.projectTitle || 'Unassigned Project',
+      assignedStaffId: (proj && proj.leadEngineerId) || r.assignedStaffId || null,
+      assignedTo: (proj && proj.leadEngineer) || r.assignedTo || ''
+    };
+  });
+  const kpis = {
+    total: all.length,
+    open: all.filter((c) => c.status === 'Open').length,
+    inProgress: all.filter((c) => c.status === 'In Progress').length,
+    resolved: all.filter((c) => c.status === 'Resolved' || c.status === 'Closed').length,
+    urgentHigh: all.filter((c) => (c.priority === 'Urgent' || c.priority === 'High') && c.status !== 'Resolved' && c.status !== 'Closed').length
+  };
+  let rows = all;
+  if (projectId && projectId !== 'all') {
+    rows = projectId === 'none' ? rows.filter((c) => !c.projectId) : rows.filter((c) => c.projectId === projectId);
+  }
+  if (status && status !== 'All') rows = rows.filter((c) => c.status === status);
+  if (priority && priority !== 'All') rows = rows.filter((c) => c.priority === priority);
+  rows.sort((a, b) => String(b.reportedDate || '').localeCompare(String(a.reportedDate || '')) || String(b.complaintNo || '').localeCompare(String(a.complaintNo || '')));
+  return { rows, kpis };
+};
+
+export const addProjectComplaint = async (req, res, next) => {
+  try {
+    const client = await findClient(req.params.id);
+    if (!client) return bad(res, 'Client not found', 404);
+    const c = readComplaint(req.body || {}, {
+      priority: 'Medium',
+      status: 'Open',
+      reportedDate: todayYmd(),
+      resolvedDate: '',
+      images: [],
+      resolutionNotes: ''
+    });
+    const err = validateComplaint(c, client, { requireProject: true });
+    if (err) return bad(res, err);
+    const proj = (client.projects || []).find((p) => p.id === c.projectId);
+    const status = c.status || 'Open';
+    const entry = {
+      id: `cmp-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      complaintNo: nextComplaintNo(client),
+      projectId: c.projectId,
+      projectTitle: proj ? proj.title : '',
+      subject: c.subject,
+      images: Array.isArray(c.images) ? c.images : [],
+      priority: c.priority || 'Medium',
+      status,
+      assignedStaffId: proj ? (proj.leadEngineerId || null) : null,
+      assignedTo: proj ? (proj.leadEngineer || '') : '',
+      reportedDate: c.reportedDate || todayYmd(),
+      resolvedDate: (status === 'Resolved' || status === 'Closed') ? (c.resolvedDate || todayYmd()) : (c.resolvedDate || ''),
+      resolutionNotes: c.resolutionNotes || ''
+    };
+    client.complaints.push(entry);
+    log(client, 'Complaint Logged', `${entry.complaintNo}: '${entry.subject}' logged for '${entry.projectTitle}'`, 'warn', req.body?.operator);
+    await client.save();
+    const cmpList = buildComplaintRows(client);
+    return res.status(201).json({ success: true, message: `${entry.complaintNo} logged`, data: client, complaints: cmpList.rows, kpis: cmpList.kpis });
+  } catch (ex) { return next(ex); }
+};
+
+export const updateProjectComplaint = async (req, res, next) => {
+  try {
+    const client = await findClient(req.params.id);
+    if (!client) return bad(res, 'Client not found', 404);
+    const entry = (client.complaints || []).find((x) => x.id === req.params.cmpId);
+    if (!entry) return bad(res, 'Complaint not found', 404);
+    const merged = readComplaint(req.body || {}, entry.toObject());
+    const err = validateComplaint(merged, client, { requireProject: Boolean(req.body?.projectId !== undefined || entry.projectId) });
+    if (err) return bad(res, err);
+    const proj = merged.projectId ? (client.projects || []).find((p) => p.id === merged.projectId) : null;
+    const status = merged.status || entry.status || 'Open';
+    const isClosed = status === 'Resolved' || status === 'Closed';
+    Object.assign(entry, {
+      projectId: merged.projectId || '',
+      projectTitle: proj ? proj.title : (merged.projectTitle || entry.projectTitle || ''),
+      subject: merged.subject,
+      images: Array.isArray(merged.images) ? merged.images : (entry.images || []),
+      priority: merged.priority || 'Medium',
+      status,
+      assignedStaffId: proj ? (proj.leadEngineerId || null) : (entry.assignedStaffId || null),
+      assignedTo: proj ? (proj.leadEngineer || '') : (entry.assignedTo || ''),
+      reportedDate: merged.reportedDate || entry.reportedDate || todayYmd(),
+      resolvedDate: isClosed ? (merged.resolvedDate || entry.resolvedDate || todayYmd()) : (req.body?.resolvedDate !== undefined ? merged.resolvedDate : ''),
+      resolutionNotes: merged.resolutionNotes || ''
+    });
+    client.markModified('complaints');
+    log(client, 'Complaint Updated', `${entry.complaintNo}: marked ${entry.status}`, 'edit', req.body?.operator);
+    await client.save();
+    const cmpList = buildComplaintRows(client);
+    return res.json({ success: true, message: `${entry.complaintNo} updated`, data: client, complaints: cmpList.rows, kpis: cmpList.kpis });
+  } catch (ex) { return next(ex); }
+};
+
+export const deleteProjectComplaint = async (req, res, next) => {
+  try {
+    const client = await findClient(req.params.id);
+    if (!client) return bad(res, 'Client not found', 404);
+    const entry = (client.complaints || []).find((x) => x.id === req.params.cmpId);
+    if (!entry) return bad(res, 'Complaint not found', 404);
+    client.complaints = client.complaints.filter((x) => x.id !== req.params.cmpId);
+    client.markModified('complaints');
+    log(client, 'Complaint Removed', `${entry.complaintNo} deleted`, 'trash', req.body?.operator);
+    await client.save();
+    const cmpList = buildComplaintRows(client);
+    return res.json({ success: true, message: `${entry.complaintNo} deleted`, data: client, complaints: cmpList.rows, kpis: cmpList.kpis });
+  } catch (ex) { return next(ex); }
+};
+
 // ---------------------------------------------------------------- PAGINATED EMBEDDED LISTS
 const LISTS = {
   websites: 'websites',
   social: 'social',
   credentials: 'credentials',
   projects: 'projects',
+  complaints: 'complaints',
+  estimations: 'projectEstimations',
   invoices: 'invoices',
   payments: 'payments',
   expenses: 'expenses',
@@ -664,10 +1072,12 @@ const LISTS = {
 };
 
 const LIST_SECTION_MAP = {
-  websites: 'Websites',
+  websites: 'Projects',
   social: 'Social',
   credentials: 'Credentials',
   projects: 'Projects',
+  complaints: 'Complaints',
+  estimations: 'Estimations',
   invoices: 'Invoices',
   payments: 'Payments',
   expenses: 'Expenses',
@@ -796,6 +1206,9 @@ export const mergeFinanceInvoicesForClient = async (client) => {
         gstAmount: Number(inv.gstAmount ?? 0),
         items: inv.items || [],
         status: inv.status,
+        paymentMode: inv.paymentMode || '',
+        paymentRef: inv.paymentRef || '',
+        paidDate: inv.updatedAt ? new Date(inv.updatedAt).toISOString().slice(0, 10) : (inv.issueDate || ''),
         projectName: inv.projectName || '',
         projectId: resolveProjId(inv.projectName),
         isFinanceInvoice: true
@@ -852,6 +1265,55 @@ export const getClientList = async (req, res, next) => {
         branch: req.query.branch
       });
       return res.json({ success: true, data: expRes.rows, total: expRes.rows.length, kpis: expRes.kpis });
+    }
+    if (key === 'projectEstimations') {
+      const estRes = await buildEstimationRows(client);
+      return res.json({ success: true, data: estRes.rows, total: estRes.rows.length, kpis: estRes.kpis });
+    }
+    if (key === 'complaints') {
+      const cmpRes = buildComplaintRows(client, {
+        projectId: qstr(req.query.projectId),
+        status: qstr(req.query.status),
+        priority: qstr(req.query.priority)
+      });
+      return res.json({ success: true, data: cmpRes.rows, total: cmpRes.rows.length, kpis: cmpRes.kpis });
+    }
+    if (key === 'payments') {
+      const direct = (client.payments || []).map((x) => (x.toObject ? x.toObject() : { ...x }));
+      const seenRefs = new Set(direct.map((d) => String(d.receiptId || '').trim()).filter(Boolean));
+      const txns = [...direct];
+      try {
+        const merged = await mergeFinanceInvoicesForClient(client);
+        for (const inv of (merged.invoices || [])) {
+          const paidAmt = Number(inv.paidAmount) || (inv.status === 'Paid' ? Number(inv.totalAmount) || 0 : 0);
+          if (paidAmt <= 0) continue;
+          const refKey = String(inv.invoiceNumber || '').trim();
+          if (refKey && seenRefs.has(refKey)) continue;
+          txns.push({
+            id: `invpay-${inv.id || inv._id}`,
+            receiptId: refKey || String(inv.id || inv._id),
+            paymentDate: inv.paidDate || inv.issueDate || '',
+            paymentChannel: inv.paymentMode || 'Invoice Settlement',
+            bankReference: inv.paymentRef || inv.projectName || '—',
+            amount: r2(paidAmt)
+          });
+        }
+      } catch (err) {}
+      for (const b of (client.monthlySchedule || [])) {
+        if (b.status !== 'Paid' || !(Number(b.totalAmount) > 0)) continue;
+        const refKey = `BILL-${b.month}`;
+        if (seenRefs.has(refKey)) continue;
+        txns.push({
+          id: `billpay-${b.id || b.month}`,
+          receiptId: refKey,
+          paymentDate: b.paidDate || b.dueDate || b.month || '',
+          paymentChannel: 'Monthly Billing',
+          bankReference: b.notes || b.month || '—',
+          amount: r2(b.totalAmount)
+        });
+      }
+      txns.sort((a, b) => String(b.paymentDate || '').localeCompare(String(a.paymentDate || '')));
+      return res.json({ success: true, data: txns, total: txns.length });
     }
     let rows = (client[key] || []).map((x) => (x.toObject ? x.toObject() : x));
     if (key === 'invoices') {

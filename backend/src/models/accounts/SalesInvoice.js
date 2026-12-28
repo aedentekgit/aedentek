@@ -11,7 +11,21 @@ const salesItemSchema = new mongoose.Schema({
 
 const salesInvoiceSchema = new mongoose.Schema({
   invoiceNumber: { type: String, required: true, unique: true, index: true },
+  inwardType: {
+    type: String,
+    enum: ['Normal', 'Client', 'Employee'],
+    default: 'Normal',
+    index: true
+  },
   customer: { type: String, required: true, index: true },
+  clientId: { type: String, default: '', trim: true, index: true },
+  clientName: { type: String, default: '', trim: true },
+  staffId: { type: String, default: '', trim: true, index: true },
+  staffName: { type: String, default: '', trim: true },
+  staffRole: { type: String, default: '', trim: true },
+  purpose: { type: String, default: '', trim: true },
+  categoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcctExpenseCategory', default: null, index: true },
+  category: { type: String, default: '', trim: true, index: true },
   invoiceDate: { type: String, required: true },
   dueDate: { type: String, default: '' },
   paymentTerms: { type: String, enum: ['Net 15', 'Net 30', 'Net 60', 'Due on Receipt'], default: 'Net 30' },

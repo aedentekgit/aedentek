@@ -54,24 +54,34 @@ const fromInward = (i) => {
   };
 };
 
-const fromSalesInvoice = (s) => ({
-  _id: s._id.toString(),
-  kind: 'Inward',
-  source: 'SalesInvoice',
-  reference: s.invoiceNumber,
-  party: s.customer,
-  date: s.invoiceDate,
-  category: 'Cash Inward',
-  branch: s.branch,
-  paymentMode: s.paymentMode || 'Cash',
-  amount: round2(s.grandTotal),
-  paidAmount: round2(s.paidAmount),
-  balanceDue: round2(s.outstandingAmount),
-  status: s.status,
-  notes: s.notes || '',
-  items: (s.items || []).length,
-  raw: s.toObject()
-});
+const fromSalesInvoice = (s) => {
+  const sType = ['Normal', 'Client', 'Employee'].includes(s.inwardType) ? s.inwardType : 'Normal';
+  const party = sType === 'Client'
+    ? (s.clientName || s.customer || '')
+    : sType === 'Employee'
+    ? (s.staffRole ? `${s.staffName || s.customer || ''} (${s.staffRole})` : (s.staffName || s.customer || ''))
+    : (s.customer || '');
+  return {
+    _id: s._id.toString(),
+    kind: 'Inward',
+    source: 'SalesInvoice',
+    inwardType: sType,
+    reference: s.invoiceNumber,
+    party,
+    purpose: s.purpose || '',
+    date: s.invoiceDate,
+    category: s.category || 'Cash Inward',
+    branch: s.branch,
+    paymentMode: s.paymentMode || 'Cash',
+    amount: round2(s.grandTotal),
+    paidAmount: round2(s.paidAmount),
+    balanceDue: round2(s.outstandingAmount),
+    status: s.status,
+    notes: s.notes || '',
+    items: (s.items || []).length,
+    raw: s.toObject()
+  };
+};
 
 /**
  * GET /api/accounts/inward-expenses?type=&category=&branch=&q=&from=&to=&includeSales=1
@@ -109,7 +119,7 @@ export const getInwardExpenses = async (req, res, next) => {
     if (to) rows = rows.filter((r) => String(r.date || '') <= to);
     if (q && q.trim()) {
       const rx = escapeRx(q.trim());
-      rows = rows.filter((r) => [r.reference, r.party, r.category, r.branch, r.notes].some((v) => rx.test(String(v || ''))));
+      rows = rows.filter((r) => [r.reference, r.party, r.purpose, r.category, r.branch, r.notes].some((v) => rx.test(String(v || ''))));
     }
     rows.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.reference).localeCompare(String(a.reference)));
 

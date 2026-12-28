@@ -205,14 +205,15 @@ export function buildAccessFromPages(pages = [], { edit = true, del = false, own
  */
 export const CLIENT_SECTIONS = [
   { id: 'General', label: 'General', desc: 'Corporate coordinates, contacts & timeline' },
-  { id: 'Websites', label: 'Websites', desc: 'Domain assets & SSL/hosting expiry' },
-  { id: 'Social', label: 'Social', desc: 'Connected social & GitHub channels' },
-  { id: 'Credentials', label: 'Login Credentials', desc: 'Encrypted vault logins & keys' },
   { id: 'Projects', label: 'Projects', desc: 'Project timelines, budgets & stages' },
+  { id: 'Credentials', label: 'Login Credentials', desc: 'Encrypted vault logins & keys' },
+  { id: 'Social', label: 'Social Media', desc: 'Connected social & GitHub channels' },
+  { id: 'Complaints', label: 'Complaints', desc: 'Project-wise client issues, priority & resolution tracking' },
   { id: 'Invoices', label: 'Invoices', desc: 'Statutory tax invoices & demand totals' },
-  { id: 'Payments', label: 'Payments', desc: 'Payment receipts & settled ledger' },
+  { id: 'Payments', label: 'Transaction History', desc: 'Transaction history, receipts & settled ledger' },
   { id: 'Expenses', label: 'Expenses', desc: 'Client-tagged expenses & spend ledger' },
   { id: 'Billing', label: 'Monthly Billing', desc: 'Retainer schedule & GST billing setup' },
+  { id: 'Estimations', label: 'Project Estimation', desc: 'Project-wise quoted cost, GST & remaining estimate' },
   { id: 'Documents', label: 'Contracts & Documents', desc: 'Signed agreements & file repository' }
 ];
 

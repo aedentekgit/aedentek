@@ -111,10 +111,11 @@ function AcctAttachmentsField({ attachments = [], onChange, label = 'Attachments
   const [dragOver, setDragOver] = useState(false);
 
   const handleFiles = async (fileList) => {
-    if (!fileList || !fileList.length) return;
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
     const newItems = [];
-    for (let i = 0; i < fileList.length; i++) {
-      const file = fileList[i];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
       const isImg = /^image\//.test(file.type) || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name);
       const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
       if (!isImg && !isPdf) {
@@ -373,6 +374,19 @@ const DEFAULT_SUB = 'dashboard';
 const SALES_STATUSES = ['Draft', 'Approved', 'Sent', 'Partially Paid', 'Paid', 'Overdue', 'Cancelled'];
 const SALES_PAYMENT_TERMS = ['Net 15', 'Net 30', 'Net 60', 'Due on Receipt'];
 const SALES_PAYMENT_MODES = ['Cash', 'Card', 'Bank Transfer', 'UPI', 'Cheque'];
+const INWARD_CATEGORIES = [
+  'Sales Revenue',
+  'Service Retainer',
+  'Project Milestone',
+  'AMC / Maintenance',
+  'Consultation',
+  'Product Sale',
+  'Reimbursement',
+  'Commission',
+  'Other'
+];
+const ENTRY_TYPES = ['Normal', 'Client', 'Employee'];
+const normalizeEntryType = (val) => (ENTRY_TYPES.includes(val) ? val : 'Normal');
 
 const EXPENSE_PAYMENT_MODES = ['Cash', 'Bank Transfer', 'Cheque', 'Credit Card', 'UPI'];
 
@@ -1864,17 +1878,173 @@ function DashboardPage() {
 }
 
 /* ------------------------------------------------------------------ *
- * Sales & invoicing
+ * Shared Party (Normal / Client / Employee) & Entry Type Helpers
+ * ------------------------------------------------------------------ */
+
+function usePartyOptions(initialClients, initialEmployees) {
+  const { branchParam: gBranch } = useGlobalBranch();
+  const [clientList, setClientList] = useState(() => (Array.isArray(initialClients) ? initialClients : []));
+  const [employeeList, setEmployeeList] = useState(() => (Array.isArray(initialEmployees) ? initialEmployees : []));
+  const [syncTick, setSyncTick] = useState(0);
+  useLiveSync(() => setSyncTick((n) => n + 1), ['clients', 'staff', 'branches', 'accounts']);
+  useEffect(() => {
+    let alive = true;
+    const qs = gBranch ? `?limit=500&branch=${encodeURIComponent(gBranch)}` : '?limit=500';
+    apiFetch(`/api/clients${qs}`).then((res) => {
+      if (!alive) return;
+      const rows = res?.data?.data;
+      if (res.ok && Array.isArray(rows)) setClientList(rows);
+    });
+    const empQs = gBranch ? `?branch=${encodeURIComponent(gBranch)}` : '';
+    apiFetch(`/api/accounts/employee-options${empQs}`).then((res) => {
+      if (!alive) return;
+      const rows = res?.data?.data;
+      if (res.ok && Array.isArray(rows)) setEmployeeList(rows);
+    });
+    return () => { alive = false; };
+  }, [gBranch, syncTick]);
+  return { clientList, employeeList };
+}
+
+function EntryTypeBadge({ type }) {
+  const resolved = normalizeEntryType(type);
+  const kind = resolved === 'Client' ? 'cobalt' : resolved === 'Employee' ? 'teal' : 'slate';
+  return jsx(StatusPill, { kind, children: resolved });
+}
+
+function CounterpartyCell({ row, normalName }) {
+  const rowType = normalizeEntryType(row.inwardType || row.expenseType);
+  if (rowType === 'Client') {
+    return jsx('b', { children: asText(row.clientName || row.clientId || normalName) });
+  }
+  if (rowType === 'Employee') {
+    return jsxs('div', {
+      style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px' },
+      children: [
+        jsx('b', { children: asText(row.staffName || row.staffId || normalName) }),
+        row.staffRole ? jsx('small', { style: { color: 'var(--muted)', fontSize: '11px' }, children: asText(row.staffRole) }) : null
+      ]
+    });
+  }
+  return jsx('b', { children: asText(normalName) });
+}
+
+function CounterpartyField({
+  entryType,
+  values,
+  clientList,
+  employeeList,
+  onClientChange,
+  onEmployeeChange,
+  onNameChange,
+  normalLabel = 'Name',
+  normalPlaceholder = 'Enter name…',
+  normalValue
+}) {
+  if (entryType === 'Client') {
+    const opts = clientList.map((c) => {
+      const cid = String(c.clientId || c._id || '');
+      const cname = c.company || c.name || cid;
+      return jsx('option', { value: cid, key: cid, children: cname });
+    });
+    if (values.clientId && !clientList.some((c) => String(c.clientId || c._id || '') === String(values.clientId))) {
+      opts.push(jsx('option', { value: values.clientId, key: '__cur', children: values.clientName || values.clientId }));
+    }
+    return jsx(AcctField, {
+      label: 'Client',
+      required: true,
+      children: jsx('select', withChildren(
+        { className: 'select', 'aria-label': 'Client', value: values.clientId, onChange: (ev) => onClientChange(ev.target.value) },
+        [
+          jsx('option', { value: '', key: '__none', children: clientList.length ? 'Select client…' : 'No clients available' }),
+          ...opts
+        ]
+      ))
+    });
+  }
+  if (entryType === 'Employee') {
+    const opts = employeeList.map((emp) => {
+      const sid = String(emp._id || emp.staffCode || '');
+      const label = emp.role ? `${emp.name} (${emp.role})` : emp.name;
+      return jsx('option', { value: sid, key: sid, children: label });
+    });
+    if (values.staffId && !employeeList.some((emp) => String(emp._id || emp.staffCode || '') === String(values.staffId))) {
+      const fallbackLabel = values.staffRole ? `${values.staffName || values.staffId} (${values.staffRole})` : (values.staffName || values.staffId);
+      opts.push(jsx('option', { value: values.staffId, key: '__cur_emp', children: fallbackLabel }));
+    }
+    return jsx(AcctField, {
+      label: 'Employee',
+      required: true,
+      children: jsx('select', withChildren(
+        { className: 'select', 'aria-label': 'Employee', value: values.staffId, onChange: (ev) => onEmployeeChange(ev.target.value) },
+        [
+          jsx('option', { value: '', key: '__none_emp', children: employeeList.length ? 'Select employee…' : 'No employees available' }),
+          ...opts
+        ]
+      ))
+    });
+  }
+  return jsx(AcctField, {
+    label: normalLabel,
+    required: true,
+    children: jsx('input', {
+      className: 'input',
+      'aria-label': normalLabel,
+      value: normalValue !== undefined ? normalValue : values.name,
+      placeholder: normalPlaceholder,
+      onChange: (ev) => onNameChange(ev.target.value)
+    })
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * Sales & invoicing (Inward)
  * ------------------------------------------------------------------ */
 
 const emptySaleItem = () => ({ productService: '', quantity: '', rate: '', stockRef: '' });
 
-function SalesInvoiceDrawer({ invoice, onDone }) {
+function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: initialClients, employees: initialEmployees, onDone }) {
   const editing = Boolean(invoice);
+  const { clientList, employeeList } = usePartyOptions(initialClients, initialEmployees);
+  const [masterCategories, setMasterCategories] = useState(() => (Array.isArray(initialCategories) ? initialCategories : []));
+  useEffect(() => {
+    let alive = true;
+    apiFetch('/api/accounts/expense-categories').then((res) => {
+      if (!alive) return;
+      const rows = res?.data?.data;
+      if (res.ok && Array.isArray(rows)) setMasterCategories(rows);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const hasComplexItems = Boolean(
+    invoice &&
+    ((invoice.items || []).length > 1 || Number(invoice.discount || 0) > 0 || Number(invoice.tax || 0) > 0)
+  );
+  const [itemized, setItemized] = useState(hasComplexItems);
+
+  const initialType = invoice ? normalizeEntryType(invoice.inwardType) : 'Normal';
+  const initSingleAmount = invoice
+    ? (invoice.grandTotal != null ? String(invoice.grandTotal) : (invoice.items?.[0]?.rate != null ? String(invoice.items[0].rate) : ''))
+    : '';
+  const initPurpose = invoice
+    ? (invoice.purpose || (invoice.items?.length === 1 ? invoice.items[0].productService || '' : ''))
+    : '';
+
   const [values, setValues] = useState(() => {
     if (!invoice) {
       return {
+        inwardType: 'Normal',
         customer: '',
+        clientId: '',
+        clientName: '',
+        staffId: '',
+        staffName: '',
+        staffRole: '',
+        purpose: '',
+        categoryId: '',
+        category: '',
+        amount: '',
         invoiceDate: '',
         dueDate: '',
         paymentTerms: '',
@@ -1889,7 +2059,17 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
       };
     }
     return {
+      inwardType: initialType,
       customer: invoice.customer || '',
+      clientId: invoice.clientId || '',
+      clientName: invoice.clientName || '',
+      staffId: invoice.staffId || '',
+      staffName: invoice.staffName || '',
+      staffRole: invoice.staffRole || '',
+      purpose: initPurpose,
+      categoryId: invoice.categoryId || '',
+      category: invoice.category || '',
+      amount: initSingleAmount,
       invoiceDate: invoice.invoiceDate || '',
       dueDate: invoice.dueDate || '',
       paymentTerms: invoice.paymentTerms || '',
@@ -1900,17 +2080,78 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
       discount: Number(invoice.discount || 0),
       tax: Number(invoice.tax || 0),
       attachments: invoice.attachments || [],
-      items: (invoice.items || []).map((i) => ({
-        productService: i.productService || '',
-        quantity: Number(i.quantity || 1),
-        rate: Number(i.rate || 0),
-        stockRef: i.stockRef || ''
-      }))
+      items: (invoice.items || []).length
+        ? (invoice.items || []).map((i) => ({
+            productService: i.productService || '',
+            quantity: Number(i.quantity || 1),
+            rate: Number(i.rate || 0),
+            stockRef: i.stockRef || ''
+          }))
+        : [emptySaleItem()]
     };
   });
   const [saving, setSaving] = useState(false);
 
   const setValue = (name, value) => setValues((prev) => ({ ...prev, [name]: value }));
+
+  const onTypeChange = (nextType) => {
+    const resolvedType = normalizeEntryType(nextType);
+    setValues((prev) => ({
+      ...prev,
+      inwardType: resolvedType,
+      ...(resolvedType === 'Normal' ? {} : { customer: '' }),
+      ...(resolvedType === 'Client' ? {} : { clientId: '', clientName: '' }),
+      ...(resolvedType === 'Employee' ? {} : { staffId: '', staffName: '', staffRole: '' })
+    }));
+  };
+
+  const onClientChange = (cid) => {
+    const matched = clientList.find((c) => String(c.clientId || c._id || '') === String(cid));
+    const cname = matched ? (matched.company || matched.name || '') : '';
+    setValues((prev) => ({
+      ...prev,
+      clientId: cid,
+      clientName: cname,
+      customer: cname
+    }));
+  };
+
+  const onEmployeeChange = (sid) => {
+    const matched = employeeList.find((e) => String(e._id || e.staffCode || '') === String(sid));
+    const sname = matched ? (matched.name || '') : '';
+    setValues((prev) => ({
+      ...prev,
+      staffId: sid,
+      staffName: sname,
+      staffRole: matched ? (matched.role || '') : '',
+      customer: sname
+    }));
+  };
+
+  const toggleItemized = () => {
+    if (!itemized) {
+      setValues((prev) => {
+        const firstEmpty = prev.items.length === 1 && !prev.items[0].productService && !prev.items[0].rate;
+        return {
+          ...prev,
+          items: firstEmpty
+            ? [{
+                productService: prev.purpose.trim() || prev.category || 'Inward Receipt',
+                quantity: 1,
+                rate: toNum(prev.amount) || '',
+                stockRef: ''
+              }]
+            : prev.items
+        };
+      });
+      setItemized(true);
+    } else {
+      const total = values.items.reduce((s, i) => s + toNum(i.quantity) * toNum(i.rate), 0);
+      if (total > 0) setValue('amount', String(total));
+      setItemized(false);
+    }
+  };
+
   const setItem = (index, key, value) =>
     setValues((prev) => ({
       ...prev,
@@ -1923,39 +2164,98 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
       items: prev.items.length > 1 ? prev.items.filter((_, i) => i !== index) : prev.items
     }));
 
-  const subtotal = values.items.reduce((s, i) => s + toNum(i.quantity) * toNum(i.rate), 0);
-  const grandTotal = Math.max(0, subtotal - toNum(values.discount) + toNum(values.tax));
+  const categoryOptions = useMemo(() => {
+    const list = masterCategories.map((c) => ({ value: String(c._id), label: c.name, isDoc: true }));
+    const existingNames = new Set(masterCategories.map((c) => String(c.name || '').toLowerCase()));
+    INWARD_CATEGORIES.forEach((name) => {
+      if (!existingNames.has(name.toLowerCase())) list.push({ value: name, label: name, isDoc: false });
+    });
+    if (values.category && !list.some((o) => o.label.toLowerCase() === values.category.toLowerCase() || o.value === values.categoryId)) {
+      list.push({ value: values.category, label: values.category, isDoc: false });
+    }
+    return list;
+  }, [masterCategories, values.category, values.categoryId]);
+
+  const selectedCategoryValue = useMemo(() => {
+    if (values.categoryId && masterCategories.some((c) => String(c._id) === String(values.categoryId))) {
+      return String(values.categoryId);
+    }
+    const byName = masterCategories.find((c) => String(c.name || '').toLowerCase() === String(values.category || '').toLowerCase());
+    if (byName) return String(byName._id);
+    return values.category || '';
+  }, [masterCategories, values.category, values.categoryId]);
+
+  const subtotal = itemized
+    ? values.items.reduce((s, i) => s + toNum(i.quantity) * toNum(i.rate), 0)
+    : toNum(values.amount);
+  const grandTotal = itemized
+    ? Math.max(0, subtotal - toNum(values.discount) + toNum(values.tax))
+    : Math.max(0, subtotal);
 
   const submit = async (ev) => {
     ev.preventDefault();
     if (saving) return;
-    if (!values.customer.trim()) {
-      toast('Customer is required', { icon: 'x' });
+    if (values.inwardType === 'Normal' && !values.customer.trim()) {
+      toast('Name / Customer is required', { icon: 'x' });
+      return;
+    }
+    if (values.inwardType === 'Client' && !String(values.clientId || '').trim() && !String(values.clientName || '').trim()) {
+      toast('Please select a client for a client inward', { icon: 'x' });
+      return;
+    }
+    if (values.inwardType === 'Employee' && !String(values.staffId || '').trim() && !String(values.staffName || '').trim()) {
+      toast('Please select an employee for an employee inward', { icon: 'x' });
+      return;
+    }
+    if (!itemized && !values.purpose.trim()) {
+      toast('Inward purpose is required', { icon: 'x' });
+      return;
+    }
+    if (!itemized && !(Number(values.amount) > 0)) {
+      toast('Inward amount must be greater than zero', { icon: 'x' });
       return;
     }
     if (!values.invoiceDate) {
-      toast('Invoice date is required', { icon: 'x' });
+      toast('Date is required', { icon: 'x' });
       return;
     }
-    const usable = values.items.filter((i) => i.productService.trim());
+    const usable = itemized
+      ? values.items.filter((i) => i.productService.trim())
+      : [{
+          productService: values.purpose.trim() || values.category || 'Inward Receipt',
+          quantity: 1,
+          rate: toNum(values.amount),
+          stockRef: values.items?.[0]?.stockRef || ''
+        }];
     if (!usable.length) {
       toast('At least one line item is required', { icon: 'x' });
       return;
     }
     const brErr = validateAcctBranch(values.branch);
     if (brErr) { toast(brErr, { icon: 'x' }); return; }
+    const isClientInw = values.inwardType === 'Client';
+    const isEmpInw = values.inwardType === 'Employee';
     const payload = {
-      customer: values.customer.trim(),
+      inwardType: values.inwardType,
+      customer: isClientInw ? values.clientName.trim() : isEmpInw ? values.staffName.trim() : values.customer.trim(),
+      clientId: isClientInw ? String(values.clientId || '').trim() : '',
+      clientName: isClientInw ? String(values.clientName || '').trim() : '',
+      staffId: isEmpInw ? String(values.staffId || '').trim() : '',
+      staffName: isEmpInw ? String(values.staffName || '').trim() : '',
+      staffRole: isEmpInw ? String(values.staffRole || '').trim() : '',
+      purpose: values.purpose.trim(),
+      ...(values.categoryId ? { categoryId: values.categoryId } : {}),
+      category: values.category,
       invoiceDate: values.invoiceDate,
       dueDate: values.dueDate,
-      paymentTerms: values.paymentTerms,
+      paymentTerms: values.paymentTerms || 'Due on Receipt',
       paymentMode: values.paymentMode,
       status: values.status,
       branch: values.branch.trim(),
       notes: values.notes,
       attachments: values.attachments || [],
-      discount: toNum(values.discount),
-      tax: toNum(values.tax),
+      discount: itemized ? toNum(values.discount) : 0,
+      tax: itemized ? toNum(values.tax) : 0,
       items: usable.map((i) => ({
         productService: i.productService.trim(),
         quantity: Math.max(1, toNum(i.quantity)),
@@ -1971,17 +2271,17 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
     });
     setSaving(false);
     if (res.ok && res.data && res.data.success) {
-      toast(res.data.message || 'Inward invoice saved', { icon: 'check' });
+      toast(res.data.message || 'Inward saved', { icon: 'check' });
       closeDrawer();
       onDone();
     } else {
-      toast((res.data && res.data.message) || res.error || 'Could not save the inward invoice', { icon: 'x' });
+      toast((res.data && res.data.message) || res.error || 'Could not save the inward entry', { icon: 'x' });
     }
   };
 
   return jsxs(ModalDrawer, {
-    title: editing ? `Edit ${invoice.invoiceNumber}` : 'Create inward invoice',
-    sub: editing ? invoice.invoiceNumber : 'Raise a new invoice — it posts to the general ledger on save.',
+    title: editing ? `Edit ${invoice.invoiceNumber}` : 'Add inward',
+    sub: editing ? `Update ${invoice.invoiceNumber} — ledger reposts automatically.` : 'Record an inward receipt or invoice (Normal, Client, or Employee).',
     foot: jsxs(Fragment, {
       children: [
         jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: closeDrawer, children: 'Cancel' }),
@@ -1990,7 +2290,7 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
           form: 'acct-sales-form',
           className: 'btn btn--primary',
           disabled: saving,
-          children: saving ? 'Saving…' : editing ? 'Save invoice' : 'Create inward invoice'
+          children: saving ? 'Saving…' : editing ? 'Save inward' : 'Add inward'
         })
       ]
     }),
@@ -2004,172 +2304,249 @@ function SalesInvoiceDrawer({ invoice, onDone }) {
           jsxs('div', {
             className: 'form-grid',
             children: [
-              jsx(AcctField, { label: 'Customer', required: true, children: jsx('input', {
+              jsx(AcctField, { label: 'Inward type', required: true, children: jsx(
+                'select', withChildren(
+                { className: 'select', 'aria-label': 'Inward type', value: values.inwardType, onChange: (ev) => onTypeChange(ev.target.value) },
+                ENTRY_TYPES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
+              )) }),
+              jsx(CounterpartyField, {
+                entryType: values.inwardType,
+                values,
+                clientList,
+                employeeList,
+                onClientChange,
+                onEmployeeChange,
+                onNameChange: (v) => setValue('customer', v),
+                normalLabel: 'Name',
+                normalPlaceholder: 'e.g. Customer / Payer name',
+                normalValue: values.customer
+              }),
+              jsx(AcctField, { className: 'span-2', label: 'Purpose', required: !itemized, children: jsx('input', {
                 className: 'input',
-                value: values.customer,
-                placeholder: 'Customer name',
-                onChange: (ev) => setValue('customer', ev.target.value)
+                'aria-label': 'Purpose',
+                value: values.purpose,
+                placeholder: values.inwardType === 'Employee'
+                  ? 'e.g. Travel advance return, Staff reimbursement'
+                  : values.inwardType === 'Client'
+                  ? 'e.g. Monthly retainer, Project milestone, AMC'
+                  : 'e.g. Product sale, Consulting fee, Service billing',
+                onChange: (ev) => setValue('purpose', ev.target.value)
               }) }),
-              jsx(AcctField, { label: 'Invoice date', required: true, children: jsx('input', {
+              jsx(AcctField, { label: 'Category', children: jsx(
+                'select', withChildren(
+                {
+                  className: 'select',
+                  'aria-label': 'Category',
+                  value: selectedCategoryValue,
+                  onChange: (ev) => {
+                    const chosen = ev.target.value;
+                    const matched = masterCategories.find((c) => String(c._id) === String(chosen));
+                    setValues((prev) => ({
+                      ...prev,
+                      categoryId: matched ? String(matched._id) : '',
+                      category: matched ? matched.name : chosen
+                    }));
+                  }
+                },
+                [
+                  jsx('option', { value: '', key: '__none', children: 'Select category…' }),
+                  ...categoryOptions.map((o) => jsx('option', { value: o.value, key: o.value, children: o.label }))
+                ]
+              )) }),
+              !itemized
+                ? jsx(AcctField, { label: 'Amount', required: true, children: jsx('input', {
+                    className: 'input',
+                    type: 'number',
+                    min: '0',
+                    step: 'any',
+                    'aria-label': 'Amount',
+                    value: values.amount,
+                    onChange: (ev) => setValue('amount', ev.target.value)
+                  }) })
+                : jsx(AcctField, { label: 'Payment terms', children: jsx(
+                    'select', withChildren(
+                    { className: 'select', value: values.paymentTerms, onChange: (ev) => setValue('paymentTerms', ev.target.value) },
+                    [jsx('option', { value: '', key: '__none', children: 'Select terms…' }), ...SALES_PAYMENT_TERMS.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
+                  )) }),
+              jsx(AcctField, { label: 'Date', required: true, children: jsx('input', {
                 className: 'input',
                 type: 'date',
+                'aria-label': 'Date',
                 value: values.invoiceDate,
                 onChange: (ev) => setValue('invoiceDate', ev.target.value)
               }) }),
-              jsx(AcctField, { label: 'Due date', children: jsx('input', {
-                className: 'input',
-                type: 'date',
-                value: values.dueDate,
-                onChange: (ev) => setValue('dueDate', ev.target.value)
-              }) }),
-              jsx(AcctField, { label: 'Payment terms', children: jsx(
-                'select', withChildren(
-                { className: 'select', value: values.paymentTerms, onChange: (ev) => setValue('paymentTerms', ev.target.value) }, 
-                [jsx('option', { value: '', key: '__none', children: 'Select terms…' }), ...SALES_PAYMENT_TERMS.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
-              )) }),
+              jsx(AcctField, { label: 'Branch', children: jsx(BranchSelect, { value: values.branch, onChange: (v) => setValue('branch', v) }) }),
               jsx(AcctField, { label: 'Payment mode', children: jsx(
                 'select', withChildren(
-                { className: 'select', value: values.paymentMode, onChange: (ev) => setValue('paymentMode', ev.target.value) }, 
-                [jsx('option', { value: '', key: '__none', children: 'Select mode…' }), ...SALES_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
+                { className: 'select', 'aria-label': 'Payment mode', value: values.paymentMode, onChange: (ev) => setValue('paymentMode', ev.target.value) },
+                [jsx('option', { value: '', key: '__none', children: 'Select payment mode…' }), ...SALES_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
               jsx(AcctField, { label: 'Status', children: jsx(
                 'select', withChildren(
-                { className: 'select', value: values.status, onChange: (ev) => setValue('status', ev.target.value) }, 
+                { className: 'select', 'aria-label': 'Status', value: values.status, onChange: (ev) => setValue('status', ev.target.value) },
                 [jsx('option', { value: '', key: '__none', children: 'Select status…' }), ...SALES_STATUSES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
               )) }),
-              jsx(AcctField, { label: 'Branch', children: jsx(BranchSelect, { value: values.branch, onChange: (v) => setValue('branch', v) }) })
-            ]
-          }),
-          jsxs('div', {
-            className: 'acct-lines',
-            children: [
-              jsxs('div', {
-                className: 'acct-lines__head',
-                children: [
-                  jsx('b', { children: 'Line items' }),
-                  jsx('button', {
-                    type: 'button',
-                    className: 'btn btn--sm',
-                    onClick: addItem,
-                    children: [jsx(Icon, { name: 'plus' }), 'Add line']
-                  })
-                ]
-              }),
-              jsx('div', {
-                className: 'table-wrap',
-                children: jsxs('table', {
-                  className: 'table',
-                  children: [
-                    jsx('thead', {
-                      children: jsx('tr', {
-                        children: [
-                          jsx('th', { key: 'h1', children: 'Product / service' }),
-                          jsx('th', { key: 'h2', children: 'Qty' }),
-                          jsx('th', { key: 'h3', children: 'Rate' }),
-                          jsx('th', { key: 'h4', children: 'Subtotal' }),
-                          jsx('th', { key: 'h5', children: 'Action' })
-                        ]
-                      })
-                    }),
-                    jsx('tbody', {
-                      children: values.items.map((item, index) =>
-                        jsx('tr', {
-                          'data-row': '',
-                          key: `line-${index}`,
-                          children: [
-                            jsx('td', {
-                              children: jsx('input', {
-                                className: 'input',
-                                value: item.productService,
-                                placeholder: 'Product or service',
-                                onChange: (ev) => setItem(index, 'productService', ev.target.value)
-                              })
-                            }),
-                            jsx('td', {
-                              children: jsx('input', {
-                                className: 'input',
-                                type: 'number',
-                                min: '1',
-                                step: 'any',
-                                value: item.quantity,
-                                onChange: (ev) => setItem(index, 'quantity', ev.target.value)
-                              })
-                            }),
-                            jsx('td', {
-                              children: jsx('input', {
-                                className: 'input',
-                                type: 'number',
-                                min: '0',
-                                step: 'any',
-                                value: item.rate,
-                                onChange: (ev) => setItem(index, 'rate', ev.target.value)
-                              })
-                            }),
-                            jsx('td', {
-                              children: jsx('b', { children: fmtINR(toNum(item.quantity) * toNum(item.rate)) })
-                            }),
-                            jsx('td', {
-                              children: jsx('button', {
-                                type: 'button',
-                                className: 'btn btn--sm btn--ghost',
-                                title: 'Remove item',
-                                'aria-label': 'Remove item',
-                                onClick: () => removeItem(index),
-                                children: jsx(Icon, { name: 'trash' })
-                              })
-                            })
-                          ]
-                        })
-                      )
-                    })
-                  ]
+              jsx(AcctField, { label: 'Due date', children: jsx('input', {
+                className: 'input',
+                type: 'date',
+                'aria-label': 'Due date',
+                value: values.dueDate,
+                onChange: (ev) => setValue('dueDate', ev.target.value)
+              }) }),
+              jsx(AcctField, {
+                label: 'Invoice lines',
+                children: jsx('button', {
+                  type: 'button',
+                  className: 'btn btn--ghost',
+                  onClick: toggleItemized,
+                  children: itemized
+                    ? [jsx(Icon, { name: 'check' }), 'Use simple amount']
+                    : [jsx(Icon, { name: 'plus' }), 'Switch to itemized lines']
                 })
               })
             ]
           }),
+          itemized
+            ? jsxs(Fragment, {
+                children: [
+                  jsxs('div', {
+                    className: 'acct-lines',
+                    children: [
+                      jsxs('div', {
+                        className: 'acct-lines__head',
+                        children: [
+                          jsx('b', { children: 'Line items' }),
+                          jsx('button', {
+                            type: 'button',
+                            className: 'btn btn--sm',
+                            onClick: addItem,
+                            children: [jsx(Icon, { name: 'plus' }), 'Add line']
+                          })
+                        ]
+                      }),
+                      jsx('div', {
+                        className: 'table-wrap',
+                        children: jsxs('table', {
+                          className: 'table',
+                          children: [
+                            jsx('thead', {
+                              children: jsx('tr', {
+                                children: [
+                                  jsx('th', { key: 'h1', children: 'Product / service' }),
+                                  jsx('th', { key: 'h2', children: 'Qty' }),
+                                  jsx('th', { key: 'h3', children: 'Rate' }),
+                                  jsx('th', { key: 'h4', children: 'Subtotal' }),
+                                  jsx('th', { key: 'h5', children: 'Action' })
+                                ]
+                              })
+                            }),
+                            jsx('tbody', {
+                              children: values.items.map((item, index) =>
+                                jsx('tr', {
+                                  'data-row': '',
+                                  key: `line-${index}`,
+                                  children: [
+                                    jsx('td', {
+                                      children: jsx('input', {
+                                        className: 'input',
+                                        value: item.productService,
+                                        placeholder: 'Product or service',
+                                        onChange: (ev) => setItem(index, 'productService', ev.target.value)
+                                      })
+                                    }),
+                                    jsx('td', {
+                                      children: jsx('input', {
+                                        className: 'input',
+                                        type: 'number',
+                                        min: '1',
+                                        step: 'any',
+                                        value: item.quantity,
+                                        onChange: (ev) => setItem(index, 'quantity', ev.target.value)
+                                      })
+                                    }),
+                                    jsx('td', {
+                                      children: jsx('input', {
+                                        className: 'input',
+                                        type: 'number',
+                                        min: '0',
+                                        step: 'any',
+                                        value: item.rate,
+                                        onChange: (ev) => setItem(index, 'rate', ev.target.value)
+                                      })
+                                    }),
+                                    jsx('td', {
+                                      children: jsx('b', { children: fmtINR(toNum(item.quantity) * toNum(item.rate)) })
+                                    }),
+                                    jsx('td', {
+                                      children: jsx('button', {
+                                        type: 'button',
+                                        className: 'btn btn--sm btn--ghost',
+                                        title: 'Remove item',
+                                        'aria-label': 'Remove item',
+                                        onClick: () => removeItem(index),
+                                        children: jsx(Icon, { name: 'trash' })
+                                      })
+                                    })
+                                  ]
+                                })
+                              )
+                            })
+                          ]
+                        })
+                      })
+                    ]
+                  }),
+                  jsxs('div', {
+                    className: 'form-grid',
+                    children: [
+                      jsx(AcctField, { label: 'Discount', children: jsx('input', {
+                        className: 'input',
+                        type: 'number',
+                        min: '0',
+                        step: 'any',
+                        value: values.discount,
+                        onChange: (ev) => setValue('discount', ev.target.value)
+                      }) }),
+                      jsx(AcctField, { label: 'Tax', children: jsx('input', {
+                        className: 'input',
+                        type: 'number',
+                        min: '0',
+                        step: 'any',
+                        value: values.tax,
+                        onChange: (ev) => setValue('tax', ev.target.value)
+                      }) })
+                    ]
+                  }),
+                  jsx(PreviewBox, {
+                    title: 'Invoice preview',
+                    children: jsxs('div', {
+                      children: [
+                        jsx(PreviewRow, { label: 'Subtotal', value: fmtINR(subtotal) }),
+                        jsx(PreviewRow, { label: 'Less discount', value: `− ${fmtINR(toNum(values.discount))}` }),
+                        jsx(PreviewRow, { label: 'Plus tax', value: fmtINR(toNum(values.tax)) }),
+                        jsx(PreviewRow, { label: 'Grand total', value: fmtINR(grandTotal), tone: 'total' })
+                      ]
+                    })
+                  })
+                ]
+              })
+            : null,
           jsxs('div', {
             className: 'form-grid',
             children: [
-              jsx(AcctField, { label: 'Discount', children: jsx('input', {
-                className: 'input',
-                type: 'number',
-                min: '0',
-                step: 'any',
-                value: values.discount,
-                onChange: (ev) => setValue('discount', ev.target.value)
-              }) }),
-              jsx(AcctField, { label: 'Tax', children: jsx('input', {
-                className: 'input',
-                type: 'number',
-                min: '0',
-                step: 'any',
-                value: values.tax,
-                onChange: (ev) => setValue('tax', ev.target.value)
-              }) }),
               jsx(AcctField, { className: 'span-2', label: 'Notes', children: jsx('textarea', {
                 className: 'textarea',
                 rows: 2,
                 value: values.notes,
-                placeholder: 'Anything the customer should know',
+                placeholder: 'Reference or note',
                 onChange: (ev) => setValue('notes', ev.target.value)
               }) }),
               jsx(AcctAttachmentsField, {
                 attachments: values.attachments,
                 onChange: (att) => setValue('attachments', att),
-                label: 'Inward Invoice Documents (Images & PDFs)'
+                label: 'Inward Receipts & Documents (Images & PDFs)'
               })
             ]
-          }),
-          jsx(PreviewBox, {
-            title: 'Invoice preview',
-            children: jsxs('div', {
-              children: [
-                jsx(PreviewRow, { label: 'Subtotal', value: fmtINR(subtotal) }),
-                jsx(PreviewRow, { label: 'Less discount', value: `− ${fmtINR(toNum(values.discount))}` }),
-                jsx(PreviewRow, { label: 'Plus tax', value: fmtINR(toNum(values.tax)) }),
-                jsx(PreviewRow, { label: 'Grand total', value: fmtINR(grandTotal), tone: 'total' })
-              ]
-            })
           })
         ]
       })
@@ -2340,20 +2717,94 @@ function InvoicePrintDoc({ invoice }) {
   });
 }
 
+function SalesViewDrawer({ invoice, onEdit, onPrint }) {
+  const inwType = normalizeEntryType(invoice.inwardType);
+  const empLabel = invoice.staffRole
+    ? `${invoice.staffName || invoice.staffId || '—'} (${invoice.staffRole})`
+    : (invoice.staffName || invoice.staffId || '—');
+  const rows = [
+    ['Invoice #', invoice.invoiceNumber],
+    ['Type', inwType],
+    ...(inwType === 'Normal' ? [['Name / Customer', invoice.customer]] : []),
+    ...(inwType === 'Client' ? [['Client', invoice.clientName || invoice.clientId || invoice.customer || '—']] : []),
+    ...(inwType === 'Employee' ? [['Employee', empLabel]] : []),
+    ['Purpose', invoice.purpose || (invoice.items?.[0]?.productService || '—')],
+    ['Category', invoice.category || 'Cash Inward'],
+    ['Amount', fmtINR(invoice.grandTotal)],
+    ['Paid', fmtINR(invoice.paidAmount)],
+    ['Outstanding', fmtINR(invoice.outstandingAmount)],
+    ['Date', invoice.invoiceDate],
+    ['Due date', invoice.dueDate],
+    ['Branch', invoice.branch],
+    ['Payment mode', invoice.paymentMode],
+    ['Status', invoice.status],
+    ['Notes', invoice.notes]
+  ];
+  return jsx(ModalDrawer, {
+    title: `${invoice.invoiceNumber} — ${invoice.purpose || invoice.customer || 'Inward'}`,
+    sub: 'Inward entry details',
+    foot: jsxs(Fragment, {
+      children: [
+        jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: closeDrawer, children: 'Close' }),
+        jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: onPrint, children: [jsx(Icon, { name: 'printer' }), 'Print'] }),
+        jsx('button', { type: 'button', className: 'btn btn--primary', onClick: onEdit, children: 'Edit inward' })
+      ]
+    }),
+    children: jsxs('div', {
+      className: 'acct-stack',
+      children: [
+        jsx('div', {
+          className: 'cd-rows',
+          children: rows.map(([k, v]) =>
+            jsxs('div', { className: 'cd-row', key: k, children: [
+              jsx('span', { className: 'cd-row__k', children: k }),
+              jsx('span', { className: 'cd-row__v', children: asText(v) })
+            ] })
+          )
+        }),
+        jsx(AcctAttachmentsView, { attachments: invoice.attachments })
+      ]
+    })
+  });
+}
+
 function SalesPage() {
+  const categories = useApi('/api/accounts/expense-categories');
   const { branchParam: gBranch } = useGlobalBranch();
-  const globalRange = useDateRange();
   const [query, setQuery] = useState('');
+  const [inwardTypeFilter, setInwardTypeFilter] = useState('All');
+  const [categoryFilter, setCategoryFilter] = useState('All');
   const [status, setStatus] = useState('All');
-  const paged = usePaged('/api/accounts/sales', { q: query.trim(), status: status === 'All' ? '' : status, branch: gBranch, from: globalRange.from || '', to: globalRange.to || '' });
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const globalRange = useDateRange();
+  useEffect(() => {
+    setFrom(globalRange.from);
+    setTo(globalRange.to);
+  }, [globalRange.from, globalRange.to]);
+
+  const paged = usePaged('/api/accounts/sales', {
+    q: query.trim(),
+    inwardType: inwardTypeFilter === 'All' ? '' : inwardTypeFilter,
+    category: categoryFilter === 'All' ? '' : categoryFilter,
+    status: status === 'All' ? '' : status,
+    from,
+    to,
+    branch: gBranch
+  });
   const { rows, kpis, loading, error, reload } = paged;
   const total = paged.pagination ? paged.pagination.total : 0;
+
+  const categoryNames = useMemo(
+    () => Array.from(new Set([...categories.rows.map((c) => c.name).filter(Boolean), ...INWARD_CATEGORIES])),
+    [categories.rows]
+  );
 
   const kpiData = kpis || {};
   const visible = rows;
 
   const openInvoiceDrawer = (invoice) => {
-    openDrawer(jsx(SalesInvoiceDrawer, { invoice, onDone: reload }));
+    openDrawer(jsx(SalesInvoiceDrawer, { invoice, categories: categories.rows, onDone: reload }));
   };
   const openPaymentDrawer = (invoice) => {
     openDrawer(jsx(SalesPaymentDrawer, { invoice, onDone: reload }));
@@ -2381,6 +2832,13 @@ function SalesPage() {
       })
     );
   };
+  const openViewDrawer = (invoice) => {
+    openDrawer(jsx(SalesViewDrawer, {
+      invoice,
+      onEdit: () => openInvoiceDrawer(invoice),
+      onPrint: () => openPrintDrawer(invoice)
+    }));
+  };
 
   return jsxs('div', {
     className: 'acct-stack',
@@ -2395,14 +2853,34 @@ function SalesPage() {
       }),
       error ? jsx(AcctBanner, { children: error }) : null,
       jsx(Card, {
-        title: 'Inward invoices',
-        sub: `${total} invoice${total === 1 ? '' : 's'}`,
+        title: 'Inward ledger',
+        sub: `${total} record${total === 1 ? '' : 's'}`,
         flush: true,
         children: jsxs('div', {
           children: [
             jsx(AcctToolbar, {
               children: [
-                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search invoice, customer…' }),
+                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search invoice, name, purpose, category…' }),
+                jsx(
+                  'select', withChildren(
+                  {
+                    className: 'select acct-filter',
+                    value: inwardTypeFilter,
+                    'aria-label': 'Filter by inward type',
+                    onChange: (ev) => setInwardTypeFilter(ev.target.value)
+                  },
+                  ['All', ...ENTRY_TYPES].map((opt) => jsx('option', { value: opt, key: opt, children: opt === 'All' ? 'All types' : opt }))
+                )),
+                jsx(
+                  'select', withChildren(
+                  {
+                    className: 'select acct-filter',
+                    value: categoryFilter,
+                    'aria-label': 'Filter by category',
+                    onChange: (ev) => setCategoryFilter(ev.target.value)
+                  },
+                  ['All', ...categoryNames].map((opt) => jsx('option', { value: opt, key: opt, children: opt === 'All' ? 'All categories' : opt }))
+                )),
                 jsx(
                   'select', withChildren(
                   {
@@ -2410,33 +2888,65 @@ function SalesPage() {
                     value: status,
                     'aria-label': 'Filter by status',
                     onChange: (ev) => setStatus(ev.target.value)
-                  }, 
+                  },
                   ['All', ...SALES_STATUSES].map((opt) => jsx('option', { value: opt, key: opt, children: opt }))
                 )),
+                jsx('input', {
+                  className: 'input acct-date',
+                  type: 'date',
+                  value: from,
+                  'aria-label': 'From date',
+                  onChange: (ev) => {
+                    const nv = ev.target.value;
+                    setFrom(nv);
+                    if (globalRange.setDateFilter) {
+                      if (!nv && !to) globalRange.clearDateFilter?.();
+                      else globalRange.setDateFilter({ mode: nv && to && nv !== to ? 'custom_range' : 'custom_date', startDate: nv || to, endDate: to || nv });
+                    }
+                  }
+                }),
+                jsx('input', {
+                  className: 'input acct-date',
+                  type: 'date',
+                  value: to,
+                  'aria-label': 'To date',
+                  onChange: (ev) => {
+                    const nv = ev.target.value;
+                    setTo(nv);
+                    if (globalRange.setDateFilter) {
+                      if (!from && !nv) globalRange.clearDateFilter?.();
+                      else globalRange.setDateFilter({ mode: from && nv && from !== nv ? 'custom_range' : 'custom_date', startDate: from || nv, endDate: nv || from });
+                    }
+                  }
+                }),
                 jsx('button', {
                   type: 'button',
                   className: 'btn btn--primary',
                   onClick: () => openInvoiceDrawer(null),
-                  children: [jsx(Icon, { name: 'plus' }), 'Create inward invoice']
+                  children: [jsx(Icon, { name: 'plus' }), 'Add inward']
                 })
               ]
             }),
             jsx(AcctTable, {
                   loading,
-                  loadingText: 'Fetching the invoice ledger.',
-                  head: ['Invoice #', 'Customer', 'Branch', 'Date', 'Due date', 'Grand total', 'Paid', 'Outstanding', 'Payment mode', 'Status', 'Actions'],
+                  loadingText: 'Fetching the inward ledger.',
+                  head: ['Invoice #', 'Type', 'Name', 'Purpose', 'Category', 'Branch', 'Date', 'Due date', 'Grand total', 'Paid', 'Outstanding', 'Payment mode', 'Status', 'Actions'],
                   rows: visible,
                   paged,
                   emptyIcon: 'receipt',
-                  emptyTitle: query || status !== 'All' ? 'No matching invoices' : 'No invoices yet',
-                  emptyText: 'Create the first invoice to start billing.',
-                  renderRow: (row) =>
-                    jsx('tr', {
+                  emptyTitle: query || status !== 'All' || inwardTypeFilter !== 'All' || categoryFilter !== 'All' ? 'No matching inward records' : 'No inward records yet',
+                  emptyText: 'Add the first inward receipt or invoice to get started.',
+                  renderRow: (row) => {
+                    const displayPurpose = row.purpose || (row.items?.[0]?.productService || '');
+                    return jsx('tr', {
                       'data-row': '',
                       key: row._id,
                       children: [
                         jsx('td', { children: jsx('b', { children: asText(row.invoiceNumber) }) }),
-                        jsx('td', { children: jsx('b', { children: asText(row.customer) }) }),
+                        jsx('td', { children: jsx(EntryTypeBadge, { type: row.inwardType }) }),
+                        jsx('td', { children: jsx(CounterpartyCell, { row, normalName: row.customer }) }),
+                        jsx('td', { children: asText(displayPurpose) }),
+                        jsx('td', { children: asText(row.category || 'Cash Inward') }),
                         jsx('td', { children: jsx('span', { className: 'tl-branch-raw', children: asText(row.branch) }) }),
                         jsx('td', { children: shortDate(row.invoiceDate) }),
                         jsx('td', { children: shortDate(row.dueDate) }),
@@ -2454,8 +2964,14 @@ function SalesPage() {
                           children: jsx(RowActions, {
                             children: [
                               jsx(ActionButton, {
+                                icon: 'eye',
+                                label: 'View inward',
+                                variant: 'view',
+                                onClick: () => openViewDrawer(row)
+                              }),
+                              jsx(ActionButton, {
                                 icon: 'edit',
-                                label: 'Edit invoice',
+                                label: 'Edit inward',
                                 variant: 'edit',
                                 onClick: () => openInvoiceDrawer(row)
                               }),
@@ -2474,13 +2990,13 @@ function SalesPage() {
                               }),
                               jsx(ActionButton, {
                                 icon: 'trash',
-                                label: 'Delete invoice',
+                                label: 'Delete inward',
                                 variant: 'delete',
                                 danger: true,
                                 onClick: (ev) =>
                                   runDelete({
                                     url: `/api/accounts/sales/${row._id}`,
-                                    entity: 'inward invoice',
+                                    entity: 'inward record',
                                     label: row.invoiceNumber,
                                     anchor: ev.currentTarget,
                                     onDone: reload
@@ -2490,7 +3006,8 @@ function SalesPage() {
                           })
                         })
                       ]
-                    })
+                    });
+                  }
                 })
           ]
         })
@@ -2505,27 +3022,7 @@ function SalesPage() {
 
 function ExpenseDrawer({ expense, categories, clients: initialClients, employees: initialEmployees, onDone }) {
   const editing = Boolean(expense);
-  const { branchParam: gBranch } = useGlobalBranch();
-  const [clientList, setClientList] = useState(() => (Array.isArray(initialClients) ? initialClients : []));
-  const [employeeList, setEmployeeList] = useState(() => (Array.isArray(initialEmployees) ? initialEmployees : []));
-  const [clientsTick, setClientsTick] = useState(0);
-  useLiveSync(() => setClientsTick((n) => n + 1), ['clients', 'staff', 'branches', 'accounts']);
-  useEffect(() => {
-    let alive = true;
-    const qs = gBranch ? `?limit=500&branch=${encodeURIComponent(gBranch)}` : '?limit=500';
-    apiFetch(`/api/clients${qs}`).then((res) => {
-      if (!alive) return;
-      const rows = res?.data?.data;
-      if (res.ok && Array.isArray(rows)) setClientList(rows);
-    });
-    const empQs = gBranch ? `?branch=${encodeURIComponent(gBranch)}` : '';
-    apiFetch(`/api/accounts/employee-options${empQs}`).then((res) => {
-      if (!alive) return;
-      const rows = res?.data?.data;
-      if (res.ok && Array.isArray(rows)) setEmployeeList(rows);
-    });
-    return () => { alive = false; };
-  }, [gBranch, clientsTick]);
+  const { clientList, employeeList } = usePartyOptions(initialClients, initialEmployees);
 
   const initialType = expense && ['Client', 'Employee'].includes(expense.expenseType) ? expense.expenseType : 'Normal';
   const initExpCat = expense
@@ -2683,52 +3180,17 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
               jsx('option', { value: 'Employee', key: 'Employee', children: 'Employee' })
             ]
           )) }),
-          values.expenseType === 'Client'
-            ? jsx(AcctField, { label: 'Client', required: true, children: jsx(
-                'select', withChildren(
-                { className: 'select', 'aria-label': 'Client', value: values.clientId, onChange: (ev) => onClientChange(ev.target.value) },
-                (() => {
-                  const opts = clientList.map((c) => {
-                    const cid = String(c.clientId || c._id || '');
-                    const cname = c.company || c.name || cid;
-                    return jsx('option', { value: cid, key: cid, children: cname });
-                  });
-                  if (values.clientId && !clientList.some((c) => String(c.clientId || c._id || '') === String(values.clientId))) {
-                    opts.push(jsx('option', { value: values.clientId, key: '__cur', children: values.clientName || values.clientId }));
-                  }
-                  return [
-                    jsx('option', { value: '', key: '__none', children: clientList.length ? 'Select client…' : 'No clients available' }),
-                    ...opts
-                  ];
-                })()
-              )) })
-            : values.expenseType === 'Employee'
-            ? jsx(AcctField, { label: 'Employee', required: true, children: jsx(
-                'select', withChildren(
-                { className: 'select', 'aria-label': 'Employee', value: values.staffId, onChange: (ev) => onEmployeeChange(ev.target.value) },
-                (() => {
-                  const opts = employeeList.map((emp) => {
-                    const sid = String(emp._id || emp.staffCode || '');
-                    const label = emp.role ? `${emp.name} (${emp.role})` : emp.name;
-                    return jsx('option', { value: sid, key: sid, children: label });
-                  });
-                  if (values.staffId && !employeeList.some((emp) => String(emp._id || emp.staffCode || '') === String(values.staffId))) {
-                    const fallbackLabel = values.staffRole ? `${values.staffName || values.staffId} (${values.staffRole})` : (values.staffName || values.staffId);
-                    opts.push(jsx('option', { value: values.staffId, key: '__cur_emp', children: fallbackLabel }));
-                  }
-                  return [
-                    jsx('option', { value: '', key: '__none_emp', children: employeeList.length ? 'Select employee…' : 'No employees available' }),
-                    ...opts
-                  ];
-                })()
-              )) })
-            : jsx(AcctField, { label: 'Name', required: true, children: jsx('input', {
-                className: 'input',
-                'aria-label': 'Name',
-                value: values.name,
-                placeholder: 'e.g. YES Connect, TNEB',
-                onChange: (ev) => setValue('name', ev.target.value)
-              }) }),
+          jsx(CounterpartyField, {
+            entryType: values.expenseType,
+            values,
+            clientList,
+            employeeList,
+            onClientChange,
+            onEmployeeChange,
+            onNameChange: (v) => setValue('name', v),
+            normalLabel: 'Name',
+            normalPlaceholder: 'e.g. YES Connect, TNEB'
+          }),
           jsx(AcctField, { className: 'span-2', label: 'Purpose', required: true, children: jsx('input', {
             className: 'input',
             'aria-label': 'Purpose',
@@ -2973,23 +3435,8 @@ function ExpensesPage() {
                       key: row._id,
                       children: [
                         jsx('td', { children: shortDate(row.date) }),
-                        jsx('td', {
-                          children: rowType === 'Client'
-                            ? jsx(StatusPill, { kind: 'cobalt', children: 'Client' })
-                            : rowType === 'Employee'
-                            ? jsx(StatusPill, { kind: 'teal', children: 'Employee' })
-                            : jsx(StatusPill, { kind: 'slate', children: 'Normal' })
-                        }),
-                        jsx('td', {
-                          children: rowType === 'Client'
-                            ? jsx('b', { children: asText(row.clientName || row.clientId) })
-                            : rowType === 'Employee'
-                            ? jsxs('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }, children: [
-                                jsx('b', { children: asText(row.staffName || row.staffId) }),
-                                row.staffRole ? jsx('small', { style: { color: 'var(--muted)', fontSize: '11px' }, children: asText(row.staffRole) }) : null
-                              ] })
-                            : jsx('b', { children: asText(row.name) })
-                        }),
+                        jsx('td', { children: jsx(EntryTypeBadge, { type: rowType }) }),
+                        jsx('td', { children: jsx(CounterpartyCell, { row, normalName: row.name }) }),
                         jsx('td', { children: asText(displayPurpose) }),
                         jsx('td', { children: asText(row.category) }),
                         jsx('td', { children: asText(row.paymentMode) }),
@@ -3056,7 +3503,10 @@ function InwardExpenseViewDrawer({ row, onBack }) {
     ? isSaleInward
       ? [
           ['Invoice number', raw.invoiceNumber],
-          ['Customer / Payer', raw.customer],
+          ['Type', normalizeEntryType(raw.inwardType || row.inwardType)],
+          ['Customer / Payer', row.party || raw.customer],
+          ['Purpose', raw.purpose || row.purpose],
+          ['Category', raw.category || row.category || 'Cash Inward'],
           ['Date', shortDate(raw.invoiceDate || row.date)],
           ['Payment mode', raw.paymentMode || row.paymentMode],
           ['Branch', raw.branch],

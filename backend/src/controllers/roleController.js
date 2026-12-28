@@ -397,8 +397,10 @@ export const seedRoles = async () => {
           dirty = true;
         } else if (
           existing.allowedClientSections.length === CLIENT_SECTION_IDS.length - 1 &&
-          !existing.allowedClientSections.includes('Expenses') &&
-          CLIENT_SECTION_IDS.filter((s) => s !== 'Expenses').every((s) => existing.allowedClientSections.includes(s))
+          ['Expenses', 'Estimations', 'Complaints'].some((addedSec) =>
+            !existing.allowedClientSections.includes(addedSec) &&
+            CLIENT_SECTION_IDS.filter((s) => s !== addedSec).every((s) => existing.allowedClientSections.includes(s))
+          )
         ) {
           existing.allowedClientSections = [...CLIENT_SECTION_IDS];
           dirty = true;
@@ -412,6 +414,10 @@ export const seedRoles = async () => {
           }
           if (!existing.hasFullAccess) {
             existing.hasFullAccess = true;
+            dirty = true;
+          }
+          if (JSON.stringify(existing.allowedClientSections || []) !== JSON.stringify(CLIENT_SECTION_IDS)) {
+            existing.allowedClientSections = [...CLIENT_SECTION_IDS];
             dirty = true;
           }
           if (!existing.branches.includes('All Branches')) {

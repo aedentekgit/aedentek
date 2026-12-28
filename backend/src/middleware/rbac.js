@@ -262,9 +262,11 @@ export const resolveRolePolicy = async (roleName, roleId = null) => {
       const sa = full && scope === 'global' && doc.key !== 'branchadmin' && String(doc.name).toLowerCase() !== 'branch admin';
       const hasClientsInDoc = full || (Array.isArray(doc.allowedPages) && doc.allowedPages.includes('/clients'));
       const hasExplicitSections = Array.isArray(doc.allowedClientSections) && doc.allowedClientSections.length > 0;
-      const clientSections = hasExplicitSections
-        ? normalizeClientSections(doc.allowedClientSections)
-        : (hasClientsInDoc ? [...CLIENT_SECTION_IDS] : []);
+      const clientSections = full
+        ? [...CLIENT_SECTION_IDS]
+        : (hasExplicitSections
+            ? normalizeClientSections(doc.allowedClientSections)
+            : (hasClientsInDoc ? [...CLIENT_SECTION_IDS] : []));
       return {
         roleId: doc._id ? String(doc._id) : '',
         role: doc.name,
@@ -671,6 +673,7 @@ export const requireSuperAdmin = async (req, res, next) => {
 export const clientSectionAllowed = (user, sectionId) => {
   if (!user) return false;
   if (!pageAccess(user, '/clients', 'view')) return false;
+  if (isSuperAdminUser(user) || hasFullAccessGrant(user)) return true;
   const list = Array.isArray(user.allowedClientSections)
     ? user.allowedClientSections
     : CLIENT_SECTION_IDS;

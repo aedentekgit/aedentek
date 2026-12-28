@@ -411,7 +411,7 @@ if (typeof window !== "undefined") {
   window.isSuperAdminSession = isSuperAdminSession;
   window.getRbacSession = getRbacSession;
   window.getClientSections = function () {
-    var ALL = ["General", "Websites", "Social", "Credentials", "Projects", "Invoices", "Payments", "Billing", "Documents"];
+    var ALL = ["General", "Projects", "Credentials", "Social", "Complaints", "Invoices", "Payments", "Billing", "Estimations", "Documents"];
     if (typeof window !== "undefined" && window.__roleSwitchedLocally) return ALL;
     var rbac = getRbacSession();
     if (rbac && Array.isArray(rbac.allowedClientSections)) {

@@ -84,7 +84,7 @@ const fmtINR = (val) => {
 const API_BASE = '/api/clients';
 // Client deletion is Admin-only (the API enforces it too); hide the controls for other roles.
 const isAdminUser = () => { try { const r = (sessionStorage.getItem('tessly:role') || localStorage.getItem('tessly:role') || '').trim().toLowerCase(); return r === 'admin' || r === 'super admin' || r === 'superadmin'; } catch (e) { return false; } };
-const ALL_CLIENT_SECTION_IDS = ['General', 'Websites', 'Social', 'Credentials', 'Projects', 'Invoices', 'Payments', 'Expenses', 'Billing', 'Documents'];
+const ALL_CLIENT_SECTION_IDS = ['General', 'Projects', 'Credentials', 'Social', 'Complaints', 'Invoices', 'Payments', 'Expenses', 'Billing', 'Estimations', 'Documents'];
 const canClientSection = (secId, clientObj) => {
   if (clientObj && Array.isArray(clientObj.allowedClientSections) && clientObj.allowedClientSections.length) {
     return clientObj.allowedClientSections.some((s) => String(s || '').trim().toLowerCase() === String(secId || '').trim().toLowerCase());
@@ -876,7 +876,6 @@ function Client360CommandCenter({ id }) {
 
   // Modals state
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
-  const [showAddWebsiteModal, setShowAddWebsiteModal] = useState(false);
   const [showAddCredModal, setShowAddCredModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [previewInvoice, setPreviewInvoice] = useState(null);
@@ -884,8 +883,14 @@ function Client360CommandCenter({ id }) {
   const [serviceTypes, setServiceTypes] = useState([]);
   const [staffList, setStaffList] = useState([]);
   const [projModal, setProjModal] = useState(null); // { id?, ...form }
+  const [cmpModal, setCmpModal] = useState(null); // { id?, ...form }
+  const [cmpImgPreview, setCmpImgPreview] = useState(null); // { name, data }
+  const [estModal, setEstModal] = useState(null); // { id?, ...form }
   const [docModal, setDocModal] = useState(null); // { id?, ...form }
   const [invProjFilter, setInvProjFilter] = useState('all');
+  const [cmpProjFilter, setCmpProjFilter] = useState('all');
+  const [cmpStatusFilter, setCmpStatusFilter] = useState('All');
+  const [cmpPriorityFilter, setCmpPriorityFilter] = useState('All');
   const [formErr, setFormErr] = useState('');
   // --- Server-side paginated tables (10 per page) ---
   const [billStatus, setBillStatus] = useState('All');
@@ -893,13 +898,14 @@ function Client360CommandCenter({ id }) {
   const [expCategory, setExpCategory] = useState('All');
   const [viewExpense, setViewExpense] = useState(null);
   const lists = {
-    websites: usePaged(`${API_BASE}/${id}/lists/websites`, {}, { enabled: activeTab === 'Websites' && allowedClientSections.includes('Websites'), noun: 'domains' }),
     social: usePaged(`${API_BASE}/${id}/lists/social`, {}, { enabled: activeTab === 'Social' && allowedClientSections.includes('Social'), noun: 'channels' }),
     credentials: usePaged(`${API_BASE}/${id}/lists/credentials`, {}, { enabled: activeTab === 'Credentials' && allowedClientSections.includes('Credentials'), noun: 'logins' }),
     projects: usePaged(`${API_BASE}/${id}/lists/projects`, {}, { enabled: activeTab === 'Projects' && allowedClientSections.includes('Projects'), noun: 'projects' }),
+    complaints: usePaged(`${API_BASE}/${id}/lists/complaints`, { projectId: cmpProjFilter === 'all' ? '' : cmpProjFilter, status: cmpStatusFilter === 'All' ? '' : cmpStatusFilter, priority: cmpPriorityFilter === 'All' ? '' : cmpPriorityFilter }, { enabled: activeTab === 'Complaints' && allowedClientSections.includes('Complaints'), noun: 'complaints' }),
     invoices: usePaged(`${API_BASE}/${id}/lists/invoices`, { projectId: invProjFilter === 'all' ? '' : invProjFilter }, { enabled: activeTab === 'Invoices' && canSeeInvoices, noun: 'invoices' }),
-    payments: usePaged(`${API_BASE}/${id}/lists/payments`, {}, { enabled: activeTab === 'Payments' && canSeePayments, noun: 'payments' }),
+    payments: usePaged(`${API_BASE}/${id}/lists/payments`, {}, { enabled: activeTab === 'Payments' && canSeePayments, noun: 'transactions' }),
     expenses: usePaged(`${API_BASE}/${id}/lists/expenses`, { q: expQuery.trim(), category: expCategory === 'All' ? '' : expCategory, branch: activeBranch && activeBranch !== 'All Branches' ? activeBranch : '' }, { enabled: activeTab === 'Expenses' && canSeeExpenses, noun: 'expenses' }),
+    estimations: usePaged(`${API_BASE}/${id}/lists/estimations`, {}, { enabled: activeTab === 'Estimations' && allowedClientSections.includes('Estimations'), noun: 'estimations' }),
     documents: usePaged(`${API_BASE}/${id}/lists/documents`, {}, { enabled: canSeeDocuments && (activeTab === 'Documents' || (activeTab === 'General' && canSeeGeneral)), noun: 'documents' })
   };
   const billing = usePaged(`${API_BASE}/${id}/billing`, { status: billStatus === 'All' ? '' : billStatus }, { enabled: activeTab === 'Billing' && allowedClientSections.includes('Billing'), noun: 'months' });
@@ -929,11 +935,7 @@ function Client360CommandCenter({ id }) {
 
   // Form states for modals
   const [editForm, setEditForm] = useState({});
-  const [editWebId, setEditWebId] = useState(null);
   const [editCredId, setEditCredId] = useState(null);
-  const [newDomain, setNewDomain] = useState('');
-  const [newHosting, setNewHosting] = useState('');
-  const [newSslExpiry, setNewSslExpiry] = useState('');
   const [newCredType, setNewCredType] = useState('');
   const [newCredServiceTypeId, setNewCredServiceTypeId] = useState('');
   const [newCredUrl, setNewCredUrl] = useState('');
@@ -996,44 +998,6 @@ function Client360CommandCenter({ id }) {
       loadClientDetails();
     } else {
       toast('Failed to update profile: ' + (res.error || res.data?.message), { icon: 'warn' });
-    }
-  };
-
-  // Handle Add Domain
-  const handleAddWebsite = async (e) => {
-    e.preventDefault();
-    if (!newDomain.trim()) return;
-    const editing = !!editWebId;
-    const res = await apiFetch(editing ? `${API_BASE}/${id}/websites/${editWebId}` : `${API_BASE}/${id}/websites`, {
-      method: editing ? 'PUT' : 'POST',
-      body: JSON.stringify({
-        domain: newDomain.trim(),
-        ...(editing ? {} : { status: 'Live' }),
-        hostingProvider: newHosting,
-        domainExpiry: newSslExpiry || '',
-        sslExpiry: newSslExpiry || ''
-      })
-    });
-    if (res.ok) {
-      toast(editing ? `Domain ${newDomain} updated` : `Domain ${newDomain} added to cloud inventory`, { icon: 'check' });
-      setShowAddWebsiteModal(false);
-      setEditWebId(null);
-      setNewDomain('');
-      lists.websites.reload();
-      loadClientDetails();
-    } else {
-      toast(editWebId ? 'Failed to update domain' : 'Failed to add domain', { icon: 'warn' });
-    }
-  };
-
-  // Handle Delete Website
-  const handleDeleteWebsite = async (webId) => {
-    if (!(await window.themedConfirm('Are you sure you want to remove this domain?'))) return;
-    const res = await apiFetch(`${API_BASE}/${id}/websites/${webId}`, { method: 'DELETE' });
-    if (res.ok) {
-      toast('Domain removed from catalog', { icon: 'trash' });
-      lists.websites.reload();
-      loadClientDetails();
     }
   };
 
@@ -1224,7 +1188,7 @@ function Client360CommandCenter({ id }) {
     if (res.ok) { toast('Billing month deleted', { icon: 'trash' }); await loadClientDetails(); }
   };
 
-  const blankProj = { title: '', description: '', contractValue: '', totalMilestones: '', milestonesCompleted: '', leadEngineerId: '', leadEngineer: '', startDate: '', targetDate: '', status: '', stageIds: [] };
+  const blankProj = { title: '', description: '', totalMilestones: '', milestonesCompleted: '', leadEngineerId: '', leadEngineer: '', startDate: '', targetDate: '', status: '', stageIds: [], domain: '', websiteStatus: 'Live', hostingProvider: '', domainExpiry: '' };
   const openProjModal = (p) => {
     setFormErr('');
     if (!p) { setProjModal({ ...blankProj }); return; }
@@ -1232,13 +1196,21 @@ function Client360CommandCenter({ id }) {
       (p.leadEngineerId && String(s._id) === String(p.leadEngineerId)) ||
       (p.leadEngineer && String(s.name || '').trim().toLowerCase() === String(p.leadEngineer).trim().toLowerCase())
     );
+    const linkedWeb = (client?.websites || []).find((w) =>
+      (p.websiteId && w.id === p.websiteId) ||
+      (p.domain && String(w.domain || '').replace(/\/+$/, '').toLowerCase() === String(p.domain || '').replace(/\/+$/, '').toLowerCase())
+    );
     setProjModal({
-      id: p.id, title: p.title || '', description: p.description || '', contractValue: p.contractValue ?? 0,
+      id: p.id, title: p.title || '', description: p.description || '',
       totalMilestones: p.totalMilestones || 1, milestonesCompleted: p.milestonesCompleted || 0,
       leadEngineerId: p.leadEngineerId || (matchedStaff ? String(matchedStaff._id) : ''),
       leadEngineer: p.leadEngineer || (matchedStaff ? matchedStaff.name : ''),
       startDate: p.startDate || '', targetDate: p.targetDate || '', status: p.status || 'In Progress',
-      stageIds: [...(p.stages || [])].sort((a, b) => a.order - b.order).map((st) => st.stageId)
+      stageIds: [...(p.stages || [])].sort((a, b) => a.order - b.order).map((st) => st.stageId),
+      domain: (linkedWeb && linkedWeb.domain) || p.domain || '',
+      websiteStatus: (linkedWeb && linkedWeb.status) || 'Live',
+      hostingProvider: (linkedWeb && linkedWeb.hostingProvider) || '',
+      domainExpiry: (linkedWeb && (linkedWeb.domainExpiry || linkedWeb.sslExpiry)) || ''
     });
   };
   const saveProject = async (e) => {
@@ -1248,6 +1220,7 @@ function Client360CommandCenter({ id }) {
     if (Number(m.milestonesCompleted) > Number(m.totalMilestones)) { setFormErr('Completed milestones cannot exceed total milestones'); return; }
     if (m.startDate && m.targetDate && m.targetDate < m.startDate) { setFormErr('Target date cannot be before the start date'); return; }
     const matchedStaff = staffList.find((s) => String(s._id) === String(m.leadEngineerId || ''));
+    const cleanDomain = String(m.domain || '').trim();
     const res = await apiFetch(m.id ? `${API_BASE}/${id}/projects/${m.id}` : `${API_BASE}/${id}/projects`, {
       method: m.id ? 'PUT' : 'POST',
       body: JSON.stringify({
@@ -1256,12 +1229,19 @@ function Client360CommandCenter({ id }) {
         leadEngineerId: m.leadEngineerId || null,
         leadEngineer: matchedStaff ? matchedStaff.name : (m.leadEngineer || ''),
         title: m.title.trim(),
-        contractValue: Number(m.contractValue) || 0,
         totalMilestones: Number(m.totalMilestones) || 1,
-        milestonesCompleted: Number(m.milestonesCompleted) || 0
+        milestonesCompleted: Number(m.milestonesCompleted) || 0,
+        ...(cleanDomain
+          ? {
+              domain: cleanDomain,
+              websiteStatus: m.websiteStatus || 'Live',
+              hostingProvider: String(m.hostingProvider || '').trim(),
+              domainExpiry: String(m.domainExpiry || '').trim()
+            }
+          : { domain: '' })
       })
     });
-    if (res.ok) { toast(m.id ? 'Project updated' : 'Project created', { icon: 'check' }); setProjModal(null); loadClientDetails(); }
+    if (res.ok) { toast(m.id ? 'Project & domain saved' : 'Project created', { icon: 'check' }); setProjModal(null); loadClientDetails(); }
     else setFormErr(res.data?.message || res.error || 'Failed to save project');
   };
   const deleteProject = async (p) => {
@@ -1274,6 +1254,172 @@ function Client360CommandCenter({ id }) {
     const res = await apiFetch(`${API_BASE}/${id}/invoices/${invId}`, { method: 'PUT', body: JSON.stringify({ projectId }) });
     if (res.ok) { toast(projectId ? 'Invoice linked to project' : 'Invoice unlinked', { icon: 'check' }); loadClientDetails(); }
     else toast('Failed to link invoice', { icon: 'warn' });
+  };
+
+  // ---- Project Estimation CRUD (one estimate entry per project)
+  const takenEstProjIds = useMemo(
+    () => new Set(((client && client.projectEstimations) || lists.estimations.rows || []).map((x) => x.projectId)),
+    [client && client.projectEstimations, lists.estimations.rows]
+  );
+  const openEstModal = (row) => {
+    setFormErr('');
+    if (row) {
+      setEstModal({
+        id: row.id,
+        projectId: row.projectId || '',
+        estimatedCost: row.estimatedCost ?? '',
+        gstMode: row.gstMode || 'Without GST',
+        gstRate: row.gstRate !== undefined && row.gstRate !== null && Number(row.gstRate) > 0 ? String(row.gstRate) : '18',
+        notes: row.notes || ''
+      });
+      return;
+    }
+    const firstAvailable = projects.find((p) => !takenEstProjIds.has(p.id));
+    setEstModal({
+      projectId: firstAvailable ? firstAvailable.id : '',
+      estimatedCost: '',
+      gstMode: 'Without GST',
+      gstRate: '18',
+      notes: ''
+    });
+  };
+  const saveEstimation = async (e) => {
+    e.preventDefault();
+    const m = estModal;
+    if (!m.projectId) { setFormErr('Please select a project'); return; }
+    if (m.estimatedCost === '' || m.estimatedCost === null || Number(m.estimatedCost) < 0 || !Number.isFinite(Number(m.estimatedCost))) {
+      setFormErr('Estimated cost must be 0 or more');
+      return;
+    }
+    const gstMode = m.gstMode || 'Without GST';
+    const gstRate = gstMode === 'With GST' ? Number(m.gstRate) : 0;
+    if (gstMode === 'With GST' && (!Number.isFinite(gstRate) || gstRate < 0 || gstRate > 100)) {
+      setFormErr('GST rate must be between 0 and 100');
+      return;
+    }
+    const res = await apiFetch(m.id ? `${API_BASE}/${id}/estimations/${m.id}` : `${API_BASE}/${id}/estimations`, {
+      method: m.id ? 'PUT' : 'POST',
+      body: JSON.stringify({
+        projectId: m.projectId,
+        estimatedCost: Number(m.estimatedCost),
+        gstMode,
+        gstRate,
+        notes: String(m.notes || '').trim()
+      })
+    });
+    if (res.ok) {
+      toast(m.id ? 'Project estimation updated' : 'Project estimation added', { icon: 'check' });
+      setEstModal(null);
+      loadClientDetails();
+    } else {
+      setFormErr(res.data?.message || res.error || 'Failed to save estimation');
+    }
+  };
+  const deleteEstimation = async (row) => {
+    if (!(await window.themedConfirm(`Remove estimation for "${row.projectTitle || 'this project'}"?`))) return;
+    const res = await apiFetch(`${API_BASE}/${id}/estimations/${row.id}`, { method: 'DELETE' });
+    if (res.ok) { toast('Estimation removed', { icon: 'trash' }); loadClientDetails(); }
+    else toast('Failed to remove estimation', { icon: 'warn' });
+  };
+
+  // ---- Project-wise Complaints CRUD
+  const openCmpModal = (c) => {
+    setFormErr('');
+    if (!c) {
+      setCmpModal({
+        projectId: projects.length === 1 ? projects[0].id : '',
+        subject: '',
+        images: [],
+        priority: 'Medium',
+        status: 'Open',
+        reportedDate: new Date().toISOString().slice(0, 10),
+        resolvedDate: '',
+        resolutionNotes: ''
+      });
+      return;
+    }
+    setCmpModal({
+      id: c.id,
+      complaintNo: c.complaintNo || '',
+      projectId: c.projectId || '',
+      subject: c.subject || '',
+      images: Array.isArray(c.images) ? c.images.map((im) => ({ ...im })) : [],
+      priority: c.priority || 'Medium',
+      status: c.status || 'Open',
+      reportedDate: c.reportedDate || '',
+      resolvedDate: c.resolvedDate || '',
+      resolutionNotes: c.resolutionNotes || ''
+    });
+  };
+  const onCmpImages = async (e) => {
+    const fileList = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!fileList.length) return;
+    const currentCount = (cmpModal && Array.isArray(cmpModal.images)) ? cmpModal.images.length : 0;
+    if (currentCount + fileList.length > 10) {
+      setFormErr('Maximum 10 images allowed per complaint');
+      return;
+    }
+    for (const f of fileList) {
+      if (!/^image\//i.test(f.type || '') && !/\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(f.name || '')) {
+        setFormErr(`"${f.name}" is not a valid image file`);
+        return;
+      }
+      if (f.size > 5 * 1024 * 1024) {
+        setFormErr(`Image "${f.name}" exceeds the 5 MB limit`);
+        return;
+      }
+    }
+    setFormErr('');
+    const uploaded = [];
+    for (let i = 0; i < fileList.length; i++) {
+      const f = fileList[i];
+      const data = await readFileAsDataUrl(f);
+      const ext = (f.name.split('.').pop() || 'IMG').toUpperCase();
+      uploaded.push({
+        id: `cimg-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        name: f.name,
+        type: ext,
+        size: fmtBytes(f.size),
+        data
+      });
+    }
+    setCmpModal((m) => (m ? { ...m, images: [...(m.images || []), ...uploaded] } : m));
+  };
+  const removeCmpImage = (imgId) => {
+    setCmpModal((m) => (m ? { ...m, images: (m.images || []).filter((x) => x.id !== imgId) } : m));
+  };
+  const saveComplaint = async (e) => {
+    e.preventDefault();
+    const m = cmpModal;
+    if (!m.projectId) { setFormErr('Please select a project'); return; }
+    if (!String(m.subject || '').trim()) { setFormErr('Complaint subject is required'); return; }
+    const res = await apiFetch(m.id ? `${API_BASE}/${id}/complaints/${m.id}` : `${API_BASE}/${id}/complaints`, {
+      method: m.id ? 'PUT' : 'POST',
+      body: JSON.stringify({
+        projectId: m.projectId,
+        subject: String(m.subject || '').trim(),
+        images: Array.isArray(m.images) ? m.images : [],
+        priority: m.priority || 'Medium',
+        status: m.status || 'Open',
+        reportedDate: m.reportedDate || '',
+        resolvedDate: m.resolvedDate || '',
+        resolutionNotes: String(m.resolutionNotes || '').trim()
+      })
+    });
+    if (res.ok) {
+      toast(m.id ? 'Complaint updated' : 'Complaint logged', { icon: 'check' });
+      setCmpModal(null);
+      loadClientDetails();
+    } else {
+      setFormErr(res.data?.message || res.error || 'Failed to save complaint');
+    }
+  };
+  const deleteComplaint = async (c) => {
+    if (!(await window.themedConfirm(`Delete complaint "${c.complaintNo || c.subject}"?`))) return;
+    const res = await apiFetch(`${API_BASE}/${id}/complaints/${c.id}`, { method: 'DELETE' });
+    if (res.ok) { toast('Complaint deleted', { icon: 'trash' }); loadClientDetails(); }
+    else toast('Failed to delete complaint', { icon: 'warn' });
   };
 
   const blankDoc = { name: '', category: '', startDate: '', endDate: '', notes: '', data: '', fileName: '', size: '', type: '', files: [] };
@@ -1473,14 +1619,15 @@ function Client360CommandCenter({ id }) {
 
   const TABS = [
     { id: 'General', label: 'General' },
-    { id: 'Websites', label: 'Websites' },
-    { id: 'Social', label: 'Social' },
-    { id: 'Credentials', label: 'Login Credentials' },
     { id: 'Projects', label: 'Projects' },
+    { id: 'Credentials', label: 'Login Credentials' },
+    { id: 'Social', label: 'Social Media' },
+    { id: 'Complaints', label: 'Complaints' },
     { id: 'Invoices', label: 'Invoices' },
-    { id: 'Payments', label: 'Payments' },
+    { id: 'Payments', label: 'Transaction History' },
     { id: 'Expenses', label: 'Expenses' },
     { id: 'Billing', label: 'Monthly Billing' },
+    { id: 'Estimations', label: 'Project Estimation' },
     { id: 'Documents', label: 'Contracts & Documents' },
   ];
   const VISIBLE_TABS = TABS.filter((t) => allowedClientSections.includes(t.id));
@@ -1588,7 +1735,7 @@ function Client360CommandCenter({ id }) {
                       jsx(StatusPill, { kind: 'good', children: 'Reconciled' })
                     ]
                   : [
-                      jsx('span', { children: 'Payments section restricted' })
+                      jsx('span', { children: 'Transaction History section restricted' })
                     ]
               })
             ]
@@ -1624,32 +1771,8 @@ function Client360CommandCenter({ id }) {
                       })
                     ]
                   : [
-                      jsx('span', { children: 'Requires Invoices & Payments access' })
+                      jsx('span', { children: 'Requires Invoices & Transaction History access' })
                     ]
-              })
-            ]
-          }),
-          jsxs('div', {
-            className: 'kpi',
-            'data-tile': '',
-            'data-kpi-section': 'General',
-            children: [
-              jsxs('span', {
-                className: 'kpi__label',
-                children: [
-                  jsx('span', { className: 'kpi__icon', children: jsx(Icon, { name: 'user' }) }),
-                  'Account Lead'
-                ]
-              }),
-              canSeeGeneral
-                ? jsx('b', { className: 'kpi__value', style: { fontSize: 'var(--fs-xl)' }, children: client.accountManager || '—' })
-                : jsx('b', { className: 'kpi__value', style: { fontSize: 'var(--fs-lg)', color: 'var(--muted)' }, children: 'Restricted' }),
-              jsxs('span', {
-                className: 'kpi__foot',
-                children: [
-                  jsx('span', { children: canSeeGeneral ? (client.city ? `HQ: ${client.city}` : '—') : 'General section restricted' }),
-                  client.category ? jsx('span', { className: `badge-tier badge-tier--${client.category.toLowerCase()}`, children: client.category }) : null
-                ]
               })
             ]
           })
@@ -1679,13 +1802,6 @@ function Client360CommandCenter({ id }) {
               t.id
             )
           ),
-          jsx('span', {
-            className: 'rl-count-pill',
-            'data-testid': 'client-sections-access-pill',
-            style: { marginLeft: 'auto', alignSelf: 'center', fontSize: 'var(--fs-xs)' },
-            title: `Accessible Client 360° Header Sections (${allowedClientSections.length} of ${TABS.length})`,
-            children: `${allowedClientSections.length} / ${TABS.length} sections`
-          }),
           jsx('i', { className: 'tabs__bar', 'aria-hidden': 'true' })
         ]
       }),
@@ -1966,103 +2082,10 @@ function Client360CommandCenter({ id }) {
           ]
         }),
 
-      // TAB 2: Websites & Cloud Infrastructure
-      activeTab === 'Websites' &&
-        withPager(lists.websites, jsx(Card, {
-          title: 'Websites & Cloud Infrastructure',
-          sub: 'Configured domains, web applications, domain expiration dates, and hosting targets.',
-          tools: jsx('button', {
-            type: 'button', onClick: () => { setEditWebId(null); setNewDomain(''); setNewHosting(''); setNewSslExpiry(''); setShowAddWebsiteModal(true); },
-            className: 'btn btn--sm btn--primary',
-            children: jsxs('span', {
-              style: { display: 'flex', alignItems: 'center', gap: 6 },
-              children: [jsx(Icon, { name: 'plus' }), 'Add Domain']
-            })
-          }),
-          flush: true,
-          children: jsx('div', {
-                className: 'table-wrap',
-                children: jsxs('table', {
-                  className: 'table cd-table',
-                  children: [
-                    jsx('thead', {
-                      children: jsxs('tr', {
-                        children: [
-                          jsx('th', { className: 'col-sno', children: 'S NO' }),
-jsx('th', { children: 'Domain / FQDN' }),
-                          jsx('th', { children: 'Status' }),
-                          jsx('th', { children: 'Hosting Provider' }),
-                          jsx('th', { children: 'Domain Expire Date' }),
-                          jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })
-                        ]
-                      })
-                    }),
-                    jsx('tbody', {
-                      children: __rowsP(lists.websites, 6, 'globe', 'No websites or domains configured', 'Add official client web applications and domains to monitor domain infrastructure.', (w, __i) =>
-                        jsxs(
-                          'tr',
-                          {
-                            children: [
-jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill ${__i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: __i + 1 }) }),
-                              jsx('td', {
-                                children: jsxs('div', {
-                                  style: { display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 },
-                                  children: [jsx(Icon, { name: 'globe' }), w.domain]
-                                })
-                              }),
-                              jsx('td', {
-                                children: jsx(StatusPill, {
-                                  kind: w.status === 'Live' ? 'good' : 'info',
-                                  children: w.status
-                                })
-                              }),
-                              jsx('td', { children: w.hostingProvider || '—' }),
-                              jsx('td', { children: w.domainExpiry || w.sslExpiry || '—' }),
-                              jsx('td', {
-                                style: { textAlign: 'right' },
-                                children: jsxs('div', {
-                                  style: { display: 'flex', justifyContent: 'flex-end', gap: 8 },
-                                  children: [
-                                    jsx('a', {
-                                      href: `https://${w.domain}`,
-                                      target: '_blank',
-                                      rel: 'noreferrer',
-                                      className: 'ibtn ibtn--sm',
-                                      title: 'Visit Domain',
-                                      children: jsx(Icon, { name: 'arrow-up-right' })
-                                    }),
-                                    jsx('button', {
-                                      type: 'button',
-                                      className: 'ibtn ibtn--sm ibtn--bare',
-                                      title: 'Edit Domain',
-                                      onClick: () => { setEditWebId(w.id); setNewDomain(w.domain || ''); setNewHosting(w.hostingProvider || ''); const exp = w.domainExpiry || w.sslExpiry || ''; setNewSslExpiry(/^\d{4}-\d{2}-\d{2}$/.test(exp) ? exp : ''); setShowAddWebsiteModal(true); },
-                                      children: jsx(Icon, { name: 'edit' })
-                                    }),
-                                    jsx('button', {
-                                      type: 'button',
-                                      className: 'ibtn ibtn--sm ibtn--bare',
-                                      title: 'Remove Domain',
-                                      onClick: () => handleDeleteWebsite(w.id),
-                                      children: jsx(Icon, { name: 'trash' })
-                                    })
-                                  ]
-                                })
-                              })
-                            ]
-                          },
-                          w.id
-                        )
-                      )
-                    })
-                  ]
-                })
-              })
-        })),
-
-      // TAB 3: Social Channels & External Feeds
+      // TAB 3: Social Media & Corporate Feeds
       activeTab === 'Social' &&
         jsx(Card, {
-          title: 'Social Channels & Corporate Feeds',
+          title: 'Social Media & Corporate Feeds',
           sub: 'Official commercial channels, developer repositories, and external brand handles for this client.',
           tools: jsx('button', {
             type: 'button',
@@ -2285,7 +2308,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
       activeTab === 'Projects' &&
         withPager(lists.projects, jsx(Card, {
           title: 'Projects & Engineering Deliverables',
-          sub: 'Ongoing sprints, contractual milestones, completion telemetry and invoiced value per project.',
+          sub: 'Ongoing sprints, contractual milestones and completion telemetry per project.',
           tools: jsx('button', {
             type: 'button', id: 'proj-add', className: 'btn btn--sm btn--primary', onClick: () => openProjModal(null),
             children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Project'] })
@@ -2303,8 +2326,6 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                       jsx('th', { className: 'col-sno', children: 'S NO' }),
                       jsx('th', { children: 'Project ID' }),
                       jsx('th', { children: 'Project Title' }),
-                      jsx('th', { children: 'Contract Value' }),
-                      jsx('th', { children: 'Invoiced' }),
                       jsx('th', { children: 'Milestone Progress' }),
                       jsx('th', { children: 'Lead Engineer' }),
                       jsx('th', { children: 'Start' }),
@@ -2315,18 +2336,32 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                   })
                 }),
                 jsx('tbody', {
-                  children: __rowsP(lists.projects, 11, 'projects', 'No active projects', 'Add a project to track contracted deliverables and milestones.', (p, __i) => {
-                    const linked = invoicesOf(p.id);
-                    const invoiced = linked.reduce((s, i) => s + (i.totalAmount || 0), 0);
+                  children: __rowsP(lists.projects, 9, 'projects', 'No active projects', 'Add a project to track contracted deliverables and milestones.', (p, __i) => {
                     const status = p.status || ((p.progress || 0) === 100 ? 'Completed' : 'In Progress');
+                    const linkedWeb = (client?.websites || []).find((w) =>
+                      (p.websiteId && w.id === p.websiteId) ||
+                      (p.domain && String(w.domain || '').replace(/\/+$/, '').toLowerCase() === String(p.domain || '').replace(/\/+$/, '').toLowerCase())
+                    );
+                    const webDomain = (linkedWeb && linkedWeb.domain) || p.domain || '';
+                    const webMeta = [
+                      linkedWeb && linkedWeb.status,
+                      linkedWeb && linkedWeb.hostingProvider,
+                      linkedWeb && (linkedWeb.domainExpiry || linkedWeb.sslExpiry) ? `Exp ${linkedWeb.domainExpiry || linkedWeb.sslExpiry}` : ''
+                    ].filter(Boolean).join(' · ');
                     return jsxs('tr', {
                       'data-project': p.id,
                       children: [
                         jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill ${__i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: __i + 1 }) }),
                         jsx('td', { children: jsx('span', { style: { fontFamily: 'monospace', fontSize: 'var(--fs-xs)' }, children: p.id }) }),
-                        jsx('td', { children: jsxs('div', { children: [jsx('b', { children: p.title }), p.description ? jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: p.description }) : null] }) }),
-                        jsx('td', { children: fmtINR(p.contractValue) }),
-                        jsx('td', { children: jsxs('div', { children: [jsx('b', { className: 'proj-invoiced', children: fmtINR(invoiced) }), jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: `${linked.length} invoice${linked.length === 1 ? '' : 's'}` })] }) }),
+                        jsx('td', {
+                          children: jsxs('div', {
+                            children: [
+                              jsx('b', { children: p.title }),
+                              p.description ? jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: p.description }) : null,
+                              webDomain ? jsxs('div', { style: { fontSize: 'var(--fs-xs)', marginTop: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }, children: [jsxs('span', { style: { color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: 4 }, children: [jsx(Icon, { name: 'globe' }), webDomain] }), webMeta ? jsx('span', { style: { color: 'var(--muted)' }, children: webMeta }) : null] }) : null
+                            ]
+                          })
+                        }),
                         jsx('td', {
                           style: { minWidth: 160 },
                           children: jsxs('div', {
@@ -2349,6 +2384,165 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
             })
           })
         })),
+
+      // TAB: Project-wise Complaints
+      activeTab === 'Complaints' &&
+        (() => {
+          const cmpKpis = lists.complaints.kpis || { total: 0, open: 0, inProgress: 0, resolved: 0, urgentHigh: 0 };
+          return jsxs('div', {
+            style: { display: 'grid', gap: 20 },
+            children: [
+              jsx(Card, {
+                title: 'Project Complaints Overview',
+                sub: 'Project-scoped client issues, priority tracking, image attachments and resolution logs.',
+                children: jsxs('div', {
+                  className: 'cd-grid',
+                  style: { gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' },
+                  children: [
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'TOTAL COMPLAINTS' }), jsx('div', { className: 'cd-value', children: cmpKpis.total || 0 })] }),
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'OPEN' }), jsx('div', { className: 'cd-value', style: { color: 'var(--amber, #f59e0b)' }, children: cmpKpis.open || 0 })] }),
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'IN PROGRESS' }), jsx('div', { className: 'cd-value', style: { color: 'var(--cobalt, #3b82f6)' }, children: cmpKpis.inProgress || 0 })] }),
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'RESOLVED / CLOSED' }), jsx('div', { className: 'cd-value', style: { color: 'var(--green, #10b981)' }, children: cmpKpis.resolved || 0 })] })
+                  ]
+                })
+              }),
+              withPager(lists.complaints, jsx(Card, {
+                title: 'Project-wise Complaints Register',
+                sub: `Showing ${lists.complaints.rows.length} complaint${lists.complaints.rows.length === 1 ? '' : 's'} · ${cmpKpis.urgentHigh || 0} high/urgent active.`,
+                tools: jsxs('div', {
+                  style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
+                  children: [
+                    jsxs('select', {
+                      className: 'select',
+                      id: 'cmp-project-filter',
+                      value: cmpProjFilter,
+                      onChange: (e) => setCmpProjFilter(e.target.value),
+                      style: { height: 34, width: 185 },
+                      children: [
+                        jsx('option', { value: 'all', children: 'All projects' }),
+                        ...projects.map((p) => jsx('option', { value: p.id, children: p.title }, p.id))
+                      ]
+                    }),
+                    jsxs('select', {
+                      className: 'select',
+                      id: 'cmp-status-filter',
+                      value: cmpStatusFilter,
+                      onChange: (e) => setCmpStatusFilter(e.target.value),
+                      style: { height: 34, width: 140 },
+                      children: ['All', 'Open', 'In Progress', 'Resolved', 'Closed'].map((s) => jsx('option', { value: s, children: s === 'All' ? 'All statuses' : s }, s))
+                    }),
+                    jsxs('select', {
+                      className: 'select',
+                      id: 'cmp-priority-filter',
+                      value: cmpPriorityFilter,
+                      onChange: (e) => setCmpPriorityFilter(e.target.value),
+                      style: { height: 34, width: 140 },
+                      children: ['All', 'Urgent', 'High', 'Medium', 'Low'].map((p) => jsx('option', { value: p, children: p === 'All' ? 'All priorities' : p }, p))
+                    }),
+                    jsx('button', {
+                      type: 'button',
+                      id: 'cmp-add',
+                      className: 'btn btn--sm btn--primary',
+                      onClick: () => openCmpModal(null),
+                      children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Log Complaint'] })
+                    })
+                  ]
+                }),
+                flush: true,
+                children: jsx('div', {
+                  className: 'table-wrap',
+                  children: jsxs('table', {
+                    className: 'table cd-table',
+                    id: 'cmp-table',
+                    children: [
+                      jsx('thead', {
+                        children: jsxs('tr', {
+                          children: [
+                            jsx('th', { className: 'col-sno', children: 'S NO' }),
+                            jsx('th', { children: 'Complaint ID' }),
+                            jsx('th', { children: 'Project' }),
+                            jsx('th', { children: 'Subject' }),
+                            jsx('th', { children: 'Images' }),
+                            jsx('th', { children: 'Assigned To' }),
+                            jsx('th', { children: 'Priority' }),
+                            jsx('th', { children: 'Reported' }),
+                            jsx('th', { children: 'Status' }),
+                            jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })
+                          ]
+                        })
+                      }),
+                      jsx('tbody', {
+                        children: __rowsP(
+                          lists.complaints,
+                          10,
+                          'alert',
+                          'No complaints logged',
+                          projects.length ? 'Click "+ Log Complaint" to track a project issue for this client.' : 'Add a project first before logging project-wise complaints.',
+                          (cmp, __i) => {
+                            const priKind = cmp.priority === 'Urgent' ? 'bad' : cmp.priority === 'High' ? 'warn' : cmp.priority === 'Low' ? 'slate' : 'info';
+                            const stKind = (cmp.status === 'Resolved' || cmp.status === 'Closed') ? 'good' : cmp.status === 'In Progress' ? 'cobalt' : 'amber';
+                            const imgs = Array.isArray(cmp.images) ? cmp.images : [];
+                            return jsxs('tr', {
+                              'data-complaint': cmp.id,
+                              'data-project': cmp.projectId || '',
+                              children: [
+                                jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill ${__i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: __i + 1 }) }),
+                                jsx('td', { children: jsx('b', { style: { fontFamily: 'monospace', fontSize: 'var(--fs-xs)' }, children: cmp.complaintNo || 'CMP' }) }),
+                                jsx('td', { children: jsx('b', { children: cmp.projectTitle || 'Unassigned Project' }) }),
+                                jsx('td', {
+                                  children: jsxs('div', {
+                                    children: [
+                                      jsx('b', { children: cmp.subject }),
+                                      cmp.resolutionNotes ? jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--green, #10b981)', marginTop: 2 }, children: `Resolution: ${cmp.resolutionNotes}` }) : null
+                                    ]
+                                  })
+                                }),
+                                jsx('td', {
+                                  children: imgs.length
+                                    ? jsxs('div', {
+                                        className: 'cmp-img-strip',
+                                        style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'nowrap', minWidth: 76 },
+                                        children: [
+                                          ...imgs.slice(0, 3).map((im) =>
+                                            jsx('button', {
+                                              type: 'button',
+                                              title: im.name || 'View image',
+                                              onClick: () => setCmpImgPreview({ name: im.name || cmp.complaintNo, data: im.data }),
+                                              style: { padding: 0, border: '1px solid var(--line)', borderRadius: 6, overflow: 'hidden', width: 32, height: 32, cursor: 'pointer', background: 'var(--well)' },
+                                              children: jsx('img', { src: im.data, alt: im.name || 'complaint image', style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' } })
+                                            }, im.id || im.name)
+                                          ),
+                                          imgs.length > 3
+                                            ? jsx('span', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)', fontWeight: 600 }, children: `+${imgs.length - 3}` })
+                                            : null
+                                        ]
+                                      })
+                                    : jsx('span', { className: 'muted', children: '—' })
+                                }),
+                                jsx('td', { children: jsx('span', { id: 'cmp-row-assignee', children: cmp.assignedTo || '—' }) }),
+                                jsx('td', { children: jsx(StatusPill, { kind: priKind, children: cmp.priority || 'Medium' }) }),
+                                jsx('td', {
+                                  children: jsxs('div', {
+                                    children: [
+                                      jsx('div', { children: cmp.reportedDate || '—' }),
+                                      cmp.resolvedDate ? jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: `Resolved: ${cmp.resolvedDate}` }) : null
+                                    ]
+                                  })
+                                }),
+                                jsx('td', { children: jsx(StatusPill, { kind: stKind, children: cmp.status || 'Open' }) }),
+                                jsx('td', { style: { textAlign: 'right' }, children: rowActions(() => openCmpModal(cmp), () => deleteComplaint(cmp), 'complaint') })
+                              ]
+                            }, cmp.id);
+                          }
+                        )
+                      })
+                    ]
+                  })
+                })
+              }))
+            ]
+          });
+        })(),
 
       // TAB 6: Invoices & Statutory Demands
       activeTab === 'Invoices' &&
@@ -2432,32 +2626,33 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
           });
         })()),
 
-      // TAB 7: Payments & Ledger Reconciliations
+      // TAB 7: Transaction History
       activeTab === 'Payments' &&
         withPager(lists.payments, jsx(Card, {
-          title: 'Payments & Ledger Reconciliations',
-          sub: 'Settled bank transfers (RTGS / NEFT / SWIFT), receipt numbers, and bank UTR references.',
+          title: 'Transaction History',
+          sub: 'Invoice settlements, monthly billing payments, bank transfers (RTGS / NEFT / SWIFT), and UTR references.',
           flush: true,
           children: jsx('div', {
                 className: 'table-wrap',
                 children: jsxs('table', {
                   className: 'table cd-table',
+                  id: 'txn-table',
                   children: [
                     jsx('thead', {
                       children: jsxs('tr', {
                         children: [
                           jsx('th', { className: 'col-sno', children: 'S NO' }),
-jsx('th', { children: 'Receipt ID' }),
-                          jsx('th', { children: 'Payment Date' }),
-                          jsx('th', { children: 'Settlement Channel' }),
-                          jsx('th', { children: 'Bank Reference / UTR' }),
+jsx('th', { children: 'Receipt / Ref ID' }),
+                          jsx('th', { children: 'Transaction Date' }),
+                          jsx('th', { children: 'Payment Channel' }),
+                          jsx('th', { children: 'Source / UTR Reference' }),
                           jsx('th', { children: 'Amount Credited' }),
-                          jsx('th', { style: { textAlign: 'right' }, children: 'Reconciliation' })
+                          jsx('th', { style: { textAlign: 'right' }, children: 'Status' })
                         ]
                       })
                     }),
                     jsx('tbody', {
-                      children: __rowsP(lists.payments, 7, 'finance', 'No payment receipts recorded', 'Settled inward payments and wire reconciliations will display here.', (pm, __i) =>
+                      children: __rowsP(lists.payments, 7, 'finance', 'No transactions recorded', 'Settled invoice payments, monthly billing payments, and bank reconciliations will display here.', (pm, __i) =>
                         jsxs(
                           'tr',
                           {
@@ -2470,7 +2665,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                               jsx('td', { children: jsx('b', { style: { color: 'var(--green, #10b981)' }, children: fmtINR(pm.amount) }) }),
                               jsx('td', {
                                 style: { textAlign: 'right' },
-                                children: jsx(StatusPill, { kind: 'good', children: 'Reconciled' })
+                                children: jsx(StatusPill, { kind: 'good', children: 'Settled' })
                               })
                             ]
                           },
@@ -2667,6 +2862,128 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
           ]
         }),
 
+      // TAB: Project Estimation (Per-Project Cost Entry)
+      activeTab === 'Estimations' &&
+        (() => {
+          const estKpis = lists.estimations.kpis || { count: 0, totalEstimatedCost: 0, totalGst: 0, totalEstimation: 0, totalInvoiced: 0, totalRemaining: 0 };
+          const hasUnestimatedProjects = projects.some((p) => !takenEstProjIds.has(p.id));
+          return jsxs('div', {
+            style: { display: 'grid', gap: 20 },
+            children: [
+              jsx(Card, {
+                title: 'Project Estimation Overview',
+                sub: 'Quoted project costs across non-monthly deliverables, compared against raised invoices.',
+                children: jsxs('div', {
+                  className: 'cd-grid',
+                  style: { gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' },
+                  children: [
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'ESTIMATED COST (BASE)' }), jsx('div', { className: 'cd-value', children: fmtINR(estKpis.totalEstimatedCost || 0) })] }),
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'TOTAL GST' }), jsx('div', { className: 'cd-value', children: fmtINR(estKpis.totalGst || 0) })] }),
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'TOTAL ESTIMATION' }), jsx('div', { className: 'cd-value', children: jsx('b', { children: fmtINR(estKpis.totalEstimation || 0) }) })] }),
+                    jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'INVOICED / REMAINING' }), jsxs('div', { className: 'cd-value', children: [jsx('span', { children: fmtINR(estKpis.totalInvoiced || 0) }), jsx('span', { style: { color: 'var(--muted)', fontWeight: 500 }, children: ` / ${fmtINR(estKpis.totalRemaining || 0)}` })] })] })
+                  ]
+                })
+              }),
+              withPager(lists.estimations, jsx(Card, {
+                title: 'Project-wise Cost Entries',
+                sub: `${estKpis.count || 0} estimated project${estKpis.count === 1 ? '' : 's'} · One estimation entry per project.`,
+                tools: jsx('button', {
+                  type: 'button',
+                  id: 'est-add',
+                  className: 'btn btn--sm btn--primary',
+                  onClick: () => openEstModal(null),
+                  children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Estimation'] })
+                }),
+                flush: true,
+                children: jsx('div', {
+                  className: 'table-wrap',
+                  children: jsxs('table', {
+                    className: 'table cd-table',
+                    id: 'est-table',
+                    children: [
+                      jsx('thead', {
+                        children: jsxs('tr', {
+                          children: [
+                            jsx('th', { className: 'col-sno', children: 'S NO' }),
+                            jsx('th', { children: 'Project' }),
+                            jsx('th', { children: 'Estimated Cost (₹)' }),
+                            jsx('th', { children: 'GST' }),
+                            jsx('th', { children: 'Total Estimation' }),
+                            jsx('th', { children: 'Invoiced' }),
+                            jsx('th', { children: 'Remaining' }),
+                            jsx('th', { children: 'Notes' }),
+                            jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })
+                          ]
+                        })
+                      }),
+                      jsx('tbody', {
+                        children: __rowsP(
+                          lists.estimations,
+                          9,
+                          'finance',
+                          'No project estimations yet',
+                          projects.length
+                            ? (hasUnestimatedProjects ? 'Click "+ Add Estimation" to enter a quoted cost for a project.' : 'All client projects already have estimation entries.')
+                            : 'Add a project under the Projects tab first before creating a project estimation.',
+                          (est, __i) => {
+                            const rem = Number(est.remainingAmount ?? ((est.totalEstimation || 0) - (est.invoicedAmount || 0)));
+                            const overBilled = rem < 0;
+                            const settled = rem === 0 && (est.totalEstimation || 0) > 0;
+                            return jsxs('tr', {
+                              'data-estimation': est.id,
+                              'data-project': est.projectId,
+                              children: [
+                                jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill ${__i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: __i + 1 }) }),
+                                jsx('td', {
+                                  children: jsxs('div', {
+                                    children: [
+                                      jsx('b', { children: est.projectTitle || 'Untitled Project' }),
+                                      est.projectStatus ? jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: est.projectStatus }) : null
+                                    ]
+                                  })
+                                }),
+                                jsx('td', { children: fmtINR(est.estimatedCost || 0) }),
+                                jsx('td', {
+                                  children: est.gstMode === 'With GST'
+                                    ? jsxs('div', { children: [jsx('span', { children: fmtINR(est.gstAmount || 0) }), jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: `With GST (${est.gstRate || 0}%)` })] })
+                                    : jsx('span', { className: 'muted', children: 'Without GST' })
+                                }),
+                                jsx('td', { children: jsx('b', { className: 'est-total', children: fmtINR(est.totalEstimation || 0) }) }),
+                                jsx('td', {
+                                  children: jsxs('div', {
+                                    children: [
+                                      jsx('span', { className: 'est-invoiced', children: fmtINR(est.invoicedAmount || 0) }),
+                                      jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: `${est.invoiceCount || 0} invoice${(est.invoiceCount || 0) === 1 ? '' : 's'}` })
+                                    ]
+                                  })
+                                }),
+                                jsx('td', {
+                                  children: jsxs('div', {
+                                    children: [
+                                      jsx('b', {
+                                        className: 'est-remaining',
+                                        style: { color: overBilled ? 'var(--red, #ef4444)' : settled ? 'var(--green, #10b981)' : 'var(--amber, #f59e0b)' },
+                                        children: fmtINR(rem)
+                                      }),
+                                      overBilled ? jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--red, #ef4444)' }, children: 'Over estimate' }) : null
+                                    ]
+                                  })
+                                }),
+                                jsx('td', { children: jsx('span', { style: { fontSize: 'var(--fs-sm)', color: est.notes ? 'var(--text)' : 'var(--muted)' }, children: est.notes || '—' }) }),
+                                jsx('td', { style: { textAlign: 'right' }, children: rowActions(() => openEstModal(est), () => deleteEstimation(est), 'estimation') })
+                              ]
+                            }, est.id);
+                          }
+                        )
+                      })
+                    ]
+                  })
+                })
+              }))
+            ]
+          });
+        })(),
+
       // TAB 9: Contracts & Document Repository
       activeTab === 'Documents' &&
         withPager(lists.documents, jsx(Card, {
@@ -2781,60 +3098,6 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                     children: [
                       jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => setShowEditProfileModal(false), children: 'Cancel' }),
                       jsx('button', { type: 'submit', className: 'btn btn--primary', children: 'Save Changes' })
-                    ]
-                  })
-                ]
-              })
-            ]
-          })
-        }),
-
-      // MODAL: Add Website
-      showAddWebsiteModal &&
-        jsx('div', {
-          className: 'scrim',
-          style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'grid', placeItems: 'center', zIndex: 1000 },
-          onClick: () => setShowAddWebsiteModal(false),
-          children: jsxs('div', {
-            className: 'card',
-            style: { width: '100%', maxWidth: 480, padding: 24, margin: 20 },
-            onClick: (e) => e.stopPropagation(),
-            children: [
-              jsx('h2', { style: { fontSize: 'var(--fs-xl)', fontWeight: 700, marginBottom: 14 }, children: editWebId ? 'Edit Domain / Application' : 'Add Domain / Application' }),
-              jsxs('form', {
-                onSubmit: handleAddWebsite,
-                children: [
-                  jsxs('div', {
-                    className: 'form-grid',
-                    children: [
-                      jsxs('label', {
-                        className: 'field span-2',
-                        children: [
-                          jsx('span', { children: 'Domain / FQDN *' }),
-                          jsx('input', { className: 'input', required: true, value: newDomain, onChange: (e) => setNewDomain(e.target.value), placeholder: 'api.domain.com' })
-                        ]
-                      }),
-                      jsxs('label', {
-                        className: 'field',
-                        children: [
-                          jsx('span', { children: 'Hosting Provider' }),
-                          jsx('input', { className: 'input', value: newHosting, onChange: (e) => setNewHosting(e.target.value), placeholder: 'AWS Mumbai' })
-                        ]
-                      }),
-                      jsxs('label', {
-                        className: 'field',
-                        children: [
-                          jsx('span', { children: 'Domain Expire Date' }),
-                          jsx('input', { className: 'input', type: 'date', value: newSslExpiry, onChange: (e) => setNewSslExpiry(e.target.value) })
-                        ]
-                      })
-                    ]
-                  }),
-                  jsxs('div', {
-                    style: { display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 },
-                    children: [
-                      jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => setShowAddWebsiteModal(false), children: 'Cancel' }),
-                      jsx('button', { type: 'submit', className: 'btn btn--primary', children: editWebId ? 'Save Changes' : 'Add Domain' })
                     ]
                   })
                 ]
@@ -3015,7 +3278,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
       projModal &&
         jsx(ModalShell, {
           title: projModal.id ? 'Edit Project' : 'Add Project',
-          sub: 'Contract value, milestones and schedule. Progress is calculated from milestones.',
+          sub: 'Milestones, schedule and optional website details. Progress is calculated from milestones.',
           onClose: () => setProjModal(null),
           width: 580,
           children: jsxs('form', {
@@ -3026,7 +3289,6 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                 children: [
                   field('Project Title *', jsx('input', { className: 'input', id: 'proj-title', value: projModal.title, onChange: (e) => setProjModal({ ...projModal, title: e.target.value }) }), true),
                   field('Description', jsx('input', { className: 'input', id: 'proj-desc', value: projModal.description, onChange: (e) => setProjModal({ ...projModal, description: e.target.value }) }), true),
-                  field('Contract Value (₹)', jsx('input', { className: 'input', id: 'proj-value', type: 'number', min: 0, value: projModal.contractValue, onChange: (e) => setProjModal({ ...projModal, contractValue: e.target.value }) })),
                   field('Lead Engineer', staffList.length
                     ? jsxs('select', {
                         className: 'select',
@@ -3051,6 +3313,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                         ]
                       })
                     : jsx('input', { className: 'input', id: 'proj-lead', value: projModal.leadEngineer, onChange: (e) => setProjModal({ ...projModal, leadEngineer: e.target.value }) })),
+                  field('Status', jsxs('select', { className: 'select', id: 'proj-status', value: projModal.status, onChange: (e) => setProjModal({ ...projModal, status: e.target.value }), children: ['Planning', 'In Progress', 'On Hold', 'Completed'].map((s) => jsx('option', { value: s, children: s }, s)) })),
                   field('Total Milestones', jsx('input', { className: 'input', id: 'proj-total', type: 'number', min: 1, value: projModal.totalMilestones, onChange: (e) => setProjModal({ ...projModal, totalMilestones: e.target.value }) })),
                   field('Completed Milestones', jsx('input', { className: 'input', id: 'proj-done', type: 'number', min: 0, value: projModal.milestonesCompleted, onChange: (e) => setProjModal({ ...projModal, milestonesCompleted: e.target.value }) })),
                   field('Start Date', jsx('input', { className: 'input', id: 'proj-start', type: 'date', value: projModal.startDate, onChange: (e) => setProjModal({ ...projModal, startDate: e.target.value }) })),
@@ -3061,7 +3324,19 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                       ? stageOptionsFor(projModal).map((a) => jsxs('label', { className: 'stage-picker__opt' + (projModal.stageIds.includes(a._id) ? ' is-on' : ''), children: [jsx('input', { type: 'checkbox', 'data-stage-id': a._id, checked: projModal.stageIds.includes(a._id), onChange: () => toggleStage(a._id) }), jsx('span', { children: a.name })] }, a._id))
                       : jsx('span', { style: { color: 'var(--muted)', fontSize: 'var(--fs-sm)' }, children: 'No active stages — add some under Clients → Project Stages.' })
                   }), true),
-                  field('Status', jsxs('select', { className: 'select', id: 'proj-status', value: projModal.status, onChange: (e) => setProjModal({ ...projModal, status: e.target.value }), children: ['Planning', 'In Progress', 'On Hold', 'Completed'].map((s) => jsx('option', { value: s, children: s }, s)) }), true)
+                  jsx('div', {
+                    style: { gridColumn: '1 / -1', borderTop: '1px solid var(--line)', paddingTop: 12, marginTop: 4 },
+                    children: jsxs('div', {
+                      children: [
+                        jsx('b', { style: { fontSize: 'var(--fs-sm)', display: 'block' }, children: 'Website / Domain Details (Optional)' }),
+                        jsx('small', { style: { color: 'var(--muted)' }, children: 'Attach domain, website status, hosting provider and expire date to this project.' })
+                      ]
+                    })
+                  }),
+                  field('Domain / FQDN', jsx('input', { className: 'input', id: 'proj-web-domain', placeholder: 'e.g. api.domain.com', value: projModal.domain || '', onChange: (e) => setProjModal({ ...projModal, domain: e.target.value }) })),
+                  field('Website Status', jsxs('select', { className: 'select', id: 'proj-web-status', value: projModal.websiteStatus || 'Live', onChange: (e) => setProjModal({ ...projModal, websiteStatus: e.target.value }), children: ['Live', 'Staging', 'Development', 'Maintenance'].map((s) => jsx('option', { value: s, children: s }, s)) })),
+                  field('Hosting Provider', jsx('input', { className: 'input', id: 'proj-web-hosting', placeholder: 'e.g. AWS Mumbai', value: projModal.hostingProvider || '', onChange: (e) => setProjModal({ ...projModal, hostingProvider: e.target.value }) })),
+                  field('Domain Expire Date', jsx('input', { className: 'input', id: 'proj-web-expiry', type: 'date', value: projModal.domainExpiry || '', onChange: (e) => setProjModal({ ...projModal, domainExpiry: e.target.value }) }))
                 ]
               }),
               formErr ? jsx('div', { id: 'form-error', style: { color: 'var(--red, #ef4444)', fontSize: 'var(--fs-sm)', marginTop: 10 }, children: formErr }) : null,
@@ -3069,6 +3344,278 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
             ]
           })
         }),
+
+      // MODAL: Project Complaint (add / edit)
+      cmpModal &&
+        jsx(ModalShell, {
+          title: cmpModal.id ? `Edit Complaint ${cmpModal.complaintNo || ''}` : 'Log Project Complaint',
+          sub: 'Track client issues against a specific project with priority, status and image attachments.',
+          onClose: () => setCmpModal(null),
+          width: 580,
+          children: jsxs('form', {
+            onSubmit: saveComplaint,
+            id: 'cmp-form',
+            noValidate: true,
+            children: [
+              jsxs('div', {
+                className: 'form-grid',
+                children: [
+                  jsxs('div', {
+                    className: 'field span-2',
+                    children: [
+                      jsx('span', { children: 'Project *' }),
+                      jsxs('select', {
+                        className: 'select',
+                        id: 'cmp-project',
+                        value: cmpModal.projectId,
+                        onChange: (e) => { setFormErr(''); setCmpModal({ ...cmpModal, projectId: e.target.value }); },
+                        children: [
+                          jsx('option', { value: '', children: projects.length ? 'Select project...' : 'No projects available — add one under Projects first' }, '__empty'),
+                          ...projects.map((p) => jsx('option', { value: p.id, children: p.title }, p.id))
+                        ]
+                      }),
+                      cmpModal.projectId
+                        ? (() => {
+                            const selP = projects.find((p) => p.id === cmpModal.projectId);
+                            const eng = selP && selP.leadEngineer;
+                            return jsx('small', {
+                              id: 'cmp-auto-assignee',
+                              style: { color: eng ? 'var(--primary)' : 'var(--muted)', marginTop: 4, display: 'block', fontWeight: eng ? 600 : 400 },
+                              children: eng ? `Assigned To (from Project Lead Engineer): ${eng}` : 'Assigned To: No Lead Engineer set on this project'
+                            });
+                          })()
+                        : null
+                    ]
+                  }),
+                  field('Complaint Subject *', jsx('input', {
+                    className: 'input',
+                    id: 'cmp-subject',
+                    placeholder: 'e.g. Login page SSL timeout on staging',
+                    value: cmpModal.subject,
+                    onChange: (e) => { setFormErr(''); setCmpModal({ ...cmpModal, subject: e.target.value }); }
+                  }), true),
+                  field('Priority', jsxs('select', {
+                    className: 'select',
+                    id: 'cmp-priority',
+                    value: cmpModal.priority,
+                    onChange: (e) => setCmpModal({ ...cmpModal, priority: e.target.value }),
+                    children: ['Low', 'Medium', 'High', 'Urgent'].map((p) => jsx('option', { value: p, children: p }, p))
+                  })),
+                  field('Status', jsxs('select', {
+                    className: 'select',
+                    id: 'cmp-status',
+                    value: cmpModal.status,
+                    onChange: (e) => setCmpModal({ ...cmpModal, status: e.target.value }),
+                    children: ['Open', 'In Progress', 'Resolved', 'Closed'].map((s) => jsx('option', { value: s, children: s }, s))
+                  })),
+                  field('Reported Date', jsx('input', {
+                    className: 'input',
+                    id: 'cmp-reported',
+                    type: 'date',
+                    value: cmpModal.reportedDate,
+                    onChange: (e) => setCmpModal({ ...cmpModal, reportedDate: e.target.value })
+                  })),
+                  field('Resolved Date', jsx('input', {
+                    className: 'input',
+                    id: 'cmp-resolved',
+                    type: 'date',
+                    min: cmpModal.reportedDate || undefined,
+                    value: cmpModal.resolvedDate,
+                    onChange: (e) => setCmpModal({ ...cmpModal, resolvedDate: e.target.value })
+                  })),
+                  jsxs('div', {
+                    className: 'field span-2',
+                    children: [
+                      jsx('span', { children: 'Images (Multiple Upload)' }),
+                      jsxs('div', {
+                        style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+                        children: [
+                          jsxs('label', {
+                            className: 'btn btn--sm btn--primary',
+                            style: { cursor: 'pointer' },
+                            children: [
+                              jsxs('span', {
+                                style: { display: 'flex', alignItems: 'center', gap: 6 },
+                                children: [
+                                  jsx(Icon, { name: 'upload' }),
+                                  (cmpModal.images || []).length ? '+ Add More Images' : 'Choose Images (Multiple)'
+                                ]
+                              }),
+                              jsx('input', {
+                                id: 'cmp-images',
+                                type: 'file',
+                                accept: 'image/*',
+                                multiple: true,
+                                style: { display: 'none' },
+                                onChange: onCmpImages
+                              })
+                            ]
+                          }),
+                          jsx('small', {
+                            style: { color: 'var(--muted)' },
+                            children: `${(cmpModal.images || []).length} / 10 selected · Max 5 MB each`
+                          })
+                        ]
+                      }),
+                      (cmpModal.images || []).length > 0
+                        ? jsx('div', {
+                            id: 'cmp-images-preview',
+                            style: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+                            children: (cmpModal.images || []).map((im) =>
+                              jsxs('div', {
+                                className: 'cmp-img-thumb',
+                                style: { position: 'relative', width: 64, height: 64, borderRadius: 8, border: '1px solid var(--line)', overflow: 'hidden', background: 'var(--well)' },
+                                title: im.name || 'Uploaded image',
+                                children: [
+                                  jsx('img', { src: im.data, alt: im.name || 'complaint preview', style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block', cursor: 'pointer' }, onClick: () => setCmpImgPreview({ name: im.name, data: im.data }) }),
+                                  jsx('button', {
+                                    type: 'button',
+                                    'aria-label': `Remove ${im.name || 'image'}`,
+                                    title: 'Remove image',
+                                    onClick: () => removeCmpImage(im.id),
+                                    style: { position: 'absolute', top: 2, right: 2, zIndex: 2, width: 18, height: 18, borderRadius: '50%', border: 'none', background: 'rgba(17,24,39,0.82)', color: '#fff', fontSize: 12, lineHeight: '1', display: 'grid', placeItems: 'center', cursor: 'pointer', padding: 0 },
+                                    children: '×'
+                                  })
+                                ]
+                              }, im.id || im.name)
+                            )
+                          })
+                        : null
+                    ]
+                  }),
+                  field('Resolution Notes', jsx('textarea', {
+                    className: 'input',
+                    id: 'cmp-res-notes',
+                    rows: 2,
+                    placeholder: 'Fix applied or root cause notes…',
+                    value: cmpModal.resolutionNotes,
+                    onChange: (e) => setCmpModal({ ...cmpModal, resolutionNotes: e.target.value })
+                  }), true)
+                ]
+              }),
+              formErr ? jsx('div', { id: 'form-error', style: { color: 'var(--red, #ef4444)', fontSize: 'var(--fs-sm)', marginTop: 10 }, children: formErr }) : null,
+              jsxs('div', {
+                style: { display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 },
+                children: [
+                  jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => setCmpModal(null), children: 'Cancel' }),
+                  jsx('button', { type: 'submit', id: 'cmp-save', className: 'btn btn--primary', children: cmpModal.id ? 'Save Changes' : 'Log Complaint' })
+                ]
+              })
+            ]
+          })
+        }),
+
+      cmpImgPreview &&
+        jsx(ModalShell, {
+          title: cmpImgPreview.name || 'Complaint Image',
+          onClose: () => setCmpImgPreview(null),
+          width: 680,
+          children: jsxs('div', {
+            style: { textAlign: 'center' },
+            children: [
+              jsx('img', { src: cmpImgPreview.data, alt: cmpImgPreview.name || 'Complaint attachment', style: { maxWidth: '100%', maxHeight: '70vh', borderRadius: 10, border: '1px solid var(--line)' } }),
+              jsx('div', {
+                style: { display: 'flex', justifyContent: 'flex-end', marginTop: 14 },
+                children: jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => setCmpImgPreview(null), children: 'Close' })
+              })
+            ]
+          })
+        }),
+
+      // MODAL: Project Estimation (add / edit)
+      estModal &&
+        (() => {
+          const estBase = Math.round((Number(estModal.estimatedCost) || 0) * 100) / 100;
+          const estGst = estModal.gstMode === 'With GST' ? Math.round((estBase * (Number(estModal.gstRate) || 0)) / 100 * 100) / 100 : 0;
+          const estTot = Math.round((estBase + estGst) * 100) / 100;
+          return jsx(ModalShell, {
+            title: estModal.id ? 'Edit Project Estimation' : 'Add Project Estimation',
+            sub: 'One cost estimation entry per project with optional GST.',
+            onClose: () => setEstModal(null),
+            width: 540,
+            children: jsxs('form', {
+              onSubmit: saveEstimation,
+              id: 'est-form',
+              noValidate: true,
+              children: [
+                jsxs('div', {
+                  className: 'form-grid',
+                  children: [
+                    field('Project *', jsxs('select', {
+                      className: 'select',
+                      id: 'est-project',
+                      value: estModal.projectId,
+                      onChange: (e) => setEstModal({ ...estModal, projectId: e.target.value }),
+                      children: [
+                        jsx('option', { value: '', children: projects.length ? 'Select project...' : 'No projects available — add one under Projects first' }, '__empty'),
+                        ...projects.map((p) => {
+                          const takenOther = takenEstProjIds.has(p.id) && p.id !== estModal.projectId;
+                          return jsx('option', { value: p.id, disabled: takenOther, children: takenOther ? `${p.title} (Already estimated)` : p.title }, p.id);
+                        })
+                      ]
+                    }), true),
+                    field('Estimated Cost (₹) *', jsx('input', {
+                      className: 'input',
+                      id: 'est-cost',
+                      type: 'number',
+                      min: 0,
+                      placeholder: 'e.g. 50000',
+                      value: estModal.estimatedCost,
+                      onChange: (e) => setEstModal({ ...estModal, estimatedCost: e.target.value })
+                    })),
+                    field('GST', jsxs('select', {
+                      className: 'select',
+                      id: 'est-gst-mode',
+                      value: estModal.gstMode,
+                      onChange: (e) => setEstModal({ ...estModal, gstMode: e.target.value }),
+                      children: [
+                        jsx('option', { value: 'Without GST', children: 'Without GST' }),
+                        jsx('option', { value: 'With GST', children: 'With GST (added on top)' })
+                      ]
+                    })),
+                    estModal.gstMode === 'With GST'
+                      ? field('GST Rate (%)', jsx('input', {
+                          className: 'input',
+                          id: 'est-gst-rate',
+                          type: 'number',
+                          min: 0,
+                          max: 100,
+                          value: estModal.gstRate,
+                          onChange: (e) => setEstModal({ ...estModal, gstRate: e.target.value })
+                        }))
+                      : null,
+                    field('Notes', jsx('textarea', {
+                      className: 'input',
+                      id: 'est-notes',
+                      rows: 2,
+                      placeholder: 'Scope summary, payment terms or quotation note…',
+                      value: estModal.notes,
+                      onChange: (e) => setEstModal({ ...estModal, notes: e.target.value })
+                    }), true),
+                    jsxs('div', {
+                      id: 'est-preview',
+                      className: 'cd-grid',
+                      style: { gridColumn: '1 / -1', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
+                      children: [
+                        jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'ESTIMATED COST' }), jsx('div', { className: 'cd-value', children: fmtINR(estBase) })] }),
+                        jsxs('div', { children: [jsx('small', { className: 'cd-label', children: estModal.gstMode === 'With GST' ? `GST @ ${estModal.gstRate || 0}%` : 'GST' }), jsx('div', { className: 'cd-value', children: estModal.gstMode === 'With GST' ? fmtINR(estGst) : 'Not applied' })] }),
+                        jsxs('div', { children: [jsx('small', { className: 'cd-label', children: 'TOTAL ESTIMATION' }), jsx('div', { className: 'cd-value', children: jsx('b', { children: fmtINR(estTot) }) })] })
+                      ]
+                    })
+                  ]
+                }),
+                formErr ? jsx('div', { id: 'form-error', style: { color: 'var(--red, #ef4444)', fontSize: 'var(--fs-sm)', marginTop: 10 }, children: formErr }) : null,
+                jsxs('div', {
+                  style: { display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 },
+                  children: [
+                    jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => setEstModal(null), children: 'Cancel' }),
+                    jsx('button', { type: 'submit', id: 'est-save', className: 'btn btn--primary', children: estModal.id ? 'Save Changes' : 'Save Estimation' })
+                  ]
+                })
+              ]
+            })
+          });
+        })(),
 
       // MODAL: Document (add / edit)
       docModal &&

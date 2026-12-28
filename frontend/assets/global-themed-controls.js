@@ -140,32 +140,79 @@
   queuePlaceholders();
 
   // --- 1. THEME-BASED DROPDOWN BELOW VALUE ONLY ---
+  /**
+   * Align and size a portal dropdown strictly against its visual trigger element.
+   * Compact icon-only triggers (< 56px wide, e.g. mobile branch button) expand to a
+   * readable minimum width; all normal controls match the trigger input's exact width.
+   */
+  function placeDropdownMenu(dropdown, anchorEl, fallbackRect, opts = {}) {
+    const GAP = 4, MARGIN = 12;
+    const minH = opts.minH || 120;
+    const maxMenuH = opts.maxMenuH || 0;
+    const iconMinW = opts.iconMinW || 180;
+    const cur = (anchorEl && anchorEl.isConnected) ? anchorEl.getBoundingClientRect() : fallbackRect;
+    const vw = window.innerWidth;
+    const w = cur.width < 56
+      ? Math.min(Math.max(cur.width, iconMinW), vw - 24)
+      : Math.min(cur.width, vw - 24);
+    let leftPx = cur.left;
+    if (leftPx + w > vw - MARGIN) leftPx = Math.max(MARGIN, vw - w - MARGIN);
+
+    dropdown.style.maxHeight = 'none';
+    dropdown.style.left = `${Math.round(leftPx)}px`;
+    dropdown.style.width = `${w}px`;
+    dropdown.style.minWidth = `${w}px`;
+    dropdown.style.maxWidth = `${w}px`;
+
+    const rawNatural = dropdown.scrollHeight + (dropdown.offsetHeight - dropdown.clientHeight);
+    const natural = maxMenuH > 0 ? Math.min(maxMenuH, rawNatural) : rawNatural;
+    const below = window.innerHeight - cur.bottom - GAP - MARGIN;
+    const above = cur.top - GAP - MARGIN;
+    let h, topPx;
+    if (opts.preferDownThreshold) {
+      if (below >= opts.preferDownThreshold || below >= above) {
+        h = Math.max(minH, Math.min(natural, below));
+        topPx = cur.bottom + GAP;
+      } else {
+        h = Math.max(minH, Math.min(natural, above));
+        topPx = cur.top - GAP - h;
+      }
+      dropdown.style.maxHeight = `${Math.ceil(h)}px`;
+      dropdown.style.overflow = 'hidden';
+    } else {
+      if (natural <= below) { h = natural; topPx = cur.bottom + GAP; }
+      else if (above > below) { h = Math.max(minH, Math.min(natural, above)); topPx = cur.top - GAP - h; }
+      else { h = Math.max(minH, below); topPx = cur.bottom + GAP; }
+      dropdown.style.maxHeight = `${Math.ceil(h)}px`;
+      dropdown.style.overflowY = natural > Math.ceil(h) ? 'auto' : 'hidden';
+      dropdown.style.overflowX = 'hidden';
+    }
+    dropdown.style.top = `${Math.max(MARGIN, Math.floor(topPx))}px`;
+  }
+
   function openThemedSelect(select) {
     closeAll();
-    const rect = select.getBoundingClientRect();
+    const anchorEl = (select.closest && select.closest('.top__branch')) || select;
+    const rect = anchorEl.getBoundingClientRect();
     const dropdown = document.createElement('div');
     dropdown.className = 'theme-dropdown';
     dropdown.setAttribute('role', 'listbox');
     dropdown.style.position = 'fixed';
     dropdown.style.zIndex = '2147483000';
 
-    // Position strictly below the value
-    const top = rect.bottom + 4;
-    // Dropdown matches the select's own width — except icon-only selects (e.g. the mobile branch
-    // switcher), which get a readable width so option names aren't squeezed out.
-    const minWidth = rect.width < 160
-      ? Math.min(Math.max(rect.width, 200), window.innerWidth - 24)
-      : rect.width;
+    const wInit = rect.width < 56
+      ? Math.min(Math.max(rect.width, 180), window.innerWidth - 24)
+      : Math.min(rect.width, window.innerWidth - 24);
     let left = rect.left;
-    if (left + minWidth > window.innerWidth - 12) {
-      left = Math.max(12, window.innerWidth - minWidth - 12);
+    if (left + wInit > window.innerWidth - 12) {
+      left = Math.max(12, window.innerWidth - wInit - 12);
     }
 
-    dropdown.style.top = `${top}px`;
-    dropdown.style.left = `${left}px`;
-    dropdown.style.width = `${minWidth}px`;
-    dropdown.style.minWidth = `${minWidth}px`;
-    dropdown.style.maxWidth = `${minWidth}px`;
+    dropdown.style.top = `${rect.bottom + 4}px`;
+    dropdown.style.left = `${Math.round(left)}px`;
+    dropdown.style.width = `${wInit}px`;
+    dropdown.style.minWidth = `${wInit}px`;
+    dropdown.style.maxWidth = `${wInit}px`;
 
     const options = Array.from(select.options || []);
     let focusedIndex = options.findIndex(o => o.value === select.value);
@@ -208,25 +255,11 @@
     // Open below when it fits, otherwise flip above when there is more room, and always cap the
     // height to the space available so the list scrolls inside instead of being cut off.
     function place() {
-      const GAP = 4, MARGIN = 12, MIN_H = 120;
-      const cur = (select && select.isConnected) ? select.getBoundingClientRect() : rect;
-      dropdown.style.maxHeight = 'none';
-      // scrollHeight excludes borders; include them so max-height never clips the list by a few px.
-      const natural = dropdown.scrollHeight + (dropdown.offsetHeight - dropdown.clientHeight);
-      const below = window.innerHeight - cur.bottom - GAP - MARGIN;
-      const above = cur.top - GAP - MARGIN;
-      let h, topPx;
-      if (natural <= below) { h = natural; topPx = cur.bottom + GAP; }
-      else if (above > below) { h = Math.max(MIN_H, Math.min(natural, above)); topPx = cur.top - GAP - h; }
-      else { h = Math.max(MIN_H, below); topPx = cur.bottom + GAP; }
-      dropdown.style.maxHeight = `${Math.ceil(h)}px`;
-      dropdown.style.overflowY = natural > Math.ceil(h) ? 'auto' : 'hidden';
-      dropdown.style.overflowX = 'hidden';
-      dropdown.style.top = `${Math.max(MARGIN, Math.floor(topPx))}px`;
+      placeDropdownMenu(dropdown, anchorEl, rect, { minH: 120, iconMinW: 180 });
     }
     place();
     requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
-    dropdown._cleanupScroll = attachScrollDismiss(dropdown, select, place);
+    dropdown._cleanupScroll = attachScrollDismiss(dropdown, anchorEl, place);
 
     // Scroll selected item inside the panel without scrolling outer containers
     const selectedItem = dropdown.querySelector('.is-selected');
@@ -388,13 +421,15 @@
     dropdown.style.position = 'fixed';
     dropdown.style.zIndex = '2147483000';
 
-    const minWidth = Math.min(Math.max(rect.width, 220), window.innerWidth - 24);
+    const minWidth = rect.width < 56
+      ? Math.min(Math.max(rect.width, 180), window.innerWidth - 24)
+      : Math.min(rect.width, window.innerWidth - 24);
     let left = rect.left;
     if (left + minWidth > window.innerWidth - 12) {
       left = Math.max(12, window.innerWidth - minWidth - 12);
     }
     dropdown.style.top = `${rect.bottom + 4}px`;
-    dropdown.style.left = `${left}px`;
+    dropdown.style.left = `${Math.round(left)}px`;
     dropdown.style.width = `${minWidth}px`;
     dropdown.style.minWidth = `${minWidth}px`;
     dropdown.style.maxWidth = `${minWidth}px`;
@@ -441,31 +476,7 @@
     dropdown.appendChild(listWrap);
 
     function place() {
-      const GAP = 4, MARGIN = 12, MIN_H = 140, MAX_MENU_H = 276;
-      const cur = (anchor && anchor.isConnected) ? anchor.getBoundingClientRect() : rect;
-      dropdown.style.maxHeight = 'none';
-      const minW = Math.min(Math.max(cur.width, 220), window.innerWidth - 24);
-      let leftPx = cur.left;
-      if (leftPx + minW > window.innerWidth - 12) leftPx = Math.max(12, window.innerWidth - minW - 12);
-      dropdown.style.left = `${leftPx}px`;
-      dropdown.style.width = `${minW}px`;
-      dropdown.style.minWidth = `${minW}px`;
-      dropdown.style.maxWidth = `${minW}px`;
-      const natural = Math.min(MAX_MENU_H, dropdown.scrollHeight + (dropdown.offsetHeight - dropdown.clientHeight));
-      const below = window.innerHeight - cur.bottom - GAP - MARGIN;
-      const above = cur.top - GAP - MARGIN;
-      let h, topPx;
-      // Prefer opening downward whenever at least 180px fits below so the popover never covers the modal header/inputs above.
-      if (below >= 180 || below >= above) {
-        h = Math.max(MIN_H, Math.min(natural, below));
-        topPx = cur.bottom + GAP;
-      } else {
-        h = Math.max(MIN_H, Math.min(natural, above));
-        topPx = cur.top - GAP - h;
-      }
-      dropdown.style.maxHeight = `${Math.ceil(h)}px`;
-      dropdown.style.overflow = 'hidden';
-      dropdown.style.top = `${Math.max(MARGIN, Math.floor(topPx))}px`;
+      placeDropdownMenu(dropdown, anchor, rect, { minH: 140, maxMenuH: 276, preferDownThreshold: 180, iconMinW: 180 });
     }
 
     function renderItems() {
@@ -644,30 +655,7 @@
     let focusedIndex = 0;
 
     function place() {
-      const GAP = 4, MARGIN = 12, MIN_H = 150, MAX_MENU_H = 300;
-      const cur = (anchor && anchor.isConnected) ? anchor.getBoundingClientRect() : rect;
-      dropdown.style.maxHeight = 'none';
-      const minW = Math.min(Math.max(cur.width, 240), window.innerWidth - 24);
-      let leftPx = cur.left;
-      if (leftPx + minW > window.innerWidth - 12) leftPx = Math.max(12, window.innerWidth - minW - 12);
-      dropdown.style.left = `${leftPx}px`;
-      dropdown.style.width = `${minW}px`;
-      dropdown.style.minWidth = `${minW}px`;
-      dropdown.style.maxWidth = `${minW}px`;
-      const natural = Math.min(MAX_MENU_H, dropdown.scrollHeight + (dropdown.offsetHeight - dropdown.clientHeight));
-      const below = window.innerHeight - cur.bottom - GAP - MARGIN;
-      const above = cur.top - GAP - MARGIN;
-      let h, topPx;
-      if (below >= 180 || below >= above) {
-        h = Math.max(MIN_H, Math.min(natural, below));
-        topPx = cur.bottom + GAP;
-      } else {
-        h = Math.max(MIN_H, Math.min(natural, above));
-        topPx = cur.top - GAP - h;
-      }
-      dropdown.style.maxHeight = `${Math.ceil(h)}px`;
-      dropdown.style.overflow = 'hidden';
-      dropdown.style.top = `${Math.max(MARGIN, Math.floor(topPx))}px`;
+      placeDropdownMenu(dropdown, anchor, rect, { minH: 150, maxMenuH: 300, preferDownThreshold: 180, iconMinW: 180 });
     }
 
     function toggleVal(val) {

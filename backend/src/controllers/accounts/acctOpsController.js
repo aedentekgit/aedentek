@@ -2,12 +2,12 @@ import Expense from '../../models/accounts/Expense.js';
 import ExpenseCategory from '../../models/accounts/ExpenseCategory.js';
 import StockInward from '../../models/accounts/StockInward.js';
 import Emi from '../../models/accounts/Emi.js';
-import Client from '../../models/Client.js';
 import Staff from '../../models/Staff.js';
 import {
   postJournal, replaceJournalForSource, removeJournalForSource,
   nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2,
-  resolveCategoryRef, buildCategoryQueryFilter
+  resolveCategoryRef, buildCategoryQueryFilter,
+  VALID_ENTRY_TYPES, normalizeEntryType, formatStaffDisplayName, resolveCounterparty
 } from '../../utils/accountsEngine.js';
 import {
   validateBranchSelection,
@@ -43,63 +43,12 @@ const syncExpenseJournal = async (expense) => {
   });
 };
 
-const VALID_EXPENSE_TYPES = ['Normal', 'Client', 'Employee'];
-const normalizeExpenseType = (val) => (VALID_EXPENSE_TYPES.includes(val) ? val : 'Normal');
-
-const formatStaffDisplayName = (s) =>
-  String(s?.name || [s?.firstName, s?.middleName, s?.lastName].filter(Boolean).join(' ') || '').trim();
+const VALID_EXPENSE_TYPES = VALID_ENTRY_TYPES;
+const normalizeExpenseType = normalizeEntryType;
 
 /** Resolves client or employee metadata for an expense and clears unrelated party fields. */
-const resolveExpenseParty = async ({ expenseType, clientId, clientName, staffId, staffName, staffRole }) => {
-  const empty = { clientId: '', clientName: '', staffId: '', staffName: '', staffRole: '' };
-  if (expenseType === 'Client') {
-    const rawCid = String(clientId || '').trim();
-    const rawCname = String(clientName || '').trim();
-    if (!rawCid && !rawCname) {
-      return { error: 'Please select a client for a client expense' };
-    }
-    if (rawCid) {
-      const isObjId = /^[0-9a-fA-F]{24}$/.test(rawCid);
-      const clientDoc = await Client.findOne(isObjId ? { $or: [{ clientId: rawCid }, { _id: rawCid }] } : { clientId: rawCid });
-      if (!clientDoc && !rawCname) {
-        return { error: 'Selected client was not found' };
-      }
-      return {
-        ...empty,
-        clientId: clientDoc ? (clientDoc.clientId || clientDoc._id.toString()) : rawCid,
-        clientName: clientDoc ? (clientDoc.company || clientDoc.name || rawCname) : rawCname
-      };
-    }
-    return { ...empty, clientName: rawCname };
-  }
-  if (expenseType === 'Employee') {
-    const rawSid = String(staffId || '').trim();
-    const rawSname = String(staffName || '').trim();
-    const rawSrole = String(staffRole || '').trim();
-    if (!rawSid && !rawSname) {
-      return { error: 'Please select an employee for an employee expense' };
-    }
-    if (rawSid) {
-      const isObjId = /^[0-9a-fA-F]{24}$/.test(rawSid);
-      const staffDoc = await Staff.findOne(
-        isObjId
-          ? { $or: [{ _id: rawSid }, { staffCode: rawSid }, { employeeCode: rawSid }] }
-          : { $or: [{ staffCode: rawSid }, { employeeCode: rawSid }] }
-      );
-      if (!staffDoc && !rawSname) {
-        return { error: 'Selected employee was not found' };
-      }
-      return {
-        ...empty,
-        staffId: staffDoc ? staffDoc._id.toString() : rawSid,
-        staffName: staffDoc ? (formatStaffDisplayName(staffDoc) || rawSname) : rawSname,
-        staffRole: staffDoc ? String(staffDoc.role || rawSrole || '').trim() : rawSrole
-      };
-    }
-    return { ...empty, staffName: rawSname, staffRole: rawSrole };
-  }
-  return empty;
-};
+const resolveExpenseParty = ({ expenseType, ...rest }) =>
+  resolveCounterparty({ entryType: expenseType, entryLabel: 'expense', ...rest });
 
 /** Returns active branch-scoped employees with their role for Expense dropdowns. */
 export const getEmployeeExpenseOptions = async (req, res, next) => {

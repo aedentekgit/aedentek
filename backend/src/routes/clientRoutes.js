@@ -17,6 +17,8 @@ import {
 import {
   addProject, updateProject, deleteProject, updateInvoiceLink,
   addProjectStageEntry, updateProjectStageEntry, deleteProjectStageEntry,
+  addProjectEstimation, updateProjectEstimation, deleteProjectEstimation,
+  addProjectComplaint, updateProjectComplaint, deleteProjectComplaint,
   getBilling, saveBilling, clearBilling, addBillingRow, updateBillingRow, deleteBillingRow, getClientList,
   addDocument, updateDocument, deleteDocument,
   addSocial, updateSocial, deleteSocial
@@ -63,9 +65,9 @@ router.put('/:id', checkPage('/clients', 'edit'), updateClient);
 // Deleting a client record (and all its domains, credentials, billing) requires delete permission on /clients (and Admin/BranchAdmin/explicit delete).
 router.delete('/:id', checkPage('/clients', 'delete'), deleteClient);
 router.use('/:id/*', checkPage('/clients'));
-router.post('/:id/websites', checkClientSection('Websites'), addWebsite);
-router.put('/:id/websites/:webId', checkClientSection('Websites'), updateWebsite);
-router.delete('/:id/websites/:webId', checkClientSection('Websites'), deleteWebsite);
+router.post('/:id/websites', checkClientSection('Projects'), addWebsite);
+router.put('/:id/websites/:webId', checkClientSection('Projects'), updateWebsite);
+router.delete('/:id/websites/:webId', checkClientSection('Projects'), deleteWebsite);
 router.post('/:id/social', checkClientSection('Social'), addSocial);
 router.put('/:id/social/:socId', checkClientSection('Social'), updateSocial);
 router.delete('/:id/social/:socId', checkClientSection('Social'), deleteSocial);
@@ -79,6 +81,12 @@ router.delete('/:id/projects/:projId', checkClientSection('Projects'), deletePro
 router.post('/:id/projects/:projId/stages', checkClientSection('Projects'), addProjectStageEntry);
 router.put('/:id/projects/:projId/stages/:entryId', checkClientSection('Projects'), updateProjectStageEntry);
 router.delete('/:id/projects/:projId/stages/:entryId', checkClientSection('Projects'), deleteProjectStageEntry);
+router.post('/:id/estimations', checkClientSection('Estimations'), addProjectEstimation);
+router.put('/:id/estimations/:estId', checkClientSection('Estimations'), updateProjectEstimation);
+router.delete('/:id/estimations/:estId', checkClientSection('Estimations'), deleteProjectEstimation);
+router.post('/:id/complaints', checkClientSection('Complaints'), addProjectComplaint);
+router.put('/:id/complaints/:cmpId', checkClientSection('Complaints'), updateProjectComplaint);
+router.delete('/:id/complaints/:cmpId', checkClientSection('Complaints'), deleteProjectComplaint);
 router.put('/:id/invoices/:invId', checkClientSection('Invoices'), updateInvoiceLink);
 router.get('/:id/billing', checkClientSection('Billing'), getBilling);
 router.put('/:id/billing', checkClientSection('Billing'), saveBilling);

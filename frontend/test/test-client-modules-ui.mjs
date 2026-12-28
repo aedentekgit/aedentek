@@ -304,11 +304,11 @@ let api; // set at start: authenticated API caller returning the parsed body
       ok(/cannot exceed/.test(await page.$eval('#form-error', (e) => e.textContent)), 'no error');
     });
     await test('PRJ-04', 'Projects CRUD', 'CREATE project; progress derived from milestones', async () => {
-      await setVal('#proj-title', 'Portal Revamp'); await setVal('#proj-value', '600000'); await setVal('#proj-total', '4'); await setVal('#proj-done', '1');
+      await setVal('#proj-title', 'Portal Revamp'); await setVal('#proj-total', '4'); await setVal('#proj-done', '1');
       await setVal('#proj-lead', 'Hanna'); await setVal('#proj-start', '2026-05-01'); await setVal('#proj-target', '2026-12-31'); await setVal('#proj-status', 'In Progress');
       await page.click('#proj-save'); await sleep(900);
       const row = await page.$eval('#proj-table tbody tr[data-project]', (e) => e.innerText);
-      ok(row.includes('Portal Revamp') && row.includes('25%') && row.includes('1 / 4') && row.includes('6,00,000'), 'row: ' + row);
+      ok(row.includes('Portal Revamp') && row.includes('25%') && row.includes('1 / 4'), 'row: ' + row);
       await shot('09-projects-crud');
     });
     await test('PRJ-05', 'Projects CRUD', 'UPDATE project: milestones to 4/4 marks it Completed (100%)', async () => {
@@ -354,7 +354,7 @@ let api; // set at start: authenticated API caller returning the parsed body
       }
       await setVal('#inv-project-filter', 'all'); await sleep(600);
     });
-    await test('INV-03', 'Invoices by project', 'reassign an invoice to another project and the filter/Projects-tab totals follow', async () => {
+    await test('INV-03', 'Invoices by project', 'reassign an invoice to another project and the filter follows', async () => {
       const inv = omni.invoices[0];
       const other = omni.projects.find((p) => p.id !== inv.projectId);
       await page.evaluate((n, v) => { const s = document.querySelector(`tr[data-invoice="${n}"] select`); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, v); s.dispatchEvent(new Event('change', { bubbles: true })); }, inv.invoiceNumber, other.id);
@@ -362,9 +362,8 @@ let api; // set at start: authenticated API caller returning the parsed body
       await setVal('#inv-project-filter', other.id); await sleep(800);
       ok((await page.$$eval('#inv-table tbody tr[data-invoice]', (r) => r.map((x) => x.dataset.invoice))).includes(inv.invoiceNumber), 'invoice not under new project');
       await openTab('Projects');
-      const total = omni.invoices.filter((i) => i.projectId === other.id || i.id === inv.id).reduce((s, i) => s + i.totalAmount, 0);
-      const cell = await page.evaluate((id) => document.querySelector(`#proj-table tr[data-project="${id}"] .proj-invoiced`).textContent, other.id);
-      ok(cell.replace(/[^\d]/g, '') === String(total), `Projects tab invoiced ${cell} != ${total}`);
+      const projHeaders = await page.$$eval('#proj-table thead th', (ths) => ths.map((th) => th.innerText.trim()));
+      ok(!projHeaders.some((h) => /contract value|invoiced/i.test(h)), `Unexpected value columns in Projects: ${projHeaders.join(', ')}`);
       // restore
       await openTab('Invoices');
       await page.evaluate((n, v) => { const s = document.querySelector(`tr[data-invoice="${n}"] select`); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, v); s.dispatchEvent(new Event('change', { bubbles: true })); }, inv.invoiceNumber, inv.projectId);

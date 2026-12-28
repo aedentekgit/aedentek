@@ -1607,9 +1607,9 @@ header.top .search:focus-within,
 .hr-toolbar {
   padding: 14px 20px !important;
   display: flex !important;
-  gap: 12px !important;
+  gap: 8px !important;
   align-items: center !important;
-  flex-wrap: nowrap !important; /* Keeps toolbar in one clean straight horizontal line */
+  flex-wrap: wrap !important;
   margin-bottom: 0 !important;
   border-bottom: 1px solid var(--line) !important;
   background: var(--card) !important;
@@ -1631,11 +1631,11 @@ header.card__head > .tl-search-left-field,
   position: relative !important;
   display: inline-flex !important;
   align-items: center !important;
-  width: 380px !important;
-  min-width: 280px !important;
-  max-width: 380px !important;
+  width: 320px !important;
+  min-width: 180px !important;
+  max-width: 360px !important;
   height: 38px !important;
-  flex: 0 1 380px !important;
+  flex: 1 1 200px !important;
   margin: 0 !important;
   vertical-align: middle !important;
   box-sizing: border-box !important;
@@ -1740,7 +1740,7 @@ header.card__head > .tl-search-left-field,
 .hr-filter {
   height: 38px !important;
   width: auto !important;
-  min-width: 135px !important;
+  min-width: 112px !important;
   background-position: calc(100% - 14px) 16px, calc(100% - 9px) 16px !important;
   padding: 0 32px 0 12px !important;
   font-size: var(--fs-xs) !important;

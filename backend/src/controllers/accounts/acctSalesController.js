@@ -1,9 +1,12 @@
 import SalesInvoice from '../../models/accounts/SalesInvoice.js';
+import ExpenseCategory from '../../models/accounts/ExpenseCategory.js';
 import CreditNote from '../../models/accounts/CreditNote.js';
 import StockInward from '../../models/accounts/StockInward.js';
 import {
   postJournal, replaceJournalForSource, removeJournalForSource,
-  nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2
+  nextEntryNumber, CASH_ACCOUNT_FOR_MODE, round2,
+  resolveCategoryRef, buildCategoryQueryFilter,
+  VALID_ENTRY_TYPES, normalizeEntryType, resolveCounterparty
 } from '../../utils/accountsEngine.js';
 import {
   validateBranchSelection,
@@ -105,7 +108,7 @@ const resolveCostOfGoods = async (invoice) => {
 // ---------------------------------------------------------------------------
 export const getAllSales = async (req, res, next) => {
   try {
-    const { status, branch, q, from, to, startDate, endDate, date } = req.query;
+    const { status, inwardType, category, categoryId, clientId, staffId, branch, q, from, to, startDate, endDate, date } = req.query;
     const effFrom = from || startDate || date || '';
     const effTo = to || endDate || date || '';
     const brCheck = branchScopeMongoFilter(req.user, branch);
@@ -119,6 +122,20 @@ export const getAllSales = async (req, res, next) => {
     }
     const query = {};
     if (status && status !== 'All') query.status = status;
+    if (inwardType && VALID_ENTRY_TYPES.includes(inwardType)) {
+      query.inwardType = inwardType === 'Normal' ? { $in: ['Normal', null, ''] } : inwardType;
+    }
+    const catFilter = buildCategoryQueryFilter({ categoryId, category });
+    if (catFilter) {
+      if (catFilter.$or) {
+        query.$and = query.$and || [];
+        query.$and.push(catFilter);
+      } else {
+        Object.assign(query, catFilter);
+      }
+    }
+    if (clientId && String(clientId).trim()) query.clientId = String(clientId).trim();
+    if (staffId && String(staffId).trim()) query.staffId = String(staffId).trim();
     if (brCheck.filter) query.branch = brCheck.filter;
     if (effFrom || effTo) {
       query.invoiceDate = {};
@@ -127,7 +144,10 @@ export const getAllSales = async (req, res, next) => {
     }
     if (q && q.trim()) {
       const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      query.$or = [{ invoiceNumber: rx }, { customer: rx }, { notes: rx }];
+      query.$or = [
+        { invoiceNumber: rx }, { customer: rx }, { purpose: rx }, { category: rx },
+        { clientName: rx }, { staffName: rx }, { staffRole: rx }, { notes: rx }
+      ];
     }
 
     const invoices = await SalesInvoice.find(query).sort({ createdAt: -1 });
@@ -181,16 +201,46 @@ export const getSalesInvoiceById = async (req, res, next) => {
 export const createSalesInvoice = async (req, res, next) => {
   try {
     const body = req.body || {};
-    if (!body.customer || !String(body.customer).trim()) {
-      return res.status(400).json({ success: false, message: 'Customer is required' });
+    const inwardType = normalizeEntryType(body.inwardType);
+    const party = await resolveCounterparty({
+      entryType: inwardType,
+      entryLabel: 'inward',
+      clientId: body.clientId,
+      clientName: body.clientName,
+      staffId: body.staffId,
+      staffName: body.staffName,
+      staffRole: body.staffRole
+    });
+    if (party.error) {
+      return res.status(400).json({ success: false, message: party.error });
+    }
+    const cleanPurpose = String(body.purpose || '').trim();
+    const cleanCategoryRaw = String(body.category || '').trim();
+    const customerName = inwardType === 'Client'
+      ? party.clientName
+      : inwardType === 'Employee'
+      ? party.staffName
+      : String(body.customer || body.name || '').trim();
+
+    if (!customerName) {
+      return res.status(400).json({ success: false, message: 'Customer / name is required' });
     }
     if (!body.invoiceDate) {
       return res.status(400).json({ success: false, message: 'Invoice date is required' });
     }
-    if (!Array.isArray(body.items) || !body.items.length) {
-      return res.status(400).json({ success: false, message: 'At least one line item is required' });
+    let items = Array.isArray(body.items) ? body.items : [];
+    if (!items.length && Number(body.amount) > 0) {
+      items = [{
+        productService: cleanPurpose || cleanCategoryRaw || 'Inward Receipt',
+        quantity: 1,
+        rate: round2(body.amount),
+        stockRef: ''
+      }];
     }
-    const badItem = body.items.find((i) => !i.productService || (Number(i.quantity) || 0) < 1);
+    if (!items.length) {
+      return res.status(400).json({ success: false, message: 'At least one line item or valid amount is required' });
+    }
+    const badItem = items.find((i) => !i.productService || (Number(i.quantity) || 0) < 1);
     if (badItem) {
       return res.status(400).json({ success: false, message: 'Every line item needs a product/service and a quantity of at least 1' });
     }
@@ -203,14 +253,31 @@ export const createSalesInvoice = async (req, res, next) => {
       return denyBranchAccess(res, req, body.branch, 'sales invoice');
     }
 
+    const catDoc = (body.categoryId || cleanCategoryRaw)
+      ? await resolveCategoryRef(ExpenseCategory, { categoryId: body.categoryId, category: cleanCategoryRaw })
+      : null;
+    if (body.categoryId && !catDoc) {
+      return res.status(400).json({ success: false, message: 'Selected category was not found' });
+    }
+
     const invoiceNumber = await nextEntryNumber(SalesInvoice, 'INV', 'invoiceNumber');
-    const invoice = await SalesInvoice.create({ ...body, invoiceNumber });
+    const invoice = await SalesInvoice.create({
+      ...body,
+      inwardType,
+      customer: customerName,
+      ...party,
+      purpose: cleanPurpose,
+      categoryId: catDoc ? catDoc._id : null,
+      category: catDoc ? catDoc.name : cleanCategoryRaw,
+      items,
+      invoiceNumber
+    });
     const cogs = await resolveCostOfGoods(invoice);
     await syncInvoiceJournal(invoice, cogs);
 
     return res.status(201).json({
       success: true,
-      message: `Sales invoice ${invoice.invoiceNumber} created successfully`,
+      message: `Inward ${invoice.invoiceNumber} created successfully`,
       data: invoice
     });
   } catch (error) {
@@ -235,9 +302,6 @@ export const updateSalesInvoice = async (req, res, next) => {
     }
 
     const body = req.body || {};
-    if (body.items && (!Array.isArray(body.items) || !body.items.length)) {
-      return res.status(400).json({ success: false, message: 'An invoice needs at least one line item' });
-    }
     if (body.branch !== undefined) {
       const branchRes = await validateBranchSelection(body.branch, { allowAll: true, required: true, defaultToPrimary: false });
       if (!branchRes.ok) {
@@ -250,12 +314,61 @@ export const updateSalesInvoice = async (req, res, next) => {
     }
 
     const allowed = [
-      'customer', 'invoiceDate', 'dueDate', 'paymentTerms', 'items', 'discount', 'tax',
+      'inwardType', 'customer', 'clientId', 'clientName', 'staffId', 'staffName', 'staffRole',
+      'purpose', 'category', 'categoryId', 'invoiceDate', 'dueDate', 'paymentTerms', 'items', 'discount', 'tax',
       'paymentMode', 'status', 'branch', 'notes', 'attachments'
     ];
     for (const field of allowed) {
       if (body[field] !== undefined) invoice[field] = body[field];
     }
+
+    if (body.amount !== undefined && (!Array.isArray(body.items) || !body.items.length)) {
+      if (!(Number(body.amount) > 0)) {
+        return res.status(400).json({ success: false, message: 'Inward amount must be greater than zero' });
+      }
+      invoice.items = [{
+        productService: String(invoice.purpose || invoice.category || 'Inward Receipt').trim(),
+        quantity: 1,
+        rate: round2(body.amount),
+        stockRef: ''
+      }];
+    } else if (body.items && (!Array.isArray(body.items) || !body.items.length)) {
+      return res.status(400).json({ success: false, message: 'An invoice needs at least one line item' });
+    }
+
+    invoice.inwardType = normalizeEntryType(invoice.inwardType);
+    const party = await resolveCounterparty({
+      entryType: invoice.inwardType,
+      entryLabel: 'inward',
+      clientId: invoice.clientId,
+      clientName: invoice.clientName,
+      staffId: invoice.staffId,
+      staffName: invoice.staffName,
+      staffRole: invoice.staffRole
+    });
+    if (party.error) {
+      return res.status(400).json({ success: false, message: party.error });
+    }
+    Object.assign(invoice, party);
+    if (invoice.inwardType === 'Client') invoice.customer = party.clientName;
+    else if (invoice.inwardType === 'Employee') invoice.customer = party.staffName;
+    else if (body.name !== undefined && body.customer === undefined) invoice.customer = String(body.name || '').trim();
+    if (!String(invoice.customer || '').trim()) {
+      return res.status(400).json({ success: false, message: 'Customer / name is required' });
+    }
+
+    if (body.categoryId !== undefined || body.category !== undefined) {
+      const cleanCat = String(body.category || '').trim();
+      const catDoc = (body.categoryId || cleanCat)
+        ? await resolveCategoryRef(ExpenseCategory, { categoryId: body.categoryId, category: cleanCat })
+        : null;
+      if (body.categoryId && !catDoc) {
+        return res.status(400).json({ success: false, message: 'Selected category was not found' });
+      }
+      invoice.categoryId = catDoc ? catDoc._id : null;
+      invoice.category = catDoc ? catDoc.name : cleanCat;
+    }
+
     if (body.paidAmount !== undefined) {
       invoice.paidAmount = Math.max(0, Math.min(Number(body.paidAmount) || 0, invoice.grandTotal));
     }
@@ -266,7 +379,7 @@ export const updateSalesInvoice = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: `Sales invoice ${invoice.invoiceNumber} updated successfully`,
+      message: `Inward ${invoice.invoiceNumber} updated successfully`,
       data: invoice
     });
   } catch (error) {

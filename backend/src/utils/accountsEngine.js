@@ -8,6 +8,8 @@
  *   postJournal()  → GeneralLedger → Trial Balance / P&L / Balance Sheet / GL Book
  */
 import JournalEntry from '../models/accounts/JournalEntry.js';
+import Client from '../models/Client.js';
+import Staff from '../models/Staff.js';
 import { branchScopeMongoFilter, canUserAccessBranch, matchesBranch } from './branchHelper.js';
 
 // ---------------------------------------------------------------------
@@ -225,6 +227,63 @@ export const resolveCategoryRef = async (CatModel, { categoryId, category } = {}
     if (byName) return byName;
   }
   return null;
+};
+
+export const VALID_ENTRY_TYPES = ['Normal', 'Client', 'Employee'];
+export const normalizeEntryType = (val) => (VALID_ENTRY_TYPES.includes(val) ? val : 'Normal');
+export const formatStaffDisplayName = (s) =>
+  String(s?.name || [s?.firstName, s?.middleName, s?.lastName].filter(Boolean).join(' ') || '').trim();
+
+/** Resolves Normal / Client / Employee counterparty metadata and clears unrelated party fields. */
+export const resolveCounterparty = async ({ entryType, entryLabel = 'entry', clientId, clientName, staffId, staffName, staffRole } = {}) => {
+  const empty = { clientId: '', clientName: '', staffId: '', staffName: '', staffRole: '' };
+  if (entryType === 'Client') {
+    const rawCid = String(clientId || '').trim();
+    const rawCname = String(clientName || '').trim();
+    if (!rawCid && !rawCname) {
+      return { error: `Please select a client for a client ${entryLabel}` };
+    }
+    if (rawCid) {
+      const isObjId = HEX24_RX.test(rawCid);
+      const clientDoc = await Client.findOne(isObjId ? { $or: [{ clientId: rawCid }, { _id: rawCid }] } : { clientId: rawCid });
+      if (!clientDoc && !rawCname) {
+        return { error: 'Selected client was not found' };
+      }
+      return {
+        ...empty,
+        clientId: clientDoc ? (clientDoc.clientId || clientDoc._id.toString()) : rawCid,
+        clientName: clientDoc ? (clientDoc.company || clientDoc.name || rawCname) : rawCname
+      };
+    }
+    return { ...empty, clientName: rawCname };
+  }
+  if (entryType === 'Employee') {
+    const rawSid = String(staffId || '').trim();
+    const rawSname = String(staffName || '').trim();
+    const rawSrole = String(staffRole || '').trim();
+    if (!rawSid && !rawSname) {
+      return { error: `Please select an employee for an employee ${entryLabel}` };
+    }
+    if (rawSid) {
+      const isObjId = HEX24_RX.test(rawSid);
+      const staffDoc = await Staff.findOne(
+        isObjId
+          ? { $or: [{ _id: rawSid }, { staffCode: rawSid }, { employeeCode: rawSid }] }
+          : { $or: [{ staffCode: rawSid }, { employeeCode: rawSid }] }
+      );
+      if (!staffDoc && !rawSname) {
+        return { error: 'Selected employee was not found' };
+      }
+      return {
+        ...empty,
+        staffId: staffDoc ? staffDoc._id.toString() : rawSid,
+        staffName: staffDoc ? (formatStaffDisplayName(staffDoc) || rawSname) : rawSname,
+        staffRole: staffDoc ? String(staffDoc.role || rawSrole || '').trim() : rawSrole
+      };
+    }
+    return { ...empty, staffName: rawSname, staffRole: rawSrole };
+  }
+  return empty;
 };
 
 /**
