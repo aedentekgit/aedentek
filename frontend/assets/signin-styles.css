@@ -4429,9 +4429,18 @@ html body .table.table.table.table.table.table td.ol-candidate-cell > div > div 
 .card .empty p,.card .empty span:not(.empty__icon){font-size:13px;color:var(--muted);max-width:420px;line-height:1.5}
 
 /* Table empty row: keep headers, show empty state spanning all columns */
-html body .table.table.table.table.table.table td.cd-empty-td{width:auto!important;min-width:0!important;max-width:none!important;padding:28px 24px 32px!important;border-bottom:0!important;white-space:normal!important}
-html body .table tbody tr.cd-empty-row:hover td{background:transparent!important}
-.cd-empty-td .empty{border:0;background:transparent;margin:0;padding:24px 0}
+html body .table.table.table.table.table.table td.cd-empty-td,
+html body table.table tbody td.cd-empty-td.cd-empty-td {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding: 28px 24px 32px !important;
+  border-bottom: 0 !important;
+  white-space: normal !important;
+  text-align: center !important;
+}
+html body .table tbody tr.cd-empty-row:hover td { background: transparent !important; }
+.cd-empty-td .empty { border: 0; background: transparent; margin: 0 auto; padding: 24px 0; max-width: 520px; }
 
 /* Client tables: joined top bar (title + action button) fused with the table */
 html body .card:has(.cd-table) > .card__head{display:flex!important;align-items:center;justify-content:space-between;gap:16px;margin:0!important;padding:16px 24px!important;border-bottom:1px solid var(--line);background:var(--card)}

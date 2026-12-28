@@ -5888,14 +5888,7 @@ function RolesPage() {
             }),
             loading
               ? jsx(EmptyState, { icon: 'clock', title: 'Loading roles…', text: 'Fetching role definitions, branch scopes, and page access matrix.' })
-              : roles.length === 0
-                ? jsx(EmptyState, {
-                    icon: 'lock',
-                    title: 'No matching roles',
-                    text: 'Create a custom role or adjust your branch/scope/status filter.',
-                    action: jsx('button', { type: 'button', className: 'btn btn--primary btn--sm', onClick: () => openCreate(null), children: '+ New Role' })
-                  })
-                : jsx('div', {
+              : jsx('div', {
                     className: 'table-wrap rl-table-wrap',
                     tabIndex: 0,
                     role: 'region',
@@ -5919,7 +5912,24 @@ function RolesPage() {
                           })
                         }),
                         jsx('tbody', {
-                          children: roles.map((row, idx) => {
+                          children: roles.length === 0
+                            ? [
+                                jsx('tr', {
+                                  key: 'empty',
+                                  className: 'cd-empty-row',
+                                  children: jsx('td', {
+                                    colSpan: 9,
+                                    className: 'cd-empty-td',
+                                    children: jsx(EmptyState, {
+                                      icon: 'lock',
+                                      title: 'No matching roles',
+                                      text: 'Create a custom role or adjust your branch/scope/status filter.',
+                                      action: jsx('button', { type: 'button', className: 'btn btn--primary btn--sm', onClick: () => openCreate(null), children: '+ New Role' })
+                                    })
+                                  })
+                                })
+                              ]
+                            : roles.map((row, idx) => {
                             const visiblePages = (row.allowedPages || []).filter((p) => labelByPath[p]);
                             const allPagesEnabled = (row.hasFullAccess && visiblePages.length >= Math.max(1, allPaths.length - 3)) || (allPaths.length > 0 && visiblePages.length >= allPaths.length);
                             const pageItems = visiblePages.map((p) => ({
@@ -6985,13 +6995,7 @@ function UserLoginsPage() {
             }),
             loading
               ? jsx(EmptyState, { icon: 'clock', title: 'Loading login accounts…', text: 'Fetching portal users, assigned roles, and branch scopes.' })
-              : logins.length === 0
-                ? jsx(EmptyState, {
-                    icon: 'lock',
-                    title: 'No matching login accounts',
-                    text: 'Adjust your search/filters or add a new portal login account.'
-                  })
-                : jsx('div', {
+              : jsx('div', {
                     className: 'table-wrap rl-table-wrap',
                     tabIndex: 0,
                     role: 'region',
@@ -7013,7 +7017,23 @@ function UserLoginsPage() {
                           })
                         }),
                         jsx('tbody', {
-                          children: logins.map((row, idx) => {
+                          children: logins.length === 0
+                            ? [
+                                jsx('tr', {
+                                  key: 'empty',
+                                  className: 'cd-empty-row',
+                                  children: jsx('td', {
+                                    colSpan: 7,
+                                    className: 'cd-empty-td',
+                                    children: jsx(EmptyState, {
+                                      icon: 'lock',
+                                      title: 'No matching login accounts',
+                                      text: 'Adjust your search/filters or add a new portal login account.'
+                                    })
+                                  })
+                                })
+                              ]
+                            : logins.map((row, idx) => {
                             const rColor = roleColorMap[String(row.accessLevel || row.role).toLowerCase()] || 'primary';
                             const isSelf = myId && String(row._id) === String(myId);
                             const isActive = row.active !== false;

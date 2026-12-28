@@ -454,33 +454,33 @@ function ClientDirectoryMaster({ openId }) {
                 })
               ]
             }),
-            filtered.length
-              ? jsx('div', {
-                  className: 'table-wrap',
-                  children: jsxs('table', {
-                    className: 'table cl-table',
-                    children: [
-                      jsx('thead', {
-                        children: jsxs('tr', {
-                          children: [
-                            jsx('th', { style: { width: 56, minWidth: 56, maxWidth: 56, textAlign: 'center', paddingLeft: 8, paddingRight: 8 }, children: 'S No' }),
-                            jsx('th', { style: { width: 70, textAlign: 'center' }, children: 'Logo' }),
-                            jsx('th', { style: { width: 110, textAlign: 'center' }, children: 'Customer No' }),
-                            jsx('th', { style: { textAlign: 'center' }, children: 'Customer' }),
-                            jsx('th', { style: { textAlign: 'center' }, children: 'Group of Company' }),
-                            jsx('th', { style: { textAlign: 'center' }, children: 'Branch' }),
-                            jsx('th', { style: { textAlign: 'center' }, children: 'Primary Contact' }),
-                            jsx('th', { style: { textAlign: 'center' }, children: 'Products / Licenses' }),
-                            jsx('th', { style: { textAlign: 'center' }, children: 'Statutory GSTIN' }),
-                            jsx('th', { style: { textAlign: 'center' }, children: 'Total Billed' }),
-                            jsx('th', { style: { textAlign: 'center' }, children: 'Balance Due' }),
-                            jsx('th', { style: { textAlign: 'center', width: 90 }, children: 'Status' }),
-                            jsx('th', { style: { textAlign: 'center', width: 130 }, children: 'Action' })
-                          ]
-                        })
-                      }),
-                      jsx('tbody', {
-                        children: filtered.map((c, idx) => {
+            jsx('div', {
+              className: 'table-wrap',
+              children: jsxs('table', {
+                className: 'table cl-table',
+                children: [
+                  jsx('thead', {
+                    children: jsxs('tr', {
+                      children: [
+                        jsx('th', { style: { width: 56, minWidth: 56, maxWidth: 56, textAlign: 'center', paddingLeft: 8, paddingRight: 8 }, children: 'S No' }),
+                        jsx('th', { style: { width: 70, textAlign: 'center' }, children: 'Logo' }),
+                        jsx('th', { style: { width: 110, textAlign: 'center' }, children: 'Customer No' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Customer' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Group of Company' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Branch' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Primary Contact' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Products / Licenses' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Statutory GSTIN' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Total Billed' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Balance Due' }),
+                        jsx('th', { style: { textAlign: 'center', width: 90 }, children: 'Status' }),
+                        jsx('th', { style: { textAlign: 'center', width: 130 }, children: 'Action' })
+                      ]
+                    })
+                  }),
+                  jsx('tbody', {
+                    children: filtered.length
+                      ? filtered.map((c, idx) => {
                           const id = c.clientId || c._id || c.id;
                           const summary = c.financialSummary || { totalBilled: 0, totalPaid: 0, totalOutstanding: 0 };
                           const hasDebt = summary.totalOutstanding > 0;
@@ -630,18 +630,28 @@ function ClientDirectoryMaster({ openId }) {
                             id
                           );
                         })
-                      })
-                    ]
+                      : [
+                          jsx(
+                            'tr',
+                            {
+                              className: 'cd-empty-row',
+                              children: jsx('td', {
+                                colSpan: 13,
+                                className: 'cd-empty-td',
+                                children: jsx(EmptyState, {
+                                  icon: 'building',
+                                  title: 'No clients found',
+                                  text: 'Try adjusting your search criteria or register a new client.'
+                                })
+                              })
+                            },
+                            'empty'
+                          )
+                        ]
                   })
-                })
-              : jsx('div', {
-                  style: { padding: '32px 20px', textAlign: 'center' },
-                  children: jsx(EmptyState, {
-                    icon: 'building',
-                    title: 'No clients found',
-                    text: 'Try adjusting your search criteria or register a new client.'
-                  })
-                }),
+                ]
+              })
+            }),
             paged.pager
           ]
         })

@@ -701,7 +701,7 @@ function AcctTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, emp
         }),
         jsx('tbody', {
           children: !rows.length
-            ? [jsx('tr', { key: 'empty', children: jsx('td', { colSpan: colCount, children: jsx(EmptyState, { icon: emptyIcon || 'search', title: emptyTitle || 'Nothing to show yet', text: emptyText || '' }) }) })]
+            ? [jsx('tr', { key: 'empty', className: 'cd-empty-row', children: jsx('td', { colSpan: colCount, className: 'cd-empty-td', children: jsx(EmptyState, { icon: emptyIcon || 'search', title: emptyTitle || 'Nothing to show yet', text: emptyText || '' }) }) })]
             : rows.map((row, i) => {
             const trNode = renderRow(row, i);
             if (!hasSno && trNode && trNode.props) {
@@ -5366,25 +5366,23 @@ function ProfitLossReport() {
         title: 'Operating expenses by account',
         sub: 'Every expense account that carried a debit in the period.',
         flush: true,
-        children: (opex.byCategory || []).length
-          ? jsx(AcctTable, {
-              head: ['Code', 'Account', 'Amount'],
-              rows: opex.byCategory,
-              emptyIcon: 'card',
-              emptyTitle: 'No operating expenses',
-              emptyText: 'Nothing was posted to an expense account in this period.',
-              renderRow: (row) =>
-                jsx('tr', {
-                  'data-row': '',
-                  key: row.code,
-                  children: [
-                    jsx('td', { children: asText(row.code) }),
-                    jsx('td', { children: asText(row.name) }),
-                    jsx('td', { children: jsx('b', { children: fmtINR(row.amount) }) })
-                  ]
-                })
+        children: jsx(AcctTable, {
+          head: ['Code', 'Account', 'Amount'],
+          rows: opex.byCategory || [],
+          emptyIcon: 'card',
+          emptyTitle: 'No operating expenses',
+          emptyText: 'Nothing was posted to an expense account in this period.',
+          renderRow: (row) =>
+            jsx('tr', {
+              'data-row': '',
+              key: row.code,
+              children: [
+                jsx('td', { children: asText(row.code) }),
+                jsx('td', { children: asText(row.name) }),
+                jsx('td', { children: jsx('b', { children: fmtINR(row.amount) }) })
+              ]
             })
-          : jsx(EmptyState, { icon: 'card', title: 'No operating expenses', text: 'Nothing was posted to an expense account in this period.' })
+        })
       })
     ]
   });
