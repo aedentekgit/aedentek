@@ -1058,7 +1058,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
                           })
                         ]
                       }, inv._id || inv.invoiceNumber)
-                    ) : [jsx('tr', { key: 'empty', children: jsx('td', { colSpan: 13, children: jsx(EmptyState, { icon: 'finance', title: search ? `No invoices match "${search}"` : 'No invoices in this status', text: 'Try selecting a different filter option or clear your search query.' }) }) })]
+                    ) : [jsx('tr', { key: 'empty', className: 'cd-empty-row', children: jsx('td', { colSpan: 13, className: 'cd-empty-td', children: jsx(EmptyState, { icon: 'finance', title: search ? `No invoices match "${search}"` : 'No invoices in this status', text: 'Try selecting a different filter option or clear your search query.' }) }) })]
                   })
                 ]
               })
@@ -1488,7 +1488,7 @@ jsxs('div', {
                           })
                         ]
                       }, prop._id || prop.propagationNumber)
-                    ) : [jsx('tr', { key: 'empty', children: jsx('td', { colSpan: 11, children: jsx(EmptyState, { icon: 'deals', title: search ? `No proposals match "${search}"` : 'No proposals in this status', text: 'Try selecting a different filter option or clear your search query.' }) }) })]
+                    ) : [jsx('tr', { key: 'empty', className: 'cd-empty-row', children: jsx('td', { colSpan: 11, className: 'cd-empty-td', children: jsx(EmptyState, { icon: 'deals', title: search ? `No proposals match "${search}"` : 'No proposals in this status', text: 'Try selecting a different filter option or clear your search query.' }) }) })]
                   })
                 ]
               })

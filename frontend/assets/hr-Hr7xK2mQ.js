@@ -404,7 +404,7 @@ function RowActions({ onEdit, onDelete, editLabel = 'Edit', deleteLabel = 'Delet
   });
 }
 
-function HrTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, emptyIcon, paged }) {
+function HrTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, emptyIcon, paged, loading, loadingText }) {
   const offset = paged && paged.pagination ? paged.pagination.from - 1 : 0;
   let tableHead = Array.isArray(head) ? [...head] : head;
   const hasHead = Array.isArray(tableHead) && tableHead.length > 0;
@@ -454,7 +454,7 @@ function HrTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, empty
         jsx('thead', { children: theadElement }),
         jsx('tbody', {
           children: !rows.length
-            ? [jsx('tr', { key: 'empty', children: jsx('td', { colSpan: colCount, children: jsx(EmptyState, { icon: emptyIcon || 'search', title: emptyTitle || 'Nothing to show yet', text: emptyText || '' }) }) })]
+            ? [jsx('tr', { key: 'empty', className: 'cd-empty-row', children: jsx('td', { colSpan: colCount, className: 'cd-empty-td', children: jsx(EmptyState, loading ? { icon: 'clock', title: 'Loading…', text: loadingText || 'Fetching the latest records.' } : { icon: emptyIcon || 'search', title: emptyTitle || 'Nothing to show yet', text: emptyText || '' }) }) })]
             : rows.map((row, i) => {
             const trNode = renderRow(row, i);
             if (!hasSno && trNode && trNode.props) {
@@ -1590,9 +1590,9 @@ function GenericHrModule({ config }) {
                   ? [jsx(SearchInput, { key: 'q', value: query, onChange: setQuery, placeholder: 'Search…' }), jsx('span', { key: 'x', className: 'hr-toolbar__extra', children: config.toolbarExtra(kpiData, rows) })]
                   : jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search…' })
               }),
-              loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the latest records.' })
-              : jsx(HrTable, {
+              jsx(HrTable, {
+                  loading,
+                  loadingText: 'Fetching the latest records.',
                   head: [...config.columns.map((c) => c.head), 'Actions'],
                   rows: visible,
                   paged,
@@ -2361,9 +2361,9 @@ function StaffEmployeesPage() {
                 })
               ]
             }),
-            loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the roster.' })
-              : jsx(HrTable, {
+            jsx(HrTable, {
+                  loading,
+                  loadingText: 'Fetching the roster.',
                   head: [],
                   headNode: staffHead,
                   rows: visible,
@@ -2669,9 +2669,9 @@ function AttendancePage() {
                 })
               ]
             }),
-            loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching attendance records.' })
-              : jsx(HrTable, {
+            jsx(HrTable, {
+                  loading,
+                  loadingText: 'Fetching attendance records.',
                   head: ['Date', 'Staff', 'Role', 'Check in', 'Check out', 'Working hours', 'Status', 'Actions'],
                   rows: visible,
                   paged,
@@ -3009,9 +3009,9 @@ function LeavePage() {
             sub: `${paged.pagination ? paged.pagination.total : 0} request${paged.pagination && paged.pagination.total === 1 ? '' : 's'}`,
             tools: jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search requests…' }),
             flush: true,
-            children: loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching leave requests.' })
-              : jsx(HrTable, {
+            children: jsx(HrTable, {
+                  loading,
+                  loadingText: 'Fetching leave requests.',
                   head: ['Employee', 'Type', 'From', 'To', 'Days', 'Paid', 'LOP', 'Status', 'Actions'],
                   rows: visible,
                   paged,
@@ -3427,9 +3427,9 @@ function PayrollPage() {
         title: 'Payroll runs',
         sub: `${rows.length} run${rows.length === 1 ? '' : 's'}`,
         flush: true,
-        children: loading
-          ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching payroll runs.' })
-          : jsx(HrTable, {
+        children: jsx(HrTable, {
+              loading,
+              loadingText: 'Fetching payroll runs.',
               head: ['Period', 'Branch', 'Status', 'Employees', 'Gross', 'Deductions', 'Net', 'Actions'],
               rows,
               emptyIcon: 'finance',
@@ -3494,9 +3494,9 @@ function PayrollPage() {
             title: `Payslips · ${detail ? detail.period : ''}`,
             sub: detailLoading ? 'Loading payslips…' : `${payslips.length} payslip${payslips.length === 1 ? '' : 's'}`,
             flush: true,
-            children: detailLoading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching payslips.' })
-              : jsx(HrTable, {
+            children: jsx(HrTable, {
+                  loading: detailLoading,
+                  loadingText: 'Fetching payslips.',
                   head: ['Payslip no', 'Employee', 'Role', 'Gross', 'Earnings', 'Deductions', 'Net', 'Actions'],
                   rows: payslips,
                   emptyIcon: 'receipt',
@@ -5886,9 +5886,7 @@ function RolesPage() {
                 })
               ]
             }),
-            loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading roles…', text: 'Fetching role definitions, branch scopes, and page access matrix.' })
-              : jsx('div', {
+            jsx('div', {
                     className: 'table-wrap rl-table-wrap',
                     tabIndex: 0,
                     role: 'region',
@@ -5912,7 +5910,19 @@ function RolesPage() {
                           })
                         }),
                         jsx('tbody', {
-                          children: roles.length === 0
+                          children: loading
+                            ? [
+                                jsx('tr', {
+                                  key: 'loading',
+                                  className: 'cd-empty-row',
+                                  children: jsx('td', {
+                                    colSpan: 9,
+                                    className: 'cd-empty-td',
+                                    children: jsx(EmptyState, { icon: 'clock', title: 'Loading roles…', text: 'Fetching role definitions, branch scopes, and page access matrix.' })
+                                  })
+                                })
+                              ]
+                            : roles.length === 0
                             ? [
                                 jsx('tr', {
                                   key: 'empty',
@@ -6993,9 +7003,7 @@ function UserLoginsPage() {
                   : null
               ].filter(Boolean)
             }),
-            loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading login accounts…', text: 'Fetching portal users, assigned roles, and branch scopes.' })
-              : jsx('div', {
+            jsx('div', {
                     className: 'table-wrap rl-table-wrap',
                     tabIndex: 0,
                     role: 'region',
@@ -7017,7 +7025,19 @@ function UserLoginsPage() {
                           })
                         }),
                         jsx('tbody', {
-                          children: logins.length === 0
+                          children: loading
+                            ? [
+                                jsx('tr', {
+                                  key: 'loading',
+                                  className: 'cd-empty-row',
+                                  children: jsx('td', {
+                                    colSpan: 7,
+                                    className: 'cd-empty-td',
+                                    children: jsx(EmptyState, { icon: 'clock', title: 'Loading login accounts…', text: 'Fetching portal users, assigned roles, and branch scopes.' })
+                                  })
+                                })
+                              ]
+                            : logins.length === 0
                             ? [
                                 jsx('tr', {
                                   key: 'empty',

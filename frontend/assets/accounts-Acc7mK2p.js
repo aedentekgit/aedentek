@@ -661,7 +661,7 @@ function AcctField({ label, required, error, className, children }) {
   });
 }
 
-function AcctTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, emptyIcon, paged }) {
+function AcctTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, emptyIcon, paged, loading, loadingText }) {
   const offset = paged && paged.pagination ? paged.pagination.from - 1 : 0;
   let tableHead = Array.isArray(head) ? [...head] : head;
   const hasHead = Array.isArray(tableHead) && tableHead.length > 0;
@@ -701,7 +701,7 @@ function AcctTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, emp
         }),
         jsx('tbody', {
           children: !rows.length
-            ? [jsx('tr', { key: 'empty', className: 'cd-empty-row', children: jsx('td', { colSpan: colCount, className: 'cd-empty-td', children: jsx(EmptyState, { icon: emptyIcon || 'search', title: emptyTitle || 'Nothing to show yet', text: emptyText || '' }) }) })]
+            ? [jsx('tr', { key: 'empty', className: 'cd-empty-row', children: jsx('td', { colSpan: colCount, className: 'cd-empty-td', children: jsx(EmptyState, loading ? { icon: 'clock', title: 'Loading…', text: loadingText || 'Fetching the latest records.' } : { icon: emptyIcon || 'search', title: emptyTitle || 'Nothing to show yet', text: emptyText || '' }) }) })]
             : rows.map((row, i) => {
             const trNode = renderRow(row, i);
             if (!hasSno && trNode && trNode.props) {
@@ -1134,9 +1134,9 @@ function GenericMasterModule({ config }) {
               : null
           ]
         }),
-        loading
-          ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the latest records.' })
-          : jsx(AcctTable, {
+        jsx(AcctTable, {
+              loading,
+              loadingText: 'Fetching the latest records.',
               head: [...config.columns.map((c) => c.head), 'Actions'],
               rows: visible,
                   paged,
@@ -2421,9 +2421,9 @@ function SalesPage() {
                 })
               ]
             }),
-            loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the invoice ledger.' })
-              : jsx(AcctTable, {
+            jsx(AcctTable, {
+                  loading,
+                  loadingText: 'Fetching the invoice ledger.',
                   head: ['Invoice #', 'Customer', 'Branch', 'Date', 'Due date', 'Grand total', 'Paid', 'Outstanding', 'Payment mode', 'Status', 'Actions'],
                   rows: visible,
                   paged,
@@ -2956,9 +2956,9 @@ function ExpensesPage() {
                 })
               ]
             }),
-            loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the expense ledger.' })
-              : jsx(AcctTable, {
+            jsx(AcctTable, {
+                  loading,
+                  loadingText: 'Fetching the expense ledger.',
                   head: ['Date', 'Type', 'Name', 'Purpose', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
                   rows: visible,
                   paged,
@@ -3325,6 +3325,8 @@ function InwardExpensesPage() {
     return brs.length ? brs.join(', ') : '—';
   };
   const inwardTable = jsx(AcctTable, {
+    loading,
+    loadingText: 'Fetching stock inward.',
     head: ['Date', 'Supplier', 'Branch', 'Amount', 'Balance due', 'Status', 'Actions'],
     rows: inwardGroups,
     emptyIcon: 'archive',
@@ -3367,6 +3369,8 @@ function InwardExpensesPage() {
   });
 
   const expenseTable = jsx(AcctTable, {
+    loading,
+    loadingText: 'Fetching expenses.',
     head: ['Date', 'Name', 'Branch', 'Payment', 'Amount', 'Actions'],
     rows: expenseGroups,
     emptyIcon: 'card',
@@ -3436,9 +3440,7 @@ function InwardExpensesPage() {
               'data-side': 'inward',
               children: [
                 sideHead('Inward', `${inwardGroups.length} supplier${inwardGroups.length === 1 ? '' : 's'} · ${inwards.length} record${inwards.length === 1 ? '' : 's'}`, fmtINR(sum(inwards, 'amount'))),
-                loading
-                  ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching stock inward.' })
-                  : inwardTable
+                inwardTable
               ]
             })
           }),
@@ -3448,9 +3450,7 @@ function InwardExpensesPage() {
               'data-side': 'expense',
               children: [
                 sideHead('Expense', `${expenseGroups.length} name${expenseGroups.length === 1 ? '' : 's'} · ${expenses.length} entr${expenses.length === 1 ? 'y' : 'ies'}`, fmtINR(sum(expenses, 'amount'))),
-                loading
-                  ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching expenses.' })
-                  : expenseTable
+                expenseTable
               ]
             })
           })
@@ -3804,9 +3804,9 @@ function EmiPage() {
                 })
               ]
             }),
-            loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the EMI register.' })
-              : jsx(AcctTable, {
+            jsx(AcctTable, {
+                  loading,
+                  loadingText: 'Fetching the EMI register.',
                   head: ['EMI #', 'Product', 'Category', 'Amount', 'Initial', 'Interest', 'Processing', 'Txn fee', 'EMIs', 'Monthly EMI', 'Start', 'EMI date', 'End month', 'Outstanding', 'Status', 'Actions'],
                   rows: visible,
                   paged,
@@ -4270,9 +4270,9 @@ function CreditNotesPage() {
                 })
               ]
             }),
-            loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the credit note ledger.' })
-              : jsx(AcctTable, {
+            jsx(AcctTable, {
+                  loading,
+                  loadingText: 'Fetching the credit note ledger.',
                   head: ['Credit note #', 'Customer', 'Reference', 'Reason', 'Items', 'Total credit', 'Settlement', 'Refunded', 'Applied', 'Status', 'Actions'],
                   rows: visible,
                   paged,
@@ -4762,9 +4762,9 @@ function AssetsPage() {
                 })
               ]
             }),
-            loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the asset register.' })
-              : jsx(AcctTable, {
+            jsx(AcctTable, {
+                  loading,
+                  loadingText: 'Fetching the asset register.',
                   head: ['Asset ID', 'Name', 'Category', 'Qty', 'Payment mode', 'Purchase date', 'Purchase cost', 'Book value', 'Location', 'Status', 'Actions'],
                   rows: visible,
                   paged,
@@ -5141,9 +5141,9 @@ function AdjustmentEntryPage() {
                     jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search entry, narration…' })
                   ]
                 }),
-                loading
-                  ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the voucher register.' })
-                  : jsx(AcctTable, {
+                jsx(AcctTable, {
+                      loading,
+                      loadingText: 'Fetching the voucher register.',
                       head: ['Entry #', 'Date', 'Type', 'Reference', 'Narration', 'Debit', 'Credit', 'Amount', 'Status', 'Actions'],
                       rows: visible,
                   paged,
@@ -5412,12 +5412,12 @@ function TrialBalanceReport() {
         title: 'Trial balance',
         sub: `${rows.length} ledger account${rows.length === 1 ? '' : 's'}`,
         flush: true,
-        children: loading
-          ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Building the trial balance.' })
-          : error
-            ? jsx(AcctBanner, { children: error })
-            : jsx(AcctTable, {
-                head: ['Code', 'Account', 'Type', 'Debit', 'Credit'],
+        children: error
+          ? jsx(AcctBanner, { children: error })
+          : jsx(AcctTable, {
+              loading,
+              loadingText: 'Building the trial balance.',
+              head: ['Code', 'Account', 'Type', 'Debit', 'Credit'],
                 rows,
                 emptyIcon: 'reports',
                 emptyTitle: 'No ledger activity',
@@ -5534,12 +5534,12 @@ function GeneralLedgerReport() {
                 })
               ]
             }),
-            loading
-              ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Building the ledger book.' })
-              : error
-                ? jsx(AcctBanner, { children: error })
-                : jsx(AcctTable, {
-                    head: ['Date', 'Entry #', 'Account', 'Source', 'Reference', 'Description', 'Debit', 'Credit', 'Branch'],
+            error
+              ? jsx(AcctBanner, { children: error })
+              : jsx(AcctTable, {
+                  loading,
+                  loadingText: 'Building the ledger book.',
+                  head: ['Date', 'Entry #', 'Account', 'Source', 'Reference', 'Description', 'Debit', 'Credit', 'Branch'],
                     rows,
                     emptyIcon: 'reports',
                     emptyTitle: 'No ledger lines',

@@ -4429,8 +4429,10 @@ html body .table.table.table.table.table.table td.ol-candidate-cell > div > div 
 .card .empty p,.card .empty span:not(.empty__icon){font-size:13px;color:var(--muted);max-width:420px;line-height:1.5}
 
 /* Table empty row: keep headers, show empty state spanning all columns */
-html body .table.table.table.table.table.table td.cd-empty-td,
-html body table.table tbody td.cd-empty-td.cd-empty-td {
+html body .table.table.table.table.table.table tbody td.cd-empty-td,
+html body .table.table.table.table.table.table tbody td[colspan]:not([colspan="1"]),
+html body table.table tbody td.cd-empty-td.cd-empty-td,
+html body table.table tbody td[colspan]:not([colspan="1"]) {
   width: auto !important;
   min-width: 0 !important;
   max-width: none !important;
