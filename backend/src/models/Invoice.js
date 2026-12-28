@@ -63,6 +63,8 @@ const invoiceSchema = new mongoose.Schema(
     tax: { type: Number, default: 0, min: 0 },
     totalAmount: { type: Number, default: 0, min: 0 },
     paidAmount: { type: Number, default: 0, min: 0 },
+    advanceAmount: { type: Number, default: 0, min: 0 },
+    advanceDate: { type: String, default: '' },
     balance: { type: Number, default: 0, min: 0 },
     status: {
       type: String,
@@ -170,7 +172,9 @@ invoiceSchema.pre('save', function (next) {
 
   this.totalAmount = taxable + this.tax;
 
-  const paid = Number(this.paidAmount || 0);
+  const adv = Math.max(0, Number(this.advanceAmount || 0));
+  this.advanceAmount = adv;
+  const paid = Math.max(adv, Number(this.paidAmount || 0));
   this.paidAmount = paid;
   this.balance = Math.max(0, this.totalAmount - paid);
 

@@ -301,9 +301,13 @@ function PrintableInvoiceDoc({ invoice }) {
                     style: { display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: '800', color: '#0f172a', borderTop: '2px solid #cbd5e1', paddingTop: '8px', marginTop: '4px' },
                     children: [jsx('span', { children: 'Gross Total:' }), jsx('span', { style: { color: '#4d33b6' }, children: fmtINR(invoice.totalAmount) })]
                   }),
+                  Number(invoice.advanceAmount) > 0 && jsxs('div', {
+                    style: { display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', color: '#0f766e', fontWeight: '600' },
+                    children: [jsx('span', { children: `Advance Paid${invoice.advanceDate ? ` (${invoice.advanceDate})` : ''}:` }), jsx('span', { children: '− ' + fmtINR(invoice.advanceAmount) })]
+                  }),
                   jsxs('div', {
                     style: { display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#10b981', fontWeight: '600' },
-                    children: [jsx('span', { children: 'Amount Paid:' }), jsx('span', { children: fmtINR(invoice.paidAmount) })]
+                    children: [jsx('span', { children: 'Total Amount Paid:' }), jsx('span', { children: fmtINR(invoice.paidAmount) })]
                   }),
                   jsxs('div', {
                     style: { display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: '700', color: invoice.balance > 0 ? '#ef4444' : '#10b981', background: '#f1f5f9', padding: '6px 10px', borderRadius: '6px' },
@@ -611,7 +615,7 @@ function TaxInvoicesView({ openId, onNewInvoice }) {
 
   useEffect(() => {
     loadInvoices();
-  }, [branchFilter]);
+  }, [branchFilter, df.isFiltered, df.startDate, df.endDate]);
 
   useLiveSync(() => {
     loadInvoices({ silent: true, skipPaged: true });
@@ -1700,6 +1704,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
         ? inv.items.map((it) => ({ description: it.description || '', price: it.price, qty: it.qty, hsn: it.hsn || inv.hsn || '' }))
         : [{ description: '', price: '', qty: '', hsn: '' }],
       discountType: editing ? (normDisc === 'percentage' ? 'percent' : (normDisc || 'none')) : '', discountValue: inv.discountValue ? String(inv.discountValue) : '',
+      advanceAmount: inv.advanceAmount ? String(inv.advanceAmount) : '', advanceDate: inv.advanceDate ? String(inv.advanceDate).slice(0, 10) : '',
       companyName: inv.companyName || '', companyTagline: inv.companyTagline || '', companyContactPerson: inv.companyContactPerson || '',
       companyEmail: inv.companyEmail || '', companyPhone: inv.companyPhone || '', companyGst: inv.companyGst || '', companyPan: inv.companyPan || '',
       companyAddress: inv.companyAddress || '', companyLogo: inv.companyLogo || '',
@@ -1901,6 +1906,11 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   const taxRatio = subtotal > 0 ? taxable / subtotal : 1;
   const gstAmount = Math.round((taxable * gstRate) / 100);
   const totalAmount = taxable + gstAmount;
+  const advAmount = Math.max(0, Number(f.advanceAmount) || 0);
+  const prevAdv = editing ? Math.max(0, Number(invoice.advanceAmount || 0)) : 0;
+  const otherPaid = editing ? Math.max(0, Number(invoice.paidAmount || 0) - prevAdv) : 0;
+  const totalPaidPreview = Math.round((otherPaid + advAmount) * 100) / 100;
+  const balanceDue = Math.max(0, Math.round((totalAmount - totalPaidPreview) * 100) / 100);
   const fmt2 = (n) => (Math.round(n * 100) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
   const regimeLabel = !f.gstOption ? 'Select GST' : (noGst ? 'No GST' : (f.regime === 'INTRA' ? 'CGST+SGST' : (f.regime === 'INTER' ? 'IGST' : 'Select regime')));
 
@@ -2029,6 +2039,12 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     const items = rows.map((it, i) => ({ sNo: i + 1, description: it.description.trim(), hsn: it.hsn || f.hsn, price: Number(it.price) || 0, qty: Number(it.qty) || 0, total: lineTotal(it) }));
     const sub = items.reduce((s, it) => s + it.total, 0);
     if (f.discountType === 'flat' && Number(f.discountValue) > sub) nextErrs.discountValue = 'Discount cannot be greater than the subtotal';
+    const previewDisc = f.discountType === 'percent' ? Math.round(Math.min(sub, sub * (Number(f.discountValue) || 0) / 100) * 100) / 100 : f.discountType === 'flat' ? Math.round(Math.min(sub, Number(f.discountValue) || 0) * 100) / 100 : 0;
+    const previewGst = noGst ? 0 : Math.round(((sub - previewDisc) * gstRate) / 100);
+    const previewTotal = sub - previewDisc + previewGst;
+    if (f.advanceAmount !== '' && !(Number(f.advanceAmount) >= 0)) nextErrs.advanceAmount = 'Enter a valid advance amount';
+    else if (otherPaid + Math.max(0, Number(f.advanceAmount) || 0) > previewTotal + 0.001) nextErrs.advanceAmount = 'Advance + paid cannot exceed total amount';
+    if (String(f.advanceDate || '').trim() && !/^\d{4}-\d{2}-\d{2}$/.test(String(f.advanceDate).trim())) nextErrs.advanceDate = 'Enter a valid advance date';
 
     if (!f.companyName.trim()) nextErrs.companyName = 'Company / issuer name is required';
     if (f.companyEmail.trim() && !IB_EMAIL_RX.test(f.companyEmail.trim())) nextErrs.companyEmail = 'Company email is not valid';
@@ -2058,6 +2074,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       buyerAddress: f.buyerAddress.trim(), projectId: f.clientMode === 'registered' ? (f.projectId || '') : '', projectName: f.projectName,
       title: f.title.trim() || (items[0] && items[0].description) || 'Invoice', issueDate: f.issueDate, dueDate: f.dueDate, gstCategory, gstType, gstTaxRateId: noGst ? null : (f.gstTaxRateId || null), gstRate, hsn: f.hsn, items,
       discountType: (f.discountType === 'percent' || f.discountType === 'flat') ? f.discountType : 'none', discountValue: (f.discountType === 'percent' || f.discountType === 'flat') ? (Number(f.discountValue) || 0) : 0,
+      advanceAmount: Math.max(0, Number(f.advanceAmount) || 0), advanceDate: String(f.advanceDate || '').trim(),
       companyName: f.companyName.trim(), companyTagline: f.companyTagline.trim(), companyContactPerson: f.companyContactPerson.trim(), companyEmail: f.companyEmail.trim(),
       companyPhone: f.companyPhone.trim(),
       companyGst: f.gstOption === 'NOGST' ? '' : f.companyGst.trim().toUpperCase(),
@@ -2068,7 +2085,10 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       bankDetails: { bankName: f.bankName.trim(), accountName: f.accountName.trim(), accountType: f.accountType, accountNumber: f.accountNumber.trim(), ifsc: f.ifsc.trim().toUpperCase(),
         branch: f.branch.trim(), upiId: f.upiId.trim(), bankAddress: f.bankAddress.trim(), qrCode: f.qrCode }
     };
-    const payload = editing ? common : { ...common, subtotal: sub, gstRate, gstAmount: gst, totalAmount: sub - discountAmount + gst, paidAmount: 0, balance: sub - discountAmount + gst, status: 'Sent' };
+    const nextTotal = sub - discountAmount + gst;
+    const nextPaid = Math.round((otherPaid + Math.max(0, Number(f.advanceAmount) || 0)) * 100) / 100;
+    const nextBalance = Math.max(0, Math.round((nextTotal - nextPaid) * 100) / 100);
+    const payload = editing ? common : { ...common, subtotal: sub, gstRate, gstAmount: gst, totalAmount: nextTotal, paidAmount: nextPaid, balance: nextBalance, status: (nextTotal > 0 && nextBalance === 0) ? 'Paid' : (nextPaid > 0 ? 'Partially Paid' : 'Sent') };
     setSaving(true);
     try {
       const res = await fetch(editing ? `/api/invoices/${invoice._id}` : '/api/invoices', { method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -2090,7 +2110,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     buyerGstin: f.gstOption === 'NOGST' ? '' : f.buyerGstin, buyerPan: f.gstOption === 'NOGST' ? '' : f.buyerPan, buyerAddress: f.buyerAddress,
     title: f.title, issueDate: f.issueDate, dueDate: f.dueDate, gstCategory, gstType, hsn: f.hsn,
     items: f.items.map((it, i) => ({ sNo: i + 1, description: it.description, hsn: it.hsn || f.hsn, price: Number(it.price) || 0, qty: Number(it.qty) || 0, total: lineTotal(it) })),
-    subtotal, discountType: f.discountType, discountValue: Number(f.discountValue) || 0, discountAmount, gstRate, gstAmount, totalAmount, paidAmount: invoice ? invoice.paidAmount || 0 : 0, balance: Math.max(0, totalAmount - (invoice ? invoice.paidAmount || 0 : 0)),
+    subtotal, discountType: f.discountType, discountValue: Number(f.discountValue) || 0, discountAmount, gstRate, gstAmount, totalAmount, advanceAmount: advAmount, advanceDate: String(f.advanceDate || '').trim(), paidAmount: totalPaidPreview, balance: balanceDue,
     companyName: f.companyName, companyAddress: f.companyAddress,
     companyGst: f.gstOption === 'NOGST' ? '' : f.companyGst, companyPan: f.gstOption === 'NOGST' ? '' : f.companyPan,
     companyEmail: f.companyEmail, companyPhone: f.companyPhone, companyLogo: f.companyLogo,
@@ -2265,7 +2285,18 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       ] }),
       discountAmount > 0 ? jsxs('div', { className: 'ivb-totals__disc', children: [jsx('span', { children: f.discountType === 'percent' ? `Discount (${dVal}%)` : 'Discount' }), jsx('b', { children: '− ₹' + fmt2(discountAmount) })] }) : null,
       noGst ? null : jsxs('div', { children: [jsx('span', { children: f.regime === 'INTRA' ? `CGST + SGST (${gstRate}%)` : `Integrated GST - IGST (${gstRate}%)` }), jsx('b', { children: '+ ₹' + gstAmount.toLocaleString('en-IN') })] }),
-      jsxs('div', { className: 'ivb-totals__grand', children: [jsx('span', { children: 'Invoice total amount' }), jsx('b', { children: '₹' + fmt2(totalAmount) })] })
+      jsxs('div', { className: 'ivb-totals__grand', children: [jsx('span', { children: 'Invoice total amount' }), jsx('b', { children: '₹' + fmt2(totalAmount) })] }),
+      jsxs('div', { className: 'ivb-adv', children: [
+        jsx('span', { children: 'Advance' }),
+        jsxs('div', { className: 'ivb-adv__ctl', 'data-err-key': 'advanceAmount', children: [
+          jsx('input', { className: 'input ivb-adv__date' + (errs.advanceDate ? ' is-bad' : ''), type: 'date', 'aria-label': 'Advance date', title: 'Advance received date', value: f.advanceDate, onChange: (e) => set({ advanceDate: e.target.value }) }),
+          jsx('input', { className: 'input ivb-num ivb-adv__amt' + (errs.advanceAmount ? ' is-bad' : ''), type: 'number', min: 0, step: 'any', placeholder: '0.00', 'aria-label': 'Advance amount', title: 'Advance amount (₹)', value: f.advanceAmount, onChange: (e) => set({ advanceAmount: e.target.value }) }),
+          (errs.advanceAmount || errs.advanceDate) ? jsx('small', { className: 'field__err', children: errs.advanceAmount || errs.advanceDate }) : null
+        ] })
+      ] }),
+      advAmount > 0 ? jsxs('div', { className: 'ivb-totals__disc', children: [jsx('span', { children: 'Advance paid' + (f.advanceDate ? ` (${f.advanceDate})` : '') }), jsx('b', { children: '− ₹' + fmt2(advAmount) })] }) : null,
+      otherPaid > 0 ? jsxs('div', { className: 'ivb-totals__disc', children: [jsx('span', { children: 'Other payments recorded' }), jsx('b', { children: '− ₹' + fmt2(otherPaid) })] }) : null,
+      (advAmount > 0 || otherPaid > 0) ? jsxs('div', { className: 'ivb-totals__bal', children: [jsx('span', { children: 'Balance due' }), jsx('b', { children: '₹' + fmt2(balanceDue) })] }) : null
     ] })]),
     jsx('datalist', { id: 'ivb-hsn-list', children: hsnList.map((h) => jsx('option', { value: h }, h)) }),
     // 6-8. company, bank and signatory live in ONE container
@@ -4651,12 +4682,14 @@ function SpecSummary({ vis, invoice }) {
       row('Subtotal:', specMoney(invoice.subtotal), true),
       ...(Number(invoice.discountAmount) > 0 ? [row(invoice.discountType === 'percent' ? `Discount (${invoice.discountValue}%):` : 'Discount:', '− ' + specMoney(invoice.discountAmount), false)] : []),
       ...(specNoTax(invoice) ? [] : [row(invoice.gstType === 'CGST+SGST' ? 'CGST + SGST:' : 'IGST:', specMoney(invoice.gstAmount || 0), false)]),
-      ...(Number(invoice.paidAmount) > 0 ? [row('Paid:', specMoney(invoice.paidAmount), false)] : []),
       jsx('div', { style: { height: '1.5px', background: '#cbd5e1', margin: '4px 0 2px' } }),
       jsxs('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '4px 0' }, children: [
         jsx('span', { style: { fontSize: '15px', fontWeight: '800', color: tc('#4d33b6'), letterSpacing: '0.02em' }, children: 'TOTAL AMOUNT:' }),
         jsx('span', { style: { color: tc('#4d33b6'), fontSize: '22px', fontWeight: '900' }, children: specMoney(invoice.totalAmount) })
       ] }),
+      ...(Number(invoice.advanceAmount) > 0 ? [row(`Advance Paid${invoice.advanceDate ? ` (${invoice.advanceDate})` : ''}:`, '− ' + specMoney(invoice.advanceAmount), false)] : []),
+      ...(Number(invoice.paidAmount) - Number(invoice.advanceAmount || 0) > 0.009 ? [row('Payments Received:', '− ' + specMoney(Number(invoice.paidAmount) - Number(invoice.advanceAmount || 0)), false)] : []),
+      ...(Number(invoice.paidAmount) > 0 ? [row('Balance Due:', specMoney(Math.max(0, Number(invoice.totalAmount || 0) - Number(invoice.paidAmount || 0))), true)] : []),
       jsx('div', { style: { height: '3px', background: tc('#4d33b6'), marginTop: '2px' } })
     ]
   }) });

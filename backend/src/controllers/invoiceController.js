@@ -188,6 +188,28 @@ export const createInvoice = async (req, res, next) => {
     // otherwise an invoice could be created that every later edit rejects.
     if (!payload.issueDate) payload.issueDate = new Date().toISOString().split('T')[0];
 
+    // Validate advance payment inputs on create
+    const isYmdDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v)) && !Number.isNaN(Date.parse(v));
+    if (payload.advanceAmount !== undefined && payload.advanceAmount !== '') {
+      const adv = Number(payload.advanceAmount);
+      if (!Number.isFinite(adv) || adv < 0) {
+        return res.status(400).json({ success: false, message: 'Advance amount must be zero or more' });
+      }
+      payload.advanceAmount = Math.round(adv * 100) / 100;
+      payload.paidAmount = payload.advanceAmount;
+    } else {
+      payload.advanceAmount = 0;
+    }
+    if (payload.advanceDate !== undefined && String(payload.advanceDate || '').trim()) {
+      const advDateStr = String(payload.advanceDate).trim();
+      if (!isYmdDate(advDateStr)) {
+        return res.status(400).json({ success: false, message: 'Advance date must be a valid date (YYYY-MM-DD)' });
+      }
+      payload.advanceDate = advDateStr;
+    } else {
+      payload.advanceDate = '';
+    }
+
     // Validate what the CALLER supplied (settings-derived defaults are filled in afterwards).
     const formatError = validateInvoiceFields(payload);
     if (formatError) return res.status(400).json({ success: false, message: formatError });
@@ -249,6 +271,17 @@ export const createInvoice = async (req, res, next) => {
     } catch (e) { /* settings unavailable: fall back to model defaults */ }
 
     const invoice = new Invoice(payload);
+    invoice.validateSync();
+    // Run total calculation before validating advance against computed grand total
+    const previewSub = Array.isArray(invoice.items) ? invoice.items.reduce((a, it) => a + (Number(it.price) || 0) * (Number(it.qty === undefined ? 1 : it.qty) || 0), 0) : Number(invoice.subtotal || 0);
+    const previewDisc = computeDiscount(previewSub, invoice.discountType, invoice.discountValue);
+    const previewTaxable = Math.max(0, previewSub - previewDisc);
+    const previewZeroGst = isCreateNoGst || invoice.gstCategory === 'Without GST' || invoice.gstCategory === 'Exempt' || (!(Number(invoice.gstRate) > 0) && invoice.gstCategory !== 'B2B' && invoice.gstCategory !== 'B2C' && invoice.gstType !== 'CGST+SGST' && invoice.gstType !== 'IGST');
+    const previewTax = previewZeroGst ? 0 : Math.round((previewTaxable * Number(invoice.gstRate || 0)) / 100);
+    const previewTotal = previewTaxable + previewTax;
+    if (Number(invoice.advanceAmount || 0) > previewTotal + 0.001) {
+      return res.status(400).json({ success: false, message: 'Advance amount cannot exceed the invoice total' });
+    }
     const saved = await invoice.save();
     await syncFinanceInvoiceJournal(saved);
 
@@ -302,12 +335,15 @@ export const updateInvoice = async (req, res, next) => {
         invoice.invoiceNumber = nextInvNo;
       }
     }
+    const prevAdvance = Number(invoice.advanceAmount || 0);
+    const nonAdvancePaid = Math.max(0, Number(invoice.paidAmount || 0) - prevAdvance);
+
     const editable = ['clientName', 'title', 'issueDate', 'dueDate', 'gstCategory', 'gstType', 'buyerGstin', 'buyerPan',
       'buyerAddress', 'hsn', 'gstTaxRateId', 'notes', 'lutNumber', 'exemptionReason', 'status',
       'clientId', 'branch', 'clientMode', 'clientEmail', 'clientPhone', 'projectId', 'projectName',
       'companyName', 'companyTagline', 'companyContactPerson', 'companyEmail', 'companyPhone', 'companyGst', 'companyPan',
       'companyAddress', 'companyLogo', 'signatoryName', 'signatoryDesignation', 'signatorySeal',
-      'senderProfileId', 'bankProfileId', 'discountType', 'discountValue'];
+      'senderProfileId', 'bankProfileId', 'discountType', 'discountValue', 'advanceAmount', 'advanceDate'];
     if (body.branch !== undefined) {
       const branchRes = await validateBranchSelection(body.branch, { allowAll: false, required: true, defaultToPrimary: false });
       if (!branchRes.ok) return bad(branchRes.message);
@@ -318,6 +354,17 @@ export const updateInvoice = async (req, res, next) => {
     }
     for (const key of editable) {
       if (body[key] !== undefined) invoice[key] = typeof body[key] === 'string' ? body[key].trim() : body[key];
+    }
+    if (body.advanceAmount !== undefined) {
+      const advVal = body.advanceAmount === '' || body.advanceAmount === null ? 0 : Number(body.advanceAmount);
+      if (!Number.isFinite(advVal) || advVal < 0) return bad('Advance amount must be zero or more');
+      invoice.advanceAmount = Math.round(advVal * 100) / 100;
+      invoice.paidAmount = Math.round((nonAdvancePaid + invoice.advanceAmount) * 100) / 100;
+    }
+    if (body.advanceDate !== undefined) {
+      const advDateStr = String(body.advanceDate || '').trim();
+      if (advDateStr && !isYmd(advDateStr)) return bad('Advance date must be a valid date (YYYY-MM-DD)');
+      invoice.advanceDate = advDateStr;
     }
     if (body.bankDetails && typeof body.bankDetails === 'object') {
       const bankKeys = ['bankName', 'accountName', 'accountType', 'accountNumber', 'ifsc', 'swiftCode', 'branch', 'upiId', 'qrCode', 'bankAddress'];
@@ -376,6 +423,14 @@ export const updateInvoice = async (req, res, next) => {
       invoice.sgstAmount = invoice.gstType === 'CGST+SGST' ? gstAmount - Math.round(gstAmount / 2) : 0;
       invoice.igstAmount = invoice.gstType === 'IGST' ? gstAmount : 0;
       invoice.totalAmount = total;
+      invoice.balance = Math.max(0, total - paid);
+      if (total > 0 && invoice.balance === 0) invoice.status = 'Paid';
+      else if (paid > 0 && invoice.balance > 0) invoice.status = 'Partially Paid';
+      else if (invoice.status === 'Paid' || invoice.status === 'Partially Paid') invoice.status = 'Sent';
+    } else if (body.advanceAmount !== undefined) {
+      const total = Number(invoice.totalAmount || 0);
+      const paid = Number(invoice.paidAmount || 0);
+      if (paid > total + 0.001) return bad('Advance / paid amount cannot exceed the invoice total');
       invoice.balance = Math.max(0, total - paid);
       if (total > 0 && invoice.balance === 0) invoice.status = 'Paid';
       else if (paid > 0 && invoice.balance > 0) invoice.status = 'Partially Paid';

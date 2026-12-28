@@ -5102,7 +5102,7 @@ html body .acct-preview__row.is-bad > b{color:var(--bad)}
 
 /* ===== Invoice builder: single containers + clean alignment ===== */
 /* totals live INSIDE the line-items card, right-aligned under the Total column */
-.ivb .ivb-card .ivb-totals{width:min(380px,100%);margin:14px 0 0 auto;border:1px solid var(--line);border-radius:var(--r-tile);background:var(--card-2);align-self:auto}
+.ivb .ivb-card .ivb-totals{width:min(450px,100%);margin:14px 0 0 auto;border:1px solid var(--line);border-radius:var(--r-tile);background:var(--card-2);align-self:auto}
 /* company + bank + signatory = one container, rows split by dividers */
 .ivb .ivb-card--group{overflow:hidden}
 .ivb .ivb-sub{background:var(--card)}
@@ -5180,13 +5180,16 @@ html body .theme-calendar--days{padding:12px;z-index:99999}
 .ivb .ivb-table .ivb-amt,.ivb .ivb-table .ivb-taxamt,.ivb .ivb-table .ivb-pct{text-align:center!important;font-weight:700}
 .ivb .ivb-table .ivb-taxamt{color:var(--text)}
 
-/* Discount controls in the totals box */
-.ivb .ivb-disc{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0}
-.ivb .ivb-disc__ctl{display:flex;gap:8px;align-items:center}
+/* Discount & Advance controls in the totals box */
+.ivb .ivb-disc,.ivb .ivb-adv{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;flex-wrap:wrap}
+.ivb .ivb-disc__ctl,.ivb .ivb-adv__ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .ivb .ivb-disc__ctl .select{min-width:130px}
-.ivb .ivb-disc__ctl .input{width:110px;text-align:center}
-.ivb .ivb-totals__disc{display:flex;justify-content:space-between}
+.ivb .ivb-disc__ctl .input,.ivb .ivb-adv__amt{width:116px;text-align:center}
+.ivb .ivb-adv__date{width:146px}
+.ivb .ivb-totals__disc,.ivb .ivb-totals__bal{display:flex;justify-content:space-between;align-items:center}
 .ivb .ivb-totals__disc b{color:var(--good,#14806f)}
+.ivb .ivb-totals__bal{padding-top:6px;border-top:1px dashed var(--line);font-size:14.5px!important;font-weight:700}
+.ivb .ivb-totals__bal b{color:var(--text);font-size:16px}
 
 /* Saved-profile rows: the default row keeps an empty star slot so Edit / Delete line up in every row */
 html body .tl-act-slots{gap:0}
