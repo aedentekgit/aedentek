@@ -1492,7 +1492,7 @@
     _branchObsLock = true;
     try {
       const path = (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
-      const onBranchesMaster = /\/hr\/branches(\/|$)|\/branches(\/|$)/i.test(path);
+      if (/\/hr\/branches(\/|$)|\/branches(\/|$)/i.test(path)) return;
       document.querySelectorAll('table').forEach((table) => {
         if (table.closest('.rl-page')) return; // Roles & Access renders CircleBadgeStack natively
         if (table.querySelector('tbody input, tbody select, tbody textarea')) return;
@@ -1501,7 +1501,6 @@
         ths.forEach((th, i) => {
           const hTxt = (th.textContent || '').trim();
           if (/^(office\s+)?branch(es)?(\s+scope)?$/i.test(hTxt)) {
-            if (onBranchesMaster && i === 0) return;
             colIndices.push(i);
             th.classList.add('tl-branch-th');
           }
@@ -1526,9 +1525,6 @@
               delete cell.dataset.tlBrRaw;
               return;
             }
-            const existingStack = cell.querySelector(':scope > .tl-branch-circles');
-            if (cell.dataset.tlBrRaw === raw && existingStack) return;
-
             const tokens = (window.TesslyBranch && typeof window.TesslyBranch.splitList === 'function')
               ? window.TesslyBranch.splitList(raw)
               : raw.split(',').map((s) => s.trim()).filter(Boolean);
@@ -1536,7 +1532,16 @@
 
             const isAll = tokens.some((t) => /^all(\s+branches)?$/i.test(t));
             const canonical = isAll ? 'All Branches' : tokens.join(', ');
+            const visible = tokens.length > 3 ? tokens.slice(0, 2) : tokens;
+            const getBrColor = (name) => (window.TesslyBranch && typeof window.TesslyBranch.getColor === 'function')
+              ? window.TesslyBranch.getColor(name)
+              : '';
+            const existingStack = cell.querySelector(':scope > .tl-branch-circles');
+            const colorSig = isAll ? 'ALL' : visible.map((bName) => getBrColor(bName)).join('|');
+            if (cell.dataset.tlBrRaw === raw && cell.dataset.tlBrColor === colorSig && existingStack) return;
+
             cell.dataset.tlBrRaw = raw;
+            cell.dataset.tlBrColor = colorSig;
             cell.classList.add('tl-branch-td', 'rl-circle-cell');
 
             const stack = existingStack || document.createElement('div');
@@ -1553,12 +1558,22 @@
               c.textContent = 'ALL';
               stack.appendChild(c);
             } else {
-              const visible = tokens.length > 3 ? tokens.slice(0, 2) : tokens;
               const extra = tokens.length > 3 ? tokens.length - 2 : 0;
               visible.forEach((bName) => {
                 const c = document.createElement('span');
                 c.className = 'rl-circle rl-circle--item';
                 c.setAttribute('title', bName);
+                const brCol = getBrColor(bName);
+                if (/^#[0-9a-f]{6}$/i.test(brCol)) {
+                  const num = parseInt(brCol.slice(1), 16);
+                  const dR = Math.max(0, (num >> 16) - 28);
+                  const dG = Math.max(0, ((num >> 8) & 0xff) - 28);
+                  const dB = Math.max(0, (num & 0xff) - 28);
+                  const darkCol = '#' + (0x1000000 + dR * 0x10000 + dG * 0x100 + dB).toString(16).slice(1);
+                  c.style.background = 'linear-gradient(135deg, ' + brCol + ', ' + darkCol + ')';
+                  const yiq = (((num >> 16) * 299) + (((num >> 8) & 0xff) * 587) + ((num & 0xff) * 114)) / 1000;
+                  c.style.color = yiq >= 150 ? '#111827' : '#ffffff';
+                }
                 c.textContent = toBranchShortCode(bName);
                 stack.appendChild(c);
               });
@@ -1588,6 +1603,10 @@
     if (relevant) enhanceBranchTables();
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   enhanceBranchTables();
+
+  window.addEventListener('tessly:branch', function () {
+    enhanceBranchTables();
+  });
 
   // ---------------------------------------------------------------------
   // Global country -> currency symbol. Choosing a country in
@@ -1834,24 +1853,58 @@
     ).toString(16).slice(1);
   }
 
-  function applyGlobalTheme(cfg) {
-    cfg = cfg || {};
+  var _baseThemeCfg = null;
+  function readBaseThemeCfg() {
+    if (_baseThemeCfg) return _baseThemeCfg;
+    try {
+      var b = JSON.parse(localStorage.getItem('tessly:base-theme-config') || 'null');
+      if (b && typeof b === 'object') { _baseThemeCfg = b; return b; }
+      var legacy = JSON.parse(localStorage.getItem('tessly:theme-config') || 'null');
+      if (legacy && typeof legacy === 'object') { _baseThemeCfg = legacy; return legacy; }
+    } catch (e) {}
+    return { primaryColor: DEFAULT_PRIMARY, secondaryColor: DEFAULT_SECONDARY, headerFont: DEFAULT_HEADER_FONT, paragraphFont: DEFAULT_PARAGRAPH_FONT };
+  }
+
+  function resolveActiveBranchColor() {
+    try {
+      if (window.TesslyBranch && typeof window.TesslyBranch.activeThemeColor === 'function') {
+        var col = window.TesslyBranch.activeThemeColor();
+        if (col && /^#[0-9a-f]{6}$/i.test(col)) return col.toLowerCase();
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function applyGlobalTheme(cfg, opts) {
+    var fromBranch = Boolean(opts && opts.fromBranch);
+    if (!fromBranch && cfg && typeof cfg === 'object' && Object.keys(cfg).length) {
+      _baseThemeCfg = Object.assign({}, readBaseThemeCfg(), cfg);
+      try { localStorage.setItem('tessly:base-theme-config', JSON.stringify(_baseThemeCfg)); } catch (e) {}
+    }
+    var base = readBaseThemeCfg();
+    var merged = Object.assign({}, base, cfg || {});
     var isDark = document.documentElement.dataset.theme === 'dark';
-    var pCol = normHex(cfg.primaryColor, DEFAULT_PRIMARY);
-    var sCol = normHex(cfg.secondaryColor, DEFAULT_SECONDARY);
-    var hFont = (cfg.headerFont && cfg.headerFont.trim()) || DEFAULT_HEADER_FONT;
-    var pFont = (cfg.paragraphFont && cfg.paragraphFont.trim()) || DEFAULT_PARAGRAPH_FONT;
+    var basePrimary = normHex(merged.primaryColor, DEFAULT_PRIMARY);
+    var baseSecondary = normHex(merged.secondaryColor, DEFAULT_SECONDARY);
+    var branchCol = resolveActiveBranchColor();
+    var pCol = branchCol || basePrimary;
+    var sCol = branchCol ? adjustBrightness(branchCol, -18) : baseSecondary;
+    var hFont = (merged.headerFont && merged.headerFont.trim()) || DEFAULT_HEADER_FONT;
+    var pFont = (merged.paragraphFont && merged.paragraphFont.trim()) || DEFAULT_PARAGRAPH_FONT;
 
     var style = document.documentElement.style;
 
     if (isDark) {
-      // In dark mode: ensure high-contrast accessible pastel/bright violet
-      style.setProperty('--primary', '#b88bf8');
-      style.setProperty('--primary-ink', '#e9d5ff');
+      // In dark mode: ensure high-contrast accessible accent (uses brightened branch color when active)
+      var darkPrimary = branchCol ? adjustBrightness(branchCol, 55) : '#b88bf8';
+      var darkInk = branchCol ? adjustBrightness(branchCol, 95) : '#e9d5ff';
+      var darkSec = branchCol ? adjustBrightness(branchCol, 35) : '#9076fa';
+      style.setProperty('--primary', darkPrimary);
+      style.setProperty('--primary-ink', darkInk);
       style.setProperty('--on-primary', '#150928');
-      style.setProperty('--secondary', '#9076fa');
+      style.setProperty('--secondary', darkSec);
       style.setProperty('--secondary-ink', '#dcd2fe');
-      style.setProperty('--primary-contrast', contrastOn('#b88bf8', '#150928'));
+      style.setProperty('--primary-contrast', contrastOn(darkPrimary, '#150928'));
     } else {
       style.setProperty('--primary', pCol);
       style.setProperty('--primary-ink', adjustBrightness(pCol, -25));
@@ -1876,17 +1929,20 @@
         secondaryColor: sCol,
         headerFont: hFont,
         paragraphFont: pFont,
-        mode: cfg.mode || '',
-        type: cfg.type || ''
+        mode: merged.mode || '',
+        type: merged.type || ''
       }));
     } catch (e) {}
 
     window.dispatchEvent(new CustomEvent('tessly:theme-applied', {
-      detail: { primary: pCol, secondary: sCol, headerFont: hFont, paragraphFont: pFont, isDark: isDark }
+      detail: { primary: pCol, secondary: sCol, branchColor: branchCol, headerFont: hFont, paragraphFont: pFont, isDark: isDark }
     }));
   }
 
   window.__tlApplyTheme = applyGlobalTheme;
+  window.addEventListener('tessly:branch', function () {
+    applyGlobalTheme(readBaseThemeCfg(), { fromBranch: true });
+  });
 
   // ---------------------------------------------------------------------
   // GLOBAL TABLE-HEADER THEME
@@ -2209,8 +2265,7 @@
     for (var i = 0; i < mutations.length; i++) {
       if (mutations[i].attributeName === 'data-theme') {
         try {
-          var c = JSON.parse(localStorage.getItem('tessly:theme-config') || '{}');
-          applyGlobalTheme(c);
+          applyGlobalTheme(readBaseThemeCfg(), { fromBranch: true });
         } catch (_) {}
       }
     }

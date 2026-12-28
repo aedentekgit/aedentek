@@ -595,9 +595,10 @@ const HR_MODULE_CONFIG = {
     formTitle: 'Add branch',
     formSub: 'Renaming a branch updates the employees and leave types that use it.',
     needsStaff: false,
-    initial: () => ({ logo: '', name: '', city: '', address: '', phone: '', email: '', manager: '', ipRestrictionMode: '', allowedIps: [], status: 'Active', isDefault: false }),
+    initial: () => ({ logo: '', themeColor: '', name: '', city: '', address: '', phone: '', email: '', manager: '', ipRestrictionMode: '', allowedIps: [], status: 'Active', isDefault: false }),
     fields: [
       { name: 'logo', label: 'Branch logo', type: 'image', span: 'span-2' },
+      { name: 'themeColor', label: 'Branch color theme', type: 'color', span: 'span-2', description: 'Applies to this branch badge and switches the CRM color theme when this branch is selected.' },
       textField('name', 'Branch name', { required: true, placeholder: 'Bandra' }),
       textField('city', 'City', { placeholder: 'Mumbai' }),
       textField('manager', 'Branch manager', { placeholder: 'Full name' }),
@@ -626,6 +627,7 @@ const HR_MODULE_CONFIG = {
     ],
     payload: (values) => ({
       logo: values.logo || '',
+      themeColor: String(values.themeColor || '').trim().toLowerCase(),
       name: values.name.trim(),
       city: (values.city || '').trim(),
       manager: (values.manager || '').trim(),
@@ -650,12 +652,19 @@ const HR_MODULE_CONFIG = {
         cell: (r) =>
           jsx('span', {
             className: 'branch-logo-thumb branch-logo-thumb--cell',
+            style: r.themeColor ? { borderColor: r.themeColor, boxShadow: `0 0 0 2px ${r.themeColor}22`, color: r.themeColor } : undefined,
             children: r.logo ? jsx('img', { src: r.logo, alt: `${r.name} logo` }) : jsx(Icon, { name: 'building' })
           })
       },
       {
         head: 'Branch',
-        cell: (r) => jsx('b', { children: r.name })
+        cell: (r) => jsxs('span', {
+          className: 'branch-name-cell',
+          children: [
+            r.themeColor ? jsx('span', { className: 'branch-color-dot', style: { background: r.themeColor }, title: `Theme: ${r.themeColor.toUpperCase()}` }) : null,
+            jsx('b', { children: r.name })
+          ]
+        })
       },
       {
         head: 'Address',
@@ -1292,6 +1301,78 @@ function GenericHrModule({ config }) {
           ...staff.options.map((opt) => jsx('option', { value: opt.value, key: opt.value, children: opt.label }))
         ]
       );
+    }
+    if (field.type === 'color') {
+      const BRANCH_SWATCHES = ['#7627c4', '#4d33b6', '#2563eb', '#0891b2', '#0f766e', '#16a34a', '#d97706', '#dc2626', '#db2777'];
+      const curHex = String(value || '').trim().toLowerCase();
+      const validHex = /^#[0-9a-f]{6}$/.test(curHex) ? curHex : '';
+      return jsxs('div', {
+        className: 'branch-color-field',
+        'data-testid': 'branch-color-picker',
+        children: [
+          jsxs('div', {
+            className: 'branch-color-swatches',
+            role: 'radiogroup',
+            'aria-label': 'Branch theme presets',
+            children: [
+              ...BRANCH_SWATCHES.map((hex) =>
+                jsx('button', {
+                  key: hex,
+                  type: 'button',
+                  role: 'radio',
+                  'aria-checked': String(validHex === hex),
+                  title: hex.toUpperCase(),
+                  className: 'branch-color-sw' + (validHex === hex ? ' is-on' : ''),
+                  style: { background: hex },
+                  onClick: () => setValue(field.name, hex),
+                  children: validHex === hex
+                    ? jsx(Icon, { name: 'check' })
+                    : null
+                })
+              ),
+              jsxs('div', {
+                className: 'branch-color-hex',
+                title: 'Pick custom hex color',
+                children: [
+                  jsxs('span', {
+                    className: 'branch-color-wheel-wrap',
+                    style: validHex ? { background: validHex } : undefined,
+                    children: [
+                      jsx('input', {
+                        type: 'color',
+                        className: 'branch-color-wheel',
+                        'aria-label': 'Choose custom branch color',
+                        value: validHex || '#7627c4',
+                        onChange: (ev) => setValue(field.name, ev.target.value.toLowerCase())
+                      }),
+                      jsx('span', { className: 'branch-color-wheel-dot', style: { background: validHex || '#7627c4' } })
+                    ]
+                  }),
+                  jsx('input', {
+                    type: 'text',
+                    className: 'branch-color-input',
+                    value: value || '',
+                    placeholder: 'Default',
+                    maxLength: 7,
+                    spellCheck: false,
+                    'aria-label': 'Branch theme hex code',
+                    onChange: (ev) => setValue(field.name, ev.target.value.trim())
+                  })
+                ]
+              }),
+              validHex
+                ? jsx('button', {
+                    type: 'button',
+                    className: 'btn btn--sm btn--ghost',
+                    onClick: () => setValue(field.name, ''),
+                    children: 'Use default'
+                  })
+                : null
+            ]
+          }),
+          field.description ? jsx('small', { className: 'faint', children: field.description }) : null
+        ]
+      });
     }
     if (field.type === 'image') {
       const onPick = (ev) => {
@@ -5040,17 +5121,29 @@ function CircleBadgeStack({ isAll, items, allTitle, kind }) {
     'data-circle-kind': kind,
     title: fullTooltip,
     children: [
-      ...visible.map((it, idx) =>
-        jsx(
+      ...visible.map((it, idx) => {
+        const bCol = String(it.themeColor || (window.TesslyBranch?.getColor?.(it.label) || '')).trim();
+        let circleStyle;
+        if (/^#[0-9a-f]{6}$/i.test(bCol)) {
+          const num = parseInt(bCol.slice(1), 16);
+          const dR = Math.max(0, (num >> 16) - 28);
+          const dG = Math.max(0, ((num >> 8) & 0xff) - 28);
+          const dB = Math.max(0, (num & 0xff) - 28);
+          const darkCol = '#' + (0x1000000 + dR * 0x10000 + dG * 0x100 + dB).toString(16).slice(1);
+          const yiq = (((num >> 16) * 299) + (((num >> 8) & 0xff) * 587) + ((num & 0xff) * 114)) / 1000;
+          circleStyle = { background: `linear-gradient(135deg, ${bCol}, ${darkCol})`, color: yiq >= 150 ? '#111827' : '#ffffff' };
+        }
+        return jsx(
           'span',
           {
             key: `${it.key || it.code}-${idx}`,
             className: 'rl-circle rl-circle--item',
+            style: circleStyle,
             title: it.label,
             children: it.code
           }
-        )
-      ),
+        );
+      }),
       extra > 0
         ? jsx('span', {
             key: '__more',

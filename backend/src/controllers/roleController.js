@@ -551,6 +551,7 @@ export const getAllRoles = async (req, res, next) => {
       _id: b._id,
       name: b.name,
       code: b.code || '',
+      themeColor: String(b.themeColor || '').trim(),
       isDefault: Boolean(b.isDefault)
     }));
 

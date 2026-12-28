@@ -60,6 +60,16 @@ const applyBranchIpPolicy = (body = {}, existingDoc = null) => {
   return { ok: true, ipRestrictionMode: mode, allowedIps };
 };
 
+const normalizeBranchThemeColor = (raw, existingDoc = null) => {
+  if (raw === undefined) return { ok: true, themeColor: existingDoc?.themeColor || '' };
+  const val = String(raw ?? '').trim().toLowerCase();
+  if (!val) return { ok: true, themeColor: '' };
+  if (!/^#[0-9a-f]{6}$/.test(val)) {
+    return { ok: false, message: 'Branch color theme must be a valid 6-digit hex color (e.g. #7627c4).' };
+  }
+  return { ok: true, themeColor: val };
+};
+
 const ENTITY = 'Branch';
 const isDuplicate = (error) => error && error.code === 11000;
 const duplicate = (res) =>
@@ -141,6 +151,7 @@ export const getBranchOptions = async (req, res, next) => {
       id: String(d._id),
       name: d.name,
       code: String(d.code || '').trim(),
+      themeColor: String(d.themeColor || '').trim(),
       isDefault: Boolean(d.isDefault)
     }));
     const defaultBranchDoc = filteredDocs.find((d) => d.isDefault) || filteredDocs[0] || null;
@@ -214,6 +225,11 @@ export const createBranch = async (req, res, next) => {
     }
     payload.ipRestrictionMode = ipCheck.ipRestrictionMode;
     payload.allowedIps = ipCheck.allowedIps;
+    const colorCheck = normalizeBranchThemeColor(payload.themeColor);
+    if (!colorCheck.ok) {
+      return res.status(400).json({ success: false, message: colorCheck.message });
+    }
+    payload.themeColor = colorCheck.themeColor;
 
     const wantsDefault = payload.isDefault === true || payload.isDefault === 'true';
     if (wantsDefault) {
@@ -242,6 +258,11 @@ export const updateBranch = async (req, res, next) => {
     }
     cleanBody.ipRestrictionMode = ipCheck.ipRestrictionMode;
     cleanBody.allowedIps = ipCheck.allowedIps;
+    const colorCheck = normalizeBranchThemeColor(cleanBody.themeColor, doc);
+    if (!colorCheck.ok) {
+      return res.status(400).json({ success: false, message: colorCheck.message });
+    }
+    cleanBody.themeColor = colorCheck.themeColor;
 
     if (cleanBody.isDefault === true || cleanBody.isDefault === 'true') {
       await Branch.updateMany({ _id: { $ne: doc._id } }, { isDefault: false });

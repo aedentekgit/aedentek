@@ -13,6 +13,7 @@
     branchItems: [],
     nameToId: {},
     idToName: {},
+    nameToColor: {},
     defaultBranch: '',
     defaultBranchId: '',
     userBranchIds: [],
@@ -49,14 +50,22 @@
     return out;
   }
 
+  function normalizeHexColor(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    return /^#[0-9a-f]{6}$/.test(s) ? s : '';
+  }
+
   function syncBranchMaps(items) {
     var n2i = {};
     var i2n = {};
+    var n2c = {};
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (!it || !it.name) continue;
       var id = String(it._id || it.id || '').trim();
       var nm = String(it.name).trim();
+      var col = normalizeHexColor(it.themeColor);
+      if (col) n2c[nm.toLowerCase()] = col;
       if (id) {
         n2i[nm.toLowerCase()] = id;
         i2n[id] = nm;
@@ -64,6 +73,13 @@
     }
     state.nameToId = n2i;
     state.idToName = i2n;
+    state.nameToColor = n2c;
+  }
+
+  function getColor(branchName) {
+    var key = String(branchName || '').trim().toLowerCase();
+    if (!key || ALL_RX.test(key)) return '';
+    return state.nameToColor[key] || '';
   }
 
   function resolveIds(rawBranch) {
@@ -193,6 +209,7 @@
       userBranchIds: state.userBranchIds.slice(),
       defaultBranch: defName,
       defaultBranchId: (defItem && defItem._id) || state.defaultBranchId || '',
+      activeThemeColor: getColor(active),
       loaded: state.loaded
     };
   }
@@ -337,6 +354,8 @@
     get: function () { return snapshot().activeBranch; },
     list: function () { return snapshot().branches; },
     items: function () { return snapshot().branchItems; },
+    getColor: getColor,
+    activeThemeColor: function () { return snapshot().activeThemeColor; },
     allowAll: hasAllBranchesAccess,
     isLocked: isBranchLocked,
     defaultBranch: function () { return snapshot().defaultBranch; },

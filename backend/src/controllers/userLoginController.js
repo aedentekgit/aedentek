@@ -69,7 +69,8 @@ export const getAllLogins = async (req, res, next) => {
       _id: String(b._id),
       id: String(b._id),
       name: b.name,
-      code: (b.code || toBranchCode(b.name)).toUpperCase().slice(0, 3)
+      code: (b.code || toBranchCode(b.name)).toUpperCase().slice(0, 3),
+      themeColor: String(b.themeColor || '').trim()
     }));
 
     const actorIsSuper = isSuperAdminUser(req.user);
