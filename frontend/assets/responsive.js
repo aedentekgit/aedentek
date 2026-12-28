@@ -40,9 +40,24 @@
 
   function labelTable(table) {
     var labels = headerLabels(table);
-    if (!labels || labels.length < 3) return;
-    if (table.getAttribute('data-rt') !== 'cards') table.setAttribute('data-rt', 'cards');
+    if (!labels || labels.length < 2) return;
     var bodies = table.tBodies;
+    var hasDataRows = false;
+    for (var b0 = 0; b0 < bodies.length; b0++) {
+      var rows0 = bodies[b0].rows;
+      for (var r0 = 0; r0 < rows0.length; r0++) {
+        var cells0 = rows0[r0].cells;
+        if (cells0.length === 1 && ((cells0[0].colSpan || 1) > 1 || cells0[0].querySelector('.empty') || cells0[0].classList.contains('cd-empty-td'))) {
+          continue;
+        }
+        if (rows0[r0].classList.contains('cd-empty-row')) continue;
+        hasDataRows = true;
+        break;
+      }
+      if (hasDataRows) break;
+    }
+    var targetMode = (hasDataRows && labels.length >= 3) ? 'cards' : 'empty';
+    if (table.getAttribute('data-rt') !== targetMode) table.setAttribute('data-rt', targetMode);
     for (var b = 0; b < bodies.length; b++) {
       var rows = bodies[b].rows;
       for (var r = 0; r < rows.length; r++) {
@@ -70,6 +85,8 @@
     toggle(wrap, 'data-scroll-x', over);
     toggle(wrap, 'data-scroll-start', over && wrap.scrollLeft > 2);
     toggle(wrap, 'data-scroll-end', over && wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 2);
+    if (over && !wrap.hasAttribute('tabindex')) wrap.setAttribute('tabindex', '0');
+    if (over && !wrap.hasAttribute('role')) wrap.setAttribute('role', 'region');
     if (over && !wrap.__rtScroll) {
       wrap.__rtScroll = true;
       wrap.addEventListener('scroll', function () { flagScroll(wrap); }, { passive: true });
