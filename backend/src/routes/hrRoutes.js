@@ -58,7 +58,7 @@ const router = express.Router();
 const STAFF_FINANCIAL_FIELDS = [
   'basic', 'hra', 'transportAllowance', 'telephoneAllowance', 'foodAllowance', 'specialAllowance',
   'otherEarnings', 'otherDeductions', 'salary', 'netSalary',
-  'bankName', 'accountNumber', 'ifscCode', 'iban'
+  'bankName', 'bankBranch', 'accountNumber', 'ifscCode', 'iban'
 ];
 const canSeeSalary = (user) =>
   isSuperAdminUser(user) ||

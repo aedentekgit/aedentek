@@ -550,7 +550,7 @@ export const updateStaff = async (req, res, next) => {
       'nationality', 'bloodGroup', 'department', 'role', 'roleId', 'branch', 'branchRef', 'shift', 'shiftName',
       'employmentType', 'joiningDate', 'status', 'basic', 'hra', 'transportAllowance',
       'telephoneAllowance', 'foodAllowance', 'specialAllowance', 'otherEarnings', 'otherDeductions',
-      'bankName', 'accountNumber', 'ifscCode', 'iban', 'createLogin', 'username', 'accessLevel',
+      'bankName', 'bankBranch', 'accountNumber', 'ifscCode', 'iban', 'createLogin', 'username', 'accessLevel',
       'biometricId', 'photo'
     ];
 

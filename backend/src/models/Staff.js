@@ -58,6 +58,7 @@ const staffSchema = new mongoose.Schema({
 
   // ---- Bank settlement ----
   bankName: { type: String, default: '' },
+  bankBranch: { type: String, default: '' },
   accountNumber: { type: String, default: '' },
   ifscCode: { type: String, default: '' },
   iban: { type: String, default: '' },

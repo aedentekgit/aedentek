@@ -1666,7 +1666,7 @@ const STAFF_GROUPS = [
     fields: ['department', 'role', 'branch', 'shift', 'employmentType', 'joiningDate', 'status', 'biometricId']
   },
   { label: 'Salary elements', fields: STAFF_NUMERIC },
-  { label: 'Bank settlement', fields: ['bankName', 'accountNumber', 'ifscCode', 'iban'] },
+  { label: 'Bank settlement', fields: ['bankName', 'bankBranch', 'accountNumber', 'ifscCode', 'iban'] },
   { label: 'Portal access', fields: ['createLogin', 'accessLevel', 'username', 'password'] }
 ];
 
@@ -1943,7 +1943,7 @@ function renderStaffField(key, ctx) {
                 return staffSelect('salutation', 'Salutation', ['', 'Mr', 'Mrs', 'Ms', 'Dr'], isEdit ? (staff && staff.salutation ? staff.salutation : '') : 'Mr');
               }
               const numeric = STAFF_NUMERIC.indexOf(key) >= 0;
-              const LABELS = { dob: 'Date of birth', ifscCode: 'IFSC code', iban: 'IBAN', biometricId: 'Biometric ID', hra: 'HRA' };
+              const LABELS = { dob: 'Date of birth', bankBranch: 'Bank branch', ifscCode: 'IFSC code', iban: 'IBAN', biometricId: 'Biometric ID', hra: 'HRA' };
               const label = LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
               const value = staff && staff[key] !== undefined && staff[key] !== null ? staff[key] : '';
               return jsx(
@@ -2180,7 +2180,7 @@ function StaffFormPage({ editId }) {
     subtitle: [snap.role, snap.department].filter(Boolean).join(' · ') || 'Role not set',
     tabs: [
       { label: 'Employment', rows: [['Branch', snap.branch], ['Type', snap.employmentType], ['Joining date', snap.joiningDate], ['Status', snap.status], ['Biometric ID', snap.biometricId]] },
-      { label: 'Salary', rows: [['Basic', snap.basic ? fmtINR(num(snap.basic)) : ''], ['Total earnings', earnings ? fmtINR(earnings) : ''], ['Deductions', snap.otherDeductions ? fmtINR(num(snap.otherDeductions)) : ''], ['Net monthly', earnings ? fmtINR(gross) : ''], ['Bank', snap.bankName]] },
+      { label: 'Salary', rows: [['Basic', snap.basic ? fmtINR(num(snap.basic)) : ''], ['Total earnings', earnings ? fmtINR(earnings) : ''], ['Deductions', snap.otherDeductions ? fmtINR(num(snap.otherDeductions)) : ''], ['Net monthly', earnings ? fmtINR(gross) : ''], ['Bank', snap.bankName], ['Bank branch', snap.bankBranch]] },
       { label: 'Portal', rows: [['Login role', selectedAccessRole], ['Username', snap.username || (staff && staff.username) || ''], ['Login', (snap.createLogin !== undefined ? snap.createLogin : (staff && staff.createLogin)) ? 'Enabled' : 'Not created']] }
     ]
   });
@@ -3210,6 +3210,12 @@ function PayslipDoc({ run, slip }) {
                 className: 'hr-payslip__line',
                 children: [jsx('span', { children: 'Bank' }), jsx('b', { children: asText(bank.bankName) })]
               }),
+              bank.bankBranch
+                ? jsxs('div', {
+                    className: 'hr-payslip__line',
+                    children: [jsx('span', { children: 'Bank branch' }), jsx('b', { children: asText(bank.bankBranch) })]
+                  })
+                : null,
               jsxs('div', {
                 className: 'hr-payslip__line',
                 children: [jsx('span', { children: 'Account' }), jsx('b', { children: asText(bank.accountNumber) })]

@@ -278,6 +278,7 @@ export const computePayslip = ({
     attendance: { present, late, absent: absentDays, halfDay, onLeave },
     bank: {
       bankName: staff?.bankName || '',
+      bankBranch: staff?.bankBranch || '',
       accountNumber: staff?.accountNumber || '',
       ifscCode: staff?.ifscCode || staff?.iban || ''
     },

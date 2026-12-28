@@ -32,6 +32,7 @@ const payslipSchema = new mongoose.Schema({
   },
   bank: {
     bankName: { type: String, default: '' },
+    bankBranch: { type: String, default: '' },
     accountNumber: { type: String, default: '' },
     ifscCode: { type: String, default: '' }
   }
