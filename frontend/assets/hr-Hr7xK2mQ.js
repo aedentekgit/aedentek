@@ -2296,7 +2296,6 @@ function StaffEmployeesPage() {
       jsx(SortHead, { key: 'role', label: 'Role', field: 'role', sort, onSort }),
       jsx(SortHead, { key: 'department', label: 'Department', field: 'department', sort, onSort }),
       jsx(SortHead, { key: 'branch', label: 'Branch', field: 'branch', sort, onSort }),
-      jsx('th', { key: 'login', children: 'Login Access' }),
       jsx('th', { key: 'status', children: 'Status' }),
       jsx(SortHead, { key: 'salary', label: 'Salary', field: 'salary', sort, onSort, className: 'num' }),
       jsx('th', { key: 'actions', children: 'Actions' })
@@ -2401,20 +2400,6 @@ function StaffEmployeesPage() {
                         jsx('td', { children: asText(row.role) }),
                         jsx('td', { children: asText(row.department) }),
                         jsx('td', { children: asText(row.branch) }),
-                        jsx('td', {
-                          children: row.createLogin && row.username
-                            ? jsxs('span', {
-                                className: 'li__main',
-                                children: [
-                                  jsx(StatusPill, {
-                                    kind: (row.accessLevel === 'Admin' || row.accessLevel === 'Super Admin') ? 'info' : (row.accessLevel === 'Manager' ? 'warn' : 'good'),
-                                    children: displayRoleName(row.accessLevel || 'Staff')
-                                  }),
-                                  jsx('small', { style: { fontFamily: 'monospace' }, children: row.username })
-                                ]
-                              })
-                            : jsx('span', { style: { color: 'var(--muted)', fontSize: 'var(--fs-xs)' }, children: 'No login' })
-                        }),
                         jsx('td', { children: jsx(StatusCell, { value: row.status }) }),
                         jsx('td', {
                           className: 'num',
