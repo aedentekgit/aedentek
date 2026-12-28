@@ -2,7 +2,10 @@ import './idPlugin.js';
 import mongoose from 'mongoose';
 
 export const connectDB = async () => {
-  const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/aedentek_crm';
+  const isTest = process.env.NODE_ENV === 'test';
+  const uri = isTest
+    ? (process.env.MONGODB_TEST_URI || 'mongodb://127.0.0.1:27017/aedentek_crm_test')
+    : (process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/aedentek_crm');
 
   try {
     mongoose.connection.on('connected', () => {
