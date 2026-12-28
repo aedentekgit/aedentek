@@ -14,6 +14,7 @@
     nameToId: {},
     idToName: {},
     nameToColor: {},
+    nameToTheme: {},
     defaultBranch: '',
     defaultBranchId: '',
     userBranchIds: [],
@@ -59,13 +60,27 @@
     var n2i = {};
     var i2n = {};
     var n2c = {};
+    var n2t = {};
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (!it || !it.name) continue;
       var id = String(it._id || it.id || '').trim();
       var nm = String(it.name).trim();
       var col = normalizeHexColor(it.themeColor);
+      var secCol = normalizeHexColor(it.secondaryColor);
+      var themeObj = {
+        primaryColor: col,
+        secondaryColor: secCol,
+        mode: String(it.themeMode || it.mode || '').trim(),
+        type: String(it.themeType || it.type || '').trim(),
+        headerFont: String(it.headerFont || '').trim(),
+        paragraphFont: String(it.paragraphFont || '').trim(),
+        showThemeToggle: Boolean(it.showThemeToggle)
+      };
       if (col) n2c[nm.toLowerCase()] = col;
+      if (themeObj.primaryColor || themeObj.secondaryColor || themeObj.mode || themeObj.type || themeObj.headerFont || themeObj.paragraphFont) {
+        n2t[nm.toLowerCase()] = themeObj;
+      }
       if (id) {
         n2i[nm.toLowerCase()] = id;
         i2n[id] = nm;
@@ -74,12 +89,19 @@
     state.nameToId = n2i;
     state.idToName = i2n;
     state.nameToColor = n2c;
+    state.nameToTheme = n2t;
   }
 
   function getColor(branchName) {
     var key = String(branchName || '').trim().toLowerCase();
     if (!key || ALL_RX.test(key)) return '';
     return state.nameToColor[key] || '';
+  }
+
+  function getTheme(branchName) {
+    var key = String(branchName || '').trim().toLowerCase();
+    if (!key || ALL_RX.test(key)) return null;
+    return state.nameToTheme[key] || null;
   }
 
   function resolveIds(rawBranch) {
@@ -210,6 +232,7 @@
       defaultBranch: defName,
       defaultBranchId: (defItem && defItem._id) || state.defaultBranchId || '',
       activeThemeColor: getColor(active),
+      activeTheme: getTheme(active),
       loaded: state.loaded
     };
   }
@@ -355,7 +378,9 @@
     list: function () { return snapshot().branches; },
     items: function () { return snapshot().branchItems; },
     getColor: getColor,
+    getTheme: getTheme,
     activeThemeColor: function () { return snapshot().activeThemeColor; },
+    activeTheme: function () { return snapshot().activeTheme; },
     allowAll: hasAllBranchesAccess,
     isLocked: isBranchLocked,
     defaultBranch: function () { return snapshot().defaultBranch; },

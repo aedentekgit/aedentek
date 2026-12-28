@@ -60,14 +60,65 @@ const applyBranchIpPolicy = (body = {}, existingDoc = null) => {
   return { ok: true, ipRestrictionMode: mode, allowedIps };
 };
 
-const normalizeBranchThemeColor = (raw, existingDoc = null) => {
-  if (raw === undefined) return { ok: true, themeColor: existingDoc?.themeColor || '' };
+const normalizeBranchHexColor = (raw, fieldLabel, existingVal = '') => {
+  if (raw === undefined) return { ok: true, value: existingVal || '' };
   const val = String(raw ?? '').trim().toLowerCase();
-  if (!val) return { ok: true, themeColor: '' };
+  if (!val) return { ok: true, value: '' };
   if (!/^#[0-9a-f]{6}$/.test(val)) {
-    return { ok: false, message: 'Branch color theme must be a valid 6-digit hex color (e.g. #7627c4).' };
+    return { ok: false, message: `${fieldLabel} must be a valid 6-digit hex color (e.g. #7627c4).` };
   }
-  return { ok: true, themeColor: val };
+  return { ok: true, value: val };
+};
+
+const BRANCH_THEME_MODES = ['Day', 'Night', 'Auto', ''];
+const BRANCH_THEME_TYPES = ['Lite', 'Dark', ''];
+const BRANCH_HEADER_FONTS = ['Outfit', 'Plus Jakarta Sans', 'Inter', 'Cabinet Grotesk', ''];
+const BRANCH_PARAGRAPH_FONTS = ['Inter', 'Plus Jakarta Sans', 'Roboto', ''];
+
+const applyBranchThemePolicy = (body = {}, existingDoc = null) => {
+  const primSource = body.themeColor !== undefined ? body.themeColor : body.primaryColor;
+  const prim = normalizeBranchHexColor(primSource, 'Primary Theme Color', existingDoc?.themeColor || '');
+  if (!prim.ok) return prim;
+
+  const sec = normalizeBranchHexColor(body.secondaryColor, 'Secondary Theme Color', existingDoc?.secondaryColor || '');
+  if (!sec.ok) return sec;
+
+  const modeSource = body.themeMode !== undefined ? body.themeMode : body.mode;
+  const themeMode = modeSource !== undefined ? String(modeSource ?? '').trim() : (existingDoc?.themeMode || '');
+  if (!BRANCH_THEME_MODES.includes(themeMode)) {
+    return { ok: false, message: `Invalid Theme Mode "${themeMode}". Must be Day, Night, or Auto.` };
+  }
+
+  const typeSource = body.themeType !== undefined ? body.themeType : body.type;
+  const themeType = typeSource !== undefined ? String(typeSource ?? '').trim() : (existingDoc?.themeType || '');
+  if (!BRANCH_THEME_TYPES.includes(themeType)) {
+    return { ok: false, message: `Invalid Theme Type "${themeType}". Must be Lite or Dark.` };
+  }
+
+  const headerFont = body.headerFont !== undefined ? String(body.headerFont ?? '').trim() : (existingDoc?.headerFont || '');
+  if (!BRANCH_HEADER_FONTS.includes(headerFont)) {
+    return { ok: false, message: `Invalid Header Font "${headerFont}".` };
+  }
+
+  const paragraphFont = body.paragraphFont !== undefined ? String(body.paragraphFont ?? '').trim() : (existingDoc?.paragraphFont || '');
+  if (!BRANCH_PARAGRAPH_FONTS.includes(paragraphFont)) {
+    return { ok: false, message: `Invalid Paragraph Font "${paragraphFont}".` };
+  }
+
+  const showThemeToggle = body.showThemeToggle !== undefined
+    ? Boolean(body.showThemeToggle === true || body.showThemeToggle === 'true')
+    : Boolean(existingDoc?.showThemeToggle);
+
+  return {
+    ok: true,
+    themeColor: prim.value,
+    secondaryColor: sec.value,
+    themeMode,
+    themeType,
+    headerFont,
+    paragraphFont,
+    showThemeToggle
+  };
 };
 
 const ENTITY = 'Branch';
@@ -152,6 +203,12 @@ export const getBranchOptions = async (req, res, next) => {
       name: d.name,
       code: String(d.code || '').trim(),
       themeColor: String(d.themeColor || '').trim(),
+      secondaryColor: String(d.secondaryColor || '').trim(),
+      themeMode: String(d.themeMode || '').trim(),
+      themeType: String(d.themeType || '').trim(),
+      headerFont: String(d.headerFont || '').trim(),
+      paragraphFont: String(d.paragraphFont || '').trim(),
+      showThemeToggle: Boolean(d.showThemeToggle),
       isDefault: Boolean(d.isDefault)
     }));
     const defaultBranchDoc = filteredDocs.find((d) => d.isDefault) || filteredDocs[0] || null;
@@ -225,11 +282,17 @@ export const createBranch = async (req, res, next) => {
     }
     payload.ipRestrictionMode = ipCheck.ipRestrictionMode;
     payload.allowedIps = ipCheck.allowedIps;
-    const colorCheck = normalizeBranchThemeColor(payload.themeColor);
-    if (!colorCheck.ok) {
-      return res.status(400).json({ success: false, message: colorCheck.message });
+    const themeCheck = applyBranchThemePolicy(payload);
+    if (!themeCheck.ok) {
+      return res.status(400).json({ success: false, message: themeCheck.message });
     }
-    payload.themeColor = colorCheck.themeColor;
+    payload.themeColor = themeCheck.themeColor;
+    payload.secondaryColor = themeCheck.secondaryColor;
+    payload.themeMode = themeCheck.themeMode;
+    payload.themeType = themeCheck.themeType;
+    payload.headerFont = themeCheck.headerFont;
+    payload.paragraphFont = themeCheck.paragraphFont;
+    payload.showThemeToggle = themeCheck.showThemeToggle;
 
     const wantsDefault = payload.isDefault === true || payload.isDefault === 'true';
     if (wantsDefault) {
@@ -258,11 +321,17 @@ export const updateBranch = async (req, res, next) => {
     }
     cleanBody.ipRestrictionMode = ipCheck.ipRestrictionMode;
     cleanBody.allowedIps = ipCheck.allowedIps;
-    const colorCheck = normalizeBranchThemeColor(cleanBody.themeColor, doc);
-    if (!colorCheck.ok) {
-      return res.status(400).json({ success: false, message: colorCheck.message });
+    const themeCheck = applyBranchThemePolicy(cleanBody, doc);
+    if (!themeCheck.ok) {
+      return res.status(400).json({ success: false, message: themeCheck.message });
     }
-    cleanBody.themeColor = colorCheck.themeColor;
+    cleanBody.themeColor = themeCheck.themeColor;
+    cleanBody.secondaryColor = themeCheck.secondaryColor;
+    cleanBody.themeMode = themeCheck.themeMode;
+    cleanBody.themeType = themeCheck.themeType;
+    cleanBody.headerFont = themeCheck.headerFont;
+    cleanBody.paragraphFont = themeCheck.paragraphFont;
+    cleanBody.showThemeToggle = themeCheck.showThemeToggle;
 
     if (cleanBody.isDefault === true || cleanBody.isDefault === 'true') {
       await Branch.updateMany({ _id: { $ne: doc._id } }, { isDefault: false });

@@ -562,7 +562,8 @@ function matchesQuery(row, query, fields) {
 
 const GROUP_LABELS = {
   earnings: 'Earnings',
-  deductions: 'Deductions'
+  deductions: 'Deductions',
+  theme: 'Theme & Typography'
 };
 
 const EARNING_KEYS = [
@@ -595,10 +596,28 @@ const HR_MODULE_CONFIG = {
     formTitle: 'Add branch',
     formSub: 'Renaming a branch updates the employees and leave types that use it.',
     needsStaff: false,
-    initial: () => ({ logo: '', themeColor: '', name: '', city: '', address: '', phone: '', email: '', manager: '', ipRestrictionMode: '', allowedIps: [], status: 'Active', isDefault: false }),
+    initial: () => ({
+      logo: '',
+      themeColor: '',
+      secondaryColor: '',
+      themeMode: '',
+      themeType: '',
+      headerFont: '',
+      paragraphFont: '',
+      showThemeToggle: false,
+      name: '',
+      city: '',
+      address: '',
+      phone: '',
+      email: '',
+      manager: '',
+      ipRestrictionMode: '',
+      allowedIps: [],
+      status: 'Active',
+      isDefault: false
+    }),
     fields: [
       { name: 'logo', label: 'Branch logo', type: 'image', span: 'span-2' },
-      { name: 'themeColor', label: 'Branch color theme', type: 'color', span: 'span-2', description: 'Applies to this branch badge and switches the CRM color theme when this branch is selected.' },
       textField('name', 'Branch name', { required: true, placeholder: 'Bandra' }),
       textField('city', 'City', { placeholder: 'Mumbai' }),
       textField('manager', 'Branch manager', { placeholder: 'Full name' }),
@@ -623,11 +642,77 @@ const HR_MODULE_CONFIG = {
       },
       { name: 'address', label: 'Address', type: 'textarea', span: 'span-2', placeholder: 'Street, area' },
       { name: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
-      { name: 'isDefault', label: 'Default option', type: 'toggle', span: 'span-2', onText: 'Default branch', offText: 'Not the default', description: 'New records, filters and dropdowns across the CRM start with this branch.' }
+      { name: 'isDefault', label: 'Default option', type: 'toggle', span: 'span-2', onText: 'Default branch', offText: 'Not the default', description: 'New records, filters and dropdowns across the CRM start with this branch.' },
+      {
+        name: 'themeColor',
+        label: 'Primary Theme Color (Hex)',
+        group: 'theme',
+        type: 'color',
+        span: 'span-2',
+        placeholder: '#7627C4',
+        description: 'Primary brand accent color (e.g. #7627c4) & branch badge color'
+      },
+      {
+        name: 'secondaryColor',
+        label: 'Secondary Theme Color (Hex)',
+        group: 'theme',
+        type: 'color',
+        span: 'span-2',
+        placeholder: '#4D33B6',
+        description: 'Secondary supporting color token'
+      },
+      {
+        name: 'themeMode',
+        label: 'Theme Mode',
+        group: 'theme',
+        type: 'select',
+        placeholder: 'Select mode…',
+        options: ['Day', 'Night', 'Auto']
+      },
+      {
+        name: 'themeType',
+        label: 'Theme Type',
+        group: 'theme',
+        type: 'select',
+        placeholder: 'Select type…',
+        options: ['Lite', 'Dark']
+      },
+      {
+        name: 'headerFont',
+        label: 'Header Font Family',
+        group: 'theme',
+        type: 'select',
+        placeholder: 'Select header font…',
+        options: ['Outfit', 'Plus Jakarta Sans', 'Inter', 'Cabinet Grotesk']
+      },
+      {
+        name: 'paragraphFont',
+        label: 'Paragraph Font Family',
+        group: 'theme',
+        type: 'select',
+        placeholder: 'Select paragraph font…',
+        options: ['Inter', 'Plus Jakarta Sans', 'Roboto']
+      },
+      {
+        name: 'showThemeToggle',
+        label: 'Show Public Theme Switcher',
+        group: 'theme',
+        type: 'toggle',
+        span: 'span-2',
+        onText: 'Enabled',
+        offText: 'Disabled',
+        description: 'Allows visitors/users to toggle light and dark mode'
+      }
     ],
     payload: (values) => ({
       logo: values.logo || '',
       themeColor: String(values.themeColor || '').trim().toLowerCase(),
+      secondaryColor: String(values.secondaryColor || '').trim().toLowerCase(),
+      themeMode: values.themeMode || '',
+      themeType: values.themeType || '',
+      headerFont: values.headerFont || '',
+      paragraphFont: values.paragraphFont || '',
+      showThemeToggle: Boolean(values.showThemeToggle),
       name: values.name.trim(),
       city: (values.city || '').trim(),
       manager: (values.manager || '').trim(),
@@ -1303,19 +1388,20 @@ function GenericHrModule({ config }) {
       );
     }
     if (field.type === 'color') {
-      const BRANCH_SWATCHES = ['#7627c4', '#4d33b6', '#2563eb', '#0891b2', '#0f766e', '#16a34a', '#d97706', '#dc2626', '#db2777'];
+      const BRANCH_SWATCHES = ['#1f2937', '#347571', '#3f8447', '#96c941', '#a55621', '#d9642b', '#ac2b41', '#8a3de0', '#7627c4', '#2a4fd2', '#3a62e5', '#3883c3'];
       const curHex = String(value || '').trim().toLowerCase();
       const validHex = /^#[0-9a-f]{6}$/.test(curHex) ? curHex : '';
+      const presets = validHex && !BRANCH_SWATCHES.includes(validHex) ? [...BRANCH_SWATCHES, validHex] : BRANCH_SWATCHES;
       return jsxs('div', {
         className: 'branch-color-field',
-        'data-testid': 'branch-color-picker',
+        'data-testid': `branch-color-picker-${field.name}`,
         children: [
           jsxs('div', {
             className: 'branch-color-swatches',
             role: 'radiogroup',
-            'aria-label': 'Branch theme presets',
+            'aria-label': `${field.label} presets`,
             children: [
-              ...BRANCH_SWATCHES.map((hex) =>
+              ...presets.map((hex) =>
                 jsx('button', {
                   key: hex,
                   type: 'button',
@@ -1341,21 +1427,21 @@ function GenericHrModule({ config }) {
                       jsx('input', {
                         type: 'color',
                         className: 'branch-color-wheel',
-                        'aria-label': 'Choose custom branch color',
-                        value: validHex || '#7627c4',
+                        'aria-label': `Choose custom ${field.label}`,
+                        value: validHex || (field.name === 'secondaryColor' ? '#4d33b6' : '#7627c4'),
                         onChange: (ev) => setValue(field.name, ev.target.value.toLowerCase())
                       }),
-                      jsx('span', { className: 'branch-color-wheel-dot', style: { background: validHex || '#7627c4' } })
+                      jsx('span', { className: 'branch-color-wheel-dot', style: { background: validHex || (field.name === 'secondaryColor' ? '#4d33b6' : '#7627c4') } })
                     ]
                   }),
                   jsx('input', {
                     type: 'text',
                     className: 'branch-color-input',
                     value: value || '',
-                    placeholder: 'Default',
+                    placeholder: field.placeholder || 'Default',
                     maxLength: 7,
                     spellCheck: false,
-                    'aria-label': 'Branch theme hex code',
+                    'aria-label': `${field.label} hex code`,
                     onChange: (ev) => setValue(field.name, ev.target.value.trim())
                   })
                 ]

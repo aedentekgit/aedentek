@@ -1854,6 +1854,7 @@
   }
 
   var _baseThemeCfg = null;
+  var _applyingTheme = false;
   function readBaseThemeCfg() {
     if (_baseThemeCfg) return _baseThemeCfg;
     try {
@@ -1865,78 +1866,119 @@
     return { primaryColor: DEFAULT_PRIMARY, secondaryColor: DEFAULT_SECONDARY, headerFont: DEFAULT_HEADER_FONT, paragraphFont: DEFAULT_PARAGRAPH_FONT };
   }
 
-  function resolveActiveBranchColor() {
+  function resolveActiveBranchTheme() {
     try {
+      if (window.TesslyBranch && typeof window.TesslyBranch.activeTheme === 'function') {
+        var t = window.TesslyBranch.activeTheme();
+        if (t && typeof t === 'object') return t;
+      }
       if (window.TesslyBranch && typeof window.TesslyBranch.activeThemeColor === 'function') {
         var col = window.TesslyBranch.activeThemeColor();
-        if (col && /^#[0-9a-f]{6}$/i.test(col)) return col.toLowerCase();
+        if (col && /^#[0-9a-f]{6}$/i.test(col)) return { primaryColor: col.toLowerCase() };
       }
     } catch (e) {}
-    return '';
+    return null;
+  }
+
+  function resolveUserDefaultDarkMode() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('tessly:theme') || '"light"');
+      if (raw === 'system') return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return raw === 'dark';
+    } catch (e) {
+      return document.documentElement.dataset.theme === 'dark';
+    }
   }
 
   function applyGlobalTheme(cfg, opts) {
-    var fromBranch = Boolean(opts && opts.fromBranch);
-    if (!fromBranch && cfg && typeof cfg === 'object' && Object.keys(cfg).length) {
-      _baseThemeCfg = Object.assign({}, readBaseThemeCfg(), cfg);
-      try { localStorage.setItem('tessly:base-theme-config', JSON.stringify(_baseThemeCfg)); } catch (e) {}
-    }
-    var base = readBaseThemeCfg();
-    var merged = Object.assign({}, base, cfg || {});
-    var isDark = document.documentElement.dataset.theme === 'dark';
-    var basePrimary = normHex(merged.primaryColor, DEFAULT_PRIMARY);
-    var baseSecondary = normHex(merged.secondaryColor, DEFAULT_SECONDARY);
-    var branchCol = resolveActiveBranchColor();
-    var pCol = branchCol || basePrimary;
-    var sCol = branchCol ? adjustBrightness(branchCol, -18) : baseSecondary;
-    var hFont = (merged.headerFont && merged.headerFont.trim()) || DEFAULT_HEADER_FONT;
-    var pFont = (merged.paragraphFont && merged.paragraphFont.trim()) || DEFAULT_PARAGRAPH_FONT;
-
-    var style = document.documentElement.style;
-
-    if (isDark) {
-      // In dark mode: ensure high-contrast accessible accent (uses brightened branch color when active)
-      var darkPrimary = branchCol ? adjustBrightness(branchCol, 55) : '#b88bf8';
-      var darkInk = branchCol ? adjustBrightness(branchCol, 95) : '#e9d5ff';
-      var darkSec = branchCol ? adjustBrightness(branchCol, 35) : '#9076fa';
-      style.setProperty('--primary', darkPrimary);
-      style.setProperty('--primary-ink', darkInk);
-      style.setProperty('--on-primary', '#150928');
-      style.setProperty('--secondary', darkSec);
-      style.setProperty('--secondary-ink', '#dcd2fe');
-      style.setProperty('--primary-contrast', contrastOn(darkPrimary, '#150928'));
-    } else {
-      style.setProperty('--primary', pCol);
-      style.setProperty('--primary-ink', adjustBrightness(pCol, -25));
-      style.setProperty('--on-primary', '#ffffff');
-      style.setProperty('--secondary', sCol);
-      style.setProperty('--secondary-ink', adjustBrightness(sCol, -25));
-      style.setProperty('--primary-contrast', contrastOn(pCol, '#ffffff'));
-    }
-
-    style.setProperty('--font-heading', "'" + hFont + "', 'Plus Jakarta Sans', 'Outfit', 'Urbanist', -apple-system, sans-serif");
-    style.setProperty('--font-paragraph', "'" + pFont + "', 'Inter', 'Plus Jakarta Sans', 'Urbanist', -apple-system, sans-serif");
-    style.setProperty('--font', 'var(--font-paragraph)');
-
-    // Ensure sidebar styles stay untouched
-    style.setProperty('--side', '#121417');
-    style.setProperty('--side-text', '#f1f3ee');
-    style.setProperty('--side-accent', '#cfe3a6');
-
+    if (_applyingTheme) return;
+    _applyingTheme = true;
     try {
-      localStorage.setItem('tessly:theme-config', JSON.stringify({
-        primaryColor: pCol,
-        secondaryColor: sCol,
-        headerFont: hFont,
-        paragraphFont: pFont,
-        mode: merged.mode || '',
-        type: merged.type || ''
-      }));
-    } catch (e) {}
+      var fromBranch = Boolean(opts && opts.fromBranch);
+      if (!fromBranch && cfg && typeof cfg === 'object' && Object.keys(cfg).length) {
+        _baseThemeCfg = Object.assign({}, readBaseThemeCfg(), cfg);
+        try { localStorage.setItem('tessly:base-theme-config', JSON.stringify(_baseThemeCfg)); } catch (e) {}
+      }
+      var base = readBaseThemeCfg();
+      var merged = Object.assign({}, base, cfg || {});
+      var br = resolveActiveBranchTheme();
+      var brMode = (br && br.mode) || '';
+      var brType = (br && br.type) || '';
 
-    window.dispatchEvent(new CustomEvent('tessly:theme-applied', {
-      detail: { primary: pCol, secondary: sCol, branchColor: branchCol, headerFont: hFont, paragraphFont: pFont, isDark: isDark }
-    }));
+      // Apply Theme Mode / Type override if branch specifies one; otherwise respect base workspace/user mode
+      var targetDark = resolveUserDefaultDarkMode();
+      if (brType === 'Dark' || brMode === 'Night') targetDark = true;
+      else if (brType === 'Lite' || brMode === 'Day') targetDark = false;
+      else if (brMode === 'Auto') targetDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      else if (!br) {
+        // When on All Branches or branch without mode/type override, preserve manual theme toggle state
+        var savedPref = null;
+        try { savedPref = JSON.parse(localStorage.getItem('tessly:theme') || 'null'); } catch (e) {}
+        if (!savedPref && merged.type === 'Dark') targetDark = true;
+        else if (!savedPref && merged.mode === 'Night') targetDark = true;
+      }
+      var nextDataTheme = targetDark ? 'dark' : 'light';
+      if (document.documentElement.dataset.theme !== nextDataTheme) {
+        document.documentElement.dataset.theme = nextDataTheme;
+      }
+
+      var isDark = document.documentElement.dataset.theme === 'dark';
+      var basePrimary = normHex(merged.primaryColor, DEFAULT_PRIMARY);
+      var baseSecondary = normHex(merged.secondaryColor, DEFAULT_SECONDARY);
+      var branchCol = (br && /^#[0-9a-f]{6}$/i.test(br.primaryColor || '')) ? br.primaryColor.toLowerCase() : '';
+      var branchSec = (br && /^#[0-9a-f]{6}$/i.test(br.secondaryColor || '')) ? br.secondaryColor.toLowerCase() : '';
+      var pCol = branchCol || basePrimary;
+      var sCol = branchSec || (branchCol ? adjustBrightness(branchCol, -18) : baseSecondary);
+      var hFont = ((br && br.headerFont) || merged.headerFont || '').trim() || DEFAULT_HEADER_FONT;
+      var pFont = ((br && br.paragraphFont) || merged.paragraphFont || '').trim() || DEFAULT_PARAGRAPH_FONT;
+
+      var style = document.documentElement.style;
+
+      if (isDark) {
+        var darkPrimary = branchCol ? adjustBrightness(branchCol, 55) : '#b88bf8';
+        var darkInk = branchCol ? adjustBrightness(branchCol, 95) : '#e9d5ff';
+        var darkSec = branchSec ? adjustBrightness(branchSec, 45) : (branchCol ? adjustBrightness(branchCol, 35) : '#9076fa');
+        style.setProperty('--primary', darkPrimary);
+        style.setProperty('--primary-ink', darkInk);
+        style.setProperty('--on-primary', '#150928');
+        style.setProperty('--secondary', darkSec);
+        style.setProperty('--secondary-ink', '#dcd2fe');
+        style.setProperty('--primary-contrast', contrastOn(darkPrimary, '#150928'));
+      } else {
+        style.setProperty('--primary', pCol);
+        style.setProperty('--primary-ink', adjustBrightness(pCol, -25));
+        style.setProperty('--on-primary', '#ffffff');
+        style.setProperty('--secondary', sCol);
+        style.setProperty('--secondary-ink', adjustBrightness(sCol, -25));
+        style.setProperty('--primary-contrast', contrastOn(pCol, '#ffffff'));
+      }
+
+      style.setProperty('--font-heading', "'" + hFont + "', 'Plus Jakarta Sans', 'Outfit', 'Urbanist', -apple-system, sans-serif");
+      style.setProperty('--font-paragraph', "'" + pFont + "', 'Inter', 'Plus Jakarta Sans', 'Urbanist', -apple-system, sans-serif");
+      style.setProperty('--font', 'var(--font-paragraph)');
+
+      // Ensure sidebar styles stay untouched
+      style.setProperty('--side', '#121417');
+      style.setProperty('--side-text', '#f1f3ee');
+      style.setProperty('--side-accent', '#cfe3a6');
+
+      try {
+        localStorage.setItem('tessly:theme-config', JSON.stringify({
+          primaryColor: pCol,
+          secondaryColor: sCol,
+          headerFont: hFont,
+          paragraphFont: pFont,
+          mode: brMode || merged.mode || '',
+          type: brType || merged.type || ''
+        }));
+      } catch (e) {}
+
+      window.dispatchEvent(new CustomEvent('tessly:theme-applied', {
+        detail: { primary: pCol, secondary: sCol, branchColor: branchCol, headerFont: hFont, paragraphFont: pFont, isDark: isDark }
+      }));
+    } finally {
+      _applyingTheme = false;
+    }
   }
 
   window.__tlApplyTheme = applyGlobalTheme;

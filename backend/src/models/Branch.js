@@ -23,9 +23,24 @@ const branchSchema = new mongoose.Schema({
     default: '',
     validate: {
       validator: (v) => !v || /^#[0-9a-f]{6}$/i.test(v),
-      message: 'Branch color theme must be a valid 6-digit hex color (e.g. #7627c4)'
+      message: 'Primary Theme Color must be a valid 6-digit hex color (e.g. #7627c4)'
     }
   },
+  secondaryColor: {
+    type: String,
+    trim: true,
+    lowercase: true,
+    default: '',
+    validate: {
+      validator: (v) => !v || /^#[0-9a-f]{6}$/i.test(v),
+      message: 'Secondary Theme Color must be a valid 6-digit hex color (e.g. #4d33b6)'
+    }
+  },
+  themeMode: { type: String, enum: ['Day', 'Night', 'Auto', ''], default: '' },
+  themeType: { type: String, enum: ['Lite', 'Dark', ''], default: '' },
+  headerFont: { type: String, enum: ['Outfit', 'Plus Jakarta Sans', 'Inter', 'Cabinet Grotesk', ''], default: '' },
+  paragraphFont: { type: String, enum: ['Inter', 'Plus Jakarta Sans', 'Roboto', ''], default: '' },
+  showThemeToggle: { type: Boolean, default: false },
   status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
   isDefault: { type: Boolean, default: false },
   allowedIps: { type: [String], default: [] },

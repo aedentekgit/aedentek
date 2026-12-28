@@ -149,7 +149,45 @@ async function runTests() {
     const put404 = await request('PUT', '/api/hr/branches/000000000000000000000000', { city: 'x' });
     check(put404.status === 404, 'PUT on unknown id returns 404');
 
-    console.log('\nTest 6: Delete');
+    console.log('\nTest 6: Theme & Typography fields + validation');
+    const themedPut = await request('PUT', `/api/hr/branches/${id}`, {
+      themeColor: '#347571',
+      secondaryColor: '#2A4FD2',
+      themeMode: 'Day',
+      themeType: 'Lite',
+      headerFont: 'Outfit',
+      paragraphFont: 'Roboto',
+      showThemeToggle: true
+    });
+    check(
+      themedPut.status === 200 &&
+      themedPut.body.data.themeColor === '#347571' &&
+      themedPut.body.data.secondaryColor === '#2a4fd2' &&
+      themedPut.body.data.themeMode === 'Day' &&
+      themedPut.body.data.themeType === 'Lite' &&
+      themedPut.body.data.headerFont === 'Outfit' &&
+      themedPut.body.data.paragraphFont === 'Roboto' &&
+      themedPut.body.data.showThemeToggle === true,
+      'PUT persists Theme & Typography fields'
+    );
+    const themedOpts = await request('GET', '/api/hr/branches/options');
+    const optItem = themedOpts.body.branchItems.find((b) => b.name === N2);
+    check(
+      optItem &&
+      optItem.themeColor === '#347571' &&
+      optItem.secondaryColor === '#2a4fd2' &&
+      optItem.themeMode === 'Day' &&
+      optItem.themeType === 'Lite' &&
+      optItem.headerFont === 'Outfit' &&
+      optItem.paragraphFont === 'Roboto' &&
+      optItem.showThemeToggle === true,
+      '/options branchItems includes full Theme & Typography payload'
+    );
+    check((await request('PUT', `/api/hr/branches/${id}`, { themeColor: 'not-hex' })).status === 400, 'invalid hex primaryColor rejected with 400');
+    check((await request('PUT', `/api/hr/branches/${id}`, { themeMode: 'Midnight' })).status === 400, 'invalid themeMode rejected with 400');
+    check((await request('PUT', `/api/hr/branches/${id}`, { headerFont: 'Comic Sans' })).status === 400, 'invalid headerFont rejected with 400');
+
+    console.log('\nTest 7: Delete');
     await Staff.deleteOne({ _id: staffId });
     const del = await request('DELETE', `/api/hr/branches/${id}`);
     check(del.status === 200 && del.body.success, 'DELETE succeeds once no employees use the branch');
