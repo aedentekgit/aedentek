@@ -1505,6 +1505,126 @@ html body main.glv3-page {
   }
 }
 
+/* -----------------------------------------------------------------------------
+   17. GLOBAL MOBILE & TABLET GRIDS, DETAIL CARDS, TABS & KPIS (≤ 1024px)
+   Ensures split panels, detail key-value grids, contact cards, tabs, and KPI
+   rows adapt smoothly without vertical letter-stacking or horizontal overflow.
+   ----------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  html {
+    scroll-padding-top: 76px;
+    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Touch-scrollable tab shelves without overflowing parent card */
+  html body :is(.phead + .tabs, .tabs) {
+    padding: 0 12px !important;
+    gap: 2px;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    max-width: 100% !important;
+  }
+  html body :is(.phead + .tabs, .tabs)::-webkit-scrollbar { display: none !important; }
+  html body .tabs .tab {
+    padding: 0 12px !important;
+    flex: 0 0 auto !important;
+    scroll-snap-align: start;
+  }
+
+  /* Multi-column page split layouts stack cleanly to 1 column on tablets & phones */
+  html body :is(.cd-split-grid, .acct-grid, .acct-grid--2, .hr-grid, .st-grid, .cf-grid, .cf-band) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html body .main :is([style*="grid-template-columns: minmax(0, 1.4fr)"], [style*="grid-template-columns:minmax(0, 1.4fr)"], [style*="grid-template-columns: 1.4fr"], [style*="grid-template-columns:1.4fr"], [style*="grid-template-columns: 1.2fr"], [style*="grid-template-columns:1.2fr"], [style*="grid-template-columns: 1.5fr"], [style*="grid-template-columns:1.5fr"], [style*="grid-template-columns: 1.8fr"], [style*="grid-template-columns:1.8fr"], [style*="grid-template-columns: 1fr 280px"]):not(#printable-invoice-doc *):not(#printable-propagation-doc *):not(#printable-offer-letter-doc *):not(.spec-sheet *) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* Odd 3rd KPI card spans full width when paired in a 2-col row */
+  html body .kpis > .kpi:last-child:nth-child(odd) {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* Detail person badge + key-value rows never overflow narrow cards */
+  html body .cd-person {
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  html body .cd-person > div {
+    min-width: 0 !important;
+    flex: 1 1 140px !important;
+    overflow-wrap: break-word !important;
+  }
+  html body .cd-row {
+    gap: 8px 14px !important;
+    min-width: 0 !important;
+  }
+  html body .cd-row__k {
+    flex: 0 0 auto !important;
+    max-width: 45%;
+  }
+  html body .cd-row__v {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    overflow-wrap: anywhere !important;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Collapse multi-column card/form/detail grids & prevent span-2 implicit column squeeze */
+  html body :is(.cd-grid, .form-grid, .form-grid--2, .form-grid--3, .form-grid--4, .ag-calc__grid, .acct-bento-kpis) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html body .main [style*="grid-template-columns"]:not(.kpis):not(.tabbar):not(.dl-steps):not(.cf-tile__steps):not(#printable-invoice-doc *):not(#printable-propagation-doc *):not(#printable-offer-letter-doc *):not(.spec-sheet *) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html body :is(.cd-grid, .form-grid, .form-grid--2, .form-grid--3, .main [style*="grid-template-columns"]) > :is(.span-2, .span-3, [style*="grid-column: span"], [style*="grid-column:span"]) {
+    grid-column: 1 / -1 !important;
+    min-width: 0 !important;
+  }
+  html body :is(.cd-grid, .form-grid, .cd-rows, .cd-person) > * {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  html body .cd-label,
+  html body .cd-value {
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+  }
+  html body .cd-row {
+    flex-wrap: wrap !important;
+    padding: 11px 14px !important;
+  }
+  html body .cd-row__v {
+    text-align: right !important;
+  }
+  html body .page .card {
+    padding: 14px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Stack key/value rows cleanly on small phones when label + long email cannot share a row */
+  html body .cd-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 3px !important;
+  }
+  html body .cd-row__k {
+    max-width: 100% !important;
+  }
+  html body .cd-row__v {
+    text-align: left !important;
+    width: 100% !important;
+  }
+}
+
 /* Print / Save as PDF: hide skip link, mobile bottom tabbar/sheets & responsive drawer chrome cleanly */
 @media print {
   html body a.skip,

@@ -1826,6 +1826,7 @@ function Client360CommandCenter({ id }) {
       // TAB 1: General & Corporate Coordinates
       activeTab === 'General' && canSeeGeneral &&
         jsxs('div', {
+          className: 'cd-split-grid',
           style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: 20 },
           children: [
             jsx(Card, {
@@ -1892,7 +1893,6 @@ function Client360CommandCenter({ id }) {
                   }),
                   jsxs('div', {
                     className: 'span-2',
-                    style: { gridColumn: 'span 2' },
                     children: [
                       jsx('small', { className: 'cd-label', children: 'REGISTERED HQ ADDRESS' }),
                       jsx('div', { className: 'cd-value', children: client.address || '—' })
