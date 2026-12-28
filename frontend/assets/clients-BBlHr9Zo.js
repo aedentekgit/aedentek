@@ -1197,7 +1197,8 @@ function Client360CommandCenter({ id }) {
     );
     if (exact) return exact;
     if (p.websiteId || p.domain || !webs.length) return null;
-    const claimed = new Set((lists.projects || []).map((x) => x.websiteId).filter(Boolean));
+    const projs = Array.isArray(lists.projects?.rows) ? lists.projects.rows : (Array.isArray(client?.projects) ? client.projects : []);
+    const claimed = new Set(projs.map((x) => x.websiteId).filter(Boolean));
     const full = String(p.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const trimmed = full.replace(/(ltd|limited|inc|pvt|llc)$/, '');
     return webs.find((w) => {
