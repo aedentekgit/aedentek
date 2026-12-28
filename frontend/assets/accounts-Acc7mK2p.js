@@ -3654,7 +3654,7 @@ function InexGroupDrawer({ kind, label, rows }) {
   const open = (row) => openDrawer(jsx(InwardExpenseViewDrawer, { row, onBack: () => openDrawer(jsx(InexGroupDrawer, { kind, label, rows })) }));
   return jsxs(ModalDrawer, {
     title: asText(label),
-    sub: `${rows.length} ${isInward ? 'stock inward record' : 'entr'}${isInward ? (rows.length === 1 ? '' : 's') : (rows.length === 1 ? 'y' : 'ies')} grouped under this ${isInward ? 'supplier' : 'name'}.`,
+    sub: `${rows.length} ${isInward ? 'stock inward record' : 'entr'}${isInward ? (rows.length === 1 ? '' : 's') : (rows.length === 1 ? 'y' : 'ies')} grouped under this ${isInward ? 'supplier' : 'category'}.`,
     foot: jsx('button', { type: 'button', className: 'btn btn--primary', onClick: closeDrawer, children: 'Close' }),
     children: jsxs('div', {
       className: 'acct-stack',
@@ -3664,7 +3664,7 @@ function InexGroupDrawer({ kind, label, rows }) {
           title: 'Collection summary',
           children: jsxs('div', {
             children: [
-              jsx(PreviewRow, { label: isInward ? 'Supplier' : 'Name', value: asText(label) }),
+              jsx(PreviewRow, { label: isInward ? 'Supplier' : 'Category', value: asText(label) }),
               jsx(PreviewRow, { label: 'Entries', value: String(rows.length) }),
               jsx(PreviewRow, { label: 'Total amount', value: fmtINR(total) }),
               isInward ? jsx(PreviewRow, { label: 'Balance due', value: fmtINR(due) }) : null
@@ -3685,7 +3685,7 @@ function InexGroupDrawer({ kind, label, rows }) {
                     children: [
                       jsx('td', { children: jsx('span', { className: `sno-pill ${i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: i + 1 }) }),
                       jsx('td', { children: shortDate(r.date) }),
-                      jsx('td', { children: isInward ? asText(r.reference) : asText(r.category) }),
+                      jsx('td', { children: isInward ? asText(r.reference) : asText(r.party && r.party !== r.reference ? `${r.party} · ${r.reference}` : r.reference) }),
                       jsx('td', { children: jsx('span', { className: 'tl-branch-raw', children: asText(r.branch) }) }),
                       jsx('td', { children: isInward ? jsx(StatusCell, { value: r.status }) : asText(r.paymentMode) }),
                       jsx('td', { children: jsx('b', { children: fmtINR(r.amount) }) }),
@@ -3763,7 +3763,7 @@ function InwardExpensesPage() {
   totals.cashOut = Math.round((totals.expenseTotal + totals.inwardPaid) * 100) / 100;
 
   const inwardGroups = useMemo(() => groupInexRows(inwards, (r) => r.party), [inwards]);
-  const expenseGroups = useMemo(() => groupInexRows(filteredExpenses, (r) => r.reference), [filteredExpenses]);
+  const expenseGroups = useMemo(() => groupInexRows(filteredExpenses, (r) => r.category || 'Operating Expense'), [filteredExpenses]);
 
   const filtered = Boolean(from || to);
   const groupButton = (kind, label, rows) =>
@@ -3842,21 +3842,25 @@ function InwardExpensesPage() {
   const expenseTable = jsx(AcctTable, {
     loading,
     loadingText: 'Fetching expenses.',
-    head: ['Date', 'Name', 'Category', 'Branch', 'Payment', 'Amount', 'Actions'],
+    head: ['Date', 'Category', 'Branch', 'Payment', 'Amount', 'Actions'],
     rows: expenseGroups,
     emptyIcon: 'card',
     emptyTitle: (filtered || expenseCategory !== 'All') ? 'No matching expenses' : 'No expenses yet',
     emptyText: 'Operating expenses recorded in Accounts appear here.',
     renderRow: (g) => {
       const latest = g.latest;
-      const cats = uniq(g.rows, (r) => r.category);
+      const catName = String(latest.category || '').trim() || 'Operating Expense';
       const modes = uniq(g.rows, (r) => r.paymentMode);
-      const catLabel = cats.length === 1 ? cats[0] : (cats.length > 1 ? 'Multiple categories' : (latest.category || 'Operating Expense'));
-      const subLabel = g.rows.length > 1 ? `${g.rows.length} entries` : (latest.party || '');
+      const itemLabel = latest.party && latest.party !== latest.reference
+        ? `${latest.party} · ${latest.reference}`
+        : latest.reference;
+      const subLabel = g.rows.length > 1
+        ? `${g.rows.length} entries`
+        : (itemLabel || '');
       return jsx('tr', {
         'data-row': '',
         'data-kind': 'Expense',
-        key: `ExpenseG-${latest._id}`,
+        key: `ExpenseG-${catName}-${latest._id}`,
         children: [
           jsx('td', { children: shortDate(latest.date) }),
           jsx('td', {
@@ -3864,16 +3868,15 @@ function InwardExpensesPage() {
             children: jsxs('span', {
               className: 'li__main',
               children: [
-                jsxs('b', { children: [asText(latest.reference), ' ', countPill(g.rows.length)] }),
+                jsxs('b', { children: [asText(catName), ' ', countPill(g.rows.length)] }),
                 subLabel ? jsx('small', { children: asText(subLabel) }) : null
               ]
             })
           }),
-          jsx('td', { className: 'inex-cat-td', children: asText(catLabel) }),
           jsx('td', { children: jsx('span', { className: 'tl-branch-raw', children: branchText(g.rows) }) }),
           jsx('td', { children: modes.length === 1 ? asText(modes[0]) : 'Mixed' }),
           jsx('td', { children: jsx('b', { children: fmtINR(sum(g.rows, 'amount')) }) }),
-          groupButton('Expense', latest.reference, g.rows)
+          groupButton('Expense', catName, g.rows)
         ]
       });
     }
@@ -3946,7 +3949,7 @@ function InwardExpensesPage() {
               children: [
                 sideHead(
                   'Expense',
-                  `${expenseGroups.length} name${expenseGroups.length === 1 ? '' : 's'} · ${filteredExpenses.length} entr${filteredExpenses.length === 1 ? 'y' : 'ies'}`,
+                  `${expenseGroups.length} categor${expenseGroups.length === 1 ? 'y' : 'ies'} · ${filteredExpenses.length} entr${filteredExpenses.length === 1 ? 'y' : 'ies'}`,
                   fmtINR(sum(filteredExpenses, 'amount')),
                   expenseCatFilterEl
                 ),
