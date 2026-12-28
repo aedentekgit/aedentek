@@ -15,6 +15,7 @@
 
   function closeAll() {
     if (activeDropdown) {
+      if (activeDropdown._cleanupCombo) activeDropdown._cleanupCombo();
       if (activeDropdown._cleanupScroll) activeDropdown._cleanupScroll();
       if (activeDropdown._cleanupKey) activeDropdown._cleanupKey();
       activeDropdown.remove();
@@ -31,6 +32,7 @@
     if (!popupEl || !anchorEl) return () => {};
     popupEl.style.overscrollBehavior = 'contain';
     const initRect = anchorEl.getBoundingClientRect();
+    const initVw = window.innerWidth;
     let anchorTop = initRect.top;
     let anchorLeft = initRect.left;
     let rafCheck = 0;
@@ -65,17 +67,35 @@
       cancelAnimationFrame(rafCheck);
       rafCheck = requestAnimationFrame(checkMoved);
     };
-    const onResize = () => closeAll();
+    const onResize = () => {
+      // Virtual keyboard open/close changes viewport height without changing width:
+      // keep active combobox open and reposition rather than dismissing mid-typing.
+      if (Math.abs(window.innerWidth - initVw) > 2) {
+        closeAll();
+        return;
+      }
+      if (!popupEl.isConnected || !anchorEl.isConnected) {
+        closeAll();
+        return;
+      }
+      const cur = anchorEl.getBoundingClientRect();
+      anchorTop = cur.top;
+      anchorLeft = cur.left;
+      if (typeof onSettle === 'function') onSettle();
+    };
     // If a drawer/modal is still finishing a CSS entrance slide (with no scroll),
-    // re-place smoothly once settled instead of falsely dismissing the open menu.
-    const settleTimer = setTimeout(() => {
+    // re-place smoothly as it settles instead of falsely dismissing the open menu.
+    const resyncIfSettling = () => {
       if (sawScroll || (activeDropdown !== popupEl && activeCalendar !== popupEl) || !popupEl.isConnected) return;
       if (!anchorEl.isConnected) { closeAll(); return; }
       const cur = anchorEl.getBoundingClientRect();
       anchorTop = cur.top;
       anchorLeft = cur.left;
       if (typeof onSettle === 'function') onSettle();
-    }, 200);
+    };
+    const settleTimers = [60, 150, 280].map((ms) => setTimeout(resyncIfSettling, ms));
+    const slideAncestor = anchorEl.closest ? anchorEl.closest('.drawer, .modal, [role="dialog"]') : null;
+    if (slideAncestor) slideAncestor.addEventListener('transitionend', resyncIfSettling);
 
     window.addEventListener('scroll', onScroll, true);
     document.addEventListener('scroll', onScroll, true);
@@ -83,7 +103,8 @@
     window.addEventListener('resize', onResize);
 
     return () => {
-      clearTimeout(settleTimer);
+      settleTimers.forEach(clearTimeout);
+      if (slideAncestor) slideAncestor.removeEventListener('transitionend', resyncIfSettling);
       cancelAnimationFrame(rafCheck);
       window.removeEventListener('scroll', onScroll, true);
       document.removeEventListener('scroll', onScroll, true);
@@ -190,13 +211,122 @@
     dropdown.style.top = `${Math.max(MARGIN, Math.floor(topPx))}px`;
   }
 
-  function openThemedSelect(select) {
+  function getControlLabel(el, fallback) {
+    if (!el) return fallback || 'Select option';
+    const aria = el.getAttribute && (el.getAttribute('aria-label') || el.getAttribute('title'));
+    if (aria) return aria;
+    if (el.id) {
+      const lbl = document.querySelector(`label[for="${CSS && CSS.escape ? CSS.escape(el.id) : el.id}"]`);
+      if (lbl && lbl.textContent) return lbl.textContent.trim();
+    }
+    const field = el.closest && el.closest('.field, .fg, label');
+    const lblEl = field ? (field.tagName === 'LABEL' ? field : field.querySelector('label, .lbl, .field__label')) : null;
+    if (lblEl && lblEl.textContent) return lblEl.textContent.replace(/\*/g, '').trim();
+    return fallback || 'Select option';
+  }
+
+  /**
+   * Mount a single-border inline combobox text input directly over an eligible
+   * dropdown trigger (>= 56px wide) so users type-to-filter inside the field
+   * itself without an extra search bar inside the dropdown menu.
+   */
+  function createInlineComboInput(anchorEl, opts = {}) {
+    if (!anchorEl || !anchorEl.isConnected) return null;
+    const rect = anchorEl.getBoundingClientRect();
+    const cs = window.getComputedStyle(anchorEl);
+    if (rect.width < 56 || rect.height < 20 || cs.visibility === 'hidden' || cs.opacity === '0') {
+      return null;
+    }
+
+    const combo = document.createElement('input');
+    combo.type = 'text';
+    combo.className = 'tl-combo-input' + (opts.hasSelection ? ' has-value' : '');
+    combo.setAttribute('role', 'combobox');
+    combo.setAttribute('aria-expanded', 'true');
+    combo.setAttribute('aria-autocomplete', 'list');
+    if (opts.ariaControls) combo.setAttribute('aria-controls', opts.ariaControls);
+    if (opts.ariaLabel) combo.setAttribute('aria-label', opts.ariaLabel);
+    combo.setAttribute('autocomplete', 'off');
+    combo.setAttribute('autocorrect', 'off');
+    combo.setAttribute('autocapitalize', 'none');
+    combo.setAttribute('spellcheck', 'false');
+    combo.placeholder = opts.initialLabel || 'Type to search…';
+    if (opts.initialQuery) combo.value = opts.initialQuery;
+
+    const syncPosition = () => {
+      if (!combo.isConnected || !anchorEl.isConnected) return;
+      const r = anchorEl.getBoundingClientRect();
+      const style = window.getComputedStyle(anchorEl);
+      const radius = style.borderRadius && style.borderRadius !== '0px' ? style.borderRadius : '10px';
+      const padL = parseFloat(style.paddingLeft) || 12;
+      combo.style.top = `${r.top}px`;
+      combo.style.left = `${r.left}px`;
+      combo.style.width = `${r.width}px`;
+      combo.style.height = `${r.height}px`;
+      combo.style.borderRadius = radius;
+      combo.style.paddingLeft = `${Math.max(10, Math.min(padL, 14))}px`;
+      combo.style.fontFamily = style.fontFamily || 'inherit';
+      const numFs = parseFloat(style.fontSize) || 13.5;
+      const isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      combo.style.fontSize = isCoarse ? `${Math.max(16, numFs)}px` : `${numFs}px`;
+      combo.style.fontWeight = style.fontWeight || '500';
+      combo.style.lineHeight = `${Math.max(18, Math.round(r.height - 2))}px`;
+    };
+
+    syncPosition();
+    document.body.appendChild(combo);
+    combo.style.zIndex = '2147483001';
+    focusWithoutScroll(combo);
+    if (combo.value) {
+      try { combo.setSelectionRange(combo.value.length, combo.value.length); } catch {}
+    }
+
+    combo.addEventListener('pointerdown', (ev) => {
+      const r = combo.getBoundingClientRect();
+      if (r.right - ev.clientX <= 28) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof opts.onChevronToggle === 'function') opts.onChevronToggle();
+        return;
+      }
+      ev.stopPropagation();
+    });
+    combo.addEventListener('click', (ev) => ev.stopPropagation());
+    combo.addEventListener('input', () => {
+      if (typeof opts.onInput === 'function') opts.onInput(combo.value);
+    });
+
+    requestAnimationFrame(() => {
+      if (!combo.isConnected) return;
+      syncPosition();
+    });
+
+    return {
+      input: combo,
+      syncPosition,
+      cleanup() {
+        if (combo.isConnected) combo.remove();
+      },
+      focusAnchor() {
+        const target = opts.focusEl || anchorEl;
+        if (target && target.isConnected) focusWithoutScroll(target);
+      },
+      setLabel(label, hasSel) {
+        combo.placeholder = label || 'Type to search…';
+        combo.classList.toggle('has-value', Boolean(hasSel));
+      }
+    };
+  }
+
+  function openThemedSelect(select, initialQuery = '') {
     closeAll();
     const anchorEl = (select.closest && select.closest('.top__branch')) || select;
     const rect = anchorEl.getBoundingClientRect();
     const dropdown = document.createElement('div');
+    dropdown.id = 'tl-active-dropdown';
     dropdown.className = 'theme-dropdown';
     dropdown.setAttribute('role', 'listbox');
+    dropdown._anchor = anchorEl;
     dropdown.style.position = 'fixed';
     dropdown.style.zIndex = '2147483000';
 
@@ -214,49 +344,116 @@
     dropdown.style.minWidth = `${wInit}px`;
     dropdown.style.maxWidth = `${wInit}px`;
 
-    const options = Array.from(select.options || []);
-    let focusedIndex = options.findIndex(o => o.value === select.value);
-    if (focusedIndex < 0) focusedIndex = 0;
+    const rawOptions = Array.from(select.options || [])
+      .filter((opt) => !(opt.disabled && !opt.value))
+      .map((opt) => ({
+        value: opt.value,
+        label: opt.textContent || opt.label || '',
+        disabled: Boolean(opt.disabled),
+        isPlaceholder: !opt.value && !opt.disabled
+      }));
 
-    options.forEach((opt, idx) => {
-      if (opt.disabled && !opt.value) return; // skip dummy disabled placeholder if needed
-      const item = document.createElement('div');
-      const isPlaceholder = !opt.value && !opt.disabled;
-      item.className = 'theme-dropdown-item' + (opt.value === select.value ? ' is-selected' : '') + (isPlaceholder ? ' is-placeholder' : '');
-      item.setAttribute('role', 'option');
-      item.setAttribute('data-value', opt.value);
-      item.setAttribute('tabindex', '-1');
+    const selectedOpt = rawOptions.find((o) => o.value === select.value);
+    const hasSelection = Boolean(selectedOpt && !selectedOpt.isPlaceholder);
+    const currentLabel = selectedOpt ? selectedOpt.label : 'Select…';
+    let searchTerm = String(initialQuery || '').trim().toLowerCase();
+    let focusedIndex = -1;
 
-      const textSpan = document.createElement('span');
-      textSpan.className = 'theme-dropdown-text';
-      textSpan.textContent = opt.textContent || opt.label;
-      item.appendChild(textSpan);
+    function highlightItem(items, index) {
+      items.forEach((it, i) => {
+        it.classList.toggle('is-focused', i === index);
+        if (i === index) it.scrollIntoView({ block: 'nearest' });
+      });
+    }
 
-      if (opt.value === select.value && !isPlaceholder) {
-        const checkIcon = document.createElement('span');
-        checkIcon.className = 'theme-dropdown-check';
-        checkIcon.innerHTML = `<svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px;stroke-width:2.5;"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-        item.appendChild(checkIcon);
+    function renderItems() {
+      const filtered = searchTerm
+        ? rawOptions.filter((o) => !o.isPlaceholder && o.label.toLowerCase().includes(searchTerm))
+        : rawOptions;
+
+      if (focusedIndex < 0) {
+        const selIdx = filtered.findIndex((o) => o.value === select.value);
+        focusedIndex = selIdx >= 0 ? selIdx : 0;
+      } else if (focusedIndex >= filtered.length) {
+        focusedIndex = Math.max(0, filtered.length - 1);
       }
 
-      item.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        selectOption(select, opt.value);
-        closeAll();
+      dropdown.innerHTML = '';
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'theme-dropdown-item is-placeholder';
+        empty.textContent = 'No matching options';
+        dropdown.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach((opt, idx) => {
+        const isSel = opt.value === select.value;
+        const item = document.createElement('div');
+        item.className = 'theme-dropdown-item'
+          + (isSel ? ' is-selected' : '')
+          + (opt.isPlaceholder ? ' is-placeholder' : '')
+          + (idx === focusedIndex ? ' is-focused' : '');
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', isSel ? 'true' : 'false');
+        item.setAttribute('data-value', opt.value);
+        if (opt.disabled) item.setAttribute('aria-disabled', 'true');
+        item.setAttribute('tabindex', '-1');
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'theme-dropdown-text';
+        textSpan.textContent = opt.label;
+        item.appendChild(textSpan);
+
+        if (isSel && !opt.isPlaceholder) {
+          const checkIcon = document.createElement('span');
+          checkIcon.className = 'theme-dropdown-check';
+          checkIcon.innerHTML = `<svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px;stroke-width:2.5;"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+          item.appendChild(checkIcon);
+        }
+
+        item.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (opt.disabled) return;
+          selectOption(select, opt.value);
+          if (combo) combo.focusAnchor();
+          closeAll();
+        });
+
+        dropdown.appendChild(item);
       });
+    }
 
-      dropdown.appendChild(item);
-    });
+    let combo = null;
+    function place() {
+      placeDropdownMenu(dropdown, anchorEl, rect, { minH: 120, iconMinW: 180 });
+      if (combo) combo.syncPosition();
+    }
 
+    renderItems();
     document.body.appendChild(dropdown);
     activeDropdown = dropdown;
 
-    // Viewport-aware placement: never run off the bottom (or top) of the window.
-    // Open below when it fits, otherwise flip above when there is more room, and always cap the
-    // height to the space available so the list scrolls inside instead of being cut off.
-    function place() {
-      placeDropdownMenu(dropdown, anchorEl, rect, { minH: 120, iconMinW: 180 });
-    }
+    combo = createInlineComboInput(anchorEl, {
+      focusEl: select,
+      initialLabel: currentLabel,
+      hasSelection,
+      ariaLabel: getControlLabel(select, currentLabel),
+      ariaControls: dropdown.id,
+      initialQuery,
+      onInput: (val) => {
+        searchTerm = String(val || '').trim().toLowerCase();
+        focusedIndex = 0;
+        renderItems();
+        place();
+      },
+      onChevronToggle: () => {
+        if (combo) combo.focusAnchor();
+        closeAll();
+      }
+    });
+    dropdown._cleanupCombo = () => { if (combo) combo.cleanup(); };
+
     place();
     requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
     dropdown._cleanupScroll = attachScrollDismiss(dropdown, anchorEl, place);
@@ -269,7 +466,20 @@
 
     // Keyboard navigation
     function handleKeyDown(ev) {
-      const items = Array.from(dropdown.querySelectorAll('.theme-dropdown-item'));
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        if (combo) combo.focusAnchor();
+        closeAll();
+        return;
+      }
+      if (ev.key === 'Tab') {
+        if (combo) combo.focusAnchor();
+        closeAll();
+        return;
+      }
+
+      const inCombo = combo && document.activeElement === combo.input;
+      const items = Array.from(dropdown.querySelectorAll('.theme-dropdown-item[data-value]'));
       if (!items.length) return;
 
       if (ev.key === 'ArrowDown') {
@@ -280,23 +490,15 @@
         ev.preventDefault();
         focusedIndex = (focusedIndex - 1 + items.length) % items.length;
         highlightItem(items, focusedIndex);
-      } else if (ev.key === 'Enter' || ev.key === ' ') {
+      } else if (ev.key === 'Enter' || (!inCombo && ev.key === ' ')) {
         ev.preventDefault();
         if (items[focusedIndex]) {
           const val = items[focusedIndex].getAttribute('data-value');
           selectOption(select, val);
+          if (combo) combo.focusAnchor();
           closeAll();
         }
-      } else if (ev.key === 'Escape' || ev.key === 'Tab') {
-        closeAll();
       }
-    }
-
-    function highlightItem(items, index) {
-      items.forEach((it, i) => {
-        it.classList.toggle('is-focused', i === index);
-        if (i === index) it.scrollIntoView({ block: 'nearest' });
-      });
     }
 
     document.addEventListener('keydown', handleKeyDown, { once: false, capture: true });
@@ -335,13 +537,31 @@
     try { el.focus({ preventScroll: true }); } catch { el.focus(); }
   }
 
+  let skipNextClickOpen = false;
+
   // Intercept pointerdown/mousedown/mouseup/click on native <select> AND its <label> title
   document.addEventListener('pointerdown', (ev) => {
-    if (ev.target && ev.target.closest && (ev.target.closest('.theme-dropdown') || ev.target.closest('.theme-calendar') || ev.target.closest('.tl-branch-ms__trigger'))) return;
+    if (
+      ev.target && ev.target.closest && (
+        ev.target.closest('.theme-dropdown') ||
+        ev.target.closest('.theme-calendar') ||
+        ev.target.closest('.tl-combo-input') ||
+        ev.target.closest('.tl-branch-ms__trigger') ||
+        ev.target.closest('.tc-multi-dd__trigger')
+      )
+    ) return;
     const sel = resolveTargetSelect(ev.target);
     if (isEligibleSelect(sel)) {
       ev.preventDefault();
       ev.stopPropagation();
+      const anchorEl = (sel.closest && sel.closest('.top__branch')) || sel;
+      if (activeDropdown && activeDropdown._anchor === anchorEl) {
+        skipNextClickOpen = true;
+        focusWithoutScroll(sel);
+        closeAll();
+        return;
+      }
+      skipNextClickOpen = false;
       focusWithoutScroll(sel);
       openThemedSelect(sel);
     } else if (!isDateInput(ev.target) && !isMonth(ev.target)) {
@@ -356,6 +576,10 @@
         ev.preventDefault();
         if (type === 'click') {
           ev.stopPropagation();
+          if (skipNextClickOpen) {
+            skipNextClickOpen = false;
+            return;
+          }
           focusWithoutScroll(sel);
           if (!activeDropdown) openThemedSelect(sel);
         }
@@ -367,10 +591,12 @@
     if (activeDropdown) return;
     const sel = ev.target && ev.target.tagName === 'SELECT' ? ev.target : null;
     if (!isEligibleSelect(sel)) return;
-    if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'F4' || (ev.altKey && ev.key === 'ArrowDown')) {
+    const isOpenKey = ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'F4' || (ev.altKey && ev.key === 'ArrowDown');
+    const isTypeChar = ev.key && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+    if (isOpenKey || isTypeChar) {
       ev.preventDefault();
       ev.stopPropagation();
-      openThemedSelect(sel);
+      openThemedSelect(sel, isTypeChar ? ev.key : '');
     }
   }, true);
 
@@ -435,7 +661,13 @@
     dropdown.style.maxWidth = `${minWidth}px`;
 
     const allOpts = allowAll ? ['All Branches', ...options.filter((b) => !ALL_RX.test(b))] : options.filter((b) => !ALL_RX.test(b));
+    let searchTerm = '';
     let focusedIndex = 0;
+
+    const getBranchLabel = () => {
+      if (current.length) return current.join(', ');
+      return allowAll ? 'All Branches' : 'Select branch';
+    };
 
     const isItemSelected = (optName) => {
       if (ALL_RX.test(optName)) return current.some((c) => ALL_RX.test(c));
@@ -449,6 +681,7 @@
         if (typeof onChange === 'function') {
           onChange(current[0] || '');
         }
+        if (combo) combo.focusAnchor();
         closeAll();
         return;
       }
@@ -462,6 +695,7 @@
         current = clean;
       }
       renderItems();
+      if (combo) combo.setLabel(getBranchLabel(), current.length > 0);
       if (typeof onChange === 'function') {
         onChange(current.join(', '));
       }
@@ -475,8 +709,10 @@
     listWrap.className = 'tl-branch-ms__list';
     dropdown.appendChild(listWrap);
 
+    let combo = null;
     function place() {
       placeDropdownMenu(dropdown, anchor, rect, { minH: 140, maxMenuH: 276, preferDownThreshold: 180, iconMinW: 180 });
+      if (combo) combo.syncPosition();
     }
 
     function renderItems() {
@@ -501,6 +737,7 @@
           ev.stopPropagation();
           current = [];
           renderItems();
+          if (combo) combo.setLabel(getBranchLabel(), false);
           place();
           if (typeof onChange === 'function') onChange('');
           requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
@@ -508,16 +745,21 @@
         hint.appendChild(clearBtn);
       }
 
+      const visibleOpts = searchTerm
+        ? allOpts.filter((b) => String(b).toLowerCase().includes(searchTerm))
+        : allOpts;
+      if (focusedIndex >= visibleOpts.length) focusedIndex = Math.max(0, visibleOpts.length - 1);
+
       listWrap.innerHTML = '';
-      if (!allOpts.length) {
+      if (!visibleOpts.length) {
         const empty = document.createElement('div');
         empty.className = 'theme-dropdown-item is-placeholder';
-        empty.textContent = 'No active branches available';
+        empty.textContent = allOpts.length ? 'No matching branches' : 'No active branches available';
         listWrap.appendChild(empty);
         return;
       }
 
-      allOpts.forEach((optName, idx) => {
+      visibleOpts.forEach((optName, idx) => {
         const active = isItemSelected(optName);
         const item = document.createElement('div');
         item.className = 'theme-dropdown-item' + (active ? ' is-selected' : '') + (idx === focusedIndex ? ' is-focused' : '');
@@ -550,19 +792,48 @@
       });
     }
 
+    dropdown.id = 'tl-active-dropdown';
     renderItems();
     document.body.appendChild(dropdown);
     activeDropdown = dropdown;
+    combo = createInlineComboInput(anchor, {
+      focusEl: anchor,
+      initialLabel: getBranchLabel(),
+      hasSelection: current.length > 0,
+      ariaLabel: getControlLabel(anchor, 'Branch'),
+      ariaControls: dropdown.id,
+      isMulti,
+      onInput: (val) => {
+        searchTerm = String(val || '').trim().toLowerCase();
+        focusedIndex = 0;
+        renderItems();
+        place();
+      },
+      onChevronToggle: () => {
+        if (combo) combo.focusAnchor();
+        closeAll();
+      }
+    });
+    dropdown._cleanupCombo = () => { if (combo) combo.cleanup(); };
     place();
     requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
     dropdown._cleanupScroll = attachScrollDismiss(dropdown, anchor, place);
 
     function handleKeyDown(ev) {
-      const items = Array.from(listWrap.querySelectorAll('.theme-dropdown-item[data-value]'));
-      if (!items.length) {
-        if (ev.key === 'Escape' || ev.key === 'Tab') closeAll();
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        if (combo) combo.focusAnchor();
+        closeAll();
         return;
       }
+      if (ev.key === 'Tab') {
+        if (combo) combo.focusAnchor();
+        closeAll();
+        return;
+      }
+      const inCombo = combo && document.activeElement === combo.input;
+      const items = Array.from(listWrap.querySelectorAll('.theme-dropdown-item[data-value]'));
+      if (!items.length) return;
       if (ev.key === 'ArrowDown') {
         ev.preventDefault();
         focusedIndex = (focusedIndex + 1) % items.length;
@@ -573,12 +844,10 @@
         focusedIndex = (focusedIndex - 1 + items.length) % items.length;
         renderItems();
         items[focusedIndex]?.scrollIntoView({ block: 'nearest' });
-      } else if (ev.key === 'Enter' || ev.key === ' ') {
+      } else if (ev.key === 'Enter' || (!inCombo && ev.key === ' ')) {
         ev.preventDefault();
         const val = items[focusedIndex]?.getAttribute('data-value');
         if (val) toggleOpt(val);
-      } else if (ev.key === 'Escape' || ev.key === 'Tab') {
-        closeAll();
       }
     }
     document.addEventListener('keydown', handleKeyDown, { capture: true });
@@ -624,29 +893,18 @@
     hint.className = 'tl-branch-ms__hint';
     dropdown.appendChild(hint);
 
+    dropdown.id = 'tl-active-dropdown';
     let searchTerm = '';
     let searchInput = null;
-    if (searchable && options.length > 0) {
-      const searchWrap = document.createElement('div');
-      searchWrap.className = 'tc-multi-dd__search-wrap';
-      searchInput = document.createElement('input');
-      searchInput.type = 'search';
-      searchInput.className = 'input tc-multi-dd__search';
-      searchInput.placeholder = searchPlaceholder;
-      searchInput.setAttribute('aria-label', searchPlaceholder);
-      searchInput.setAttribute('autocorrect', 'off');
-      searchInput.setAttribute('autocapitalize', 'none');
-      searchInput.setAttribute('spellcheck', 'false');
-      searchInput.addEventListener('click', (ev) => ev.stopPropagation());
-      searchInput.addEventListener('input', () => {
-        searchTerm = searchInput.value.trim().toLowerCase();
-        focusedIndex = 0;
-        renderItems();
-        place();
-      });
-      searchWrap.appendChild(searchInput);
-      dropdown.appendChild(searchWrap);
-    }
+    let combo = null;
+
+    const getMultiLabel = () => {
+      if (!current.length) return placeholder;
+      const labels = current
+        .map((id) => options.find((o) => String(o.value) === id)?.label)
+        .filter(Boolean);
+      return labels.length ? labels.join(', ') : `${current.length} selected`;
+    };
 
     const listWrap = document.createElement('div');
     listWrap.className = 'tl-branch-ms__list';
@@ -656,6 +914,7 @@
 
     function place() {
       placeDropdownMenu(dropdown, anchor, rect, { minH: 150, maxMenuH: 300, preferDownThreshold: 180, iconMinW: 180 });
+      if (combo) combo.syncPosition();
     }
 
     function toggleVal(val) {
@@ -664,6 +923,7 @@
       if (idx >= 0) current.splice(idx, 1);
       else current.push(sVal);
       renderItems();
+      if (combo) combo.setLabel(getMultiLabel(), current.length > 0);
       if (typeof onChange === 'function') onChange(current.slice());
     }
 
@@ -684,6 +944,7 @@
           ev.stopPropagation();
           current = [];
           renderItems();
+          if (combo) combo.setLabel(getMultiLabel(), false);
           place();
           if (typeof onChange === 'function') onChange([]);
           requestAnimationFrame(() => { if (activeDropdown === dropdown) place(); });
@@ -697,6 +958,7 @@
             String(o.meta || '').toLowerCase().includes(searchTerm)
           )
         : options;
+      if (focusedIndex >= filtered.length) focusedIndex = Math.max(0, filtered.length - 1);
 
       listWrap.innerHTML = '';
       if (!filtered.length) {
@@ -760,6 +1022,51 @@
     renderItems();
     document.body.appendChild(dropdown);
     activeDropdown = dropdown;
+
+    if (searchable) {
+      combo = createInlineComboInput(anchor, {
+        focusEl: anchor,
+        initialLabel: getMultiLabel(),
+        hasSelection: current.length > 0,
+        ariaLabel: searchPlaceholder || getControlLabel(anchor, placeholder),
+        ariaControls: dropdown.id,
+        isMulti: true,
+        onInput: (val) => {
+          searchTerm = String(val || '').trim().toLowerCase();
+          focusedIndex = 0;
+          renderItems();
+          place();
+        },
+        onChevronToggle: () => {
+          if (combo) combo.focusAnchor();
+          closeAll();
+        }
+      });
+      dropdown._cleanupCombo = () => { if (combo) combo.cleanup(); };
+    }
+
+    if (searchable && !combo && options.length > 0) {
+      const searchWrap = document.createElement('div');
+      searchWrap.className = 'tc-multi-dd__search-wrap';
+      searchInput = document.createElement('input');
+      searchInput.type = 'search';
+      searchInput.className = 'input tc-multi-dd__search';
+      searchInput.placeholder = searchPlaceholder;
+      searchInput.setAttribute('aria-label', searchPlaceholder);
+      searchInput.setAttribute('autocorrect', 'off');
+      searchInput.setAttribute('autocapitalize', 'none');
+      searchInput.setAttribute('spellcheck', 'false');
+      searchInput.addEventListener('click', (ev) => ev.stopPropagation());
+      searchInput.addEventListener('input', () => {
+        searchTerm = searchInput.value.trim().toLowerCase();
+        focusedIndex = 0;
+        renderItems();
+        place();
+      });
+      searchWrap.appendChild(searchInput);
+      dropdown.insertBefore(searchWrap, listWrap);
+    }
+
     place();
     if (searchInput) {
       requestAnimationFrame(() => {
@@ -770,11 +1077,18 @@
     dropdown._cleanupScroll = attachScrollDismiss(dropdown, anchor, place);
 
     function handleKeyDown(ev) {
-      if (ev.key === 'Escape' || ev.key === 'Tab') {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        if (combo) combo.focusAnchor();
         closeAll();
         return;
       }
-      const inSearch = searchInput && document.activeElement === searchInput;
+      if (ev.key === 'Tab') {
+        if (combo) combo.focusAnchor();
+        closeAll();
+        return;
+      }
+      const inSearch = (combo && document.activeElement === combo.input) || (searchInput && document.activeElement === searchInput);
       if (inSearch && ev.key === ' ') return;
       const items = Array.from(listWrap.querySelectorAll('.theme-dropdown-item[data-value]'));
       if (!items.length) return;

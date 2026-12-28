@@ -8938,3 +8938,119 @@ html body .theme-calendar--days {
 :root[data-theme="dark"] .rl-tag-mini--remote {
   color: #6ee7b7 !important;
 }
+
+/* ============================================================
+   Global Single-Border Focus & Inline Searchable Combobox Input
+   ============================================================ */
+html body :is(
+  .input,
+  .select,
+  .textarea,
+  .search__input,
+  .drp__input,
+  .tl-branch-ms__trigger,
+  .tc-multi-dd__trigger,
+  .tc-multi-dd__search,
+  .inv-project-select,
+  .tl-combo-input,
+  .drawer select,
+  .drawer input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  .drawer textarea,
+  .modal select,
+  .modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  .modal textarea,
+  .tbl select,
+  .admin-hub .input,
+  .admin-hub .select,
+  .wz .input,
+  .wz .select
+):is(:focus, :focus-visible) {
+  outline: none !important;
+  outline-width: 0 !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  border-color: var(--primary, #7627c4) !important;
+}
+
+html body .top__branch.is-set,
+html body .top__branch:focus-within {
+  box-shadow: none !important;
+  border-color: var(--primary, #7627c4) !important;
+}
+
+html body .top__branch-select:focus,
+html body .top__branch-select:focus-visible {
+  outline: none !important;
+  outline-width: 0 !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+
+html body .wz .field.is-bad :is(.input, .select, .textarea) {
+  box-shadow: none !important;
+  border-color: #ef4444 !important;
+}
+
+@media (forced-colors: active) {
+  html body :is(
+    .input,
+    .select,
+    .textarea,
+    .tl-branch-ms__trigger,
+    .tc-multi-dd__trigger,
+    .tl-combo-input,
+    select
+  ):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: -1px !important;
+  }
+}
+
+.tl-combo-input {
+  position: fixed;
+  box-sizing: border-box;
+  z-index: 2147483001;
+  background-color: var(--card, #ffffff);
+  color: var(--text, #141a26);
+  border: 1px solid var(--primary, #7627c4) !important;
+  outline: none !important;
+  outline-width: 0 !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  padding: 0 32px 0 12px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23586174' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 15px 15px;
+}
+
+:root[data-theme="dark"] .tl-combo-input {
+  background-color: var(--card, #151a22);
+  color: var(--text, #edf0f5);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a2abbb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+}
+
+.tl-combo-input.has-value::placeholder {
+  color: var(--text, #141a26);
+  opacity: 0.92;
+}
+
+.tl-combo-input:not(.has-value)::placeholder {
+  color: var(--muted, #586174);
+  opacity: 0.85;
+}
+
+:root[data-theme="dark"] .tl-combo-input.has-value::placeholder {
+  color: var(--text, #edf0f5);
+}
+
+.tl-combo-input::-ms-clear,
+.tl-combo-input::-webkit-search-cancel-button {
+  display: none;
+}
