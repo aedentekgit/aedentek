@@ -3709,7 +3709,9 @@ function InexGroupDrawer({ kind, label, rows }) {
 function InwardExpensesPage() {
   const { branchParam: gBranch } = useGlobalBranch();
   const { rows, loading, error } = useApi(`/api/accounts/inward-expenses?includeSales=1${gBranch ? `&branch=${encodeURIComponent(gBranch)}` : ''}`);
-  // No filter bar on this page: the date range comes from the header date filter.
+  const categoriesRes = useApi('/api/accounts/expense-categories');
+  const [expenseCategory, setExpenseCategory] = useState('All');
+  // The date range comes from the header date filter; Expense category filter scopes the Expense collection.
   const globalRange = useDateRange();
   const from = globalRange.from;
   const to = globalRange.to;
@@ -3727,13 +3729,32 @@ function InwardExpensesPage() {
   const inwards = useMemo(() => visible.filter((r) => r.kind === 'Inward'), [visible]);
   const expenses = useMemo(() => visible.filter((r) => r.kind === 'Expense'), [visible]);
 
-  // Overall calculation — cancelled inwards are not counted
+  const expenseCategoryOptions = useMemo(() => {
+    const byKey = new Map();
+    const addOpt = (val) => {
+      const clean = String(val || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!byKey.has(key)) byKey.set(key, clean);
+    };
+    (categoriesRes.rows || []).forEach((c) => addOpt(c.name));
+    expenses.forEach((e) => addOpt(e.category));
+    return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b));
+  }, [categoriesRes.rows, expenses]);
+
+  const filteredExpenses = useMemo(() => {
+    if (!expenseCategory || expenseCategory === 'All') return expenses;
+    const needle = expenseCategory.trim().toLowerCase();
+    return expenses.filter((r) => String(r.category || '').trim().toLowerCase() === needle);
+  }, [expenses, expenseCategory]);
+
+  // Overall calculation — cancelled inwards are not counted; expenses follow selected Category collection
   const sum = (list, key) => Math.round(list.reduce((s, r) => s + (Number(r[key]) || 0), 0) * 100) / 100;
   const liveInwards = inwards.filter((r) => r.status !== 'Cancelled');
   const totals = {
-    expenseCount: expenses.length,
+    expenseCount: filteredExpenses.length,
     inwardCount: liveInwards.length,
-    expenseTotal: sum(expenses, 'amount'),
+    expenseTotal: sum(filteredExpenses, 'amount'),
     inwardTotal: sum(liveInwards, 'amount'),
     inwardPaid: sum(liveInwards, 'paidAmount'),
     inwardDue: sum(liveInwards, 'balanceDue')
@@ -3742,7 +3763,7 @@ function InwardExpensesPage() {
   totals.cashOut = Math.round((totals.expenseTotal + totals.inwardPaid) * 100) / 100;
 
   const inwardGroups = useMemo(() => groupInexRows(inwards, (r) => r.party), [inwards]);
-  const expenseGroups = useMemo(() => groupInexRows(expenses, (r) => r.reference), [expenses]);
+  const expenseGroups = useMemo(() => groupInexRows(filteredExpenses, (r) => r.reference), [filteredExpenses]);
 
   const filtered = Boolean(from || to);
   const groupButton = (kind, label, rows) =>
@@ -3821,15 +3842,17 @@ function InwardExpensesPage() {
   const expenseTable = jsx(AcctTable, {
     loading,
     loadingText: 'Fetching expenses.',
-    head: ['Date', 'Name', 'Branch', 'Payment', 'Amount', 'Actions'],
+    head: ['Date', 'Name', 'Category', 'Branch', 'Payment', 'Amount', 'Actions'],
     rows: expenseGroups,
     emptyIcon: 'card',
-    emptyTitle: filtered ? 'No matching expenses' : 'No expenses yet',
+    emptyTitle: (filtered || expenseCategory !== 'All') ? 'No matching expenses' : 'No expenses yet',
     emptyText: 'Operating expenses recorded in Accounts appear here.',
     renderRow: (g) => {
       const latest = g.latest;
       const cats = uniq(g.rows, (r) => r.category);
       const modes = uniq(g.rows, (r) => r.paymentMode);
+      const catLabel = cats.length === 1 ? cats[0] : (cats.length > 1 ? 'Multiple categories' : (latest.category || 'Operating Expense'));
+      const subLabel = g.rows.length > 1 ? `${g.rows.length} entries` : (latest.party || '');
       return jsx('tr', {
         'data-row': '',
         'data-kind': 'Expense',
@@ -3842,10 +3865,11 @@ function InwardExpensesPage() {
               className: 'li__main',
               children: [
                 jsxs('b', { children: [asText(latest.reference), ' ', countPill(g.rows.length)] }),
-                jsx('small', { children: g.rows.length > 1 ? `${cats.length === 1 ? cats[0] : 'Multiple categories'} · ${g.rows.length} entries` : (cats[0] || 'Operating Expense') })
+                subLabel ? jsx('small', { children: asText(subLabel) }) : null
               ]
             })
           }),
+          jsx('td', { className: 'inex-cat-td', children: asText(catLabel) }),
           jsx('td', { children: jsx('span', { className: 'tl-branch-raw', children: branchText(g.rows) }) }),
           jsx('td', { children: modes.length === 1 ? asText(modes[0]) : 'Mixed' }),
           jsx('td', { children: jsx('b', { children: fmtINR(sum(g.rows, 'amount')) }) }),
@@ -3855,16 +3879,37 @@ function InwardExpensesPage() {
     }
   });
 
-  const sideHead = (title, count, total) =>
+  const sideHead = (title, count, total, filterEl = null) =>
     jsxs('div', {
       className: 'inex-head',
       children: [
         jsxs('div', {
           children: [jsx('h3', { className: 'inex-head__title', children: title }), jsx('small', { className: 'inex-head__sub', children: count })]
         }),
-        jsx('b', { className: 'inex-head__total', children: total })
+        jsxs('div', {
+          className: 'inex-head__right',
+          children: [
+            filterEl,
+            jsx('b', { className: 'inex-head__total', children: total })
+          ]
+        })
       ]
     });
+
+  const expenseCatFilterEl = jsx(
+    'select',
+    withChildren(
+      {
+        className: 'select inex-head__filter',
+        value: expenseCategory,
+        'aria-label': 'Filter expenses by category',
+        onChange: (ev) => setExpenseCategory(ev.target.value)
+      },
+      ['All', ...expenseCategoryOptions].map((opt) =>
+        jsx('option', { value: opt, key: opt, children: opt === 'All' ? 'All categories' : opt })
+      )
+    )
+  );
 
   const summaryCell = (id, label, value, note, tone) =>
     jsxs('div', {
@@ -3899,7 +3944,12 @@ function InwardExpensesPage() {
             children: jsxs('div', {
               'data-side': 'expense',
               children: [
-                sideHead('Expense', `${expenseGroups.length} name${expenseGroups.length === 1 ? '' : 's'} · ${expenses.length} entr${expenses.length === 1 ? 'y' : 'ies'}`, fmtINR(sum(expenses, 'amount'))),
+                sideHead(
+                  'Expense',
+                  `${expenseGroups.length} name${expenseGroups.length === 1 ? '' : 's'} · ${filteredExpenses.length} entr${filteredExpenses.length === 1 ? 'y' : 'ies'}`,
+                  fmtINR(sum(filteredExpenses, 'amount')),
+                  expenseCatFilterEl
+                ),
                 expenseTable
               ]
             })
@@ -3908,7 +3958,9 @@ function InwardExpensesPage() {
       }),
       jsx(Card, {
         title: 'Overall calculation',
-        sub: filtered ? 'Based on the date range selected in the header.' : 'Stock inward + expenses across all branches.',
+        sub: expenseCategory !== 'All'
+          ? `Filtered Expense category: ${expenseCategory}${filtered ? ' (header date range).' : '.'}`
+          : (filtered ? 'Based on the date range selected in the header.' : 'Stock inward + expenses across all branches.'),
         children: jsxs('div', {
           className: 'inex-sum',
           'data-overall': '',
