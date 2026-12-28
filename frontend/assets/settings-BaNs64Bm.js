@@ -57,8 +57,13 @@ function ColorPalette({ value, onChange, name }) {
             : []
         )
       }),
-      (0, w.jsxs)('label', {
+      (0, w.jsxs)('div', {
         className: 'palette__hex',
+        onClick: (ev) => {
+          if (ev.target.closest('.palette__ico')) return;
+          const inp = ev.currentTarget.querySelector('.palette__input');
+          if (inp) inp.focus();
+        },
         children: [
           (0, w.jsxs)('span', {
             className: 'palette__ico',
@@ -67,7 +72,21 @@ function ColorPalette({ value, onChange, name }) {
               (0, w.jsx)('input', { type: 'color', className: 'palette__wheel', 'aria-label': 'Open colour picker', value: cur || (name === 'Primary' ? '#7627c4' : '#4d33b6'), onChange: (ev) => pick(ev.target.value.toLowerCase()) })
             ]
           }),
-          (0, w.jsx)('input', { className: 'palette__input', value: value || '', placeholder: (name === 'Primary' ? '#7627C4' : '#4D33B6'), maxLength: 7, spellCheck: false, 'aria-label': 'Hex colour', onChange: (ev) => onChange(ev.target.value) })
+          (0, w.jsx)('input', {
+            className: 'palette__input',
+            value: value || '',
+            placeholder: (name === 'Primary' ? '#7627C4' : '#4D33B6'),
+            spellCheck: false,
+            'aria-label': 'Hex colour',
+            onChange: (ev) => {
+              const raw = ev.target.value.replace(/\s+/g, '').slice(0, 7);
+              onChange(/^#?[0-9a-fA-F]{6}$/.test(raw) ? (raw.startsWith('#') ? raw.toLowerCase() : '#' + raw.toLowerCase()) : raw);
+            },
+            onBlur: (ev) => {
+              const raw = ev.target.value.replace(/\s+/g, '');
+              if (/^[0-9a-fA-F]{6}$/.test(raw)) onChange('#' + raw.toLowerCase());
+            }
+          })
         ]
       })
     ]

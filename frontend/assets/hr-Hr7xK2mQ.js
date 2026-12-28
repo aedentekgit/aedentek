@@ -356,13 +356,17 @@ function KpiRow({ items, className }) {
   });
 }
 
-function HrField({ label, required, error, className, children }) {
-  return jsxs('label', {
+function HrField({ label, required, error, className, asDiv, htmlFor, children }) {
+  const Tag = asDiv ? 'div' : 'label';
+  const labelNode = asDiv && htmlFor
+    ? jsx('label', { className: 'field__label', htmlFor, children: required ? [label, jsx('b', { className: 'req', children: ' *' })] : label })
+    : jsx('span', { className: 'field__label', children: required ? [label, jsx('b', { className: 'req', children: ' *' })] : label });
+  return jsxs(Tag, {
     className: `field${error ? ' is-bad' : ''}${className ? ` ${className}` : ''}`,
     children: [
       jsxs('span', {
         className: 'field__label-row',
-        children: [jsx('span', { className: 'field__label', children: required ? [label, jsx('b', { className: 'req', children: ' *' })] : label })]
+        children: [labelNode]
       }),
       children,
       error ? jsx('small', { className: 'field__err', children: error }) : null
@@ -704,10 +708,15 @@ const HR_MODULE_CONFIG = {
         description: 'Allows visitors/users to toggle light and dark mode'
       }
     ],
-    payload: (values) => ({
+    payload: (values) => {
+      const cleanHex = (raw) => {
+        const s = String(raw || '').trim().toLowerCase();
+        return /^[0-9a-f]{6}$/.test(s) ? `#${s}` : s;
+      };
+      return {
       logo: values.logo || '',
-      themeColor: String(values.themeColor || '').trim().toLowerCase(),
-      secondaryColor: String(values.secondaryColor || '').trim().toLowerCase(),
+      themeColor: cleanHex(values.themeColor),
+      secondaryColor: cleanHex(values.secondaryColor),
       themeMode: values.themeMode || '',
       themeType: values.themeType || '',
       headerFont: values.headerFont || '',
@@ -725,7 +734,8 @@ const HR_MODULE_CONFIG = {
       address: (values.address || '').trim(),
       status: values.status || 'Active',
       isDefault: Boolean(values.isDefault)
-    }),
+      };
+    },
     kpis: (k) => [
       { label: 'Total branches', value: fmtCount(k.total), tone: 'cobalt', icon: 'building' },
       { label: 'Active branches', value: fmtCount(k.active), tone: 'teal', icon: 'check' },
@@ -1418,7 +1428,12 @@ function GenericHrModule({ config }) {
               ),
               jsxs('div', {
                 className: 'branch-color-hex',
-                title: 'Pick custom hex color',
+                title: 'Enter hex color code or click swatch wheel',
+                onClick: (ev) => {
+                  if (ev.target.closest('.branch-color-wheel-wrap')) return;
+                  const inp = ev.currentTarget.querySelector('.branch-color-input');
+                  if (inp) inp.focus();
+                },
                 children: [
                   jsxs('span', {
                     className: 'branch-color-wheel-wrap',
@@ -1435,14 +1450,29 @@ function GenericHrModule({ config }) {
                     ]
                   }),
                   jsx('input', {
+                    id: `branch-hex-${field.name}`,
                     type: 'text',
                     className: 'branch-color-input',
                     value: value || '',
                     placeholder: field.placeholder || 'Default',
-                    maxLength: 7,
                     spellCheck: false,
+                    autoComplete: 'off',
                     'aria-label': `${field.label} hex code`,
-                    onChange: (ev) => setValue(field.name, ev.target.value.trim())
+                    onChange: (ev) => {
+                      const raw = ev.target.value.replace(/\s+/g, '').slice(0, 7);
+                      const full = /^#?[0-9a-fA-F]{6}$/.test(raw)
+                        ? (raw.startsWith('#') ? raw.toLowerCase() : `#${raw.toLowerCase()}`)
+                        : raw;
+                      setValue(field.name, full);
+                    },
+                    onBlur: (ev) => {
+                      const raw = ev.target.value.replace(/\s+/g, '');
+                      if (/^[0-9a-fA-F]{6}$/.test(raw)) {
+                        setValue(field.name, `#${raw.toLowerCase()}`);
+                      } else if (raw !== ev.target.value) {
+                        setValue(field.name, raw);
+                      }
+                    }
                   })
                 ]
               }),
@@ -1548,6 +1578,8 @@ function GenericHrModule({ config }) {
                             label: field.label,
                             required: field.required,
                             className: field.span || '',
+                            asDiv: ['color', 'ipList', 'image', 'branch'].includes(field.type),
+                            htmlFor: field.type === 'color' ? `branch-hex-${field.name}` : undefined,
                             children: renderControl(field)
                           })
                         )

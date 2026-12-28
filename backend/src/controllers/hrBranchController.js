@@ -62,8 +62,9 @@ const applyBranchIpPolicy = (body = {}, existingDoc = null) => {
 
 const normalizeBranchHexColor = (raw, fieldLabel, existingVal = '') => {
   if (raw === undefined) return { ok: true, value: existingVal || '' };
-  const val = String(raw ?? '').trim().toLowerCase();
-  if (!val) return { ok: true, value: '' };
+  const trimmed = String(raw ?? '').trim().toLowerCase();
+  if (!trimmed) return { ok: true, value: '' };
+  const val = /^[0-9a-f]{6}$/.test(trimmed) ? `#${trimmed}` : trimmed;
   if (!/^#[0-9a-f]{6}$/.test(val)) {
     return { ok: false, message: `${fieldLabel} must be a valid 6-digit hex color (e.g. #7627c4).` };
   }
