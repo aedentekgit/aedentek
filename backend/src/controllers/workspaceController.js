@@ -34,7 +34,8 @@ import {
   branchScopeMongoFilter,
   denyBranchAccess
 } from '../utils/branchHelper.js';
-import { isPageOwnOnly } from '../middleware/rbac.js';
+import { isPageOwnOnly, pageAccess } from '../middleware/rbac.js';
+import { computeOverallProfitAndLoss } from '../utils/accountsEngine.js';
 
 const TONES = ['cobalt', 'slate', 'amber', 'teal', 'citron', 'sky'];
 const STAGE_LABELS = {
@@ -329,12 +330,33 @@ export async function getMergedWorkspaceState(req) {
   const filteredProjects = ownProjects ? byBr(buildCleanList(projectDocs)).filter((p) => isOwnWorkspaceDoc(p, ownerTokens)) : byBr(buildCleanList(projectDocs));
   const filteredTasks = ownTasks ? byBr(buildCleanList(taskDocs)).filter((t) => isOwnWorkspaceDoc(t, ownerTokens)) : byBr(buildCleanList(taskDocs));
   const filteredUsers = byBr(users);
-  const dashboard = await computeDashboardAnalytics({
-    deals: filteredDeals,
-    users: filteredUsers.length ? filteredUsers : users,
-    meId,
-    metricDocs
-  });
+  const canViewPnl = req?.user && (pageAccess(req.user, '/accounts', 'view') || pageAccess(req.user, '/accounts/reports', 'view'));
+  const [dashboard, pl] = await Promise.all([
+    computeDashboardAnalytics({
+      deals: filteredDeals,
+      users: filteredUsers.length ? filteredUsers : users,
+      meId,
+      metricDocs
+    }),
+    canViewPnl
+      ? computeOverallProfitAndLoss({ branch: brScope.filterBranch || 'All Branches', user: req.user })
+      : Promise.resolve(null)
+  ]);
+
+  let overallPnl = null;
+  if (pl) {
+    overallPnl = {
+      revenue: pl.revenue.net,
+      grossRevenue: pl.revenue.gross,
+      returns: pl.revenue.returns,
+      cogs: pl.cogs,
+      grossProfit: pl.grossProfit,
+      expenses: pl.opex.total,
+      netProfit: pl.netProfit,
+      opexBreakdown: pl.opex.byCategory
+    };
+  }
+  dashboard.overallPnl = overallPnl;
 
   return {
     users: filteredUsers,
@@ -394,8 +416,36 @@ export const getWorkspaceDashboard = async (req, res, next) => {
     }
     const effStart = String(req.query.startDate || req.query.from || '').trim();
     const effEnd = String(req.query.endDate || req.query.to || '').trim();
-    const dashboard = await computeDashboardAnalytics({ deals, users, meId, metricDocs, startDate: effStart, endDate: effEnd });
-    res.json({ success: true, data: { ...dashboard, activeBranch: brScope.filterBranch || (brScope.restricted ? brScope.allowedBranches.join(', ') : 'All Branches') } });
+    const pnlFrom = String(req.query.pnlFrom || '').trim();
+    const pnlTo = String(req.query.pnlTo || '').trim();
+    const canViewPnl = req?.user && (pageAccess(req.user, '/accounts', 'view') || pageAccess(req.user, '/accounts/reports', 'view'));
+    const [dashboard, pl] = await Promise.all([
+      computeDashboardAnalytics({ deals, users, meId, metricDocs, startDate: effStart, endDate: effEnd }),
+      canViewPnl
+        ? computeOverallProfitAndLoss({
+            from: pnlFrom,
+            to: pnlTo,
+            branch: req.query.branch || brScope.filterBranch || 'All Branches',
+            user: req.user
+          })
+        : Promise.resolve(null)
+    ]);
+    let overallPnl = null;
+    if (pl) {
+      overallPnl = {
+        revenue: pl.revenue.net,
+        grossRevenue: pl.revenue.gross,
+        returns: pl.revenue.returns,
+        cogs: pl.cogs,
+        grossProfit: pl.grossProfit,
+        expenses: pl.opex.total,
+        netProfit: pl.netProfit,
+        opexBreakdown: pl.opex.byCategory,
+        from: pnlFrom,
+        to: pnlTo
+      };
+    }
+    res.json({ success: true, data: { ...dashboard, overallPnl, activeBranch: brScope.filterBranch || (brScope.restricted ? brScope.allowedBranches.join(', ') : 'All Branches') } });
   } catch (err) {
     next(err);
   }

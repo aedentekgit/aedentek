@@ -14,15 +14,20 @@ export const DEFAULT_PAGE_SIZE = 10;
 export const MAX_PAGE_SIZE = 100;
 
 export const paginateArray = (items, query = {}) => {
-  const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(query.limit, 10) || DEFAULT_PAGE_SIZE));
   const total = items.length;
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-  const page = Math.min(Math.max(parseInt(query.page, 10) || 1, 1), totalPages);
+  const rawLimit = String(query.limit ?? '').trim().toLowerCase();
+  const isAll = rawLimit === 'all' || rawLimit === 'full';
+  const limit = isAll
+    ? Math.max(1, total)
+    : Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(query.limit, 10) || DEFAULT_PAGE_SIZE));
+  const totalPages = isAll ? 1 : Math.max(1, Math.ceil(total / limit));
+  const page = isAll ? 1 : Math.min(Math.max(parseInt(query.page, 10) || 1, 1), totalPages);
   const start = (page - 1) * limit;
   return {
     items: items.slice(start, start + limit),
     pagination: {
       page, limit, total, totalPages,
+      pageSize: isAll ? 'all' : limit,
       hasNext: page < totalPages,
       hasPrev: page > 1,
       from: total ? start + 1 : 0,

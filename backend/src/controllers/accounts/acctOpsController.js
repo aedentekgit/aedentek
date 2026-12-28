@@ -120,11 +120,18 @@ export const getAllExpenses = async (req, res, next) => {
       ];
     }
 
-    const expenses = await Expense.find(query).sort({ date: -1 });
     const kpiFilter = {};
     if (brCheck.filter) kpiFilter.branch = brCheck.filter;
     if (query.date) kpiFilter.date = query.date;
-    const all = await Expense.find(kpiFilter);
+    const sameFilter = Object.keys(query).length === Object.keys(kpiFilter).length &&
+      Object.keys(query).every((k) => query[k] === kpiFilter[k]);
+    const [expenses, all] = sameFilter
+      ? await Promise.all([Expense.find(query).sort({ date: -1 }).lean()])
+          .then(([exps]) => [exps, exps])
+      : await Promise.all([
+          Expense.find(query).sort({ date: -1 }).lean(),
+          Expense.find(kpiFilter).select('amount category').lean()
+        ]);
     const total = round2(all.reduce((s, e) => s + (Number(e.amount) || 0), 0));
     const byCategory = new Map();
     for (const e of all) {

@@ -1977,6 +1977,8 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
   const editing = Boolean(invoice);
   const { clientList, employeeList } = usePartyOptions(initialClients, initialEmployees);
   const [masterCategories, setMasterCategories] = useState(() => (Array.isArray(initialCategories) ? initialCategories : []));
+  const [catTick, setCatTick] = useState(0);
+  useLiveSync(() => setCatTick((n) => n + 1), ['accounts', 'accounts-masters', 'branches']);
   useEffect(() => {
     let alive = true;
     apiFetch('/api/accounts/expense-categories').then((res) => {
@@ -1985,7 +1987,7 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
       if (res.ok && Array.isArray(rows)) setMasterCategories(rows);
     });
     return () => { alive = false; };
-  }, []);
+  }, [catTick]);
 
   const hasComplexItems = Boolean(
     invoice &&

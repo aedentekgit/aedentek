@@ -8,6 +8,8 @@
  *   postJournal()  → GeneralLedger → Trial Balance / P&L / Balance Sheet / GL Book
  */
 import JournalEntry from '../models/accounts/JournalEntry.js';
+import SalesInvoice from '../models/accounts/SalesInvoice.js';
+import StockInward from '../models/accounts/StockInward.js';
 import Client from '../models/Client.js';
 import Staff from '../models/Staff.js';
 import { branchScopeMongoFilter, canUserAccessBranch, matchesBranch } from './branchHelper.js';
@@ -498,6 +500,48 @@ export const buildProfitAndLoss = (entries, { cogs: cogsFallback = 0 } = {}) => 
     opex: { total: opexTotal, byCategory: opexRows },
     netProfit
   };
+};
+
+/** Computes Cost of Goods Sold from stock-backed sales invoice lines. */
+export const computeCogsFromInvoices = async (invoices) => {
+  const inwards = await StockInward.find().lean();
+  const costBySku = new Map();
+  for (const inward of inwards) {
+    for (const item of inward.items || []) {
+      if (item.sku) costBySku.set(item.sku, Number(item.unitCost) || 0);
+    }
+  }
+  let cogs = 0;
+  for (const invoice of invoices) {
+    for (const item of invoice.items || []) {
+      if (!item.stockRef) continue;
+      const unitCost = costBySku.get(item.stockRef);
+      if (unitCost === undefined) continue;
+      cogs += unitCost * (Number(item.quantity) || 0);
+    }
+  }
+  return round2(cogs);
+};
+
+/** Builds branch- and date-scoped Profit & Loss details for Accounts and Workspace Dashboards. */
+export const computeOverallProfitAndLoss = async ({ from = '', to = '', branch = '', user = null } = {}) => {
+  const scopeCheck = branchScopeMongoFilter(user, branch, { includeAllBranchesDocs: true });
+  if (scopeCheck.unauthorized) return null;
+  const effFrom = String(from || '').trim();
+  const effTo = String(to || '').trim();
+  const [entries, invoices] = await Promise.all([
+    loadLedger({ from: effFrom, to: effTo, branch, user }),
+    SalesInvoice.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {}).lean()
+  ]);
+  const scopedInvoices = invoices.filter(
+    (i) =>
+      matchesBranch(i.branch, branch) &&
+      canUserAccessBranch(user, i.branch) &&
+      (!effFrom || String(i.invoiceDate || '') >= effFrom) &&
+      (!effTo || String(i.invoiceDate || '') <= effTo)
+  );
+  const cogs = await computeCogsFromInvoices(scopedInvoices);
+  return buildProfitAndLoss(entries, { cogs });
 };
 
 // ---------------------------------------------------------------------

@@ -15,6 +15,7 @@ export function deriveLiveScope(rawUrl = '') {
   const [first, second] = parts;
   if (first === 'hr' && second) {
     if (second === 'branches') return 'branches';
+    if (second === 'roles') return 'roles';
     if (second === 'logins') return 'logins';
     if (second === 'shifts') return 'shifts';
     if (second === 'leave-types') return 'leave-types';
@@ -25,6 +26,8 @@ export function deriveLiveScope(rawUrl = '') {
   if (first === 'staff' || first === 'salary-structures') return 'staff';
   if (first === 'calendar') return 'tasks';
   if (first === 'settings' && second === 'preferences') return 'preferences';
+  if (first === 'settings' && second === 'profiles') return 'settings-profiles';
+  if (first === 'settings' && second === 'gst-rates') return 'gst-rates';
   if (first === 'settings' && second === 'theme') return 'settings';
   if (first === 'auth' && second === 'profile') return 'auth';
   return first;
@@ -49,6 +52,9 @@ export function emitLiveChange(payload = {}) {
 }
 
 export function sseHandler(req, res) {
+  if (req.socket && typeof req.socket.setNoDelay === 'function') {
+    req.socket.setNoDelay(true);
+  }
   res.status(200);
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');

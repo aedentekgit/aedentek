@@ -59,6 +59,7 @@ const HAS_SPA = fs.existsSync(PUBLIC_DIR);
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 app.disable('x-powered-by');
+app.set('etag', false);
 // Behind a reverse proxy set TRUST_PROXY (e.g. "1") so req.ip is the real client address.
 if (process.env.TRUST_PROXY) {
   const tp = process.env.TRUST_PROXY;
@@ -164,8 +165,15 @@ const apiOverview = (res) => res.status(200).json({
     },
   });
 
+const sendSpaIndex = (res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+};
+
 app.get('/', (req, res) => {
-  if (HAS_SPA) return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+  if (HAS_SPA) return sendSpaIndex(res);
   apiOverview(res);
 });
 
@@ -234,7 +242,14 @@ const UPLOAD_INLINE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.b
 const UPLOAD_MAX_BYTES = Number(process.env.UPLOAD_MAX_BYTES) || 15 * 1024 * 1024;
 
 if (HAS_SPA) {
-  app.use(express.static(PUBLIC_DIR, { index: false }));
+  app.use(express.static(PUBLIC_DIR, {
+    index: false,
+    setHeaders: (res, filePath) => {
+      if (/\.(html|js|css)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      }
+    }
+  }));
   app.use('/uploads', express.static(UPLOAD_DIR, {
     dotfiles: 'deny',
     setHeaders: (res, filePath) => {
@@ -278,11 +293,19 @@ if (HAS_SPA) {
     if (req.path === '/') return next(); // handled by the root route above
     if (req.path.startsWith('/api/') || req.path === '/api') return next();
     if (req.path.startsWith('/uploads/')) return next();
-    return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+    return sendSpaIndex(res);
   });
 }
 
 // Mount API routes
+app.use('/api', (req, res, next) => {
+  if (req.path !== '/events' && !req.path.startsWith('/uploads')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+  return next();
+});
 app.use('/api', authenticateUser);
 app.get('/api/events', sseHandler);
 app.use('/api', liveMutationBroadcaster);

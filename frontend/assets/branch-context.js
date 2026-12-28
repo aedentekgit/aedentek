@@ -295,7 +295,7 @@
     var headers = authHeaders();
     if (!headers.Authorization) return snapshot();
     try {
-      var res = await fetch('/api/hr/branches/options', { headers: headers });
+      var res = await fetch('/api/hr/branches/options', { cache: 'no-store', headers: headers });
       if (!res.ok) return snapshot();
       var json = await res.json();
       if (json && json.success) {
@@ -404,7 +404,7 @@
     var sc = ev && ev.detail && ev.detail.scope;
     if (sc && !['*', 'branches', 'hr', 'roles', 'logins', 'settings', 'preferences', 'auth'].includes(sc)) return;
     clearTimeout(syncBranchTimer);
-    syncBranchTimer = setTimeout(function () { refresh(true); }, 120);
+    syncBranchTimer = setTimeout(function () { refresh(true); }, 20);
   });
 
   window.TesslyBranch = {

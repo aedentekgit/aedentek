@@ -13,7 +13,8 @@ import BankTransfer from '../../models/accounts/BankTransfer.js';
 import {
   CHART_OF_ACCOUNTS, loadLedger, buildTrialBalance, buildProfitAndLoss,
   buildBalanceSheet, buildGeneralLedgerBook, buildMonthlyTrends,
-  getBillingMonthCycleRange, aggregateByAccount, netBalance, round2
+  getBillingMonthCycleRange, aggregateByAccount, netBalance, round2,
+  computeCogsFromInvoices, computeOverallProfitAndLoss
 } from '../../utils/accountsEngine.js';
 import { canUserAccessBranch, branchScopeMongoFilter, denyBranchAccess, matchesBranch } from '../../utils/branchHelper.js';
 
@@ -97,25 +98,7 @@ export const getJournalEntryById = async (req, res, next) => {
 // ---------------------------------------------------------------------------
 // Cost of goods sold derived from stock-backed sales lines
 // ---------------------------------------------------------------------------
-const computeCogs = async (invoices) => {
-  const inwards = await StockInward.find();
-  const costBySku = new Map();
-  for (const inward of inwards) {
-    for (const item of inward.items || []) {
-      if (item.sku) costBySku.set(item.sku, Number(item.unitCost) || 0);
-    }
-  }
-  let cogs = 0;
-  for (const invoice of invoices) {
-    for (const item of invoice.items || []) {
-      if (!item.stockRef) continue;
-      const unitCost = costBySku.get(item.stockRef);
-      if (unitCost === undefined) continue;
-      cogs += unitCost * (Number(item.quantity) || 0);
-    }
-  }
-  return round2(cogs);
-};
+const computeCogs = computeCogsFromInvoices;
 
 // ---------------------------------------------------------------------------
 // GET /api/accounts/dashboard
@@ -267,16 +250,11 @@ export const getProfitAndLoss = async (req, res, next) => {
     const { from, to, startDate, endDate, branch } = req.query;
     const effFrom = from || startDate || '';
     const effTo = to || endDate || '';
-    const entries = await loadLedger({ from: effFrom, to: effTo, branch, user: req.user });
     const scopeCheck = branchScopeMongoFilter(req.user, branch, { includeAllBranchesDocs: true });
     if (scopeCheck.unauthorized) {
       return denyBranchAccess(res, req, branch, 'profit and loss report');
     }
-    const invoices = await SalesInvoice.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {});
-    const cogs = await computeCogs(
-      invoices.filter((i) => matchesBranch(i.branch, branch) && canUserAccessBranch(req.user, i.branch) && (!effFrom || String(i.invoiceDate || '') >= effFrom) && (!effTo || String(i.invoiceDate || '') <= effTo))
-    );
-    const report = buildProfitAndLoss(entries, { cogs });
+    const report = await computeOverallProfitAndLoss({ from: effFrom, to: effTo, branch, user: req.user });
     return res.status(200).json({
       success: true,
       message: 'Profit and loss retrieved successfully',

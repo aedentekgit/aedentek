@@ -1703,7 +1703,7 @@
         }
         return;
       }
-      if (el.closest('.theme-dropdown, .tl-branch-ms, .tc-page, .top, .drp')) {
+      if (el.closest('.theme-dropdown, .tl-branch-ms, .tc-page, .top, .drp, .pager, .tl-tbl-bar, .tl-tbl-popover, .tl-tbl-empty-note, thead')) {
         if (el.dataset.tlAct || el.classList.contains('tl-act')) {
           delete el.dataset.tlAct;
           el.classList.remove('tl-act', 'tl-act--delete', 'tl-act--edit', 'tl-act--view', 'tl-act--download', 'tl-act--send', 'tl-act--star', 'tl-act--text');
@@ -2674,7 +2674,7 @@
     if (sc && !['*', 'settings', 'preferences', 'theme'].includes(sc)) return;
     if (ev && ev.detail && ev.detail.source === 'mutation' && ev.detail.path === '/api/settings/preferences') return;
     clearTimeout(_tlSyncTimer);
-    _tlSyncTimer = setTimeout(syncTheme, 150);
+    _tlSyncTimer = setTimeout(syncTheme, 20);
   });
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', syncTheme);
@@ -2757,4 +2757,918 @@
   if (document.body) {
     sheetObserver.observe(document.body, { childList: true, subtree: true });
   }
+})();
+
+
+/* ========================================================================== */
+/* GLOBAL TABLE COLUMN VISIBILITY PICKER & PER-COLUMN FILTER ENGINE           */
+/* - Safe alongside React 18: never removes/moves React-owned <th>/<td>/<tr>  */
+/* - Persists hidden columns per route+table in localStorage                  */
+/* - Works across Desktop, Tablet, and Mobile card view (data-rt="cards")     */
+/* ========================================================================== */
+(function initGlobalTableColumnEngine() {
+  if (typeof window === 'undefined' || window.__tlTableColEngine) return;
+  window.__tlTableColEngine = true;
+
+  var stateMap = new WeakMap();
+  var barRegistry = new Set();
+  var activePopover = null; // { kind: 'cols'|'fltlist'|'flt', table, colIdx, anchorEl, el, cleanup }
+
+  var FUNNEL_SVG =
+    '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+      '<path d="M2.5 3.5h11l-4.2 4.8v3.9l-2.6 1.3V8.3L2.5 3.5z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/>' +
+    '</svg>';
+
+  var COLS_SVG =
+    '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+      '<rect x="2" y="2.5" width="3.2" height="11" rx="0.9" stroke="currentColor" stroke-width="1.35"/>' +
+      '<rect x="6.4" y="2.5" width="3.2" height="11" rx="0.9" stroke="currentColor" stroke-width="1.35"/>' +
+      '<rect x="10.8" y="2.5" width="3.2" height="11" rx="0.9" stroke="currentColor" stroke-width="1.35"/>' +
+    '</svg>';
+
+  var X_SVG =
+    '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+      '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
+    '</svg>';
+
+  function normSpaces(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function normKey(s) {
+    return normSpaces(s).toLowerCase();
+  }
+
+  function stripBullet(s) {
+    return normSpaces(s).replace(/^[•●▪]\s*/, '');
+  }
+
+  function cellText(td) {
+    if (!td) return '';
+    var txt = normSpaces(td.textContent || '');
+    if (!txt) {
+      var img = td.querySelector('img[alt]');
+      if (img && img.alt) txt = normSpaces(img.alt);
+    }
+    return stripBullet(txt) || '—';
+  }
+
+  function isSkippedTable(table) {
+    if (!table || !table.tHead || !table.tHead.rows || !table.tHead.rows.length) return true;
+    if (table.hasAttribute('data-tl-no-colfilter')) return true;
+    if (table.matches('.inv-sheet, .inv-lines')) return true;
+    if (table.closest('.inv-sheet, .ol-preview-pane, .inv-preview-card')) return true;
+    var row = table.tHead.rows[table.tHead.rows.length - 1];
+    if (!row || !row.cells || row.cells.length < 3) return true;
+    return false;
+  }
+
+  function getColsMeta(table) {
+    var row = table.tHead.rows[table.tHead.rows.length - 1];
+    var cols = [];
+    var colCursor = 0;
+    for (var i = 0; i < row.cells.length; i++) {
+      var th = row.cells[i];
+      var span = th.colSpan || 1;
+      var saved = th.getAttribute('data-tl-label');
+      var raw = saved || th.getAttribute('aria-label') || th.textContent || '';
+      var label = normSpaces(raw);
+      if (!saved && label) th.setAttribute('data-tl-label', label);
+      if (label && !th.getAttribute('aria-label')) th.setAttribute('aria-label', label);
+      var key = normKey(label);
+      var isIndex = key === '' || /^(s\.?\s*no|s\s*no|sr\.?\s*no|#)$/i.test(label);
+      var isAction = /^(actions?|action)$/i.test(label);
+      var isLogo = /^(logo|photo|avatar|icon)$/i.test(label);
+      cols.push({
+        idx: colCursor,
+        th: th,
+        span: span,
+        label: label || ('Column ' + (colCursor + 1)),
+        key: key || ('col_' + colCursor),
+        toggleable: span === 1 && !isIndex && !isAction && Boolean(label),
+        filterable: span === 1 && !isIndex && !isAction && !isLogo && Boolean(label)
+      });
+      colCursor += span;
+    }
+    return cols;
+  }
+
+  function getStorageKey(cols) {
+    var path = (location.pathname || '/').replace(/\/+$/, '') || '/';
+    var sig = cols.map(function (c) { return c.key; }).join('|');
+    return 'tessly:tblCols:' + path + ':' + sig;
+  }
+
+  function loadHiddenSet(storageKey, cols) {
+    var set = new Set();
+    try {
+      var raw = localStorage.getItem(storageKey);
+      if (!raw) return set;
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return set;
+      var validKeys = new Set(cols.filter(function (c) { return c.toggleable; }).map(function (c) { return c.key; }));
+      arr.forEach(function (k) {
+        if (validKeys.has(k)) set.add(k);
+      });
+      // Safety: never allow hiding all toggleable columns
+      var toggleableCount = validKeys.size;
+      if (toggleableCount > 0 && set.size >= toggleableCount) {
+        var firstKeep = Array.from(validKeys)[0];
+        set.delete(firstKeep);
+      }
+    } catch {}
+    return set;
+  }
+
+  function saveHiddenSet(storageKey, set) {
+    try {
+      if (!set.size) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, JSON.stringify(Array.from(set)));
+    } catch {}
+  }
+
+  function isEmptyDataRow(tr) {
+    if (!tr || !tr.cells || !tr.cells.length) return true;
+    if (tr.classList.contains('cd-empty-row')) return true;
+    if (tr.cells.length === 1) {
+      var td = tr.cells[0];
+      if ((td.colSpan || 1) > 1 || td.querySelector('.empty') || td.classList.contains('cd-empty-td')) return true;
+    }
+    return false;
+  }
+
+  function getDataRows(table) {
+    var out = [];
+    var bodies = table.tBodies || [];
+    for (var b = 0; b < bodies.length; b++) {
+      var rows = bodies[b].rows;
+      for (var r = 0; r < rows.length; r++) {
+        if (!isEmptyDataRow(rows[r])) out.push(rows[r]);
+      }
+    }
+    return out;
+  }
+
+  function getCellAtCol(tr, targetCol) {
+    var col = 0;
+    for (var c = 0; c < tr.cells.length; c++) {
+      var td = tr.cells[c];
+      var span = td.colSpan || 1;
+      if (col === targetCol && span === 1) return td;
+      col += span;
+    }
+    return null;
+  }
+
+  function getDistinctValues(table, colIdx) {
+    var rows = getDataRows(table);
+    var counts = new Map();
+    for (var i = 0; i < rows.length; i++) {
+      var td = getCellAtCol(rows[i], colIdx);
+      if (!td) continue;
+      var val = cellText(td);
+      counts.set(val, (counts.get(val) || 0) + 1);
+    }
+    return Array.from(counts.entries()).sort(function (a, b) {
+      return a[0].localeCompare(b[0], undefined, { numeric: true, sensitivity: 'base' });
+    });
+  }
+
+  function ensureTableState(table) {
+    var st = stateMap.get(table);
+    var cols = getColsMeta(table);
+    var sKey = getStorageKey(cols);
+    if (!st || st.storageKey !== sKey || st.cols.length !== cols.length) {
+      st = {
+        table: table,
+        storageKey: sKey,
+        cols: cols,
+        hidden: loadHiddenSet(sKey, cols),
+        filters: st ? st.filters : new Map(), // colKey -> { query: string, selected: Set<string>|null }
+        barEl: st ? st.barEl : null,
+        emptyEl: st ? st.emptyEl : null
+      };
+      stateMap.set(table, st);
+    } else {
+      st.cols = cols;
+    }
+    return st;
+  }
+
+  function ensureHeaderFilterButtons(table, st) {
+    for (var i = 0; i < st.cols.length; i++) {
+      var col = st.cols[i];
+      if (!col.filterable) continue;
+      var existing = col.th.querySelector('.tl-th-flt-btn');
+      if (!existing) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tl-th-flt-btn';
+        btn.setAttribute('aria-label', 'Filter ' + col.label);
+        btn.setAttribute('title', 'Filter ' + col.label);
+        btn.setAttribute('data-tl-colkey', col.key);
+        btn.innerHTML = FUNNEL_SVG;
+        (function (cMeta, targetBtn) {
+          targetBtn.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (activePopover && activePopover.kind === 'flt' && activePopover.table === table && activePopover.colKey === cMeta.key) {
+              closePopover();
+              return;
+            }
+            openColFilterPopover(table, cMeta.key, targetBtn);
+          });
+        })(col, btn);
+        col.th.classList.add('tl-th-has-flt');
+        col.th.appendChild(btn);
+        existing = btn;
+      }
+      var hasFlt = Boolean(st.filters.get(col.key));
+      existing.classList.toggle('is-active', hasFlt);
+      existing.setAttribute('aria-pressed', hasFlt ? 'true' : 'false');
+    }
+  }
+
+  function applyVisibilityAndFilters(table) {
+    var st = ensureTableState(table);
+    table.setAttribute('data-tl-enhanced', '1');
+    ensureHeaderFilterButtons(table, st);
+
+    // 1) Column hide state on <thead>, <tfoot>, <tbody>
+    var hiddenIdxSet = new Set();
+    for (var i = 0; i < st.cols.length; i++) {
+      var c = st.cols[i];
+      var hideCol = c.toggleable && st.hidden.has(c.key);
+      if (hideCol) hiddenIdxSet.add(c.idx);
+      if (hideCol) c.th.setAttribute('data-tl-col-hide', '1');
+      else c.th.removeAttribute('data-tl-col-hide');
+    }
+
+    var allSections = Array.from(table.tBodies || []);
+    if (table.tFoot) allSections.push(table.tFoot);
+    for (var s = 0; s < allSections.length; s++) {
+      var rows = allSections[s].rows;
+      for (var r = 0; r < rows.length; r++) {
+        var colCursor = 0;
+        var cells = rows[r].cells;
+        for (var k = 0; k < cells.length; k++) {
+          var td = cells[k];
+          var span = td.colSpan || 1;
+          if (span === 1) {
+            if (hiddenIdxSet.has(colCursor)) td.setAttribute('data-tl-col-hide', '1');
+            else td.removeAttribute('data-tl-col-hide');
+          } else {
+            td.removeAttribute('data-tl-col-hide');
+          }
+          colCursor += span;
+        }
+      }
+    }
+
+    // 2) Row filtering on <tbody> data rows
+    var dataRows = getDataRows(table);
+    var activeFilterEntries = [];
+    for (var j = 0; j < st.cols.length; j++) {
+      var cm = st.cols[j];
+      var fSpec = st.filters.get(cm.key);
+      if (fSpec && ((fSpec.query && fSpec.query.trim()) || fSpec.selected)) {
+        activeFilterEntries.push({ col: cm, spec: fSpec });
+      }
+    }
+
+    var shownCount = 0;
+    for (var d = 0; d < dataRows.length; d++) {
+      var tr = dataRows[d];
+      var pass = true;
+      for (var f = 0; f < activeFilterEntries.length; f++) {
+        var entry = activeFilterEntries[f];
+        var cell = getCellAtCol(tr, entry.col.idx);
+        var val = cell ? cellText(cell) : '—';
+        if (entry.spec.query && entry.spec.query.trim()) {
+          if (val.toLowerCase().indexOf(entry.spec.query.trim().toLowerCase()) === -1) {
+            pass = false;
+            break;
+          }
+        }
+        if (entry.spec.selected && !entry.spec.selected.has(val)) {
+          pass = false;
+          break;
+        }
+      }
+      if (pass) {
+        tr.removeAttribute('data-tl-row-hide');
+        shownCount++;
+      } else {
+        tr.setAttribute('data-tl-row-hide', '1');
+      }
+    }
+
+    syncTableBar(table, st, dataRows.length, shownCount, activeFilterEntries);
+    syncEmptyFilterNote(table, st, dataRows.length, shownCount, activeFilterEntries.length > 0);
+    if (typeof window.__responsiveSweep === 'function') {
+      clearTimeout(table.__tlRespTmr || 0);
+      table.__tlRespTmr = setTimeout(window.__responsiveSweep, 20);
+    }
+  }
+
+  function findToolbarDock(table) {
+    var wrap = table.closest('.table-wrap');
+    if (!wrap) return null;
+    var card = wrap.closest('.card') || wrap.parentElement;
+    if (!card) return null;
+    // Only dock into a card toolbar/head when this table belongs to it (first/main table in card)
+    var tablesInCard = card.querySelectorAll('.table-wrap > table');
+    if (tablesInCard.length > 1) return null;
+    var tb = card.querySelector('.toolbar, .ol-toolbar');
+    if (tb && getComputedStyle(tb).display !== 'none') return tb;
+    var head = card.querySelector('header.card__head');
+    if (head && getComputedStyle(head).display !== 'none') {
+      var tools = head.querySelector('.card__tools');
+      if (tools && getComputedStyle(tools).display !== 'none') return tools;
+      return head;
+    }
+    return null;
+  }
+
+  function ensureTableControls(table, st) {
+    var wrap = table.closest('.table-wrap');
+    if (!wrap || !wrap.parentNode) return null;
+
+    var dock = findToolbarDock(table);
+
+    if (!st.fltBtnEl || !st.colBtnEl) {
+      var fltBtn = document.createElement('button');
+      fltBtn.type = 'button';
+      fltBtn.className = 'tl-tbl-btn';
+      fltBtn.setAttribute('data-tl-filter-btn', '1');
+      fltBtn.setAttribute('aria-haspopup', 'true');
+      fltBtn.innerHTML = FUNNEL_SVG + '<span>Filter</span>';
+      fltBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (activePopover && activePopover.kind === 'fltlist' && activePopover.table === table) {
+          closePopover();
+          return;
+        }
+        openFilterColumnPicker(table, fltBtn);
+      });
+
+      var colBtn = document.createElement('button');
+      colBtn.type = 'button';
+      colBtn.className = 'tl-tbl-btn';
+      colBtn.setAttribute('data-tl-columns-btn', '1');
+      colBtn.setAttribute('aria-haspopup', 'true');
+      colBtn.innerHTML = COLS_SVG + '<span>Columns</span><b class="tl-tbl-badge"></b>';
+      colBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (activePopover && activePopover.kind === 'cols' && activePopover.table === table) {
+          closePopover();
+          return;
+        }
+        openColumnsPopover(table, colBtn);
+      });
+
+      st.fltBtnEl = fltBtn;
+      st.colBtnEl = colBtn;
+    }
+
+    if (!st.inlineCtlsEl) {
+      var ctls = document.createElement('span');
+      ctls.className = 'tl-tbl-inline-ctls';
+      ctls.setAttribute('data-tl-inline-ctls', '1');
+      ctls._tlTable = table;
+      barRegistry.add(ctls);
+      st.inlineCtlsEl = ctls;
+    }
+
+    if (!st.barEl || !st.barEl.isConnected || st.barEl.nextElementSibling !== wrap) {
+      if (st.barEl && st.barEl.parentNode) st.barEl.parentNode.removeChild(st.barEl);
+      var bar = document.createElement('div');
+      bar.className = 'tl-tbl-bar';
+      bar.setAttribute('data-tl-colbar', '1');
+      bar._tlTable = table;
+      var left = document.createElement('div');
+      left.className = 'tl-tbl-bar__left';
+      var right = document.createElement('div');
+      right.className = 'tl-tbl-bar__right';
+      bar.appendChild(left);
+      bar.appendChild(right);
+      bar._leftEl = left;
+      bar._rightEl = right;
+      barRegistry.add(bar);
+      wrap.parentNode.insertBefore(bar, wrap);
+      st.barEl = bar;
+    }
+
+    if (dock) {
+      st.inlineCtlsEl.appendChild(st.fltBtnEl);
+      st.inlineCtlsEl.appendChild(st.colBtnEl);
+      if (st.inlineCtlsEl.parentNode !== dock) {
+        var anchorCta = dock.querySelector('.btn--primary');
+        if (anchorCta && anchorCta.parentNode === dock) {
+          dock.insertBefore(st.inlineCtlsEl, anchorCta);
+        } else {
+          dock.appendChild(st.inlineCtlsEl);
+        }
+      }
+    } else {
+      if (st.inlineCtlsEl.parentNode) st.inlineCtlsEl.parentNode.removeChild(st.inlineCtlsEl);
+      st.barEl._rightEl.appendChild(st.fltBtnEl);
+      st.barEl._rightEl.appendChild(st.colBtnEl);
+    }
+
+    return { docked: Boolean(dock), bar: st.barEl };
+  }
+
+  function syncTableBar(table, st, totalRows, shownRows, activeFilterEntries) {
+    var ctls = ensureTableControls(table, st);
+    if (!ctls) return;
+    var bar = ctls.bar;
+
+    var toggleable = st.cols.filter(function (c) { return c.toggleable; });
+    var visibleCount = toggleable.filter(function (c) { return !st.hidden.has(c.key); }).length;
+    var hiddenCount = st.hidden.size;
+
+    var left = bar._leftEl;
+    var sigParts = activeFilterEntries.map(function (entry) {
+      var selKey = entry.spec.selected ? Array.from(entry.spec.selected).sort().join('\u0001') : '*';
+      return entry.col.key + ':' + (entry.spec.query || '') + ':' + selKey;
+    });
+    var nextLeftSig = totalRows + '|' + shownRows + '|' + sigParts.join('|');
+    if (st._lastLeftSig !== nextLeftSig) {
+      st._lastLeftSig = nextLeftSig;
+      left.innerHTML = '';
+
+      if (activeFilterEntries.length) {
+        var stat = document.createElement('span');
+        stat.className = 'tl-tbl-bar__stat';
+        stat.textContent = 'Filtered: ' + shownRows + ' of ' + totalRows;
+        left.appendChild(stat);
+
+        activeFilterEntries.forEach(function (entry) {
+          var chip = document.createElement('span');
+          chip.className = 'tl-tbl-chip';
+          var desc = '';
+          if (entry.spec.query && entry.spec.query.trim()) desc = '"' + entry.spec.query.trim() + '"';
+          if (entry.spec.selected) {
+            var selArr = Array.from(entry.spec.selected);
+            var selLabel = selArr.length <= 2 ? selArr.join(', ') : (selArr.length + ' selected');
+            desc = desc ? (desc + ' + ' + selLabel) : selLabel;
+          }
+          var lbl = document.createElement('span');
+          lbl.textContent = entry.col.label + ': ' + desc;
+          var rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'tl-tbl-chip__rm';
+          rm.setAttribute('aria-label', 'Remove ' + entry.col.label + ' filter');
+          rm.innerHTML = X_SVG;
+          rm.addEventListener('click', function () {
+            st.filters.delete(entry.col.key);
+            applyVisibilityAndFilters(table);
+          });
+          chip.appendChild(lbl);
+          chip.appendChild(rm);
+          left.appendChild(chip);
+        });
+
+        var clrAll = document.createElement('button');
+        clrAll.type = 'button';
+        clrAll.className = 'tl-tbl-clr';
+        clrAll.textContent = 'Clear filters';
+        clrAll.addEventListener('click', function () {
+          st.filters.clear();
+          closePopover();
+          applyVisibilityAndFilters(table);
+        });
+        left.appendChild(clrAll);
+      }
+    }
+
+    // Hide the secondary bar completely when inline controls fit on a single top line & no filter chips are active
+    bar.style.display = (ctls.docked && !activeFilterEntries.length) ? 'none' : '';
+    bar._rightEl.style.display = ctls.docked ? 'none' : '';
+
+    var fltBtn = st.fltBtnEl;
+    fltBtn.classList.toggle('is-accent', activeFilterEntries.length > 0);
+    fltBtn.innerHTML = FUNNEL_SVG + '<span>Filter</span>' + (activeFilterEntries.length ? '<b class="tl-tbl-badge">' + activeFilterEntries.length + '</b>' : '');
+
+    var colBtn = st.colBtnEl;
+    colBtn.classList.toggle('is-accent', hiddenCount > 0);
+    colBtn.innerHTML = COLS_SVG + '<span>Columns</span><b class="tl-tbl-badge">' + visibleCount + '/' + toggleable.length + '</b>';
+  }
+
+  function syncEmptyFilterNote(table, st, totalRows, shownRows, hasActiveFilter) {
+    var wrap = table.closest('.table-wrap');
+    var shouldShow = hasActiveFilter && totalRows > 0 && shownRows === 0;
+    if (!shouldShow) {
+      if (st.emptyEl && st.emptyEl.parentNode) st.emptyEl.parentNode.removeChild(st.emptyEl);
+      st.emptyEl = null;
+      return;
+    }
+    if (!wrap || !wrap.parentNode) return;
+    if (!st.emptyEl || !st.emptyEl.isConnected) {
+      var note = document.createElement('div');
+      note.className = 'tl-tbl-empty-note';
+      note.setAttribute('data-tl-empty-note', '1');
+      note._tlTable = table;
+      barRegistry.add(note);
+      note.innerHTML = '<span>No matching rows match the active column filter(s).</span>';
+      var clr = document.createElement('button');
+      clr.type = 'button';
+      clr.className = 'tl-tbl-clr';
+      clr.textContent = 'Reset filters';
+      clr.addEventListener('click', function () {
+        st.filters.clear();
+        applyVisibilityAndFilters(table);
+      });
+      note.appendChild(clr);
+      wrap.parentNode.insertBefore(note, wrap.nextSibling);
+      st.emptyEl = note;
+    }
+  }
+
+  function closePopover() {
+    if (!activePopover) return;
+    try { activePopover.cleanup(); } catch {}
+    if (activePopover.el && activePopover.el.parentNode) {
+      activePopover.el.parentNode.removeChild(activePopover.el);
+    }
+    activePopover = null;
+  }
+
+  function positionPopover(popEl, anchorEl) {
+    var aRect = anchorEl.getBoundingClientRect();
+    var pRect = popEl.getBoundingClientRect();
+    var w = pRect.width || 248;
+    var h = pRect.height || 260;
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    var spaceBelow = vh - aRect.bottom - 10;
+    var openUp = spaceBelow < h && aRect.top > h + 10;
+    var top = openUp ? (aRect.top - h - 6) : (aRect.bottom + 6);
+    top = Math.max(8, Math.min(top, vh - h - 8));
+    var left = aRect.left;
+    if (left + w > vw - 8 && aRect.right - w >= 8) {
+      left = aRect.right - w;
+    }
+    left = Math.max(8, Math.min(left, vw - w - 8));
+    popEl.style.top = Math.round(top) + 'px';
+    popEl.style.left = Math.round(left) + 'px';
+  }
+
+  function mountPopover(kind, table, colKey, anchorEl, buildContent) {
+    closePopover();
+    var pop = document.createElement('div');
+    pop.className = 'tl-tbl-popover';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('data-tl-popover', kind);
+    buildContent(pop);
+    document.body.appendChild(pop);
+    positionPopover(pop, anchorEl);
+
+    var onDocDown = function (e) {
+      if (pop.contains(e.target)) return;
+      if (anchorEl && anchorEl.contains(e.target)) return;
+      closePopover();
+    };
+    var onKey = function (e) {
+      if (e.key === 'Escape') {
+        closePopover();
+        if (anchorEl && anchorEl.focus) anchorEl.focus();
+      }
+    };
+    var onReposition = function () {
+      if (!anchorEl || !anchorEl.isConnected) { closePopover(); return; }
+      positionPopover(pop, anchorEl);
+    };
+
+    document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onReposition);
+    window.addEventListener('scroll', onReposition, true);
+
+    activePopover = {
+      kind: kind,
+      table: table,
+      colKey: colKey,
+      anchorEl: anchorEl,
+      el: pop,
+      cleanup: function () {
+        document.removeEventListener('mousedown', onDocDown);
+        document.removeEventListener('keydown', onKey);
+        window.removeEventListener('resize', onReposition);
+        window.removeEventListener('scroll', onReposition, true);
+      }
+    };
+  }
+
+  function openColumnsPopover(table, anchorEl) {
+    var st = ensureTableState(table);
+    mountPopover('cols', table, '', anchorEl, function (pop) {
+      var head = document.createElement('div');
+      head.className = 'tl-tbl-pop__head';
+      head.innerHTML = '<span>Show / Hide Columns</span>';
+      var resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'tl-tbl-pop__link';
+      resetBtn.textContent = 'Reset all';
+      resetBtn.disabled = st.hidden.size === 0;
+      resetBtn.addEventListener('click', function () {
+        st.hidden.clear();
+        saveHiddenSet(st.storageKey, st.hidden);
+        applyVisibilityAndFilters(table);
+        openColumnsPopover(table, anchorEl);
+      });
+      head.appendChild(resetBtn);
+      pop.appendChild(head);
+
+      var list = document.createElement('div');
+      list.className = 'tl-tbl-pop__list';
+      var toggleable = st.cols.filter(function (c) { return c.toggleable; });
+
+      toggleable.forEach(function (col) {
+        var row = document.createElement('label');
+        row.className = 'tl-tbl-pop__item';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !st.hidden.has(col.key);
+        cb.setAttribute('data-tl-col-toggle', col.key);
+        cb.addEventListener('change', function () {
+          if (cb.checked) {
+            st.hidden.delete(col.key);
+          } else {
+            // Keep at least 1 data column visible
+            if (toggleable.length - st.hidden.size <= 1) {
+              cb.checked = true;
+              return;
+            }
+            st.hidden.add(col.key);
+          }
+          saveHiddenSet(st.storageKey, st.hidden);
+          applyVisibilityAndFilters(table);
+          resetBtn.disabled = st.hidden.size === 0;
+          visCountEl.textContent = (toggleable.length - st.hidden.size) + ' of ' + toggleable.length + ' visible';
+        });
+        var txt = document.createElement('span');
+        txt.className = 'tl-tbl-pop__valtxt';
+        txt.textContent = col.label;
+        row.appendChild(cb);
+        row.appendChild(txt);
+        list.appendChild(row);
+      });
+
+      pop.appendChild(list);
+
+      var foot = document.createElement('div');
+      foot.className = 'tl-tbl-pop__foot';
+      var visCountEl = document.createElement('span');
+      visCountEl.className = 'tl-tbl-pop__meta';
+      visCountEl.textContent = (toggleable.length - st.hidden.size) + ' of ' + toggleable.length + ' visible';
+      var doneBtn = document.createElement('button');
+      doneBtn.type = 'button';
+      doneBtn.className = 'tl-tbl-pop__done';
+      doneBtn.textContent = 'Done';
+      doneBtn.addEventListener('click', closePopover);
+      foot.appendChild(visCountEl);
+      foot.appendChild(doneBtn);
+      pop.appendChild(foot);
+    });
+  }
+
+  function openFilterColumnPicker(table, anchorEl) {
+    var st = ensureTableState(table);
+    mountPopover('fltlist', table, '', anchorEl, function (pop) {
+      var head = document.createElement('div');
+      head.className = 'tl-tbl-pop__head';
+      head.innerHTML = '<span>Filter by Column</span>';
+      if (st.filters.size) {
+        var clrBtn = document.createElement('button');
+        clrBtn.type = 'button';
+        clrBtn.className = 'tl-tbl-pop__link';
+        clrBtn.textContent = 'Clear all';
+        clrBtn.addEventListener('click', function () {
+          st.filters.clear();
+          applyVisibilityAndFilters(table);
+          closePopover();
+        });
+        head.appendChild(clrBtn);
+      }
+      pop.appendChild(head);
+
+      var list = document.createElement('div');
+      list.className = 'tl-tbl-pop__list';
+      st.cols.filter(function (c) { return c.filterable && !st.hidden.has(c.key); }).forEach(function (col) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tl-tbl-pop__colpick' + (st.filters.has(col.key) ? ' is-active' : '');
+        btn.innerHTML = '<span>' + col.label.replace(/</g, '&lt;') + '</span>' + (st.filters.has(col.key) ? '<b class="tl-tbl-dot">Active</b>' : '');
+        btn.addEventListener('click', function () {
+          openColFilterPopover(table, col.key, anchorEl);
+        });
+        list.appendChild(btn);
+      });
+      pop.appendChild(list);
+    });
+  }
+
+  function openColFilterPopover(table, colKey, anchorEl) {
+    var st = ensureTableState(table);
+    var colMeta = st.cols.find(function (c) { return c.key === colKey; });
+    if (!colMeta) return;
+    var values = getDistinctValues(table, colMeta.idx);
+    var existing = st.filters.get(colKey) || { query: '', selected: null };
+    var draftQuery = existing.query || '';
+    var draftSelected = existing.selected ? new Set(existing.selected) : null;
+
+    function commit() {
+      var qTrim = draftQuery.trim();
+      if (!qTrim && !draftSelected) {
+        st.filters.delete(colKey);
+      } else {
+        st.filters.set(colKey, { query: draftQuery, selected: draftSelected ? new Set(draftSelected) : null });
+      }
+      applyVisibilityAndFilters(table);
+    }
+
+    mountPopover('flt', table, colKey, anchorEl, function (pop) {
+      var head = document.createElement('div');
+      head.className = 'tl-tbl-pop__head';
+      var titleEl = document.createElement('span');
+      titleEl.textContent = 'Filter: ' + colMeta.label;
+      head.appendChild(titleEl);
+      var clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'tl-tbl-pop__link';
+      clearBtn.textContent = 'Clear';
+      clearBtn.addEventListener('click', function () {
+        st.filters.delete(colKey);
+        applyVisibilityAndFilters(table);
+        closePopover();
+      });
+      head.appendChild(clearBtn);
+      pop.appendChild(head);
+
+      var searchWrap = document.createElement('div');
+      searchWrap.className = 'tl-tbl-pop__search';
+      var input = document.createElement('input');
+      input.type = 'search';
+      input.className = 'tl-tbl-pop__input';
+      input.placeholder = 'Search ' + colMeta.label.toLowerCase() + '...';
+      input.value = draftQuery;
+      searchWrap.appendChild(input);
+      pop.appendChild(searchWrap);
+
+      var list = document.createElement('div');
+      list.className = 'tl-tbl-pop__list';
+      pop.appendChild(list);
+
+      function renderValues() {
+        list.innerHTML = '';
+        var q = draftQuery.trim().toLowerCase();
+        var filteredVals = q
+          ? values.filter(function (pair) { return pair[0].toLowerCase().indexOf(q) !== -1; })
+          : values;
+
+        if (!values.length) {
+          var emp = document.createElement('div');
+          emp.className = 'tl-tbl-pop__empty';
+          emp.textContent = 'No values on current page.';
+          list.appendChild(emp);
+          return;
+        }
+
+        // Select All toggle
+        var allRow = document.createElement('label');
+        allRow.className = 'tl-tbl-pop__item tl-tbl-pop__item--all';
+        var allCb = document.createElement('input');
+        allCb.type = 'checkbox';
+        allCb.checked = !draftSelected || draftSelected.size === values.length;
+        allCb.indeterminate = Boolean(draftSelected && draftSelected.size > 0 && draftSelected.size < values.length);
+        allCb.addEventListener('change', function () {
+          if (allCb.checked) {
+            draftSelected = null;
+          } else {
+            draftSelected = new Set();
+          }
+          commit();
+          renderValues();
+        });
+        var allTxt = document.createElement('span');
+        allTxt.textContent = 'Select all (' + values.length + ')';
+        allRow.appendChild(allCb);
+        allRow.appendChild(allTxt);
+        list.appendChild(allRow);
+
+        if (!filteredVals.length) {
+          var noMatch = document.createElement('div');
+          noMatch.className = 'tl-tbl-pop__empty';
+          noMatch.textContent = 'No matching values.';
+          list.appendChild(noMatch);
+          return;
+        }
+
+        filteredVals.forEach(function (pair) {
+          var val = pair[0];
+          var cnt = pair[1];
+          var row = document.createElement('label');
+          row.className = 'tl-tbl-pop__item';
+          var cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = !draftSelected || draftSelected.has(val);
+          cb.setAttribute('data-tl-val', val);
+          cb.addEventListener('change', function () {
+            if (!draftSelected) {
+              draftSelected = new Set(values.map(function (p) { return p[0]; }));
+            }
+            if (cb.checked) draftSelected.add(val);
+            else draftSelected.delete(val);
+            if (draftSelected.size === values.length) draftSelected = null;
+            commit();
+            // Update select-all state
+            allCb.checked = !draftSelected || draftSelected.size === values.length;
+            allCb.indeterminate = Boolean(draftSelected && draftSelected.size > 0 && draftSelected.size < values.length);
+          });
+          var lbl = document.createElement('span');
+          lbl.className = 'tl-tbl-pop__valtxt';
+          lbl.textContent = val;
+          var countEl = document.createElement('em');
+          countEl.className = 'tl-tbl-pop__cnt';
+          countEl.textContent = String(cnt);
+          row.appendChild(cb);
+          row.appendChild(lbl);
+          row.appendChild(countEl);
+          list.appendChild(row);
+        });
+      }
+
+      input.addEventListener('input', function () {
+        draftQuery = input.value;
+        commit();
+        renderValues();
+      });
+
+      renderValues();
+
+      var foot = document.createElement('div');
+      foot.className = 'tl-tbl-pop__foot';
+      var doneBtn = document.createElement('button');
+      doneBtn.type = 'button';
+      doneBtn.className = 'tl-tbl-pop__done';
+      doneBtn.textContent = 'Done';
+      doneBtn.addEventListener('click', closePopover);
+      foot.appendChild(doneBtn);
+      pop.appendChild(foot);
+
+      requestAnimationFrame(function () {
+        try { input.focus(); } catch {}
+      });
+    });
+  }
+
+  function cleanupOrphans() {
+    barRegistry.forEach(function (node) {
+      if (!node.isConnected || !node._tlTable || !node._tlTable.isConnected) {
+        if (node.parentNode) node.parentNode.removeChild(node);
+        barRegistry.delete(node);
+      }
+    });
+    if (activePopover && (!activePopover.table || !activePopover.table.isConnected)) {
+      closePopover();
+    }
+  }
+
+  var pendingRaf = 0;
+  function sweepTables() {
+    pendingRaf = 0;
+    cleanupOrphans();
+    var tables = document.querySelectorAll('.table-wrap > table');
+    for (var i = 0; i < tables.length; i++) {
+      var tbl = tables[i];
+      if (isSkippedTable(tbl)) continue;
+      applyVisibilityAndFilters(tbl);
+    }
+  }
+
+  function scheduleSweep() {
+    if (pendingRaf) return;
+    pendingRaf = requestAnimationFrame(sweepTables);
+  }
+
+  var obs = new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'attributes') continue;
+      var tgt = m.target && (m.target.nodeType === 1 ? m.target : m.target.parentElement);
+      if (tgt && tgt.closest && tgt.closest('.tl-tbl-popover, .tl-tbl-bar, .tl-tbl-empty-note')) continue;
+      scheduleSweep();
+      return;
+    }
+  });
+
+  function start() {
+    sweepTables();
+    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+  window.__tlSweepTableCols = sweepTables;
 })();
