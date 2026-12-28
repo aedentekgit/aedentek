@@ -2364,13 +2364,7 @@ function StaffEmployeesPage() {
                       children: [
                         jsx('td', { children: jsx('b', { children: asText(row.staffCode) }) }),
                         jsx('td', {
-                          children: jsxs('span', {
-                            className: 'li__main',
-                            children: [
-                              jsx('b', { children: asText(row.name) }),
-                              jsx('small', { children: asText(row.employeeCode || row.biometricId) })
-                            ]
-                          })
+                          children: jsx('b', { children: asText(row.name) })
                         }),
                         jsx('td', { children: asText(row.role) }),
                         jsx('td', { children: asText(row.department) }),
