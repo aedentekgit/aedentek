@@ -2343,6 +2343,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                       jsx('th', { className: 'col-sno', children: 'S NO' }),
                       jsx('th', { children: 'Project ID' }),
                       jsx('th', { children: 'Project Title' }),
+                      jsx('th', { children: 'URL' }),
                       jsx('th', { children: 'Milestone Progress' }),
                       jsx('th', { children: 'Lead Engineer' }),
                       jsx('th', { children: 'Start' }),
@@ -2353,7 +2354,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                   })
                 }),
                 jsx('tbody', {
-                  children: __rowsP(lists.projects, 9, 'projects', 'No active projects', 'Add a project to track contracted deliverables and milestones.', (p, __i) => {
+                  children: __rowsP(lists.projects, 10, 'projects', 'No active projects', 'Add a project to track contracted deliverables and milestones.', (p, __i) => {
                     const status = p.status || ((p.progress || 0) === 100 ? 'Completed' : 'In Progress');
                     const linkedWeb = resolveProjectWebsite(p);
                     const webDomain = cleanHost((linkedWeb && linkedWeb.domain) || p.domain || '');
@@ -2372,10 +2373,27 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                           children: jsxs('div', {
                             children: [
                               jsx('b', { children: p.title }),
-                              p.description ? jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: p.description }) : null,
-                              webDomain ? jsxs('div', { style: { fontSize: 'var(--fs-xs)', marginTop: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }, children: [jsxs('a', { href: webHref, target: '_blank', rel: 'noopener noreferrer', style: { color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', fontWeight: 500 }, children: [jsx(Icon, { name: 'globe' }), webDomain] }), webMeta ? jsx('span', { style: { color: 'var(--muted)' }, children: webMeta }) : null] }) : null
+                              p.description ? jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: p.description }) : null
                             ]
                           })
+                        }),
+                        jsx('td', {
+                          children: webDomain
+                            ? jsxs('div', {
+                                style: { fontSize: 'var(--fs-xs)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 },
+                                children: [
+                                  jsxs('a', {
+                                    href: webHref,
+                                    target: '_blank',
+                                    rel: 'noopener noreferrer',
+                                    title: `Open ${webHref}`,
+                                    style: { color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'underline', fontWeight: 500 },
+                                    children: [jsx(Icon, { name: 'globe' }), webDomain]
+                                  }),
+                                  webMeta ? jsx('span', { style: { color: 'var(--muted)' }, children: webMeta }) : null
+                                ]
+                              })
+                            : '—'
                         }),
                         jsx('td', {
                           style: { minWidth: 160 },
