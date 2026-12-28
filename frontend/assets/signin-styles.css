@@ -7845,13 +7845,19 @@ html body .tc-rail__search {
   gap: 8px;
   width: 100%;
   min-width: 0;
-  height: 36px;
-  padding: 0 10px;
+  height: 38px;
+  padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid var(--line-2);
+  border: 1px solid var(--line);
   background: var(--card-2, var(--well));
   color: var(--muted);
+  box-sizing: border-box;
   transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+html body .tc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 html body .tc-rail__search:focus-within {
   border-color: var(--primary, #7627c4);
@@ -7982,6 +7988,13 @@ html body .tc-item {
 }
 html body .tc-item:hover {
   background: var(--well);
+}
+html body .tc-item.is-no-login {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+html body .tc-item.is-no-login:hover {
+  background: transparent;
 }
 html body .tc-item:focus-visible {
   outline: 2px solid var(--primary, #7627c4);

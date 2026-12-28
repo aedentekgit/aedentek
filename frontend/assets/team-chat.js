@@ -290,6 +290,7 @@ export default function TeamChatPage() {
   const [loadingMsgs, setLoadingMsgs] = R.useState(false);
 
   const [railQuery, setRailQuery] = R.useState('');
+  const [railFilter, setRailFilter] = R.useState('all');
   const [msgSearch, setMsgSearch] = R.useState('');
   const [composerText, setComposerText] = R.useState('');
   const [attachments, setAttachments] = R.useState([]);
@@ -414,14 +415,37 @@ export default function TeamChatPage() {
   );
 
   const filteredChannels = R.useMemo(() => {
+    if (railFilter === 'direct') return [];
     const q = railQuery.trim().toLowerCase();
-    return channels.filter((c) => c.type !== 'dm' && (!q || c.name.toLowerCase().includes(q) || (c.topic || '').toLowerCase().includes(q)));
-  }, [channels, railQuery]);
+    return channels.filter((c) => (
+      c.type !== 'dm'
+      && (railFilter !== 'unread' || (c.unreadCount || 0) > 0)
+      && (!q || c.name.toLowerCase().includes(q) || (c.topic || '').toLowerCase().includes(q))
+    ));
+  }, [channels, railQuery, railFilter]);
 
   const filteredDms = R.useMemo(() => {
+    if (railFilter === 'channels') return [];
     const q = railQuery.trim().toLowerCase();
-    return channels.filter((c) => c.type === 'dm' && (!q || c.name.toLowerCase().includes(q) || (c.peer?.role || '').toLowerCase().includes(q)));
-  }, [channels, railQuery]);
+    return channels.filter((c) => (
+      c.type === 'dm'
+      && (railFilter !== 'unread' || (c.unreadCount || 0) > 0)
+      && (!q || c.name.toLowerCase().includes(q) || (c.peer?.role || '').toLowerCase().includes(q))
+    ));
+  }, [channels, railQuery, railFilter]);
+
+  const filteredTeammates = R.useMemo(() => {
+    const q = railQuery.trim().toLowerCase();
+    if (railFilter === 'channels' || railFilter === 'unread') return [];
+    if (railFilter === 'all' && !q) return [];
+    const dmPeerIds = new Set(filteredDms.map((d) => d.peer?.id).filter(Boolean).map(String));
+    return (members || []).filter((m) => (
+      m
+      && !m.isSelf
+      && !dmPeerIds.has(String(m.id))
+      && (!q || String(m.name || '').toLowerCase().includes(q) || String(m.role || '').toLowerCase().includes(q) || String(m.branch || '').toLowerCase().includes(q))
+    ));
+  }, [members, filteredDms, railQuery, railFilter]);
 
   const mentionCandidates = R.useMemo(() => {
     if (mentionFilter === null) return [];
@@ -759,136 +783,222 @@ export default function TeamChatPage() {
                           })
                         : null
                     ]
+                  }),
+                  jsx('div', {
+                    className: 'tc-filters',
+                    role: 'group',
+                    'aria-label': 'Filter conversations',
+                    children: [
+                      ['all', 'All'],
+                      ['unread', 'Unread'],
+                      ['channels', 'Channels'],
+                      ['direct', 'Direct']
+                    ].map(([fk, fl]) =>
+                      jsx('button', {
+                        type: 'button',
+                        className: `chip${railFilter === fk ? ' is-on' : ''}`,
+                        'aria-pressed': railFilter === fk,
+                        onClick: () => setRailFilter(fk),
+                        children: fl
+                      }, fk)
+                    )
                   })
                 ]
               }),
               jsxs('div', {
                 className: 'tc-rail__scroll',
                 children: [
-                  jsxs('div', {
-                    className: 'tc-group',
-                    children: [
-                      jsxs('div', {
-                        className: 'tc-group__head',
+                  railFilter === 'unread' && !filteredChannels.length && !filteredDms.length
+                    ? jsx(EmptyState, {
+                        icon: 'inbox',
+                        title: railQuery ? `Nothing matches “${railQuery}”` : 'No unread messages',
+                        text: 'You’re all caught up.'
+                      })
+                    : null,
+                  railFilter === 'all' && railQuery.trim() && !filteredChannels.length && !filteredDms.length && !filteredTeammates.length
+                    ? jsx(EmptyState, {
+                        icon: 'inbox',
+                        title: `Nothing matches “${railQuery}”`,
+                        text: 'Try another filter.'
+                      })
+                    : null,
+                  (railFilter === 'all' || railFilter === 'channels' || (railFilter === 'unread' && filteredChannels.length > 0))
+                    ? jsxs('div', {
+                        className: 'tc-group',
                         children: [
-                          jsxs('span', {
-                            className: 'tc-group__label',
-                            children: ['Channels', jsx('span', { className: 'tc-group__count', children: filteredChannels.length })]
+                          jsxs('div', {
+                            className: 'tc-group__head',
+                            children: [
+                              jsxs('span', {
+                                className: 'tc-group__label',
+                                children: ['Channels', jsx('span', { className: 'tc-group__count', children: filteredChannels.length })]
+                              }),
+                              jsx('button', {
+                                type: 'button',
+                                className: 'tc-group__add',
+                                title: 'New channel',
+                                'aria-label': 'New channel',
+                                onClick: () => setChannelModal({ name: '', type: 'channel', topic: '', branch: '', memberIds: [] }),
+                                children: '+'
+                              })
+                            ]
                           }),
-                          jsx('button', {
-                            type: 'button',
-                            className: 'tc-group__add',
-                            title: 'New channel',
-                            'aria-label': 'New channel',
-                            onClick: () => setChannelModal({ name: '', type: 'channel', topic: '', branch: '', memberIds: [] }),
-                            children: '+'
-                          })
-                        ]
-                      }),
-                      loadingList
-                        ? jsx('div', { className: 'tc-empty-hint', children: 'Loading channels…' })
-                        : !filteredChannels.length
-                          ? jsx('div', { className: 'tc-empty-hint', children: 'No channels match' })
-                          : jsx('ul', {
-                              className: 'tc-list',
-                              children: filteredChannels.map((ch) =>
-                                jsx('li', {
-                                  children: jsxs('button', {
-                                    type: 'button',
-                                    className: `tc-item${ch.id === activeId ? ' is-on' : ''}${ch.unreadCount > 0 ? ' is-unread' : ''}`,
-                                    'data-channel-slug': ch.slug,
-                                    'aria-current': ch.id === activeId ? 'true' : undefined,
-                                    onClick: () => selectConversation(ch.id),
-                                    children: [
-                                      jsx('span', {
-                                        className: 'tc-item__glyph',
-                                        children: ch.type === 'private' ? jsx(Icon, { name: 'lock' }) : jsx('span', { children: '#' })
-                                      }),
-                                      jsxs('span', {
-                                        className: 'tc-item__main',
+                          loadingList
+                            ? jsx('div', { className: 'tc-empty-hint', children: 'Loading channels…' })
+                            : !filteredChannels.length
+                              ? jsx('div', { className: 'tc-empty-hint', children: 'No channels match' })
+                              : jsx('ul', {
+                                  className: 'tc-list',
+                                  children: filteredChannels.map((ch) =>
+                                    jsx('li', {
+                                      children: jsxs('button', {
+                                        type: 'button',
+                                        className: `tc-item${ch.id === activeId ? ' is-on' : ''}${ch.unreadCount > 0 ? ' is-unread' : ''}`,
+                                        'data-channel-slug': ch.slug,
+                                        'aria-current': ch.id === activeId ? 'true' : undefined,
+                                        onClick: () => selectConversation(ch.id),
                                         children: [
+                                          jsx('span', {
+                                            className: 'tc-item__glyph',
+                                            children: ch.type === 'private' ? jsx(Icon, { name: 'lock' }) : jsx('span', { children: '#' })
+                                          }),
                                           jsxs('span', {
-                                            className: 'tc-item__top',
+                                            className: 'tc-item__main',
                                             children: [
-                                              jsx('b', { className: 'ellipsis', children: ch.name }),
-                                              ch.branch && !ALL_BR_RX.test(ch.branch)
-                                                ? jsx('small', { className: 'tc-item__br', children: ch.branch })
-                                                : null
+                                              jsxs('span', {
+                                                className: 'tc-item__top',
+                                                children: [
+                                                  jsx('b', { className: 'ellipsis', children: ch.name }),
+                                                  ch.branch && !ALL_BR_RX.test(ch.branch)
+                                                    ? jsx('small', { className: 'tc-item__br', children: ch.branch })
+                                                    : null
+                                                ]
+                                              }),
+                                              ch.lastMessageText
+                                                ? jsx('small', { className: 'tc-item__prev ellipsis', children: `${ch.lastMessageBy ? `${ch.lastMessageBy}: ` : ''}${ch.lastMessageText}` })
+                                                : jsx('small', { className: 'tc-item__prev ellipsis', children: ch.topic || 'Start a team thread' })
                                             ]
                                           }),
-                                          ch.lastMessageText
-                                            ? jsx('small', { className: 'tc-item__prev ellipsis', children: `${ch.lastMessageBy ? `${ch.lastMessageBy}: ` : ''}${ch.lastMessageText}` })
-                                            : jsx('small', { className: 'tc-item__prev ellipsis', children: ch.topic || 'Start a team thread' })
+                                          ch.unreadCount > 0 ? jsx('span', { className: 'badge tc-unread', children: ch.unreadCount }) : null
                                         ]
-                                      }),
-                                      ch.unreadCount > 0 ? jsx('span', { className: 'badge tc-unread', children: ch.unreadCount }) : null
-                                    ]
-                                  })
-                                }, ch.id)
-                              )
-                            })
-                    ]
-                  }),
-                  jsxs('div', {
-                    className: 'tc-group',
-                    children: [
-                      jsxs('div', {
-                        className: 'tc-group__head',
-                        children: [
-                          jsxs('span', {
-                            className: 'tc-group__label',
-                            children: ['Direct Messages', jsx('span', { className: 'tc-group__count', children: filteredDms.length })]
-                          }),
-                          jsx('button', {
-                            type: 'button',
-                            className: 'tc-group__add',
-                            title: 'Start Direct Message',
-                            'aria-label': 'Start Direct Message',
-                            onClick: () => setDmModalOpen(true),
-                            children: '+'
-                          })
+                                      })
+                                    }, ch.id)
+                                  )
+                                })
                         ]
-                      }),
-                      filteredDms.length > 0
-                        ? jsx('ul', {
+                      })
+                    : null,
+                  (railFilter === 'all' || railFilter === 'direct' || (railFilter === 'unread' && filteredDms.length > 0))
+                    ? jsxs('div', {
+                        className: 'tc-group',
+                        children: [
+                          jsxs('div', {
+                            className: 'tc-group__head',
+                            children: [
+                              jsxs('span', {
+                                className: 'tc-group__label',
+                                children: ['Direct Messages', jsx('span', { className: 'tc-group__count', children: filteredDms.length })]
+                              }),
+                              jsx('button', {
+                                type: 'button',
+                                className: 'tc-group__add',
+                                title: 'Start Direct Message',
+                                'aria-label': 'Start Direct Message',
+                                onClick: () => setDmModalOpen(true),
+                                children: '+'
+                              })
+                            ]
+                          }),
+                          filteredDms.length > 0
+                            ? jsx('ul', {
+                                className: 'tc-list',
+                                children: filteredDms.map((dm) =>
+                                  jsx('li', {
+                                    children: jsxs('button', {
+                                      type: 'button',
+                                      className: `tc-item${dm.id === activeId ? ' is-on' : ''}${dm.unreadCount > 0 ? ' is-unread' : ''}`,
+                                      'data-dm-id': dm.id,
+                                      'aria-current': dm.id === activeId ? 'true' : undefined,
+                                      onClick: () => selectConversation(dm.id),
+                                      children: [
+                                        jsx(Avatar, { name: dm.name, size: 32, status: 'online' }),
+                                        jsxs('span', {
+                                          className: 'tc-item__main',
+                                          children: [
+                                            jsxs('span', {
+                                              className: 'tc-item__top',
+                                              children: [
+                                                jsx('b', { className: 'ellipsis', children: dm.name }),
+                                                dm.peer?.role
+                                                  ? jsx('small', { className: 'tc-item__role', children: dm.peer.role })
+                                                  : null
+                                              ]
+                                            }),
+                                            jsx('small', { className: 'tc-item__prev ellipsis', children: dm.lastMessageText || 'Direct message' })
+                                          ]
+                                        }),
+                                        dm.unreadCount > 0 ? jsx('span', { className: 'badge tc-unread', children: dm.unreadCount }) : null
+                                      ]
+                                    })
+                                  }, dm.id)
+                                )
+                              })
+                            : jsx('div', {
+                                className: 'tc-empty-hint',
+                                children: 'No active DMs yet — click + to chat 1-on-1.'
+                              })
+                        ]
+                      })
+                    : null,
+                  filteredTeammates.length > 0
+                    ? jsxs('div', {
+                        className: 'tc-group',
+                        children: [
+                          jsxs('div', {
+                            className: 'tc-group__head',
+                            children: [
+                              jsxs('span', {
+                                className: 'tc-group__label',
+                                children: ['Employees', jsx('span', { className: 'tc-group__count', children: filteredTeammates.length })]
+                              })
+                            ]
+                          }),
+                          jsx('ul', {
                             className: 'tc-list',
-                            children: filteredDms.map((dm) =>
-                              jsx('li', {
+                            children: filteredTeammates.map((m) => {
+                              const canChat = m.hasLogin !== false;
+                              return jsx('li', {
                                 children: jsxs('button', {
                                   type: 'button',
-                                  className: `tc-item${dm.id === activeId ? ' is-on' : ''}${dm.unreadCount > 0 ? ' is-unread' : ''}`,
-                                  'data-dm-id': dm.id,
-                                  'aria-current': dm.id === activeId ? 'true' : undefined,
-                                  onClick: () => selectConversation(dm.id),
+                                  className: `tc-item${canChat ? '' : ' is-no-login'}`,
+                                  disabled: !canChat,
+                                  title: canChat ? `Message ${m.name}` : 'No portal login yet — set Login password in Employees to chat',
+                                  onClick: () => { if (canChat) handleOpenDm(m.id); },
                                   children: [
-                                    jsx(Avatar, { name: dm.name, size: 32, status: 'online' }),
+                                    jsx(Avatar, { name: m.name, size: 32, status: canChat ? 'online' : 'offline' }),
                                     jsxs('span', {
                                       className: 'tc-item__main',
                                       children: [
                                         jsxs('span', {
                                           className: 'tc-item__top',
                                           children: [
-                                            jsx('b', { className: 'ellipsis', children: dm.name }),
-                                            dm.peer?.role
-                                              ? jsx('small', { className: 'tc-item__role', children: dm.peer.role })
-                                              : null
+                                            jsx('b', { className: 'ellipsis', children: m.name }),
+                                            canChat
+                                              ? jsx('small', { className: 'tc-item__role', children: m.role })
+                                              : jsx('small', { className: 'tc-dm-row__badge', children: 'No login' })
                                           ]
                                         }),
-                                        jsx('small', { className: 'tc-item__prev ellipsis', children: dm.lastMessageText || 'Direct message' })
+                                        jsx('small', { className: 'tc-item__prev ellipsis', children: `${m.role} · ${m.branch}` })
                                       ]
-                                    }),
-                                    dm.unreadCount > 0 ? jsx('span', { className: 'badge tc-unread', children: dm.unreadCount }) : null
+                                    })
                                   ]
                                 })
-                              }, dm.id)
-                            )
+                              }, m.id);
+                            })
                           })
-                        : jsx('div', {
-                            className: 'tc-empty-hint',
-                            children: 'No active DMs yet — click + to chat 1-on-1.'
-                          })
-                    ]
-                  })
+                        ]
+                      })
+                    : null
                 ]
               }),
               jsxs('div', {
