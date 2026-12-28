@@ -45,7 +45,7 @@ function TeammateMultiSelectField({ members = [], value = [], onChange, disabled
 
   const opts = R.useMemo(() => (
     (members || [])
-      .filter((m) => m && !m.isSelf)
+      .filter((m) => m && !m.isSelf && m.hasLogin !== false)
       .map((m) => ({
         value: String(m.id || m._id || ''),
         label: m.name || m.username || 'Teammate',
@@ -1405,14 +1405,17 @@ export default function TeamChatPage() {
                     className: 'tc-dm-picker',
                     children: members
                       .filter((m) => !m.isSelf)
-                      .map((m) =>
-                        jsxs('button', {
+                      .map((m) => {
+                        const canChat = m.hasLogin !== false;
+                        return jsxs('button', {
                           type: 'button',
-                          className: 'tc-dm-row',
+                          className: `tc-dm-row${canChat ? '' : ' is-no-login'}`,
                           'data-dm-user-id': m.id,
-                          onClick: () => handleOpenDm(m.id),
+                          disabled: !canChat,
+                          title: canChat ? `Message ${m.name}` : 'No portal login yet — set Login password in Employees to chat',
+                          onClick: () => { if (canChat) handleOpenDm(m.id); },
                           children: [
-                            jsx(Avatar, { name: m.name, size: 34, status: 'online' }),
+                            jsx(Avatar, { name: m.name, size: 34, status: canChat ? 'online' : 'offline' }),
                             jsxs('span', {
                               className: 'tc-dm-row__info',
                               children: [
@@ -1420,10 +1423,12 @@ export default function TeamChatPage() {
                                 jsx('small', { children: `${m.role} · ${m.branch}` })
                               ]
                             }),
-                            jsx('span', { className: 'tc-dm-row__cta', children: 'Message →' })
+                            canChat
+                              ? jsx('span', { className: 'tc-dm-row__cta', children: 'Message →' })
+                              : jsx('span', { className: 'tc-dm-row__badge', children: 'No login' })
                           ]
-                        }, m.id)
-                      )
+                        }, m.id);
+                      })
                   })
                 })
               ]

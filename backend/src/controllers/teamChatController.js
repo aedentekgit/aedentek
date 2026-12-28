@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import TeamChannel from '../models/TeamChannel.js';
 import TeamMessage from '../models/TeamMessage.js';
 import User from '../models/User.js';
+import Staff from '../models/Staff.js';
 import {
   validateBranchSelection,
   canUserAccessBranch,
@@ -122,25 +123,71 @@ function serializeMessage(mDoc) {
   };
 }
 
-async function resolveVisibleUsers(req) {
-  const users = await User.find({ active: { $ne: false } })
-    .select('_id username name email role branch')
+async function resolveVisibleUsers(req, preloadedUsers = null) {
+  const uid = userKey(req);
+  const users = preloadedUsers || await User.find({ active: { $ne: false } })
+    .select('_id username name email role branch staffRef')
     .sort({ name: 1, username: 1 })
     .lean();
   const visible = [];
+  const coveredStaffIds = new Set();
+  const coveredEmails = new Set();
+
   for (const u of users) {
+    if (u.staffRef) coveredStaffIds.add(String(u.staffRef));
+    const uEmail = String(u.email || '').trim().toLowerCase();
+    const uUname = String(u.username || '').trim().toLowerCase();
+    if (uEmail) coveredEmails.add(uEmail);
+    if (uUname) coveredEmails.add(uUname);
+
     const br = u.branch || 'All Branches';
-    if (!canUserAccessBranch(req.user, br) && String(u._id) !== userKey(req)) continue;
+    if (!canUserAccessBranch(req.user, br) && String(u._id) !== uid) continue;
     visible.push({
       id: String(u._id),
+      userId: String(u._id),
+      staffId: u.staffRef ? String(u.staffRef) : '',
+      hasLogin: true,
       name: u.name || u.username || 'Teammate',
       username: u.username || '',
       email: u.email || '',
       role: u.role || 'Staff',
       branch: u.branch || 'All Branches',
-      isSelf: String(u._id) === userKey(req)
+      isSelf: String(u._id) === uid
     });
   }
+
+  // Include active Staff employees who do not yet have a CRM User login
+  const activeStaff = await Staff.find({ status: { $nin: ['Inactive', 'Terminated'] } })
+    .select('_id staffCode name email role branch createLogin')
+    .sort({ name: 1 })
+    .lean();
+
+  for (const s of activeStaff) {
+    const sid = String(s._id);
+    const sEmail = String(s.email || '').trim().toLowerCase();
+    if (coveredStaffIds.has(sid)) continue;
+    if (sEmail && coveredEmails.has(sEmail)) continue;
+    const br = s.branch || 'All Branches';
+    if (!canUserAccessBranch(req.user, br)) continue;
+    visible.push({
+      id: `staff:${sid}`,
+      userId: '',
+      staffId: sid,
+      hasLogin: false,
+      name: s.name || s.staffCode || 'Employee',
+      staffCode: s.staffCode || '',
+      username: s.email || s.staffCode || '',
+      email: s.email || '',
+      role: s.role || 'Staff',
+      branch: s.branch || 'All Branches',
+      isSelf: false
+    });
+  }
+
+  visible.sort((a, b) => {
+    if (Boolean(a.hasLogin) !== Boolean(b.hasLogin)) return a.hasLogin ? -1 : 1;
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
   return visible;
 }
 
@@ -159,7 +206,7 @@ export const getBootstrap = async (req, res) => {
     const uid = userKey(req);
     const filterBranch = String(req.query?.branch || '').trim();
     const allUsers = await User.find({ active: { $ne: false } })
-      .select('_id username name email role branch')
+      .select('_id username name email role branch staffRef')
       .lean();
     const userById = new Map(allUsers.map((u) => [String(u._id), u]));
 
@@ -177,21 +224,7 @@ export const getBootstrap = async (req, res) => {
       channels.push(await formatChannel(ch, uid, userById));
     }
 
-    const members = [];
-    for (const u of allUsers) {
-      const br = u.branch || 'All Branches';
-      if (!canUserAccessBranch(req.user, br) && String(u._id) !== uid) continue;
-      members.push({
-        id: String(u._id),
-        name: u.name || u.username || 'Teammate',
-        username: u.username || '',
-        email: u.email || '',
-        role: u.role || 'Staff',
-        branch: u.branch || 'All Branches',
-        isSelf: String(u._id) === uid
-      });
-    }
-    members.sort((a, b) => a.name.localeCompare(b.name));
+    const members = await resolveVisibleUsers(req, allUsers);
 
     const unreadTotal = channels.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
 
@@ -468,12 +501,25 @@ export const sendMessage = async (req, res) => {
 
     const mentions = [];
     if (text.includes('@')) {
-      const activeUsers = await User.find({ active: { $ne: false } }).select('_id name username').lean();
+      const [activeUsers, activeStaff] = await Promise.all([
+        User.find({ active: { $ne: false } }).select('_id name username').lean(),
+        Staff.find({ status: { $nin: ['Inactive', 'Terminated'] } }).select('_id name staffCode').lean()
+      ]);
       const lower = text.toLowerCase();
+      const matchedNames = new Set();
       for (const u of activeUsers) {
         const candidates = [u.name, u.username].filter(Boolean);
         if (candidates.some((c) => lower.includes(`@${String(c).toLowerCase()}`))) {
-          mentions.push({ id: String(u._id), name: u.name || u.username });
+          const disp = u.name || u.username;
+          mentions.push({ id: String(u._id), name: disp });
+          matchedNames.add(disp.toLowerCase());
+        }
+      }
+      for (const s of activeStaff) {
+        if (!s.name || matchedNames.has(s.name.toLowerCase())) continue;
+        if (lower.includes(`@${String(s.name).toLowerCase()}`)) {
+          mentions.push({ id: `staff:${s._id}`, name: s.name });
+          matchedNames.add(s.name.toLowerCase());
         }
       }
     }

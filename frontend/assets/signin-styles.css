@@ -8564,7 +8564,10 @@ html body .tc-dm-row__info {
 }
 html body .tc-dm-row__info b { font-size: 13.5px; color: var(--text); }
 html body .tc-dm-row__info small { font-size: 12px; color: var(--muted); }
-html body .tc-dm-row__cta { font-size: 12px; font-weight: 700; color: var(--primary); }
+html body .tc-dm-row__cta { font-size: 12px; font-weight: 700; color: var(--primary); white-space: nowrap; }
+html body .tc-dm-row.is-no-login { opacity: 0.72; cursor: not-allowed; background: var(--card-2); }
+html body .tc-dm-row.is-no-login:hover { border-color: var(--line); background: var(--card-2); }
+html body .tc-dm-row__badge { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--well); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
 html body .tm-dhead__ring small {
   font-size: 11px;
   color: var(--muted);
