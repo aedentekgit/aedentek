@@ -293,11 +293,16 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
     }
   };
 
+  let dirtySectionsRef = (0, C.useRef)(new Set());
+  let settingsRef = (0, C.useRef)(settings);
+  settingsRef.current = settings;
+
   (0, C.useEffect)(() => {
     loadSettings();
   }, []);
 
   useLiveSync((d) => {
+    if (d?.source === 'focus') return;
     const sc = d?.scope;
     if (sc === 'gst-rates' || sc === '*') {
       fetch('/api/gst-rates').then((r) => r.json()).then((rData) => {
@@ -307,7 +312,18 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
     if ((sc === 'settings' || sc === '*') && d?.source !== 'mutation') {
       fetch('/api/settings').then((r) => r.json()).then((data) => {
         if (data?.success && data.data) {
-          setSettings(data.data);
+          if (dirtySectionsRef.current.size && settingsRef.current) {
+            setSettings((prev) => {
+              const base = prev || settingsRef.current || {};
+              const next = { ...data.data };
+              for (const k of dirtySectionsRef.current) {
+                next[k] = base[k];
+              }
+              return next;
+            });
+          } else {
+            setSettings(data.data);
+          }
           emitBrandUpdate(data.data);
         }
       }).catch(() => {});
@@ -315,6 +331,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
   }, ['settings', 'gst-rates']);
 
   let updateField = (section, field, value) => {
+    dirtySectionsRef.current.add(section);
     setSettings(prev => ({
       ...prev,
       [section]: {
@@ -335,6 +352,7 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
       });
       let data = await res.json();
       if (data.success) {
+        dirtySectionsRef.current.delete(sectionKey);
         if (sectionKey === 'general' || sectionKey === 'invoiceSender' || sectionKey === 'theme') {
           emitBrandUpdate({ ...(settings || {}), [sectionKey]: data.data || payload });
         }
@@ -1960,8 +1978,8 @@ function O(){let n=l(u()),
     return()=>{alive=!1};
   },[]);
 
-  useLiveSync(()=>{
-    if(i)return;
+  useLiveSync((d)=>{
+    if(i||(d&&d.source===`focus`))return;
     fetch('/api/auth/me').then(r=>r.json()).then(j=>{
       if(!j?.success||!j.user)return;
       let uDb=j.user;

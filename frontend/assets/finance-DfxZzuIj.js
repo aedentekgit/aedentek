@@ -3143,9 +3143,13 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
     isDefault: false
   });
 
-  const loadData = async () => {
+  const dirtySecRef = useRef({ invoiceSender: false, bankDetails: false, gstSettings: false });
+  const openSecRef = useRef({ invoiceSender: false, bankDetails: false, gstSettings: false });
+  const prevBranchRef = useRef(branchParam);
+
+  const loadData = async ({ silent = false, preserveDirty = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const qs = branchParam ? `?branch=${encodeURIComponent(branchParam)}` : '';
       const [sRes, hRes, gRes] = await Promise.all([
         fetch('/api/settings'),
@@ -3153,7 +3157,22 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
         fetch(`/api/gst-rates${qs}`)
       ]);
       const sJson = await sRes.json();
-      if (sJson.success && sJson.data) setSettings(sJson.data);
+      if (sJson.success && sJson.data) {
+        if (preserveDirty && settingsRef.current) {
+          setSettings((prev) => {
+            const base = prev || settingsRef.current || {};
+            const next = { ...sJson.data };
+            for (const sec of ['invoiceSender', 'bankDetails', 'gstSettings']) {
+              if (dirtySecRef.current[sec] || openSecRef.current[sec]) {
+                next[sec] = base[sec];
+              }
+            }
+            return next;
+          });
+        } else {
+          setSettings(sJson.data);
+        }
+      }
 
       const hJson = await hRes.json();
       if (hJson.database) {
@@ -3165,15 +3184,16 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
 
       const gJson = await gRes.json();
       if (gJson.success && gJson.data) setGstRates(gJson.data);
-      await loadProfiles(true);
+      await loadProfiles(!preserveDirty);
     } catch (err) {
       console.warn('Finance settings load error:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   const [openSec, setOpenSec] = useState({ invoiceSender: false, bankDetails: false, gstSettings: false });
+  openSecRef.current = openSec;
   const [profiles, setProfiles] = useState({ invoiceSender: [], bankDetails: [] });
   const [editingProf, setEditingProf] = useState({ invoiceSender: null, bankDetails: null });
   const [profileQ, setProfileQ] = useState('');
@@ -3183,8 +3203,6 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
   activeSectionRef.current = activeSection;
 
   useEffect(() => {
-    loadData();
-
     const handleSaveAll = () => saveAll();
     const handleSaveActive = () => saveSection(activeSectionRef.current);
     const handleReset = () => resetToCleanDefaults();
@@ -3199,14 +3217,21 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const branchChanged = prevBranchRef.current !== branchParam;
+    prevBranchRef.current = branchParam;
+    if (branchChanged) {
+      dirtySecRef.current = { invoiceSender: false, bankDetails: false, gstSettings: false };
+    }
+    loadData({ silent: Boolean(settingsRef.current), preserveDirty: !branchChanged && Boolean(settingsRef.current) });
   }, [branchParam]);
 
-  useLiveSync(() => {
-    loadData();
+  useLiveSync((d) => {
+    if (d && d.source === 'focus') return;
+    loadData({ silent: true, preserveDirty: true });
   }, ['settings', 'gst-rates', 'settings-profiles', 'branches']);
 
   const updateField = (section, field, value) => {
+    dirtySecRef.current[section] = true;
     setSettings(prev => ({
       ...prev,
       [section]: {
@@ -3228,6 +3253,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       });
       const data = await res.json();
       if (data.success) {
+        dirtySecRef.current[sectionKey] = false;
         const labels = {
           invoiceSender: 'Invoice Sender',
           bankDetails: 'Banking & Wire',
@@ -3294,8 +3320,27 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       return out;
     } catch (err) { return null; }
   };
-  const refreshSettings = async () => {
-    try { const r = await fetch('/api/settings'); const j = await r.json(); if (j.success && j.data) setSettings(j.data); } catch (e) {}
+  const refreshSettings = async (preserveDirty = false) => {
+    try {
+      const r = await fetch('/api/settings');
+      const j = await r.json();
+      if (j.success && j.data) {
+        if (preserveDirty && settingsRef.current) {
+          setSettings((prev) => {
+            const base = prev || settingsRef.current || {};
+            const next = { ...j.data };
+            for (const sec of ['invoiceSender', 'bankDetails', 'gstSettings']) {
+              if (dirtySecRef.current[sec] || openSecRef.current[sec]) {
+                next[sec] = base[sec];
+              }
+            }
+            return next;
+          });
+        } else {
+          setSettings(j.data);
+        }
+      }
+    } catch (e) {}
   };
   const saveProfile = async (type, asNew) => {
     const data = (settingsRef.current && settingsRef.current[type]) || {};
@@ -3309,10 +3354,11 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       });
       const j = await res.json();
       if (res.ok && j.success) {
+        dirtySecRef.current[type] = false;
         toast(id ? 'Profile updated' : 'New profile saved', { icon: 'check' });
         setEditingProf((prev) => ({ ...prev, [type]: j.data._id }));
         await loadProfiles();
-        await refreshSettings();
+        await refreshSettings(true);
       } else {
         toast(j.message || 'Could not save the profile', { icon: 'alert' });
       }
@@ -3323,6 +3369,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
     }
   };
   const startNewProfile = (type) => {
+    dirtySecRef.current[type] = false;
     const cur = (settingsRef.current && settingsRef.current[type]) || {};
     const blank = {};
     Object.keys(cur).forEach((k) => { blank[k] = typeof cur[k] === 'string' ? '' : cur[k]; });
@@ -3335,6 +3382,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
     scrollTo(type === 'invoiceSender' ? 'sec-invoice-sender' : 'sec-banking-wire');
   };
   const editProfile = (type, prof) => {
+    dirtySecRef.current[type] = false;
     const next = { ...(settingsRef.current || {}), [type]: { ...(prof.data || {}), crmBranch: (prof.data && prof.data.crmBranch) || prof.branch || defaultNewBranch } };
     settingsRef.current = next;
     setSettings(next);
@@ -3346,7 +3394,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
     try {
       const res = await fetch(`/api/settings-profiles/${prof._id}/default`, { method: 'POST' });
       const j = await res.json();
-      if (res.ok && j.success) { toast(j.message || 'Default updated', { icon: 'check' }); await loadProfiles(); await refreshSettings(); }
+      if (res.ok && j.success) { toast(j.message || 'Default updated', { icon: 'check' }); await loadProfiles(); await refreshSettings(true); }
       else toast(j.message || 'Could not set the default', { icon: 'alert' });
     } catch (err) { toast('Error: ' + err.message, { icon: 'alert' }); }
   };
