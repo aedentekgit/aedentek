@@ -1280,6 +1280,9 @@ header.top .search:focus-within,
 .admin-sections-nav,
 .finance-settings-hub,
 .st-grid {
+  display: grid;
+  gap: var(--gap);
+  align-items: start;
   max-width: 100% !important;
   width: 100% !important;
 }

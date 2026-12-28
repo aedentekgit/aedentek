@@ -16,6 +16,8 @@
 
 /* Two column module layout: form on the left, ledger on the right. */
 .st-grid.hr-split {
+  display: grid;
+  gap: var(--gap);
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
   align-items: start;
 }
