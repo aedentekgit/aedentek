@@ -647,7 +647,7 @@ html body .tmpl-preview__stage[data-sheet-fit] > .spec-sheet {
   :root { --ctl-h: 40px; --ctl-h-sm: 34px; }
 }
 
-html body :is(.btn, .input, .select, .search, .ibtn, button.chip, .tabs .tab, #rt-ctl):not(textarea):not(.textarea):not(.btn--sm):not(.ibtn--sm):not(.lg-input):not(.side *):not(.tabbar *):not(.msheet *):not(.lg-login *):not(.signin *):not(.ib-conv *):not(.ib-filters *) {
+html body :is(.btn, .input, .select, .search, .ibtn, button.chip, .tabs .tab, #rt-ctl):not(textarea):not(.textarea):not(.btn--sm):not(.ibtn--sm):not(.lg-input):not(.side *):not(.tabbar *):not(.msheet *):not(.lg-login *):not(.signin *):not(.ib-conv *):not(.ib-filters *):not(.tc-filters *) {
   height: var(--ctl-h) !important;
   min-height: var(--ctl-h) !important;
 }

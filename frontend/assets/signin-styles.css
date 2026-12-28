@@ -7787,10 +7787,10 @@ html body .pr-footer__btns {
 }
 html body .tc-grid {
   display: grid;
-  grid-template-columns: 312px minmax(0, 1fr);
-  gap: 14px;
-  height: calc(100dvh - 114px);
-  min-height: 500px;
+  grid-template-columns: 336px minmax(0, 1fr);
+  gap: 16px;
+  height: calc(100dvh - var(--top-h, 68px) - 34px);
+  min-height: 460px;
 }
 html body .tc-rail {
   display: flex;
@@ -7855,9 +7855,20 @@ html body .tc-rail__search {
   transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
 }
 html body .tc-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-top: 2px;
+}
+html body .tc-filters button.chip {
+  height: 29px !important;
+  min-height: 29px !important;
+  padding: 0 13px !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  border-radius: 999px !important;
+  flex: none !important;
 }
 html body .tc-rail__search:focus-within {
   border-color: var(--primary, #7627c4);
@@ -7910,18 +7921,28 @@ html body .tc-new-ch-btn {
 }
 html body .tc-rail__scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px 10px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+  padding: 14px 12px 18px;
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+html body .tc-rail__scroll::-webkit-scrollbar {
+  width: 6px;
+}
+html body .tc-rail__scroll::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  border-radius: 999px;
 }
 html body .tc-group__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px 6px;
+  padding: 0 6px 8px;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;

@@ -832,14 +832,6 @@ export default function TeamChatPage() {
                               jsxs('span', {
                                 className: 'tc-group__label',
                                 children: ['Channels', jsx('span', { className: 'tc-group__count', children: filteredChannels.length })]
-                              }),
-                              jsx('button', {
-                                type: 'button',
-                                className: 'tc-group__add',
-                                title: 'New channel',
-                                'aria-label': 'New channel',
-                                onClick: () => setChannelModal({ name: '', type: 'channel', topic: '', branch: '', memberIds: [] }),
-                                children: '+'
                               })
                             ]
                           }),
@@ -898,14 +890,6 @@ export default function TeamChatPage() {
                               jsxs('span', {
                                 className: 'tc-group__label',
                                 children: ['Direct Messages', jsx('span', { className: 'tc-group__count', children: filteredDms.length })]
-                              }),
-                              jsx('button', {
-                                type: 'button',
-                                className: 'tc-group__add',
-                                title: 'Start Direct Message',
-                                'aria-label': 'Start Direct Message',
-                                onClick: () => setDmModalOpen(true),
-                                children: '+'
                               })
                             ]
                           }),
