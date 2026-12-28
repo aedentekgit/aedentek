@@ -1748,7 +1748,7 @@ function Client360CommandCenter({ id }) {
                 className: 'kpi__foot',
                 children: canSeePayments && summary.totalPaid !== null
                   ? [
-                      jsx('span', { children: `${(client.payments || []).length} settlements` }),
+                      jsx('span', { children: `${Number(summary.settlementCount ?? (client.payments || []).length)} settlements` }),
                       jsx(StatusPill, { kind: 'good', children: 'Reconciled' })
                     ]
                   : [

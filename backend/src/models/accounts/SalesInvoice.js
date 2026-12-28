@@ -20,6 +20,8 @@ const salesInvoiceSchema = new mongoose.Schema({
   customer: { type: String, required: true, index: true },
   clientId: { type: String, default: '', trim: true, index: true },
   clientName: { type: String, default: '', trim: true },
+  projectId: { type: String, default: '', trim: true },
+  projectName: { type: String, default: '', trim: true },
   staffId: { type: String, default: '', trim: true, index: true },
   staffName: { type: String, default: '', trim: true },
   staffRole: { type: String, default: '', trim: true },

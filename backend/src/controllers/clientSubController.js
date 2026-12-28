@@ -4,6 +4,7 @@ import ProjectStage from '../models/ProjectStage.js';
 import Staff from '../models/Staff.js';
 import Invoice from '../models/Invoice.js';
 import Expense from '../models/accounts/Expense.js';
+import SalesInvoice from '../models/accounts/SalesInvoice.js';
 import { paginateArray } from '../middleware/paginate.js';
 import { addMonths } from '../utils/emiEngine.js';
 import { clientSectionAllowed } from '../middleware/rbac.js';
@@ -300,8 +301,23 @@ export const updateInvoiceLink = async (req, res, next) => {
         finInv.clientName === client.company ||
         finInv.clientName === client.name
       )) {
+        finInv.projectId = projectId || '';
         finInv.projectName = proj ? proj.title : '';
         await finInv.save();
+        return res.json({ success: true, message: projectId ? 'Invoice linked to project' : 'Invoice unlinked from project', data: client });
+      }
+      const salesInv = await SalesInvoice.findById(req.params.invId);
+      if (salesInv && salesInv.inwardType === 'Client' && (
+        salesInv.clientId === client.clientId ||
+        salesInv.clientId === client._id.toString() ||
+        salesInv.clientName === client.company ||
+        salesInv.customer === client.company ||
+        salesInv.clientName === client.name ||
+        salesInv.customer === client.name
+      )) {
+        salesInv.projectId = projectId || '';
+        salesInv.projectName = proj ? proj.title : '';
+        await salesInv.save();
         return res.json({ success: true, message: projectId ? 'Invoice linked to project' : 'Invoice unlinked from project', data: client });
       }
     }
@@ -1110,23 +1126,28 @@ const LIST_SECTION_MAP = {
   monthlySchedule: 'Billing'
 };
 
-export const fetchClientExpenses = async (client, reqUser, { q = '', category = '', branch = '' } = {}) => {
+const clientLedgerMatchers = (client, extraNameField = '') => {
   const idCandidates = [client.clientId, client._id ? client._id.toString() : ''].map((v) => String(v || '').trim()).filter(Boolean);
   const nameCandidates = [client.company, client.name].map((v) => String(v || '').trim()).filter(Boolean);
   const nameRxList = [...new Set(nameCandidates)].map((n) => new RegExp(`^${escapeRegex(n)}$`, 'i'));
-
   const orClauses = [];
-  if (idCandidates.length) {
-    orClauses.push({ clientId: { $in: idCandidates } });
-  }
+  if (idCandidates.length) orClauses.push({ clientId: { $in: idCandidates } });
   if (nameRxList.length) {
+    const nameMatch = extraNameField
+      ? { $or: [{ clientName: { $in: nameRxList } }, { [extraNameField]: { $in: nameRxList } }] }
+      : { clientName: { $in: nameRxList } };
     orClauses.push({
       $and: [
         { $or: [{ clientId: '' }, { clientId: null }, { clientId: { $exists: false } }] },
-        { clientName: { $in: nameRxList } }
+        nameMatch
       ]
     });
   }
+  return { idCandidates, nameRxList, orClauses };
+};
+
+export const fetchClientExpenses = async (client, reqUser, { q = '', category = '', branch = '' } = {}) => {
+  const { orClauses } = clientLedgerMatchers(client);
   if (!orClauses.length) {
     return { rows: [], kpis: { totalAmount: 0, count: 0, filteredAmount: 0, filteredCount: 0, categories: [] } };
   }
@@ -1239,23 +1260,79 @@ export const mergeFinanceInvoicesForClient = async (client) => {
     });
   }
 
-  const existingNos = new Set(mappedInvs.map((i) => i.no || i.invoiceNumber));
+  const existingNos = new Set(mappedInvs.map((i) => i.no || i.invoiceNumber).filter(Boolean));
+  const { orClauses: inwardOr } = clientLedgerMatchers(client, 'customer');
+  if (inwardOr.length) {
+    const salesList = await SalesInvoice.find({
+      inwardType: 'Client',
+      status: { $ne: 'Cancelled' },
+      $or: inwardOr
+    }).sort({ invoiceDate: -1, createdAt: -1 });
+    for (const s of salesList) {
+      if (s.invoiceNumber && existingNos.has(s.invoiceNumber)) continue;
+      const totalAmt = Number(s.grandTotal ?? s.subtotal ?? 0);
+      const paidAmt = Number(s.paidAmount ?? (s.status === 'Paid' ? totalAmt : 0));
+      const bal = Number(s.outstandingAmount ?? Math.max(0, totalAmt - paidAmt));
+      const desc = s.purpose || (s.items && s.items[0] && s.items[0].productService) || 'Inward Receipt';
+      mappedInvs.push({
+        id: s._id.toString(),
+        no: s.invoiceNumber,
+        invoiceNumber: s.invoiceNumber,
+        title: desc,
+        issueDate: s.invoiceDate || '',
+        date: s.invoiceDate || '',
+        dueDate: s.dueDate || s.invoiceDate || '',
+        amount: totalAmt,
+        total: totalAmt,
+        totalAmount: totalAmt,
+        paidAmount: paidAmt,
+        paid: paidAmt,
+        balance: bal,
+        taxMode: Number(s.tax) > 0 ? 'Inward (GST)' : (s.category || 'Accounts Inward'),
+        gstCategory: Number(s.tax) > 0 ? 'Inward GST' : 'N/A',
+        gstType: Number(s.tax) > 0 ? 'GST' : 'Exempted',
+        subtotal: Number(s.subtotal ?? totalAmt),
+        gstRate: 0,
+        gstAmount: Number(s.tax ?? 0),
+        items: (s.items || []).map((it, idx) => ({
+          sNo: idx + 1,
+          description: it.productService || desc,
+          price: Number(it.rate ?? totalAmt),
+          qty: Number(it.quantity ?? 1),
+          total: Number(it.subtotal ?? totalAmt)
+        })),
+        status: s.status || 'Paid',
+        paymentMode: s.paymentMode || '',
+        paymentRef: [s.category, s.purpose].filter(Boolean).join(' · '),
+        paidDate: s.invoiceDate || (s.updatedAt ? new Date(s.updatedAt).toISOString().slice(0, 10) : ''),
+        projectName: s.projectName || '',
+        projectId: s.projectId || resolveProjId(s.projectName),
+        isSalesInvoice: true
+      });
+      if (s.invoiceNumber) existingNos.add(s.invoiceNumber);
+    }
+  }
+
   for (const r of embedded) {
     if (!existingNos.has(r.no || r.invoiceNumber)) {
       mappedInvs.push(r);
     }
   }
 
+  mappedInvs.sort((a, b) => String(b.issueDate || b.date || '').localeCompare(String(a.issueDate || a.date || '')));
+
   const totalBilled = mappedInvs.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
   const invPaid = mappedInvs.reduce((s, i) => s + (Number(i.paidAmount) || (i.status === 'Paid' ? Number(i.totalAmount) || 0 : 0)), 0);
+  const paidInvCount = mappedInvs.filter((i) => (Number(i.paidAmount) || 0) > 0 || i.status === 'Paid').length;
   const paySum = (client.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const totalPaid = Math.max(invPaid, paySum);
   const totalOutstanding = Math.max(0, totalBilled - totalPaid);
+  const settlementCount = Math.max(paidInvCount, (client.payments || []).length);
 
   return {
     invoices: mappedInvs,
     financialSummary: mappedInvs.length > 0
-      ? { totalBilled, totalPaid, totalOutstanding }
+      ? { totalBilled, totalPaid, totalOutstanding, settlementCount }
       : (client.financialSummary && client.financialSummary.toObject
           ? client.financialSummary.toObject()
           : (client.financialSummary || { totalBilled: 0, totalPaid: 0, totalOutstanding: 0 }))
