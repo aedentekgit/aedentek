@@ -4598,7 +4598,7 @@ function ServiceTypesPage() {
   const defaultNewBranch = locked && branches[0] ? branches[0] : (defaultBranch || branches[0] || '');
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [modal, setModal] = useState(null); // null | { id?, name, description, branch, status }
+  const [modal, setModal] = useState(null); // null | { id?, name, branch, status }
   const [err, setErr] = useState('');
   const paged = usePaged(SVC_API, { q: q.trim(), status: statusFilter === 'All' ? '' : statusFilter, branch: branchParam }, { noun: 'service types' });
   const loading = paged.loading;
@@ -4607,14 +4607,14 @@ function ServiceTypesPage() {
   const load = () => paged.reload();
   const kp = paged.kpis || { total: 0, active: 0 };
 
-  const open = (r) => { setErr(''); setModal(r ? { id: r._id, name: r.name, description: r.description || '', branch: r.branch || 'All Branches', status: r.status } : { name: '', description: '', branch: defaultNewBranch, status: 'Active' }); };
+  const open = (r) => { setErr(''); setModal(r ? { id: r._id, name: r.name, branch: r.branch || 'All Branches', status: r.status } : { name: '', branch: defaultNewBranch, status: 'Active' }); };
 
   const save = async (e) => {
     e.preventDefault();
     if (!modal.name.trim()) { setErr('Service type name is required'); return; }
     const res = await apiFetch(modal.id ? `${SVC_API}/${modal.id}` : SVC_API, {
       method: modal.id ? 'PUT' : 'POST',
-      body: JSON.stringify({ name: modal.name.trim(), description: modal.description.trim(), branch: modal.branch || defaultNewBranch, status: modal.status })
+      body: JSON.stringify({ name: modal.name.trim(), branch: modal.branch || defaultNewBranch, status: modal.status })
     });
     if (res.ok) { toast(modal.id ? 'Service type updated' : 'Service type created', { icon: 'check' }); setModal(null); load(); }
     else setErr(res.data?.message || res.error || 'Failed to save');
@@ -4658,10 +4658,10 @@ function ServiceTypesPage() {
             className: 'table cd-table',
             id: 'svc-table',
             children: [
-              jsx('thead', { children: jsxs('tr', { children: [jsx('th', { className: 'col-sno', children: 'S NO' }), jsx('th', { children: 'Service Type' }), jsx('th', { children: 'Description' }), jsx('th', { children: 'Branch' }), jsx('th', { children: 'Status' }), jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })] }) }),
+              jsx('thead', { children: jsxs('tr', { children: [jsx('th', { className: 'col-sno', children: 'S NO' }), jsx('th', { children: 'Service Type' }), jsx('th', { children: 'Branch' }), jsx('th', { children: 'Status' }), jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })] }) }),
               jsx('tbody', {
                 children: loading
-                  ? [jsx('tr', { children: jsx('td', { colSpan: 6, style: { padding: 24, color: 'var(--muted)' }, children: 'Loading…' }) }, 'l')]
+                  ? [jsx('tr', { children: jsx('td', { colSpan: 5, style: { padding: 24, color: 'var(--muted)' }, children: 'Loading…' }) }, 'l')]
                   : shown.length
                     ? shown.map((r, i) =>
                         jsxs('tr', {
@@ -4669,14 +4669,13 @@ function ServiceTypesPage() {
                           children: [
                             jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill ${i + offset < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: i + offset + 1 }) }),
                             jsx('td', { children: jsx('b', { children: r.name }) }),
-                            jsx('td', { children: jsx('span', { style: { fontSize: 'var(--fs-sm)', color: 'var(--muted)' }, children: r.description || '—' }) }),
                             jsx('td', { children: jsx(StatusPill, { kind: r.branch && r.branch !== 'All Branches' ? 'cobalt' : 'slate', children: r.branch || 'All Branches' }) }),
                             jsx('td', { children: jsx('button', { type: 'button', className: 'svc-status', title: 'Click to toggle status', onClick: () => toggle(r), style: { background: 'none', border: 0, cursor: 'pointer', padding: 0 }, children: jsx(StatusPill, { kind: r.status === 'Active' ? 'good' : 'warn', children: r.status }) }) }),
                             jsx('td', { style: { textAlign: 'right' }, children: rowActions(() => open(r), () => del(r), 'service type') })
                           ]
                         }, r._id)
                       )
-                    : [jsx('tr', { className: 'cd-empty-row', children: jsx('td', { colSpan: 6, className: 'cd-empty-td', children: jsx(EmptyState, { icon: 'settings', title: 'No service types found', text: 'Add a service type or adjust the filters.' }) }) }, 'e')]
+                    : [jsx('tr', { className: 'cd-empty-row', children: jsx('td', { colSpan: 5, className: 'cd-empty-td', children: jsx(EmptyState, { icon: 'settings', title: 'No service types found', text: 'Add a service type or adjust the filters.' }) }) }, 'e')]
               })
             ]
           })
@@ -4698,8 +4697,7 @@ function ServiceTypesPage() {
                 children: [
                   field('Service Type Name *', jsx('input', { className: 'input', id: 'svc-name', value: modal.name, onChange: (e) => setModal({ ...modal, name: e.target.value }), placeholder: 'e.g. Azure Cloud' }), true),
                   jsx(BranchSelectField, { id: 'svc-branch', allowAll: true, value: modal.branch, onChange: (e) => setModal({ ...modal, branch: e.target.value }) }),
-                  field('Status', jsxs('select', { className: 'select', id: 'svc-status-select', value: modal.status, onChange: (e) => setModal({ ...modal, status: e.target.value }), children: [jsx('option', { value: '', children: 'Select status…' }), jsx('option', { value: 'Active', children: 'Active' }), jsx('option', { value: 'Inactive', children: 'Inactive' })] })),
-                  field('Description', jsx('input', { className: 'input', id: 'svc-desc', value: modal.description, onChange: (e) => setModal({ ...modal, description: e.target.value }) }), true)
+                  field('Status', jsxs('select', { className: 'select', id: 'svc-status-select', value: modal.status, onChange: (e) => setModal({ ...modal, status: e.target.value }), children: [jsx('option', { value: '', children: 'Select status…' }), jsx('option', { value: 'Active', children: 'Active' }), jsx('option', { value: 'Inactive', children: 'Inactive' })] }))
                 ]
               }),
               err ? jsx('div', { id: 'svc-error', style: { color: 'var(--red, #ef4444)', fontSize: 'var(--fs-sm)', marginTop: 10 }, children: err }) : null,

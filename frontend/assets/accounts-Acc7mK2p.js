@@ -1305,23 +1305,19 @@ const ASSET_CATEGORY_CONFIG = {
   layout: 'modal',
   kpiClass: 'kpis--3',
   cardTitle: 'Asset category catalogue',
-  cardSub: 'The asset master — code, name, description and branch scope.',
+  cardSub: 'Every asset category with its branch scope and status.',
   formTitle: 'Add asset category',
-  formSub: 'Categories keep the fixed-asset register tidy and drive the inventory filters.',
-  searchPlaceholder: 'Search code, name, branch…',
-  searchFields: ['code', 'name', 'description', 'branch'],
-  initial: () => ({ code: '', name: '', description: '', branch: '', status: 'Active' }),
+  formSub: '',
+  searchPlaceholder: 'Search category, branch…',
+  searchFields: ['name', 'branch', 'status'],
+  initial: () => ({ name: '', branch: '', status: 'Active' }),
   fields: [
-    textField('code', 'Category code', { required: true, placeholder: '' }),
     textField('name', 'Category name', { required: true, placeholder: '' }),
-    areaField('description', 'Description', { span: 'span-2', placeholder: '' }),
     { name: 'branch', label: 'Branch scope', type: 'branch' },
     selectField('status', 'Status', ['Active', 'Inactive'])
   ],
   payload: (v) => ({
-    code: v.code.trim(),
     name: v.name.trim(),
-    description: v.description.trim(),
     branch: v.branch.trim(),
     status: v.status
   }),
@@ -1331,15 +1327,7 @@ const ASSET_CATEGORY_CONFIG = {
     { label: 'Linked branches', value: fmtCount(k.linkedBranches), tone: 'slate', icon: 'building' }
   ],
   columns: [
-    { head: 'Code', cell: (r) => jsx('b', { children: asText(r.code) }) },
-    {
-      head: 'Category',
-      cell: (r) =>
-        jsxs('span', {
-          className: 'li__main',
-          children: [jsx('b', { children: asText(r.name) }), jsx('small', { children: asText(r.description) })]
-        })
-    },
+    { head: 'Category', cell: (r) => jsx('b', { children: asText(r.name) }) },
     { head: 'Branch', cell: (r) => asText(r.branch) },
     { head: 'Status', cell: (r) => jsx(StatusCell, { value: r.status }) }
   ],

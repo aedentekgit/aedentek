@@ -274,10 +274,10 @@ export const getAllAssetCategories = async (req, res, next) => {
   try {
     const branch = req.query.branch;
     const filter = branch && branch !== 'All Branches' ? { branch } : {};
-    let categories = await AssetCategory.find(filter).sort({ code: 1 });
+    let categories = await AssetCategory.find(filter).sort({ name: 1 });
     const all = categories;
     const q = String(req.query.q || '').trim().toLowerCase();
-    if (q) categories = all.filter((c) => [c.code, c.name, c.branch, c.description].some((v) => String(v || '').toLowerCase().includes(q)));
+    if (q) categories = all.filter((c) => [c.name, c.branch, c.status].some((v) => String(v || '').toLowerCase().includes(q)));
     return res.status(200).json({
       success: true,
       message: 'Asset categories retrieved successfully',
@@ -296,25 +296,39 @@ export const getAllAssetCategories = async (req, res, next) => {
 export const createAssetCategory = async (req, res, next) => {
   try {
     const body = req.body || {};
-    if (!body.name || !String(body.name).trim()) {
+    const cleanName = String(body.name || '').trim();
+    if (!cleanName) {
       return res.status(400).json({ success: false, message: 'Category name is required' });
     }
-    if (!body.code || !String(body.code).trim()) {
-      return res.status(400).json({ success: false, message: 'Category code is required' });
-    }
-    const clash = await AssetCategory.findOne({ code: body.code });
-    if (clash) {
-      return res.status(400).json({ success: false, message: `Category code ${body.code} already exists` });
+    const esc = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const nameClash = await AssetCategory.findOne({ name: new RegExp(`^${esc}$`, 'i') });
+    if (nameClash) {
+      return res.status(400).json({ success: false, message: `Category "${cleanName}" already exists` });
     }
     const branchRes = await validateBranchSelection(body.branch, { allowAll: true, defaultToPrimary: true, fallbackAll: true });
     if (!branchRes.ok) {
       return res.status(400).json({ success: false, message: branchRes.message });
     }
-    body.branch = branchRes.branch;
-    const category = await AssetCategory.create(body);
+    let cleanCode = String(body.code || '').trim();
+    if (!cleanCode) {
+      const slug = cleanName.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toUpperCase().slice(0, 12) || 'AST';
+      cleanCode = `${slug}-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+    } else {
+      const codeClash = await AssetCategory.findOne({ code: cleanCode });
+      if (codeClash) {
+        return res.status(400).json({ success: false, message: `Category code ${cleanCode} already exists` });
+      }
+    }
+    const category = await AssetCategory.create({
+      code: cleanCode,
+      name: cleanName,
+      description: String(body.description || '').trim(),
+      branch: branchRes.branch,
+      status: body.status === 'Inactive' ? 'Inactive' : 'Active'
+    });
     return res.status(201).json({
       success: true,
-      message: `Asset category ${category.code} created successfully`,
+      message: `Asset category "${category.name}" created successfully`,
       data: category
     });
   } catch (error) {
@@ -327,6 +341,18 @@ export const updateAssetCategory = async (req, res, next) => {
     const category = await AssetCategory.findById(req.params.id);
     if (!category) {
       return res.status(404).json({ success: false, message: 'Asset category not found' });
+    }
+    if (req.body?.name !== undefined) {
+      const cleanName = String(req.body.name || '').trim();
+      if (!cleanName) {
+        return res.status(400).json({ success: false, message: 'Category name is required' });
+      }
+      const esc = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const dup = await AssetCategory.findOne({ _id: { $ne: category._id }, name: new RegExp(`^${esc}$`, 'i') });
+      if (dup) {
+        return res.status(400).json({ success: false, message: `Category "${cleanName}" already exists` });
+      }
+      req.body.name = cleanName;
     }
     if (req.body?.branch !== undefined) {
       const branchRes = await validateBranchSelection(req.body.branch, { allowAll: true, required: true, defaultToPrimary: false });
@@ -348,7 +374,7 @@ export const updateAssetCategory = async (req, res, next) => {
     }
     return res.status(200).json({
       success: true,
-      message: `Asset category ${category.code} updated successfully`,
+      message: `Asset category "${category.name}" updated successfully`,
       data: category
     });
   } catch (error) {
@@ -372,7 +398,7 @@ export const deleteAssetCategory = async (req, res, next) => {
     await AssetCategory.findByIdAndDelete(category._id);
     return res.status(200).json({
       success: true,
-      message: `Asset category ${category.code} deleted successfully`,
+      message: `Asset category "${category.name}" deleted successfully`,
       data: { id: category._id }
     });
   } catch (error) {
