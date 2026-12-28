@@ -22,6 +22,29 @@ const log = (client, title, description, icon, operator) =>
 const PROJECT_STATUSES = ['Planning', 'In Progress', 'On Hold', 'Completed'];
 const WEBSITE_STATUSES = ['Live', 'Staging', 'Development', 'Maintenance'];
 
+/** Derives 2 uppercase letters from company/client name (e.g. "Forex" -> "FO"). */
+export const projectIdPrefix = (client) => {
+  const letters = String(client?.company || client?.name || '').replace(/[^a-zA-Z]/g, '').toUpperCase();
+  if (!letters) return 'PR';
+  return (letters.length >= 2 ? letters.slice(0, 2) : `${letters}X`);
+};
+
+/** Generates sequential project ID like "FO - 001", "FO - 002" scoped to a client. */
+export const nextProjectId = (client, list) => {
+  const prefix = projectIdPrefix(client);
+  const projs = Array.isArray(list) ? list : (client?.projects || []);
+  const rx = new RegExp(`^${prefix}\\s*-\\s*(\\d+)$`, 'i');
+  let maxNum = 0;
+  for (const p of projs) {
+    const m = String(p?.id || '').trim().match(rx);
+    if (m) {
+      const n = Number(m[1]);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  return `${prefix} - ${String(maxNum + 1).padStart(3, '0')}`;
+};
+
 const normalizeDomainHost = (raw) => String(raw || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 
 const readProject = (b, existing = {}) => {
@@ -174,7 +197,7 @@ export const addProject = async (req, res, next) => {
       if (sErr) return bad(res, sErr);
     }
     finalizeProject(p);
-    const newProj = { ...p, id: `proj-${Date.now()}-${Math.floor(Math.random() * 1000)}`, clientId: client.clientId };
+    const newProj = { ...p, id: nextProjectId(client), clientId: client.clientId };
     syncWebsiteFromProject(client, req.body || {}, newProj);
     client.projects.push(newProj);
     log(client, 'Project Created', `Project '${newProj.title}' added`, 'projects', req.body.operator);

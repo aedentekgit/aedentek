@@ -39,6 +39,7 @@ import AcctJournalEntry from '../models/accounts/JournalEntry.js';
 import AcctJournalVoucher from '../models/accounts/JournalVoucher.js';
 import AcctSalesInvoice from '../models/accounts/SalesInvoice.js';
 import { splitBranchList } from './branchHelper.js';
+import { projectIdPrefix, nextProjectId } from '../controllers/clientSubController.js';
 
 const ALL_BR_RX = /^all(\s+branches)?$/i;
 
@@ -177,16 +178,10 @@ export async function backfillIdReferences() {
         { 'credentials.0': { $exists: true } },
         { 'projects.0': { $exists: true } }
       ]
-    }).select('_id clientId credentials projects websites').lean();
+    }).select('_id clientId company name credentials projects websites invoices projectEstimations complaints').lean();
 
     const clientProjMap = new Map();
     for (const cl of clientsToCheck) {
-      const projMap = new Map();
-      (cl.projects || []).forEach((p) => {
-        if (p?.title && p?.id) projMap.set(String(p.title).trim().toLowerCase(), p);
-      });
-      if (cl.clientId) clientProjMap.set(cl.clientId, projMap);
-
       let credChanged = false;
       const nextCreds = (cl.credentials || []).map((c) => {
         if (!c.serviceTypeId && c.type) {
@@ -197,9 +192,21 @@ export async function backfillIdReferences() {
       });
       const webs = Array.isArray(cl.websites) ? cl.websites : [];
       const claimedWebIds = new Set((cl.projects || []).map((p) => p.websiteId).filter(Boolean));
+      const prefix = projectIdPrefix(cl);
+      const idRx = new RegExp(`^${prefix} - \\d{3,}$`);
+      const idMap = new Map();
+      const allocatedProjs = (cl.projects || []).filter((p) => idRx.test(String(p?.id || '')));
       let projChanged = false;
       const nextProjs = (cl.projects || []).map((p) => {
         let updated = p;
+        if (!idRx.test(String(updated.id || ''))) {
+          const oldId = updated.id;
+          const newId = nextProjectId(cl, allocatedProjs);
+          allocatedProjs.push({ id: newId });
+          if (oldId) idMap.set(oldId, newId);
+          projChanged = true;
+          updated = { ...updated, id: newId };
+        }
         if (!updated.leadEngineerId && updated.leadEngineer) {
           const lid = staffByLower.get(String(updated.leadEngineer).trim().toLowerCase());
           if (lid) { projChanged = true; updated = { ...updated, leadEngineerId: lid }; }
@@ -221,11 +228,39 @@ export async function backfillIdReferences() {
         }
         return updated;
       });
-      if (credChanged || projChanged) {
+
+      const projMap = new Map();
+      nextProjs.forEach((p) => {
+        if (p?.title && p?.id) projMap.set(String(p.title).trim().toLowerCase(), p);
+      });
+      if (cl.clientId) clientProjMap.set(cl.clientId, projMap);
+
+      const remapArr = (arr) => {
+        let changed = false;
+        const next = (arr || []).map((item) => {
+          if (item?.projectId && idMap.has(item.projectId)) {
+            changed = true;
+            return { ...item, projectId: idMap.get(item.projectId) };
+          }
+          return item;
+        });
+        return { changed, next };
+      };
+      const invRemap = idMap.size ? remapArr(cl.invoices) : { changed: false };
+      const estRemap = idMap.size ? remapArr(cl.projectEstimations) : { changed: false };
+      const cmpRemap = idMap.size ? remapArr(cl.complaints) : { changed: false };
+
+      if (credChanged || projChanged || invRemap.changed || estRemap.changed || cmpRemap.changed) {
         const $set = {};
         if (credChanged) $set.credentials = nextCreds;
         if (projChanged) $set.projects = nextProjs;
+        if (invRemap.changed) $set.invoices = invRemap.next;
+        if (estRemap.changed) $set.projectEstimations = estRemap.next;
+        if (cmpRemap.changed) $set.complaints = cmpRemap.next;
         await Client.updateOne({ _id: cl._id }, { $set });
+      }
+      for (const [oldId, newId] of idMap.entries()) {
+        await Invoice.updateMany({ clientId: cl.clientId, projectId: oldId }, { $set: { projectId: newId } });
       }
     }
 

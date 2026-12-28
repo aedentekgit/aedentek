@@ -1127,16 +1127,16 @@ function Client360CommandCenter({ id }) {
   const toggleStage = (sid) => setProjModal((m) => ({ ...m, stageIds: m.stageIds.includes(sid) ? m.stageIds.filter((x) => x !== sid) : [...m.stageIds, sid] }));
   const timelineProject = projects.find((p) => p.id === timelineId) || null;
   const updateStageEntry = async (projId, entryId, body) => {
-    const res = await apiFetch(`${API_BASE}/${id}/projects/${projId}/stages/${entryId}`, { method: 'PUT', body: JSON.stringify(body) });
+    const res = await apiFetch(`${API_BASE}/${id}/projects/${encodeURIComponent(projId)}/stages/${encodeURIComponent(entryId)}`, { method: 'PUT', body: JSON.stringify(body) });
     if (res.ok) { await loadClientDetails(); } else toast(res.data?.message || 'Failed to update stage', { icon: 'warn' });
   };
   const removeStageEntry = async (projId, entryId) => {
-    const res = await apiFetch(`${API_BASE}/${id}/projects/${projId}/stages/${entryId}`, { method: 'DELETE' });
+    const res = await apiFetch(`${API_BASE}/${id}/projects/${encodeURIComponent(projId)}/stages/${encodeURIComponent(entryId)}`, { method: 'DELETE' });
     if (res.ok) { toast('Stage removed from project', { icon: 'trash' }); await loadClientDetails(); } else toast('Failed to remove stage', { icon: 'warn' });
   };
   const addStageEntry = async (projId, stageId) => {
     if (!stageId) return;
-    const res = await apiFetch(`${API_BASE}/${id}/projects/${projId}/stages`, { method: 'POST', body: JSON.stringify({ stageId }) });
+    const res = await apiFetch(`${API_BASE}/${id}/projects/${encodeURIComponent(projId)}/stages`, { method: 'POST', body: JSON.stringify({ stageId }) });
     if (res.ok) { toast('Stage added to project', { icon: 'check' }); await loadClientDetails(); } else toast(res.data?.message || 'Failed to add stage', { icon: 'warn' });
   };
 
@@ -1238,7 +1238,7 @@ function Client360CommandCenter({ id }) {
     if (m.startDate && m.targetDate && m.targetDate < m.startDate) { setFormErr('Target date cannot be before the start date'); return; }
     const matchedStaff = staffList.find((s) => String(s._id) === String(m.leadEngineerId || ''));
     const cleanDomain = String(m.domain || '').trim();
-    const res = await apiFetch(m.id ? `${API_BASE}/${id}/projects/${m.id}` : `${API_BASE}/${id}/projects`, {
+    const res = await apiFetch(m.id ? `${API_BASE}/${id}/projects/${encodeURIComponent(m.id)}` : `${API_BASE}/${id}/projects`, {
       method: m.id ? 'PUT' : 'POST',
       body: JSON.stringify({
         ...m,
@@ -1263,7 +1263,7 @@ function Client360CommandCenter({ id }) {
   };
   const deleteProject = async (p) => {
     if (!(await window.themedConfirm(`Delete project "${p.title}"? Linked invoices will be unassigned.`))) return;
-    const res = await apiFetch(`${API_BASE}/${id}/projects/${p.id}`, { method: 'DELETE' });
+    const res = await apiFetch(`${API_BASE}/${id}/projects/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
     if (res.ok) { toast('Project deleted', { icon: 'trash' }); loadClientDetails(); }
     else toast('Failed to delete project', { icon: 'warn' });
   };
@@ -2368,7 +2368,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                       'data-project': p.id,
                       children: [
                         jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill ${__i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: __i + 1 }) }),
-                        jsx('td', { children: jsx('span', { style: { fontFamily: 'monospace', fontSize: 'var(--fs-xs)' }, children: p.id }) }),
+                        jsx('td', { children: jsx('span', { style: { fontFamily: 'monospace', fontSize: 'var(--fs-xs)', whiteSpace: 'nowrap', fontWeight: 600 }, children: p.id }) }),
                         jsx('td', {
                           children: jsxs('div', {
                             children: [
