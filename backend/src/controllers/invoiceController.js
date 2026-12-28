@@ -199,8 +199,15 @@ export const createInvoice = async (req, res, next) => {
       if (dErr) return res.status(400).json({ success: false, message: dErr });
     }
 
-    // Auto-generate invoice number if missing
-    if (!payload.invoiceNumber) {
+    // Allow manual invoice number or auto-generate if missing/blank
+    const manualInvNo = payload.invoiceNumber !== undefined ? String(payload.invoiceNumber || '').trim() : '';
+    if (manualInvNo) {
+      const dupInv = await Invoice.findOne({ invoiceNumber: manualInvNo }).select('_id').lean();
+      if (dupInv) {
+        return res.status(400).json({ success: false, message: `Invoice number "${manualInvNo}" already exists` });
+      }
+      payload.invoiceNumber = manualInvNo;
+    } else {
       payload.invoiceNumber = await generateNextInvoiceNumber();
     }
 
@@ -285,7 +292,16 @@ export const updateInvoice = async (req, res, next) => {
     const bad = (message) => res.status(400).json({ success: false, message });
     const isYmd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v)) && !Number.isNaN(Date.parse(v));
 
-    // Only these fields are editable; invoice number, payments and company defaults are not.
+    // Editable invoice fields (including manual invoice number with uniqueness check); payments are separate.
+    if (body.invoiceNumber !== undefined) {
+      const nextInvNo = String(body.invoiceNumber || '').trim();
+      if (!nextInvNo) return bad('Invoice number is required');
+      if (nextInvNo !== invoice.invoiceNumber) {
+        const dupInv = await Invoice.findOne({ invoiceNumber: nextInvNo, _id: { $ne: invoice._id } }).select('_id').lean();
+        if (dupInv) return bad(`Invoice number "${nextInvNo}" already exists`);
+        invoice.invoiceNumber = nextInvNo;
+      }
+    }
     const editable = ['clientName', 'title', 'issueDate', 'dueDate', 'gstCategory', 'gstType', 'buyerGstin', 'buyerPan',
       'buyerAddress', 'hsn', 'gstTaxRateId', 'notes', 'lutNumber', 'exemptionReason', 'status',
       'clientId', 'branch', 'clientMode', 'clientEmail', 'clientPhone', 'projectId', 'projectName',

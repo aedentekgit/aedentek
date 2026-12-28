@@ -1681,6 +1681,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     const normDisc = String(inv.discountType || '').trim().toLowerCase();
     return {
       clientMode: inv.clientMode === 'manual' ? 'manual' : (inv.clientId ? 'registered' : (editing ? 'manual' : 'registered')),
+      invoiceNumber: inv.invoiceNumber || '',
       clientId: inv.clientId || '',
       crmBranch: inv.branch || '',
       clientName: inv.clientName || '', clientEmail: inv.clientEmail || '', clientPhone: inv.clientPhone || '',
@@ -1768,7 +1769,10 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       const defSlab = activeSlabs.find((x) => x.isDefault) || activeSlabs[0] || null;
       const ds = spList.find((x) => x.isDefault);
       const db = bpList.find((x) => x.isDefault);
-      if (nn && nn.nextNumber) setNextNo(nn.nextNumber);
+      if (nn && nn.nextNumber) {
+        setNextNo(nn.nextNumber);
+        if (!editing) setF((p) => (p.invoiceNumber ? p : { ...p, invoiceNumber: nn.nextNumber }));
+      }
       const s = (st.data && st.data.invoiceSender) || {};
       const b = (st.data && st.data.bankDetails) || {};
       const g = (st.data && st.data.gstSettings) || {};
@@ -1957,8 +1961,22 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   };
 
   // ---- save ----
+  const fillAutoInvoiceNumber = async () => {
+    try {
+      const r = await fetch('/api/invoices/next-number');
+      const j = await r.json();
+      if (j && j.nextNumber) {
+        setNextNo(j.nextNumber);
+        set({ invoiceNumber: j.nextNumber });
+        return;
+      }
+    } catch {}
+    if (nextNo) set({ invoiceNumber: nextNo });
+  };
+
   const save = async () => {
     const nextErrs = {};
+    if (!String(f.invoiceNumber || '').trim()) nextErrs.invoiceNumber = 'Invoice number is required';
     if (!f.clientName.trim()) {
       if (f.clientMode === 'registered') nextErrs.clientId = 'Select a billed client';
       else nextErrs.clientName = 'Enter the client / buyer name';
@@ -2032,6 +2050,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     setErrs({});
     const gst = Math.round(((sub - discountAmount) * gstRate) / 100);
     const common = {
+      invoiceNumber: String(f.invoiceNumber || '').trim(),
       clientMode: f.clientMode, clientId: f.clientMode === 'registered' ? f.clientId : '', clientName: f.clientName.trim(), clientEmail: f.clientEmail.trim(), clientPhone: f.clientPhone.trim(),
       branch: f.crmBranch.trim(),
       buyerGstin: f.gstOption === 'NOGST' ? '' : f.buyerGstin.trim().toUpperCase(),
@@ -2055,7 +2074,10 @@ function InvoiceBuilderPage({ invoice, onClose }) {
       const res = await fetch(editing ? `/api/invoices/${invoice._id}` : '/api/invoices', { method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const j = await res.json();
       if (res.ok && j.success !== false) { toast(editing ? `Invoice ${(j.data || {}).invoiceNumber || ''} updated` : `Invoice ${(j.data || {}).invoiceNumber || ''} created`, { icon: 'check' }); onClose(true); }
-      else toast(j.message || 'Could not save the invoice', { icon: 'alert' });
+      else {
+        if (j.message && /invoice number/i.test(j.message)) setErrs((prev) => ({ ...prev, invoiceNumber: j.message }));
+        toast(j.message || 'Could not save the invoice', { icon: 'alert' });
+      }
     } catch (e) { toast('Error saving invoice: ' + e.message, { icon: 'alert' }); }
     finally { setSaving(false); }
   };
@@ -2063,7 +2085,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   // ---- template tab: inline editing hooks ----
   const draft = {
     ...(invoice || {}),
-    invoiceNumber: invoice ? invoice.invoiceNumber : (nextNo || 'INV-AUTO'),
+    invoiceNumber: String(f.invoiceNumber || '').trim() || (invoice ? invoice.invoiceNumber : (nextNo || 'INV-AUTO')),
     clientName: f.clientName, clientEmail: f.clientEmail, clientPhone: f.clientPhone,
     buyerGstin: f.gstOption === 'NOGST' ? '' : f.buyerGstin, buyerPan: f.gstOption === 'NOGST' ? '' : f.buyerPan, buyerAddress: f.buyerAddress,
     title: f.title, issueDate: f.issueDate, dueDate: f.dueDate, gstCategory, gstType, hsn: f.hsn,
@@ -2154,7 +2176,26 @@ function InvoiceBuilderPage({ invoice, onClose }) {
     ] })),
     // 2. invoice details (includes GST invoicing option + conditional Tax regime / type)
     card('Invoice details', null, 'receipt', jsx('span', { className: 'ivb-badge', children: !f.gstOption ? 'Select GST option' : (f.gstOption === 'NOGST' ? 'Bill of supply · 0% tax' : `${f.gstOption} tax invoice${f.gstOption === 'B2B' ? ' (ITC eligible)' : ''}`) }), jsxs('div', { className: 'ivb-grid ivb-grid--2', children: [
-      fld('Invoice number', jsxs('div', { className: 'ivb-auto', children: [jsx('input', { className: 'input', value: invoice ? invoice.invoiceNumber : (nextNo || 'Generating...'), disabled: true }), jsx('i', { children: 'Auto' })] }), '', true),
+      fld('Invoice number', jsxs('div', {
+        className: 'ivb-auto',
+        children: [
+          jsx('input', {
+            className: 'input' + (errs.invoiceNumber ? ' is-bad' : ''),
+            'aria-invalid': errs.invoiceNumber ? 'true' : undefined,
+            'aria-label': 'Invoice number',
+            value: f.invoiceNumber,
+            placeholder: nextNo || 'e.g. INV-2026-0001',
+            onChange: (e) => set({ invoiceNumber: e.target.value })
+          }),
+          jsx('button', {
+            type: 'button',
+            className: 'ivb-auto__btn',
+            title: 'Fill next auto-generated invoice number',
+            onClick: fillAutoInvoiceNumber,
+            children: 'Auto'
+          })
+        ]
+      }), '', true, 'invoiceNumber'),
       jsx('div', { 'data-err-key': 'crmBranch', children: jsx(BranchSelectField, { value: f.crmBranch, autoDefault: !editing, err: errs.crmBranch, onChange: (e) => set({ crmBranch: e.target.value }) }) }),
       fld('Invoice issue date', inp('issueDate', '', { type: 'date' }), '', true, 'issueDate'),
       fld('Payment due date', inp('dueDate', '', { type: 'date' }), '', true, 'dueDate'),
@@ -2268,7 +2309,7 @@ function InvoiceBuilderPage({ invoice, onClose }) {
   return jsxs('div', { className: 'inv-editor ivb', children: [
     jsxs('div', { className: 'inv-editor__bar', children: [
       jsxs('button', { type: 'button', className: 'btn btn--ghost', onClick: () => onClose(false), children: [jsx(Icon, { name: 'arrow-left' }), 'Back to invoices'] }),
-      jsxs('div', { className: 'inv-editor__title', children: [jsx('b', { children: editing ? `Editing ${invoice.invoiceNumber || 'invoice'}` : `New invoice ${nextNo || ''}` }), jsx('small', { children: editing ? 'Totals and balance are recalculated from the line items.' : 'Fill the bill below; the Template tab shows it on your default template.' })] }),
+      jsxs('div', { className: 'inv-editor__title', children: [jsx('b', { children: editing ? `Editing ${f.invoiceNumber || invoice.invoiceNumber || 'invoice'}` : `New invoice ${f.invoiceNumber || nextNo || ''}` }), jsx('small', { children: editing ? 'Totals and balance are recalculated from the line items.' : 'Fill the bill below; the Template tab shows it on your default template.' })] }),
       jsxs('div', { className: 'inv-editor__actions', children: [
         jsx('button', { type: 'button', className: 'btn', onClick: () => onClose(false), children: 'Cancel' }),
         jsx('button', { type: 'button', className: 'btn btn--primary', disabled: saving, onClick: save, children: saving ? 'Saving...' : (editing ? 'Save changes' : 'Create invoice') })
