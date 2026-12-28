@@ -164,12 +164,20 @@ export async function backfillIdReferences() {
     const staffDocs = await Staff.find({}).select('_id name').lean();
     const staffByLower = new Map(staffDocs.map((s) => [String(s.name || '').trim().toLowerCase(), s._id]));
 
+    const cleanProjHost = (raw) => String(raw || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    const domainSlug = (raw) => cleanProjHost(raw).replace(/^www\./i, '').split('/')[0].split('.')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+    const titleSlugs = (raw) => {
+      const full = String(raw || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const trimmed = full.replace(/(ltd|limited|inc|pvt|llc)$/, '');
+      return trimmed && trimmed !== full ? [full, trimmed] : [full];
+    };
+
     const clientsToCheck = await Client.find({
       $or: [
         { 'credentials.0': { $exists: true } },
         { 'projects.0': { $exists: true } }
       ]
-    }).select('_id clientId credentials projects').lean();
+    }).select('_id clientId credentials projects websites').lean();
 
     const clientProjMap = new Map();
     for (const cl of clientsToCheck) {
@@ -187,13 +195,31 @@ export async function backfillIdReferences() {
         }
         return c;
       });
+      const webs = Array.isArray(cl.websites) ? cl.websites : [];
+      const claimedWebIds = new Set((cl.projects || []).map((p) => p.websiteId).filter(Boolean));
       let projChanged = false;
       const nextProjs = (cl.projects || []).map((p) => {
-        if (!p.leadEngineerId && p.leadEngineer) {
-          const lid = staffByLower.get(String(p.leadEngineer).trim().toLowerCase());
-          if (lid) { projChanged = true; return { ...p, leadEngineerId: lid }; }
+        let updated = p;
+        if (!updated.leadEngineerId && updated.leadEngineer) {
+          const lid = staffByLower.get(String(updated.leadEngineer).trim().toLowerCase());
+          if (lid) { projChanged = true; updated = { ...updated, leadEngineerId: lid }; }
         }
-        return p;
+        if (updated.websiteId && !updated.domain) {
+          const w = webs.find((x) => x.id === updated.websiteId);
+          if (w?.domain) {
+            projChanged = true;
+            updated = { ...updated, domain: cleanProjHost(w.domain) };
+          }
+        } else if (!updated.websiteId && !updated.domain && webs.length) {
+          const slugs = titleSlugs(updated.title);
+          const w = webs.find((x) => !claimedWebIds.has(x.id) && slugs.includes(domainSlug(x.domain)));
+          if (w) {
+            claimedWebIds.add(w.id);
+            projChanged = true;
+            updated = { ...updated, websiteId: w.id, domain: cleanProjHost(w.domain) };
+          }
+        }
+        return updated;
       });
       if (credChanged || projChanged) {
         const $set = {};

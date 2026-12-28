@@ -1188,6 +1188,25 @@ function Client360CommandCenter({ id }) {
     if (res.ok) { toast('Billing month deleted', { icon: 'trash' }); await loadClientDetails(); }
   };
 
+  const cleanHost = (raw) => String(raw || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const resolveProjectWebsite = (p) => {
+    const webs = Array.isArray(client?.websites) ? client.websites : [];
+    const exact = webs.find((w) =>
+      (p.websiteId && w.id === p.websiteId) ||
+      (p.domain && cleanHost(w.domain).toLowerCase() === cleanHost(p.domain).toLowerCase())
+    );
+    if (exact) return exact;
+    if (p.websiteId || p.domain || !webs.length) return null;
+    const claimed = new Set((lists.projects || []).map((x) => x.websiteId).filter(Boolean));
+    const full = String(p.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const trimmed = full.replace(/(ltd|limited|inc|pvt|llc)$/, '');
+    return webs.find((w) => {
+      if (claimed.has(w.id)) return false;
+      const wSlug = cleanHost(w.domain).replace(/^www\./i, '').split('/')[0].split('.')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+      return wSlug && (wSlug === full || wSlug === trimmed);
+    }) || null;
+  };
+
   const blankProj = { title: '', description: '', totalMilestones: '', milestonesCompleted: '', leadEngineerId: '', leadEngineer: '', startDate: '', targetDate: '', status: '', stageIds: [], domain: '', websiteStatus: 'Live', hostingProvider: '', domainExpiry: '' };
   const openProjModal = (p) => {
     setFormErr('');
@@ -1196,10 +1215,7 @@ function Client360CommandCenter({ id }) {
       (p.leadEngineerId && String(s._id) === String(p.leadEngineerId)) ||
       (p.leadEngineer && String(s.name || '').trim().toLowerCase() === String(p.leadEngineer).trim().toLowerCase())
     );
-    const linkedWeb = (client?.websites || []).find((w) =>
-      (p.websiteId && w.id === p.websiteId) ||
-      (p.domain && String(w.domain || '').replace(/\/+$/, '').toLowerCase() === String(p.domain || '').replace(/\/+$/, '').toLowerCase())
-    );
+    const linkedWeb = resolveProjectWebsite(p);
     setProjModal({
       id: p.id, title: p.title || '', description: p.description || '',
       totalMilestones: p.totalMilestones || 1, milestonesCompleted: p.milestonesCompleted || 0,
@@ -2338,11 +2354,9 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                 jsx('tbody', {
                   children: __rowsP(lists.projects, 9, 'projects', 'No active projects', 'Add a project to track contracted deliverables and milestones.', (p, __i) => {
                     const status = p.status || ((p.progress || 0) === 100 ? 'Completed' : 'In Progress');
-                    const linkedWeb = (client?.websites || []).find((w) =>
-                      (p.websiteId && w.id === p.websiteId) ||
-                      (p.domain && String(w.domain || '').replace(/\/+$/, '').toLowerCase() === String(p.domain || '').replace(/\/+$/, '').toLowerCase())
-                    );
-                    const webDomain = (linkedWeb && linkedWeb.domain) || p.domain || '';
+                    const linkedWeb = resolveProjectWebsite(p);
+                    const webDomain = cleanHost((linkedWeb && linkedWeb.domain) || p.domain || '');
+                    const webHref = webDomain ? (/^https?:\/\//i.test(webDomain) ? webDomain : `https://${webDomain}`) : '';
                     const webMeta = [
                       linkedWeb && linkedWeb.status,
                       linkedWeb && linkedWeb.hostingProvider,
@@ -2358,7 +2372,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                             children: [
                               jsx('b', { children: p.title }),
                               p.description ? jsx('div', { style: { fontSize: 'var(--fs-xs)', color: 'var(--muted)' }, children: p.description }) : null,
-                              webDomain ? jsxs('div', { style: { fontSize: 'var(--fs-xs)', marginTop: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }, children: [jsxs('span', { style: { color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: 4 }, children: [jsx(Icon, { name: 'globe' }), webDomain] }), webMeta ? jsx('span', { style: { color: 'var(--muted)' }, children: webMeta }) : null] }) : null
+                              webDomain ? jsxs('div', { style: { fontSize: 'var(--fs-xs)', marginTop: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }, children: [jsxs('a', { href: webHref, target: '_blank', rel: 'noopener noreferrer', style: { color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', fontWeight: 500 }, children: [jsx(Icon, { name: 'globe' }), webDomain] }), webMeta ? jsx('span', { style: { color: 'var(--muted)' }, children: webMeta }) : null] }) : null
                             ]
                           })
                         }),
