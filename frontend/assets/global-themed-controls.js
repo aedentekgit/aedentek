@@ -1981,10 +1981,88 @@
     }
   }
 
+  var _defaultFavicons = null;
+  function captureDefaultFavicons() {
+    if (_defaultFavicons) return _defaultFavicons;
+    var nodes = Array.from(document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]'));
+    _defaultFavicons = nodes.map(function (el) {
+      return {
+        rel: el.getAttribute('rel') || 'icon',
+        type: el.getAttribute('type') || '',
+        sizes: el.getAttribute('sizes') || '',
+        href: el.getAttribute('href') || '/icons/tessly-icon.svg'
+      };
+    });
+    if (!_defaultFavicons.length) {
+      _defaultFavicons = [{ rel: 'icon', type: 'image/svg+xml', sizes: '', href: '/icons/tessly-icon.svg' }];
+    }
+    return _defaultFavicons;
+  }
+
+  function resolveActiveLogoHref() {
+    try {
+      var p = location.pathname || '';
+      if (!/^\/(login|signin)\b/i.test(p) && window.TesslyBranch && typeof window.TesslyBranch.activeLogo === 'function') {
+        var bLogo = String(window.TesslyBranch.activeLogo() || '').trim();
+        if (bLogo) return bLogo;
+      }
+    } catch (e) {}
+    try {
+      var bc = JSON.parse(localStorage.getItem('tessly:brand-config') || 'null');
+      if (bc && bc.logo) return String(bc.logo).trim();
+    } catch (e) {}
+    return '';
+  }
+
+  function syncDynamicFavicon() {
+    try {
+      if (!document.head) return;
+      var defaults = captureDefaultFavicons();
+      var logoHref = resolveActiveLogoHref();
+      var existing = document.head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]');
+      for (var i = 0; i < existing.length; i++) existing[i].remove();
+
+      if (logoHref) {
+        var link = document.createElement('link');
+        link.rel = 'icon';
+        link.id = 'tessly-dynamic-favicon';
+        if (logoHref.indexOf('data:image/svg+xml') === 0) link.type = 'image/svg+xml';
+        else if (logoHref.indexOf('data:image/png') === 0) link.type = 'image/png';
+        else if (logoHref.indexOf('data:image/webp') === 0) link.type = 'image/webp';
+        else if (logoHref.indexOf('data:image/jpeg') === 0 || logoHref.indexOf('data:image/jpg') === 0) link.type = 'image/jpeg';
+        link.href = logoHref;
+        document.head.appendChild(link);
+      } else {
+        for (var j = 0; j < defaults.length; j++) {
+          var d = defaults[j];
+          var defLink = document.createElement('link');
+          defLink.rel = d.rel;
+          if (d.type) defLink.type = d.type;
+          if (d.sizes) defLink.sizes = d.sizes;
+          defLink.href = d.href;
+          document.head.appendChild(defLink);
+        }
+      }
+    } catch (e) {}
+  }
+
   window.__tlApplyTheme = applyGlobalTheme;
+  window.__tlSyncFavicon = syncDynamicFavicon;
   window.addEventListener('tessly:branch', function () {
     applyGlobalTheme(readBaseThemeCfg(), { fromBranch: true });
+    syncDynamicFavicon();
   });
+  window.addEventListener('tessly:branding-updated', function () {
+    syncDynamicFavicon();
+  });
+  window.addEventListener('tessly:auth-changed', function () {
+    syncDynamicFavicon();
+  });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncDynamicFavicon);
+  } else {
+    syncDynamicFavicon();
+  }
 
   // ---------------------------------------------------------------------
   // GLOBAL TABLE-HEADER THEME

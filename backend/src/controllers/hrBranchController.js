@@ -203,6 +203,7 @@ export const getBranchOptions = async (req, res, next) => {
       id: String(d._id),
       name: d.name,
       code: String(d.code || '').trim(),
+      logo: String(d.logo || '').trim(),
       themeColor: String(d.themeColor || '').trim(),
       secondaryColor: String(d.secondaryColor || '').trim(),
       themeMode: String(d.themeMode || '').trim(),

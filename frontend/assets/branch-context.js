@@ -7,6 +7,7 @@
   'use strict';
 
   var CACHE_KEY = 'tessly:activeBranch';
+  var LOGO_CACHE_KEY = 'tessly:active-branch-logo';
   var state = {
     activeBranch: 'All Branches',
     branches: [],
@@ -14,7 +15,9 @@
     nameToId: {},
     idToName: {},
     nameToColor: {},
+    nameToLogo: {},
     nameToTheme: {},
+    cachedActiveLogo: '',
     defaultBranch: '',
     defaultBranchId: '',
     userBranchIds: [],
@@ -26,6 +29,10 @@
   try {
     var saved = localStorage.getItem(CACHE_KEY);
     if (saved) state.activeBranch = saved;
+    var cachedLogoObj = JSON.parse(localStorage.getItem(LOGO_CACHE_KEY) || 'null');
+    if (cachedLogoObj && cachedLogoObj.branch && cachedLogoObj.branch === state.activeBranch && typeof cachedLogoObj.logo === 'string') {
+      state.cachedActiveLogo = cachedLogoObj.logo;
+    }
   } catch (e) {}
 
   var ALL_RX = /^all(\s+branches)?$/i;
@@ -60,6 +67,7 @@
     var n2i = {};
     var i2n = {};
     var n2c = {};
+    var n2l = {};
     var n2t = {};
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
@@ -68,6 +76,7 @@
       var nm = String(it.name).trim();
       var col = normalizeHexColor(it.themeColor);
       var secCol = normalizeHexColor(it.secondaryColor);
+      var logo = String(it.logo || '').trim();
       var themeObj = {
         primaryColor: col,
         secondaryColor: secCol,
@@ -78,6 +87,7 @@
         showThemeToggle: Boolean(it.showThemeToggle)
       };
       if (col) n2c[nm.toLowerCase()] = col;
+      if (logo) n2l[nm.toLowerCase()] = logo;
       if (themeObj.primaryColor || themeObj.secondaryColor || themeObj.mode || themeObj.type || themeObj.headerFont || themeObj.paragraphFont) {
         n2t[nm.toLowerCase()] = themeObj;
       }
@@ -89,6 +99,7 @@
     state.nameToId = n2i;
     state.idToName = i2n;
     state.nameToColor = n2c;
+    state.nameToLogo = n2l;
     state.nameToTheme = n2t;
   }
 
@@ -96,6 +107,27 @@
     var key = String(branchName || '').trim().toLowerCase();
     if (!key || ALL_RX.test(key)) return '';
     return state.nameToColor[key] || '';
+  }
+
+  function getLogo(branchName) {
+    var key = String(branchName || '').trim().toLowerCase();
+    if (!key || ALL_RX.test(key)) return '';
+    if (state.loaded) return state.nameToLogo[key] || '';
+    if (state.cachedActiveLogo && String(state.activeBranch || '').trim().toLowerCase() === key) {
+      return state.cachedActiveLogo;
+    }
+    return state.nameToLogo[key] || '';
+  }
+
+  function syncLogoCache(branchName, logo) {
+    state.cachedActiveLogo = logo || '';
+    try {
+      if (branchName && !ALL_RX.test(branchName) && logo && logo.length < 400000) {
+        localStorage.setItem(LOGO_CACHE_KEY, JSON.stringify({ branch: branchName, logo: logo }));
+      } else {
+        localStorage.removeItem(LOGO_CACHE_KEY);
+      }
+    } catch (e) {}
   }
 
   function getTheme(branchName) {
@@ -233,12 +265,14 @@
       defaultBranchId: (defItem && defItem._id) || state.defaultBranchId || '',
       activeThemeColor: getColor(active),
       activeTheme: getTheme(active),
+      activeLogo: getLogo(active),
       loaded: state.loaded
     };
   }
 
   function emit() {
     var snap = snapshot();
+    syncLogoCache(snap.activeBranch, snap.activeLogo);
     listeners.slice().forEach(function (fn) {
       try { fn(snap); } catch (e) {}
     });
@@ -378,9 +412,11 @@
     list: function () { return snapshot().branches; },
     items: function () { return snapshot().branchItems; },
     getColor: getColor,
+    getLogo: getLogo,
     getTheme: getTheme,
     activeThemeColor: function () { return snapshot().activeThemeColor; },
     activeTheme: function () { return snapshot().activeTheme; },
+    activeLogo: function () { return snapshot().activeLogo; },
     allowAll: hasAllBranchesAccess,
     isLocked: isBranchLocked,
     defaultBranch: function () { return snapshot().defaultBranch; },

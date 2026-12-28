@@ -94,9 +94,9 @@
     })(document.documentElement);
   </script>
   <script type="module" crossorigin src="/assets/index-DG0_cRQu.js"></script>
-  <script type="module" src="/assets/global-themed-controls.js?v=20261228c"></script>
+  <script type="module" src="/assets/global-themed-controls.js?v=20261228d"></script>
   <script src="/assets/date-range.js?v=20261226r"></script>
-  <script src="/assets/branch-context.js?v=20261228c"></script>
+  <script src="/assets/branch-context.js?v=20261228d"></script>
   <script src="/assets/form-defaults.js?v=20261217f"></script>
   <script src="/assets/sidebar-scroll-hint.js"></script>
   <script src="/assets/responsive.js?v=20261203b"></script>
@@ -249,6 +249,11 @@
     .side .brand__mark {
       background: var(--side-accent, #cfe3a6) !important;
       color: var(--on-side-accent, #1f2a12) !important;
+    }
+    .side .brand__mark.has-logo {
+      background: #ffffff !important;
+      padding: 2px;
+      overflow: hidden;
     }
     .side .nav__item.is-active {
       color: var(--side-text, #f1f3ee) !important;
