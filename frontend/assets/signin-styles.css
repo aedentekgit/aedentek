@@ -7402,17 +7402,39 @@ html body .tl-branch-ms__menu .theme-dropdown-item.is-selected {
 html body th.tl-branch-th {
   text-align: center !important;
   white-space: nowrap;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
 }
 html body .rl-circle-cell,
 html body td.tl-branch-td {
   text-align: center !important;
   vertical-align: middle !important;
 }
+html body .table.table.table.table.table.table:not(.printable-invoice-sheet table) tbody td.tl-branch-td,
+html body .cl-table.cl-table.cl-table.cl-table tbody td.tl-branch-td,
+html body .fi-table.fi-table.fi-table.fi-table tbody td.tl-branch-td,
+html body .dl-table.dl-table.dl-table.dl-table tbody td.tl-branch-td,
+html body .rp-table.rp-table.rp-table.rp-table tbody td.tl-branch-td,
+html body .admin-tax-table.admin-tax-table.admin-tax-table.admin-tax-table tbody td.tl-branch-td,
+html body table.table tbody td.tl-branch-td,
 html body td.tl-branch-td {
   font-size: 0 !important;
   line-height: 0 !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+  text-align: center !important;
+  vertical-align: middle !important;
 }
-html body td.tl-branch-td > *:not(.tl-branch-circles) {
+html body .page.accounts .table:not(.printable-invoice-sheet table):not(.inex-split table) thead th {
+  padding-left: 9px !important;
+  padding-right: 9px !important;
+}
+html body .page.accounts .table:not(.printable-invoice-sheet table):not(.inex-split table) tbody td {
+  padding-left: 9px !important;
+  padding-right: 9px !important;
+}
+html body td.tl-branch-td > *:not(.tl-branch-circles),
+html body td.tl-branch-td .tl-branch-raw {
   display: none !important;
 }
 html body .rl-circle-stack,

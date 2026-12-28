@@ -2424,7 +2424,7 @@ function SalesPage() {
             loading
               ? jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Fetching the invoice ledger.' })
               : jsx(AcctTable, {
-                  head: ['Invoice #', 'Customer', 'Date', 'Due date', 'Grand total', 'Paid', 'Outstanding', 'Payment mode', 'Status', 'Actions'],
+                  head: ['Invoice #', 'Customer', 'Branch', 'Date', 'Due date', 'Grand total', 'Paid', 'Outstanding', 'Payment mode', 'Status', 'Actions'],
                   rows: visible,
                   paged,
                   emptyIcon: 'receipt',
@@ -2436,12 +2436,8 @@ function SalesPage() {
                       key: row._id,
                       children: [
                         jsx('td', { children: jsx('b', { children: asText(row.invoiceNumber) }) }),
-                        jsx('td', {
-                          children: jsxs('span', {
-                            className: 'li__main',
-                            children: [jsx('b', { children: asText(row.customer) }), jsx('small', { children: asText(row.branch) })]
-                          })
-                        }),
+                        jsx('td', { children: jsx('b', { children: asText(row.customer) }) }),
+                        jsx('td', { children: jsx('span', { className: 'tl-branch-raw', children: asText(row.branch) }) }),
                         jsx('td', { children: shortDate(row.invoiceDate) }),
                         jsx('td', { children: shortDate(row.dueDate) }),
                         jsx('td', { children: jsx('b', { children: fmtINR(row.grandTotal) }) }),
@@ -2997,7 +2993,7 @@ function ExpensesPage() {
                         jsx('td', { children: asText(displayPurpose) }),
                         jsx('td', { children: asText(row.category) }),
                         jsx('td', { children: asText(row.paymentMode) }),
-                        jsx('td', { children: asText(row.branch) }),
+                        jsx('td', { children: jsx('span', { className: 'tl-branch-raw', children: asText(row.branch) }) }),
                         jsx('td', { children: jsx('b', { children: fmtINR(row.amount) }) }),
                         jsx('td', { children: asText(row.notes) }),
                         jsx(ActionCell, {
@@ -5571,7 +5567,7 @@ function GeneralLedgerReport() {
                           jsx('td', { children: asText(row.description) }),
                           jsx('td', { children: fmtINR(row.debit) }),
                           jsx('td', { children: fmtINR(row.credit) }),
-                          jsx('td', { children: asText(row.branch) })
+                          jsx('td', { children: jsx('span', { className: 'tl-branch-raw', children: asText(row.branch) }) })
                         ]
                       })
                   })
