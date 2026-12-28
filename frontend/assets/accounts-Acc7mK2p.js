@@ -1266,32 +1266,23 @@ const EXPENSE_CATEGORY_CONFIG = {
   layout: 'modal',
   kpiClass: 'kpis--3',
   cardTitle: 'Expense category catalogue',
-  cardSub: 'Every expense head with its chart-of-accounts code and branch scope.',
+  cardSub: 'Every expense category with its branch scope and status.',
   formTitle: 'Add expense category',
-  formSub: 'The account code is the general ledger account this head posts to.',
-  searchPlaceholder: 'Search code, name, branch…',
-  searchFields: ['code', 'name', 'description', 'branch'],
+  formSub: '',
+  searchPlaceholder: 'Search category, branch…',
+  searchFields: ['name', 'branch', 'status'],
   initial: () => ({
-    code: '',
     name: '',
-    description: '',
-    accountCode: '',
     branch: '',
     status: 'Active'
   }),
   fields: [
-    textField('code', 'Category code', { required: true, placeholder: '' }),
     textField('name', 'Category name', { required: true, placeholder: '' }),
-    areaField('description', 'Description', { span: 'span-2', placeholder: '' }),
-    textField('accountCode', 'Account code', { placeholder: '' }),
     { name: 'branch', label: 'Branch scope', type: 'branch' },
     selectField('status', 'Status', ['Active', 'Inactive'])
   ],
   payload: (v) => ({
-    code: v.code.trim(),
     name: v.name.trim(),
-    description: v.description.trim(),
-    accountCode: v.accountCode.trim(),
     branch: v.branch.trim(),
     status: v.status
   }),
@@ -1301,16 +1292,7 @@ const EXPENSE_CATEGORY_CONFIG = {
     { label: 'Inactive', value: fmtCount(k.inactive), tone: 'slate', icon: 'x' }
   ],
   columns: [
-    { head: 'Code', cell: (r) => jsx('b', { children: asText(r.code) }) },
-    {
-      head: 'Category',
-      cell: (r) =>
-        jsxs('span', {
-          className: 'li__main',
-          children: [jsx('b', { children: asText(r.name) }), jsx('small', { children: asText(r.description) })]
-        })
-    },
-    { head: 'Account code', cell: (r) => asText(r.accountCode) },
+    { head: 'Category', cell: (r) => jsx('b', { children: asText(r.name) }) },
     { head: 'Branch', cell: (r) => asText(r.branch) },
     { head: 'Status', cell: (r) => jsx(StatusCell, { value: r.status }) }
   ],
