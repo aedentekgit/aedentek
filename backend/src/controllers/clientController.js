@@ -238,9 +238,9 @@ export const createClient = async (req, res, next) => {
   try {
     const {
       company,
-      name,
-      email,
-      phone,
+      name = '',
+      email = '',
+      phone = '',
       category = '',
       branch,
       status = 'Active',
@@ -274,10 +274,10 @@ export const createClient = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Agreement end date cannot be before the start date' });
     }
 
-    if (!company || !name || !email) {
+    if (!company || !String(company).trim()) {
       return res.status(400).json({
         success: false,
-        message: 'Company Name, Contact Person, and Email are required'
+        message: 'Company Legal Name is required'
       });
     }
 
@@ -294,13 +294,17 @@ export const createClient = async (req, res, next) => {
     }
 
     const clientId = `client-${Date.now()}`;
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim();
+    const cleanPhone = String(phone || '').trim();
+    const hasPrimaryContact = Boolean(cleanName || cleanEmail || cleanPhone);
     const primaryContact = {
       id: `contact-${Date.now()}`,
       clientId,
-      name,
+      name: cleanName,
       role: 'Primary Contact',
-      email,
-      phone,
+      email: cleanEmail,
+      phone: cleanPhone,
       isPrimary: true
     };
 
@@ -317,10 +321,10 @@ export const createClient = async (req, res, next) => {
 
     const newClient = new Client({
       clientId,
-      company,
-      name,
-      email,
-      phone: phone || '',
+      company: String(company).trim(),
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
       category,
       branch: branchRes.branch,
       status,
@@ -337,7 +341,7 @@ export const createClient = async (req, res, next) => {
       agreementFrom,
       agreementTo,
       agreementDocument,
-      contacts: [primaryContact],
+      contacts: hasPrimaryContact ? [primaryContact] : [],
       websites: website ? [{
         id: `web-${Date.now()}`,
         clientId,

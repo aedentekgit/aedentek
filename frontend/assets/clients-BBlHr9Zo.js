@@ -222,7 +222,7 @@ function ClientDirectoryMaster({ openId }) {
     setSaving(true);
     const payload = {
       company: formCompany.trim(),
-      name: formContact.trim() || 'Primary Contact',
+      name: formContact.trim(),
       email: formEmail.trim(),
       phone: formPhone.trim(),
       category: formCategory,
@@ -717,10 +717,9 @@ function ClientDirectoryMaster({ openId }) {
                       jsxs('label', {
                         className: 'field',
                         children: [
-                          jsx('span', { children: 'Primary Contact Full Name *' }),
+                          jsx('span', { children: 'Primary Contact Full Name' }),
                           jsx('input', {
                             className: 'input',
-                            required: true,
                             value: formContact,
                             onChange: (e) => setFormContact(e.target.value),
                             placeholder: ''
@@ -730,11 +729,10 @@ function ClientDirectoryMaster({ openId }) {
                       jsxs('label', {
                         className: 'field',
                         children: [
-                          jsx('span', { children: 'Official Corporate Email *' }),
+                          jsx('span', { children: 'Official Corporate Email' }),
                           jsx('input', {
                             className: 'input',
                             type: 'email',
-                            required: true,
                             value: formEmail,
                             onChange: (e) => setFormEmail(e.target.value),
                             placeholder: ''
@@ -744,10 +742,9 @@ function ClientDirectoryMaster({ openId }) {
                       jsxs('label', {
                         className: 'field',
                         children: [
-                          jsx('span', { children: 'Phone / Hotline *' }),
+                          jsx('span', { children: 'Phone / Hotline' }),
                           jsx('input', {
                             className: 'input',
-                            required: true,
                             value: formPhone,
                             onChange: (e) => setFormPhone(e.target.value),
                             placeholder: ''
@@ -4292,9 +4289,7 @@ function ClientFormPage({ editId }) {
     if (!f.company.trim()) er.company = 'Company legal name is required';
     const brErr = window.TesslyBranch ? window.TesslyBranch.validate(f.branch, { allowAll: false, allowMultiple: false }) : (String(f.branch || '').trim() ? '' : 'Branch is required');
     if (brErr) er.branch = brErr;
-    if (!f.name.trim()) er.name = 'Primary contact name is required';
-    if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) er.email = 'A valid corporate email is required';
-    if (!f.phone.trim()) er.phone = 'Phone / hotline is required';
+    if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) er.email = 'Please enter a valid corporate email';
     if (f.agreementFrom && f.agreementTo && f.agreementTo < f.agreementFrom) er.agreementTo = 'To date cannot be before the From date';
     if ((f.agreementFrom && !f.agreementTo) || (!f.agreementFrom && f.agreementTo)) er.agreementTo = 'Provide both From and To dates';
     if (f.billAmount !== '' && !(Number(f.billAmount) >= 0)) er.billAmount = 'Monthly amount must be 0 or more';
@@ -4389,7 +4384,7 @@ function ClientFormPage({ editId }) {
                 label: 'Primary contact person', icon: 'user',
                 children: jsxs('div', {
                   className: 'form-grid form-grid--3',
-                  children: [fld('Primary Contact Full Name *', 'name'), fld('Official Corporate Email *', 'email', { type: 'email' }), fld('Phone / Hotline *', 'phone')]
+                  children: [fld('Primary Contact Full Name', 'name'), fld('Official Corporate Email', 'email', { type: 'email' }), fld('Phone / Hotline', 'phone')]
                 })
               })
             ]

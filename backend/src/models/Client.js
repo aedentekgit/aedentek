@@ -4,10 +4,10 @@ import { encryptSecret, decryptSecret, isEncrypted } from '../utils/secretBox.js
 const contactSubSchema = new mongoose.Schema({
   id: { type: String, default: () => `contact-${Date.now()}-${Math.random().toString(36).substr(2, 4)}` },
   clientId: { type: String },
-  name: { type: String, required: true },
+  name: { type: String, default: '' },
   role: { type: String, default: '' },
-  email: { type: String, required: true },
-  phone: { type: String },
+  email: { type: String, default: '' },
+  phone: { type: String, default: '' },
   isPrimary: { type: Boolean, default: false }
 }, { _id: false });
 
@@ -212,10 +212,10 @@ const complaintSubSchema = new mongoose.Schema({
 
 const clientSchema = new mongoose.Schema({
   clientId: { type: String, unique: true, index: true }, // e.g. client-1730528400000 or custom ID
-  name: { type: String, required: true }, // Primary Contact Person
+  name: { type: String, default: '' }, // Primary Contact Person
   company: { type: String, required: true, index: true }, // Corporate Business Name
-  email: { type: String, required: true }, // Official Corporate Email
-  phone: { type: String, required: true }, // Primary Contact Phone
+  email: { type: String, default: '' }, // Official Corporate Email
+  phone: { type: String, default: '' }, // Primary Contact Phone
   category: { type: String, default: '' }, // Enterprise | Startup | SMB
   branch: { type: String, default: '', index: true },
   status: { type: String, default: 'Active' }, // Active | Pending | Inactive
