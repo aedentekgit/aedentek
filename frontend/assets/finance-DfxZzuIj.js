@@ -3517,13 +3517,13 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
 
   return jsxs('div', {
     className: 'admin-hub finance-settings-hub',
-    style: { display: 'flex', flexDirection: 'column', gap: '24px', marginTop: '14px' },
+    style: { display: 'flex', flexDirection: 'column', alignItems: 'stretch', width: '100%', gap: '24px', marginTop: '14px' },
     children: [
       // SECTION 1: INVOICE SENDER & COMPANY COORDINATES
       jsx('div', {
         id: 'sec-invoice-sender',
         className: 'fin-sec',
-        style: { display: activeSection === 'invoiceSender' ? 'block' : 'none' },
+        style: { display: activeSection === 'invoiceSender' ? 'block' : 'none', width: '100%' },
         children: [jsxs(Card, {
           title: 'Invoice Sender & Corporate Coordinates',
           tools: jsx('button', {
@@ -3741,7 +3741,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       jsx('div', {
         id: 'sec-banking-wire',
         className: 'fin-sec',
-        style: { display: activeSection === 'bankDetails' ? 'block' : 'none' },
+        style: { display: activeSection === 'bankDetails' ? 'block' : 'none', width: '100%' },
         children: [jsxs(Card, {
           title: 'Banking & Wire Remittance Details',
           tools: jsx('button', {
@@ -3938,7 +3938,7 @@ function FinanceSettingsView({ activeSection = 'invoiceSender' }) {
       jsx('div', {
         id: 'sec-gst-slabs',
         className: 'fin-sec',
-        style: { display: activeSection === 'gstSettings' ? 'block' : 'none' },
+        style: { display: activeSection === 'gstSettings' ? 'block' : 'none', width: '100%' },
         children: [jsxs(Card, {
           title: 'Statutory GST & HSN Tax Slabs',
           tools: jsx('button', {

@@ -1278,13 +1278,31 @@ header.top .search:focus-within,
 .admin-hub,
 .admin-status-banner,
 .admin-sections-nav,
-.finance-settings-hub,
+.finance-settings-hub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: stretch;
+  justify-items: stretch;
+  max-width: 100% !important;
+  width: 100% !important;
+}
+
 .st-grid {
   display: grid;
   gap: var(--gap);
   align-items: start;
   max-width: 100% !important;
   width: 100% !important;
+}
+
+.finance-settings-hub > .fin-sec,
+.finance-settings-hub > .fin-sec > .card,
+.st-section > .card,
+.admin-hub > .card {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0;
 }
 
 .phead .crumbs {
