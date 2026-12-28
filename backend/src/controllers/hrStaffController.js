@@ -307,8 +307,8 @@ export const createStaff = async (req, res, next) => {
     const rawPassword = body.password ? String(body.password) : '';
     const requestedRoleDoc = await findRoleDoc(body.accessLevel || body.role || 'Staff', body.roleId || null);
     const normalizedAccess = requestedRoleDoc ? requestedRoleDoc.name : normalizeRole(body.accessLevel || 'Staff');
-    const cleanUsername = String(body.username || '').trim().toLowerCase();
     const cleanEmail = String(body.email || '').trim().toLowerCase();
+    const cleanUsername = String(body.username || cleanEmail || '').trim().toLowerCase();
 
     if (body.createLogin) {
       const targetRoleDoc = requestedRoleDoc || (await findRoleDoc(normalizedAccess, body.roleId || null));
@@ -461,8 +461,8 @@ export const updateStaff = async (req, res, next) => {
     }
     const rawPassword = body.password ? String(body.password) : '';
     const effectiveCreateLogin = body.createLogin !== undefined ? Boolean(body.createLogin) : Boolean(staff.createLogin);
-    const effectiveUsername = String(body.username !== undefined ? body.username : (staff.username || '')).trim().toLowerCase();
     const effectiveEmail = String(body.email !== undefined ? body.email : (staff.email || '')).trim().toLowerCase();
+    const effectiveUsername = String(body.username !== undefined ? body.username : (staff.username || effectiveEmail || '')).trim().toLowerCase();
     const nextAccessInput = body.accessLevel !== undefined ? body.accessLevel : (staff.accessLevel || 'Staff');
     const accessChanged = body.accessLevel !== undefined
       && String(body.accessLevel).trim().toLowerCase() !== String(staff.accessLevel || '').trim().toLowerCase();

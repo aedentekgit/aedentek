@@ -1667,7 +1667,7 @@ const STAFF_GROUPS = [
   },
   { label: 'Salary elements', fields: STAFF_NUMERIC },
   { label: 'Bank settlement', fields: ['bankName', 'bankBranch', 'accountNumber', 'ifscCode', 'iban'] },
-  { label: 'Portal access', fields: ['createLogin', 'accessLevel', 'username', 'password'] }
+  { label: 'Portal access', fields: ['password', 'confirmPassword'] }
 ];
 
 const ROLE_ACCESS_SUMMARY = {
@@ -1723,7 +1723,7 @@ const STAFF_SECTION_INFO = {
   'Employment': ['team', 'Designation, branch, shift and joining details.'],
   'Salary elements': ['card', 'Monthly salary components that feed payroll.'],
   'Bank settlement': ['finance', 'Where the salary is paid.'],
-  'Portal access': ['lock', 'Assign login role (page access), username and password for CRM sign-in.']
+  'Portal access': ['lock', 'Set a login password. Employees sign in using their Email ID and Role.']
 };
 
 function renderStaffField(key, ctx) {
@@ -2012,13 +2012,11 @@ function StaffFormPage({ editId }) {
     if (i === 0 && !String(v.firstName || '').trim()) return 'First name is required';
     if (i === 1 && !String(v.branch || '').trim()) return 'Branch is required';
     if (i === 1 && !v.joiningDate) return 'Joining date is required';
-    if (i === 4 && v.createLogin) {
-      const uname = String(v.username || '').trim();
-      if (!uname || uname.length < 3 || /\s/.test(uname)) return 'Username must be at least 3 characters without spaces';
-      const needsPassword = !isEdit || !(staff && staff.createLogin);
-      if (needsPassword && !v.password) return 'A password is needed to create a login account';
-      if (v.password && String(v.password).length < 6) return 'Password must be at least 6 characters';
-      if (v.password && v.confirmPassword !== undefined && v.password !== v.confirmPassword) return 'Password and confirm password do not match';
+    if (i === 4 && (v.password || v.confirmPassword)) {
+      const email = String(v.email || (staff && staff.email) || '').trim();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Valid email in Personal details is required for CRM login';
+      if (!v.password || String(v.password).length < 6) return 'Password must be at least 6 characters';
+      if (v.password !== v.confirmPassword) return 'Password and confirm password do not match';
     }
     return '';
   };
@@ -2047,7 +2045,6 @@ function StaffFormPage({ editId }) {
       const tbSnap = window.TesslyBranch.snapshot();
       payload.branch = (tbSnap.branches && tbSnap.branches[0]) || tbSnap.activeBranch || '';
     }
-    payload.createLogin = Boolean(payload.createLogin);
     if (!payload.firstName || !String(payload.firstName).trim()) {
       toast('First name is required', { icon: 'x' });
       return;
@@ -2067,31 +2064,40 @@ function StaffFormPage({ editId }) {
       toast('Joining date is required', { icon: 'x' });
       return;
     }
-    if (payload.createLogin) {
-      const uname = String(payload.username || '').trim();
-      if (!uname || uname.length < 3 || /\s/.test(uname)) {
-        toast('Username must be at least 3 characters without spaces', { icon: 'x' });
+    const cleanEmail = String(payload.email || (staff && staff.email) || '').trim().toLowerCase();
+    const derivedRole = String(payload.role || (staff && staff.role) || '').trim()
+      || displayRoleName(staff && staff.accessLevel, roleOptions)
+      || 'Staff';
+    const hasPasswordInput = Boolean(String(payload.password || '') || String(payload.confirmPassword || ''));
+    if (hasPasswordInput) {
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        toast('Valid email in Section 1 is required to create a CRM login', { icon: 'x' });
         return;
       }
-      payload.username = uname.toLowerCase();
-      const needsPassword = !isEdit || !(staff && staff.createLogin);
-      if (needsPassword && !payload.password) {
-        toast('A password is needed to create a login account', { icon: 'x' });
-        return;
-      }
-      if (payload.password && String(payload.password).length < 6) {
+      if (!payload.password || String(payload.password).length < 6) {
         toast('Password must be at least 6 characters', { icon: 'x' });
         return;
       }
+      if (payload.password !== payload.confirmPassword) {
+        toast('Password and confirm password do not match', { icon: 'x' });
+        return;
+      }
+      payload.createLogin = true;
+      payload.email = cleanEmail;
+      payload.username = cleanEmail;
+      payload.accessLevel = derivedRole;
+    } else {
+      payload.createLogin = isEdit ? Boolean(staff && staff.createLogin) : false;
+      if (payload.createLogin) {
+        if (cleanEmail) payload.username = cleanEmail;
+        else if (staff && staff.username) payload.username = staff.username;
+        payload.accessLevel = derivedRole;
+      }
+      delete payload.password;
     }
-    if (!payload.password) delete payload.password;
     if (!payload.shift) { if (isEdit) payload.shift = null; else delete payload.shift; }
-    if (payload.createLogin && payload.confirmPassword !== undefined && payload.password && payload.password !== payload.confirmPassword) {
-      toast('Password and confirm password do not match', { icon: 'x' });
-      return;
-    }
     delete payload.confirmPassword;
-    const roleMatch = roleOptions.find((r) => String(r.name || '').toLowerCase() === String(payload.accessLevel || '').toLowerCase());
+    const roleMatch = roleOptions.find((r) => String(r.name || '').toLowerCase() === String(payload.accessLevel || derivedRole || '').toLowerCase());
     if (roleMatch && roleMatch._id) {
       payload.roleId = String(roleMatch._id);
     } else if (snap && snap.roleId) {
@@ -2121,19 +2127,14 @@ function StaffFormPage({ editId }) {
   };
 
   const sectionFields = (g) => {
-    // portal access: enable toggle, login role, username, password, confirm password
+    // portal access: only Login password & Confirm password (email ID & role come from sections 1 & 2)
     if (g.label !== 'Portal access') return g.fields;
-    return ['createLogin', 'accessLevel', 'username', 'password', 'confirmPassword'];
+    return ['password', 'confirmPassword'];
   };
 
-  const selectedAccessRole = snap.accessLevel !== undefined
-    ? snap.accessLevel
-    : ((staff && staff.accessLevel) ? displayRoleName(staff.accessLevel, roleOptions) : '');
-  const selectedRoleObj = roleOptions.find((r) => r.name === selectedAccessRole);
-  const selectedRoleBranches = selectedRoleObj && Array.isArray(selectedRoleObj.branches) && selectedRoleObj.branches.length
-    ? ` · Branches: ${selectedRoleObj.branches.join(', ')}`
-    : '';
-  const selectedRoleSummary = ((selectedRoleObj && `${(selectedRoleObj.allowedPages || []).length} pages enabled: ${(selectedRoleObj.allowedPages || []).slice(0, 6).join(', ')}`) || ROLE_ACCESS_SUMMARY[selectedAccessRole] || ROLE_ACCESS_SUMMARY.Staff) + selectedRoleBranches;
+  const selectedAccessRole = snap.role !== undefined
+    ? snap.role
+    : ((staff && (staff.role || staff.accessLevel)) ? displayRoleName(staff.role || staff.accessLevel, roleOptions) : '');
   const ICONS = { 'Personal': 'user', 'Employment': 'team', 'Salary elements': 'card', 'Bank settlement': 'finance', 'Portal access': 'lock' };
   const steps = STAFF_GROUPS.map((g) => ({
     id: g.label,
@@ -2145,25 +2146,10 @@ function StaffFormPage({ editId }) {
     content: jsx(Panel, {
       children: jsxs('div', {
         children: [
-          jsx('div', { className: 'form-grid form-grid--3', children: sectionFields(g).map((key) => renderStaffField(key, ctx)) }),
-          g.label === 'Portal access' && selectedAccessRole
-            ? jsxs('div', {
-                'data-testid': 'role-access-summary',
-                style: {
-                  marginTop: 14,
-                  padding: '12px 14px',
-                  borderRadius: 10,
-                  background: 'var(--surface, rgba(118,39,196,0.06))',
-                  border: '1px solid var(--line, rgba(118,39,196,0.18))',
-                  fontSize: 'var(--fs-sm)',
-                  lineHeight: 1.5
-                },
-                children: [
-                  jsx('b', { style: { display: 'block', marginBottom: 4 }, children: `${selectedAccessRole} Role — Page Access Scope` }),
-                  jsx('span', { style: { color: 'var(--muted)' }, children: selectedRoleSummary })
-                ]
-              })
-            : null
+          jsx('div', {
+            className: g.label === 'Portal access' ? 'form-grid' : 'form-grid form-grid--3',
+            children: sectionFields(g).map((key) => renderStaffField(key, ctx))
+          })
         ]
       })
     })
@@ -2181,7 +2167,7 @@ function StaffFormPage({ editId }) {
     tabs: [
       { label: 'Employment', rows: [['Branch', snap.branch], ['Type', snap.employmentType], ['Joining date', snap.joiningDate], ['Status', snap.status], ['Biometric ID', snap.biometricId]] },
       { label: 'Salary', rows: [['Basic', snap.basic ? fmtINR(num(snap.basic)) : ''], ['Total earnings', earnings ? fmtINR(earnings) : ''], ['Deductions', snap.otherDeductions ? fmtINR(num(snap.otherDeductions)) : ''], ['Net monthly', earnings ? fmtINR(gross) : ''], ['Bank', snap.bankName], ['Bank branch', snap.bankBranch]] },
-      { label: 'Portal', rows: [['Login role', selectedAccessRole], ['Username', snap.username || (staff && staff.username) || ''], ['Login', (snap.createLogin !== undefined ? snap.createLogin : (staff && staff.createLogin)) ? 'Enabled' : 'Not created']] }
+      { label: 'Portal', rows: [['Login email', snap.email || (staff && staff.email) || (staff && staff.username) || ''], ['Login role', selectedAccessRole], ['Login', ((snap.password && String(snap.password).length >= 6) || (staff && staff.createLogin)) ? 'Enabled' : 'Not created']] }
     ]
   });
 
