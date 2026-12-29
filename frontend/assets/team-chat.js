@@ -20,23 +20,62 @@ const { jsx, jsxs, Fragment } = jsxRt();
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '🎉', '🔥', '👏', '👀', '🚀'];
 const ALL_BR_RX = /^all(\s+branches)?$/i;
 
+function _chatDP() {
+  try {
+    return window.__tlDisplayPrefs || JSON.parse(localStorage.getItem('tessly:display-prefs') || 'null') || {};
+  } catch { return {}; }
+}
+
+function _chatLocale(lang) {
+  if (lang === 'hi') return 'hi-IN';
+  if (lang === 'ta') return 'ta-IN';
+  return undefined;
+}
+
 function fmtTime(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const dp = _chatDP();
+  const opts = { hour: '2-digit', minute: '2-digit' };
+  if (dp.timeFormat === '24h') opts.hour12 = false;
+  else if (dp.timeFormat === '12h') opts.hour12 = true;
+  if (dp.timezone) opts.timeZone = dp.timezone;
+  try {
+    return d.toLocaleTimeString(_chatLocale(dp.language), opts);
+  } catch {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
 }
 
 function fmtDayLabel(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  const today = new Date();
-  const yest = new Date();
-  yest.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return 'Today';
-  if (d.toDateString() === yest.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' });
+  const dp = _chatDP();
+  const loc = _chatLocale(dp.language) || [];
+  const tzOpt = dp.timezone ? { timeZone: dp.timezone } : {};
+  const todayKey = new Date().toLocaleDateString('en-CA', tzOpt);
+  const yestDate = new Date();
+  yestDate.setDate(yestDate.getDate() - 1);
+  const yestKey = yestDate.toLocaleDateString('en-CA', tzOpt);
+  const targetKey = d.toLocaleDateString('en-CA', tzOpt);
+  if (targetKey === todayKey) return 'Today';
+  if (targetKey === yestKey) return 'Yesterday';
+  if (dp.dateFormat === 'YYYY-MM-DD') return targetKey;
+  if (dp.dateFormat === 'DD/MM/YYYY') {
+    const [y, m, dd] = targetKey.split('-');
+    return `${dd}/${m}/${y}`;
+  }
+  if (dp.dateFormat === 'MM/DD/YYYY') {
+    const [y, m, dd] = targetKey.split('-');
+    return `${m}/${dd}/${y}`;
+  }
+  try {
+    return d.toLocaleDateString(loc, { day: '2-digit', month: 'short', year: 'numeric', ...tzOpt });
+  } catch {
+    return d.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' });
+  }
 }
 
 function TeammateMultiSelectField({ members = [], value = [], onChange, disabled = false }) {

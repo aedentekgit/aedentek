@@ -247,17 +247,50 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
   let emitBrandUpdate = (st) => {
     if (!st || typeof st !== 'object') return;
     const g = st.general || {};
+    const s = st.social || {};
     const sender = st.invoiceSender || {};
+    const country = String(g.country || '').trim().toUpperCase();
+    const currency = String(g.currency || '').trim();
+    const timeFormat = String(g.timeFormat || '').trim();
+    const dateFormat = String(g.dateFormat || '').trim();
+    const timezone = String(g.timezone || '').trim();
+    const language = String(g.language || '').trim();
     const payload = {
       siteName: String(g.siteName || '').trim(),
       companyName: String(sender.companyName || '').trim(),
       companyTagline: String(sender.companyTagline || '').trim(),
       logo: String(g.logo || sender.companyLogo || '').trim(),
-      currency: String(g.currency || '').trim()
+      currency,
+      country,
+      timeFormat,
+      dateFormat,
+      timezone,
+      language,
+      siteEmail: String(g.siteEmail || '').trim(),
+      sitePhone: String(g.sitePhone || '').trim(),
+      showContactForm: Boolean(g.showContactForm),
+      androidAppUrl: String(g.androidAppUrl || '').trim(),
+      iosAppUrl: String(g.iosAppUrl || '').trim(),
+      macAppUrl: String(g.macAppUrl || '').trim(),
+      windowsAppUrl: String(g.windowsAppUrl || '').trim(),
+      social: {
+        instagramUrl: String(s.instagramUrl || '').trim(),
+        facebookUrl: String(s.facebookUrl || '').trim(),
+        linkedinUrl: String(s.linkedinUrl || '').trim(),
+        twitterUrl: String(s.twitterUrl || '').trim(),
+        whatsappNumber: String(s.whatsappNumber || '').trim(),
+        youtubeUrl: String(s.youtubeUrl || '').trim()
+      }
     };
+    const disp = { country, currency, timeFormat, dateFormat, timezone, language };
     try { localStorage.setItem('tessly:brand-config', JSON.stringify(payload)); } catch {}
-    try { window.__tesslyBranding = payload; } catch {}
+    try { localStorage.setItem('tessly:display-prefs', JSON.stringify(disp)); } catch {}
+    try { if (country) localStorage.setItem('tl:country', country); } catch {}
+    try { window.__tesslyBranding = payload; window.__tlDisplayPrefs = disp; } catch {}
+    try { if (language) document.documentElement.lang = language; } catch {}
+    try { if (window.__tlApplyCurrency) window.__tlApplyCurrency(); } catch {}
     try { window.dispatchEvent(new CustomEvent('tessly:branding-updated', { detail: payload })); } catch {}
+    try { window.dispatchEvent(new CustomEvent('tessly:display-prefs-changed', { detail: disp })); } catch {}
   };
 
   // Load settings and GST rates from MongoDB API
@@ -331,6 +364,17 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
     }));
   };
 
+  let updateFields = (section, patch) => {
+    dirtySectionsRef.current.add(section);
+    setSettings(prev => ({
+      ...prev,
+      [section]: {
+        ...(prev ? prev[section] : {}),
+        ...(patch || {})
+      }
+    }));
+  };
+
   let saveSection = async (sectionKey) => {
     try {
       setSaving(!0);
@@ -343,8 +387,11 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
       let data = await res.json();
       if (data.success) {
         dirtySectionsRef.current.delete(sectionKey);
-        if (sectionKey === 'general' || sectionKey === 'invoiceSender' || sectionKey === 'theme') {
-          emitBrandUpdate({ ...(settings || {}), [sectionKey]: data.data || payload });
+        const savedSection = data.data || payload;
+        const merged = { ...(settingsRef.current || settings || {}), [sectionKey]: savedSection };
+        setSettings(merged);
+        if (sectionKey === 'general' || sectionKey === 'invoiceSender' || sectionKey === 'theme' || sectionKey === 'social') {
+          emitBrandUpdate(merged);
         }
         let secName = ADMIN_SECTIONS.find(s => s.id === sectionKey)?.label || sectionKey;
         t(`${secName} saved to MongoDB`, { icon: 'check' });
@@ -359,11 +406,41 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
   };
 
   // The Web Appearance tab now hosts the Platform Identity (general) and Social Media (social)
-  // field groups, so saving that tab persists all three section keys.
+  // field groups, so saving that tab persists all three section keys atomically in one request.
   let activeSaveKeys = () => activeDef.id === 'theme' ? ['theme', 'general', 'social'] : [activeDef.id];
   let saveGroup = async () => {
-    for (const key of activeSaveKeys()) {
-      await saveSection(key);
+    const keys = activeSaveKeys();
+    if (keys.length === 1) {
+      await saveSection(keys[0]);
+      return;
+    }
+    try {
+      setSaving(!0);
+      const src = settingsRef.current || settings || {};
+      const body = {};
+      for (const k of keys) {
+        body[k] = src[k] || {};
+      }
+      let res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      let data = await res.json();
+      if (data.success && data.data) {
+        keys.forEach((k) => dirtySectionsRef.current.delete(k));
+        setSettings(data.data);
+        emitBrandUpdate(data.data);
+        if (window.__tlApplyTheme && data.data.theme) window.__tlApplyTheme(data.data.theme);
+        if (window.__tlSyncTheme) window.__tlSyncTheme();
+        t(`${activeDef.label} & Platform Identity saved to MongoDB`, { icon: 'check' });
+      } else {
+        t(data?.message || 'Error saving settings', { icon: 'x' });
+      }
+    } catch (err) {
+      t('Failed to save settings to API', { icon: 'x' });
+    } finally {
+      setSaving(!1);
     }
   };
 
@@ -991,9 +1068,9 @@ function AdminSettingsHub({ activeSection, onSelectSection }) {
                         value: gd.country || '',
                         onChange: ev => {
                           const code = ev.target.value;
-                          updateField('general', 'country', code);
-                          updateField('general', 'currency', ({IN:'INR',US:'USD',GB:'GBP',AE:'AED',SA:'SAR',SG:'SGD',AU:'AUD',CA:'CAD',NZ:'NZD',DE:'EUR',FR:'EUR',IT:'EUR',ES:'EUR',NL:'EUR',JP:'JPY',CN:'CNY',CH:'CHF',ZA:'ZAR',LK:'LKR',NP:'NPR',BD:'BDT',MY:'MYR',ID:'IDR',TH:'THB'})[code] || 'INR');
-                          if (window.tlSetCountry) window.tlSetCountry(code);
+                          const cur = code ? (({IN:'INR',US:'USD',GB:'GBP',AE:'AED',SA:'SAR',SG:'SGD',AU:'AUD',CA:'CAD',NZ:'NZD',DE:'EUR',FR:'EUR',IT:'EUR',ES:'EUR',NL:'EUR',JP:'JPY',CN:'CNY',CH:'CHF',ZA:'ZAR',LK:'LKR',NP:'NPR',BD:'BDT',MY:'MYR',ID:'IDR',TH:'THB'})[code] || 'INR') : '';
+                          updateFields('general', { country: code, currency: cur });
+                          if (code && window.tlSetCountry) window.tlSetCountry(code);
                         },
                         children: [(0, w.jsx)('option', { value: '', children: 'Select country…' }),
 (0, w.jsx)('option', { value: 'IN', children: 'India (INR · ₹)' }),

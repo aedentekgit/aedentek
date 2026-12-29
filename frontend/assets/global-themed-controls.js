@@ -1982,8 +1982,59 @@
       if (out !== v) n.nodeValue = out;
     });
   }
+  function syncDisplayPrefs(g, sender, social) {
+    if (!g || typeof g !== 'object') return;
+    var country = String(g.country || '').trim().toUpperCase();
+    var currency = String(g.currency || '').trim();
+    var timeFormat = String(g.timeFormat || '').trim();
+    var dateFormat = String(g.dateFormat || '').trim();
+    var timezone = String(g.timezone || '').trim();
+    var language = String(g.language || '').trim();
+    var disp = { country: country, currency: currency, timeFormat: timeFormat, dateFormat: dateFormat, timezone: timezone, language: language };
+    try { localStorage.setItem('tessly:display-prefs', JSON.stringify(disp)); } catch (e) {}
+    try { window.__tlDisplayPrefs = disp; } catch (e) {}
+    if (country && COUNTRIES[country]) {
+      try { localStorage.setItem('tl:country', country); } catch (e) {}
+      try { globalThis.__tsCurrency = COUNTRIES[country][2].trim(); } catch (e) {}
+    }
+    if (language) {
+      try { document.documentElement.lang = language; } catch (e) {}
+    }
+    try {
+      var prevBrand = JSON.parse(localStorage.getItem('tessly:brand-config') || 'null') || {};
+      var nextBrand = Object.assign({}, prevBrand, {
+        siteName: String(g.siteName || prevBrand.siteName || '').trim(),
+        companyName: String((sender && sender.companyName) || prevBrand.companyName || '').trim(),
+        companyTagline: String((sender && sender.companyTagline) || prevBrand.companyTagline || '').trim(),
+        logo: String(g.logo || (sender && sender.companyLogo) || prevBrand.logo || '').trim(),
+        currency: currency || prevBrand.currency || '',
+        country: country || prevBrand.country || '',
+        timeFormat: timeFormat,
+        dateFormat: dateFormat,
+        timezone: timezone,
+        language: language,
+        siteEmail: String(g.siteEmail || '').trim(),
+        sitePhone: String(g.sitePhone || '').trim(),
+        showContactForm: Boolean(g.showContactForm),
+        androidAppUrl: String(g.androidAppUrl || '').trim(),
+        iosAppUrl: String(g.iosAppUrl || '').trim(),
+        macAppUrl: String(g.macAppUrl || '').trim(),
+        windowsAppUrl: String(g.windowsAppUrl || '').trim(),
+        social: social && typeof social === 'object' ? social : (prevBrand.social || {})
+      });
+      localStorage.setItem('tessly:brand-config', JSON.stringify(nextBrand));
+      window.__tesslyBranding = nextBrand;
+      window.dispatchEvent(new CustomEvent('tessly:branding-updated', { detail: nextBrand }));
+    } catch (e) {}
+    try { applyCurrency(document.body); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('tessly:display-prefs-changed', { detail: disp })); } catch (e) {}
+  }
+
+  window.__tlApplyCurrency = () => { try { applyCurrency(document.body); } catch (e) {} };
+  window.__tlSyncDisplayPrefs = syncDisplayPrefs;
   window.tlSetCountry = (code) => {
     try { localStorage.setItem('tl:country', code); } catch (e) {}
+    try { if (COUNTRIES[code]) globalThis.__tsCurrency = COUNTRIES[code][2].trim(); } catch (e) {}
     applyCurrency(document.body);
     window.dispatchEvent(new CustomEvent('tl:country', { detail: code }));
     if (window.__tlSavePreferences) window.__tlSavePreferences({ country: code });
@@ -2671,8 +2722,9 @@
       var res = await fetch('/api/settings');
       if (res.ok) {
         var data = await res.json();
-        if (data && data.data && data.data.theme) {
-          applyGlobalTheme(data.data.theme);
+        if (data && data.data) {
+          if (data.data.theme) applyGlobalTheme(data.data.theme);
+          if (data.data.general) syncDisplayPrefs(data.data.general, data.data.invoiceSender, data.data.social);
         }
       }
       var pRes = await fetch('/api/settings/preferences');

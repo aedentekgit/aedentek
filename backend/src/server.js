@@ -240,16 +240,18 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Public non-secret platform branding (Site Name, Company Tagline, Logo)
+// Public non-secret platform branding (Site Name, Company Tagline, Logo, Regional Display & Social)
 app.get('/api/branding', async (req, res) => {
   try {
     const settings = await getOrInitSettings();
     const g = settings?.general || {};
+    const s = settings?.social || {};
     const sender = settings?.invoiceSender || {};
     const siteName = String(g.siteName || '').trim();
     const companyName = String(sender.companyName || '').trim();
     const companyTagline = String(sender.companyTagline || '').trim();
     const logo = String(g.logo || sender.companyLogo || '').trim();
+    const country = String(g.country || settings?.preferences?.country || '').trim().toUpperCase();
     res.status(200).json({
       success: true,
       data: {
@@ -258,12 +260,38 @@ app.get('/api/branding', async (req, res) => {
         companyTagline,
         logo,
         currency: String(g.currency || '').trim(),
+        country,
+        timeFormat: String(g.timeFormat || '').trim(),
+        dateFormat: String(g.dateFormat || '').trim(),
+        timezone: String(g.timezone || '').trim(),
+        language: String(g.language || '').trim(),
+        siteEmail: String(g.siteEmail || '').trim(),
+        sitePhone: String(g.sitePhone || '').trim(),
+        showContactForm: Boolean(g.showContactForm),
+        androidAppUrl: String(g.androidAppUrl || '').trim(),
+        iosAppUrl: String(g.iosAppUrl || '').trim(),
+        macAppUrl: String(g.macAppUrl || '').trim(),
+        windowsAppUrl: String(g.windowsAppUrl || '').trim(),
+        social: {
+          instagramUrl: String(s.instagramUrl || '').trim(),
+          facebookUrl: String(s.facebookUrl || '').trim(),
+          linkedinUrl: String(s.linkedinUrl || '').trim(),
+          twitterUrl: String(s.twitterUrl || '').trim(),
+          whatsappNumber: String(s.whatsappNumber || '').trim(),
+          youtubeUrl: String(s.youtubeUrl || '').trim(),
+        },
       },
     });
   } catch (err) {
     res.status(200).json({
       success: true,
-      data: { siteName: '', companyName: '', companyTagline: '', logo: '', currency: '' },
+      data: {
+        siteName: '', companyName: '', companyTagline: '', logo: '', currency: '',
+        country: '', timeFormat: '', dateFormat: '', timezone: '', language: '',
+        siteEmail: '', sitePhone: '', showContactForm: false,
+        androidAppUrl: '', iosAppUrl: '', macAppUrl: '', windowsAppUrl: '',
+        social: {},
+      },
     });
   }
 });

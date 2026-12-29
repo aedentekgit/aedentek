@@ -69,6 +69,19 @@ export const updateSettings = async (req, res, next) => {
           ...(settings[section] ? settings[section].toObject() : {}),
           ...incomingData[section],
         };
+        settings.markModified(section);
+      }
+    }
+
+    // Keep preferences.country synced when Platform Identity country is set
+    if (incomingData.general && incomingData.general.country) {
+      const nextCountry = String(incomingData.general.country).trim().toUpperCase();
+      if (nextCountry) {
+        settings.preferences = {
+          ...(settings.preferences ? settings.preferences.toObject() : {}),
+          country: nextCountry,
+        };
+        settings.markModified('preferences');
       }
     }
 
@@ -151,6 +164,17 @@ export const updateSection = async (req, res, next) => {
       ...sectionUpdates,
     };
     settings.markModified(section);
+
+    if (section === 'general' && sectionUpdates.country) {
+      const nextCountry = String(sectionUpdates.country).trim().toUpperCase();
+      if (nextCountry) {
+        settings.preferences = {
+          ...(settings.preferences ? settings.preferences.toObject() : {}),
+          country: nextCountry,
+        };
+        settings.markModified('preferences');
+      }
+    }
 
     await settings.save();
 

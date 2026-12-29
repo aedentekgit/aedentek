@@ -10,10 +10,10 @@ import { requireRole, requireSuperAdmin, isSuperAdminUser, ROLES } from '../midd
 
 const router = Router();
 
-// Sections every signed-in role needs to render the app: theme on every page, and the
-// issuer / bank / GST details printed on invoices (Finance is open to Managers).
+// Sections every signed-in role needs to render the app: theme & general identity/formatting
+// on every page, social contact info, and issuer / bank / GST details printed on invoices.
 // SMTP, MSG91, OTP, Firebase and mobile-app sections hold credentials and stay Super-Admin-only.
-export const SHARED_SETTINGS_SECTIONS = ['theme', 'invoiceSender', 'bankDetails', 'gstSettings'];
+export const SHARED_SETTINGS_SECTIONS = ['theme', 'general', 'social', 'invoiceSender', 'bankDetails', 'gstSettings'];
 
 const isAdmin = (req) => isSuperAdminUser(req.user);
 
