@@ -894,20 +894,23 @@ function Client360CommandCenter({ id }) {
   const [billStatus, setBillStatus] = useState('All');
   const [expQuery, setExpQuery] = useState('');
   const [expCategory, setExpCategory] = useState('All');
+  const [secQ, setSecQ] = useState({});
+  const qOf = (k) => secQ[k] || '';
+  const setQOf = (k) => (v) => setSecQ((prev) => ({ ...prev, [k]: v }));
   const [viewExpense, setViewExpense] = useState(null);
   const lists = {
-    social: usePaged(`${API_BASE}/${id}/lists/social`, {}, { enabled: activeTab === 'Social' && allowedClientSections.includes('Social'), noun: 'channels' }),
-    credentials: usePaged(`${API_BASE}/${id}/lists/credentials`, {}, { enabled: activeTab === 'Credentials' && allowedClientSections.includes('Credentials'), noun: 'logins' }),
-    projects: usePaged(`${API_BASE}/${id}/lists/projects`, {}, { enabled: activeTab === 'Projects' && allowedClientSections.includes('Projects'), noun: 'projects' }),
-    complaints: usePaged(`${API_BASE}/${id}/lists/complaints`, { projectId: cmpProjFilter === 'all' ? '' : cmpProjFilter, status: cmpStatusFilter === 'All' ? '' : cmpStatusFilter, priority: cmpPriorityFilter === 'All' ? '' : cmpPriorityFilter }, { enabled: activeTab === 'Complaints' && allowedClientSections.includes('Complaints'), noun: 'complaints' }),
-    invoices: usePaged(`${API_BASE}/${id}/lists/invoices`, { projectId: invProjFilter === 'all' ? '' : invProjFilter }, { enabled: activeTab === 'Invoices' && canSeeInvoices, noun: 'invoices' }),
-    payments: usePaged(`${API_BASE}/${id}/lists/payments`, {}, { enabled: activeTab === 'Payments' && canSeePayments, noun: 'transactions' }),
+    social: usePaged(`${API_BASE}/${id}/lists/social`, { q: qOf('social').trim() }, { enabled: activeTab === 'Social' && allowedClientSections.includes('Social'), noun: 'channels' }),
+    credentials: usePaged(`${API_BASE}/${id}/lists/credentials`, { q: qOf('credentials').trim() }, { enabled: activeTab === 'Credentials' && allowedClientSections.includes('Credentials'), noun: 'logins' }),
+    projects: usePaged(`${API_BASE}/${id}/lists/projects`, { q: qOf('projects').trim() }, { enabled: activeTab === 'Projects' && allowedClientSections.includes('Projects'), noun: 'projects' }),
+    complaints: usePaged(`${API_BASE}/${id}/lists/complaints`, { q: qOf('complaints').trim(), projectId: cmpProjFilter === 'all' ? '' : cmpProjFilter, status: cmpStatusFilter === 'All' ? '' : cmpStatusFilter, priority: cmpPriorityFilter === 'All' ? '' : cmpPriorityFilter }, { enabled: activeTab === 'Complaints' && allowedClientSections.includes('Complaints'), noun: 'complaints' }),
+    invoices: usePaged(`${API_BASE}/${id}/lists/invoices`, { q: qOf('invoices').trim(), projectId: invProjFilter === 'all' ? '' : invProjFilter }, { enabled: activeTab === 'Invoices' && canSeeInvoices, noun: 'invoices' }),
+    payments: usePaged(`${API_BASE}/${id}/lists/payments`, { q: qOf('payments').trim() }, { enabled: activeTab === 'Payments' && canSeePayments, noun: 'transactions' }),
     expenses: usePaged(`${API_BASE}/${id}/lists/expenses`, { q: expQuery.trim(), category: expCategory === 'All' ? '' : expCategory, branch: activeBranch && activeBranch !== 'All Branches' ? activeBranch : '' }, { enabled: activeTab === 'Expenses' && canSeeExpenses, noun: 'expenses' }),
-    estimations: usePaged(`${API_BASE}/${id}/lists/estimations`, {}, { enabled: activeTab === 'Estimations' && allowedClientSections.includes('Estimations'), noun: 'estimations' }),
-    pnl: usePaged(`${API_BASE}/${id}/lists/pnl`, { branch: activeBranch && activeBranch !== 'All Branches' ? activeBranch : '' }, { enabled: activeTab === 'Pnl' && canSeePnl, noun: 'entries' }),
-    documents: usePaged(`${API_BASE}/${id}/lists/documents`, {}, { enabled: canSeeDocuments && (activeTab === 'Documents' || (activeTab === 'General' && canSeeGeneral)), noun: 'documents' })
+    estimations: usePaged(`${API_BASE}/${id}/lists/estimations`, { q: qOf('estimations').trim() }, { enabled: activeTab === 'Estimations' && allowedClientSections.includes('Estimations'), noun: 'estimations' }),
+    pnl: usePaged(`${API_BASE}/${id}/lists/pnl`, { q: qOf('pnl').trim(), branch: activeBranch && activeBranch !== 'All Branches' ? activeBranch : '' }, { enabled: activeTab === 'Pnl' && canSeePnl, noun: 'entries' }),
+    documents: usePaged(`${API_BASE}/${id}/lists/documents`, { q: qOf('documents').trim() }, { enabled: canSeeDocuments && (activeTab === 'Documents' || (activeTab === 'General' && canSeeGeneral)), noun: 'documents' })
   };
-  const billing = usePaged(`${API_BASE}/${id}/billing`, { status: billStatus === 'All' ? '' : billStatus }, { enabled: activeTab === 'Billing' && allowedClientSections.includes('Billing'), noun: 'months' });
+  const billing = usePaged(`${API_BASE}/${id}/billing`, { q: qOf('billing').trim(), status: billStatus === 'All' ? '' : billStatus }, { enabled: activeTab === 'Billing' && allowedClientSections.includes('Billing'), noun: 'months' });
   const reloadListsRef = useRef(() => {});
   reloadListsRef.current = () => { Object.values(lists).forEach((l) => l.reload()); billing.reload(); };
   const [billForm, setBillForm] = useState({ amount: '', gstMode: '', gstRate: '' });
@@ -1109,6 +1112,15 @@ function Client360CommandCenter({ id }) {
   const projects = client?.projects || [];
   const invoicesOf = (pid) => (client?.invoices || []).filter((i) => i.projectId === pid);
   const projectName = (pid) => (projects.find((p) => p.id === pid) || {}).title;
+
+  const cdSectionToolbar = (searchId, placeholder, qVal, onQChange, rightNode = null, flush = true) =>
+    jsxs('div', {
+      className: `toolbar client-sec-toolbar${flush ? '' : ' is-inset'}`,
+      children: [
+        jsx(SearchInput, { id: searchId, placeholder, value: qVal, onChange: onQChange }),
+        rightNode
+      ]
+    });
 
   // paged rows with a continuing S No across pages
   const __rowsP = (pg, colSpan, icon, title, text, fn) => {
@@ -1994,22 +2006,28 @@ function Client360CommandCenter({ id }) {
             canSeeDocuments ? jsx('div', {
               style: { gridColumn: '1 / -1' },
               children: withPager(lists.documents, jsx(Card, {
-                title: 'Document Upload',
-                sub: 'Client documents, contracts, identity proofs, and verification files (PDF, image, and any format).',
-                tools: jsx('button', {
-                  type: 'button',
-                  id: 'general-doc-upload-btn',
-                  className: 'btn btn--sm btn--primary',
-                  onClick: () => openDocModal(null),
-                  children: jsxs('span', {
-                    style: { display: 'flex', alignItems: 'center', gap: 6 },
-                    children: [jsx(Icon, { name: 'upload' }), 'Upload Document']
-                  })
-                }),
                 flush: true,
-                children: jsx('div', {
-                  className: 'table-wrap',
-                  id: 'general-doc-table-wrap',
+                children: jsxs(Fragment, {
+                  children: [
+                    cdSectionToolbar(
+                      'general-doc-search',
+                      'Search documents…',
+                      qOf('documents'),
+                      setQOf('documents'),
+                      jsx('button', {
+                        type: 'button',
+                        id: 'general-doc-upload-btn',
+                        className: 'btn btn--sm btn--primary',
+                        onClick: () => openDocModal(null),
+                        children: jsxs('span', {
+                          style: { display: 'flex', alignItems: 'center', gap: 6 },
+                          children: [jsx(Icon, { name: 'upload' }), 'Upload Document']
+                        })
+                      })
+                    ),
+                    jsx('div', {
+                      className: 'table-wrap',
+                      id: 'general-doc-table-wrap',
                   children: jsxs('table', {
                     className: 'table cd-table',
                     id: 'general-doc-table',
@@ -2094,6 +2112,8 @@ function Client360CommandCenter({ id }) {
                     ]
                   })
                 })
+                  ]
+                })
               }))
             }) : null
           ]
@@ -2101,90 +2121,105 @@ function Client360CommandCenter({ id }) {
 
       // TAB 3: Social Media & Corporate Feeds
       activeTab === 'Social' &&
-        jsx(Card, {
-          title: 'Social Media & Corporate Feeds',
-          sub: 'Official commercial channels, developer repositories, and external brand handles for this client.',
-          tools: jsx('button', {
-            type: 'button',
-            onClick: () => {
-              setNewSocName('');
-              setNewSocHandle('');
-              setNewSocDesc('');
-              setNewSocHref('');
-              setNewSocTone('blue');
-              setShowAddSocModal(true);
-            },
-            className: 'btn btn--sm btn--primary',
-            children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Channel'] })
-          }),
-          children: (() => {
-            const currentSocial = (lists.social?.items && lists.social.items.length)
-              ? lists.social.items
-              : (Array.isArray(client.social) && client.social.length ? client.social : []);
-            if (!currentSocial.length) {
-              return jsx('div', { style: { padding: '24px 0' }, children: jsx(EmptyState, { icon: 'globe', title: 'No social channels configured', text: 'Add official commercial channels and brand handles for this client.' }) });
-            }
-            return jsx('div', {
-              className: 'cd-social',
-              children: currentSocial.map((s) =>
-                jsxs(
-                  'div',
-                  {
-                    className: `cd-soc cd-soc--${s.tone || 'blue'}`,
-                    children: [
-                      jsxs('div', {
-                        className: 'cd-soc__top',
+        withPager(lists.social, jsx(Card, {
+          children: jsxs(Fragment, {
+            children: [
+              cdSectionToolbar(
+                'client-social-search',
+                'Search social channels…',
+                qOf('social'),
+                setQOf('social'),
+                jsx('button', {
+                  type: 'button',
+                  onClick: () => {
+                    setNewSocName('');
+                    setNewSocHandle('');
+                    setNewSocDesc('');
+                    setNewSocHref('');
+                    setNewSocTone('blue');
+                    setShowAddSocModal(true);
+                  },
+                  className: 'btn btn--sm btn--primary',
+                  children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Channel'] })
+                }),
+                false
+              ),
+              (() => {
+                const currentSocial = lists.social?.body
+                  ? (lists.social.rows || [])
+                  : (Array.isArray(client.social) ? client.social : []);
+                if (!currentSocial.length) {
+                  return jsx('div', { style: { padding: '24px 0' }, children: jsx(EmptyState, { icon: 'globe', title: 'No social channels configured', text: 'Add official commercial channels and brand handles for this client.' }) });
+                }
+                return jsx('div', {
+                  className: 'cd-social',
+                  children: currentSocial.map((s) =>
+                    jsxs(
+                      'div',
+                      {
+                        className: `cd-soc cd-soc--${s.tone || 'blue'}`,
                         children: [
-                          jsx('span', { className: 'cd-soc__ico', children: jsx(Icon, { name: s.icon || 'globe' }) }),
                           jsxs('div', {
-                            style: { display: 'flex', alignItems: 'center', gap: 8 },
+                            className: 'cd-soc__top',
                             children: [
-                              jsx(StatusPill, { kind: s.kind || 'good', children: s.status || 'Active' }),
-                              jsx('button', {
-                                type: 'button',
-                                className: 'ibtn ibtn--sm action-chip action-chip--delete',
-                                title: `Remove ${s.name}`,
-                                onClick: () => handleDeleteSocial(s),
-                                children: jsx(Icon, { name: 'trash' })
+                              jsx('span', { className: 'cd-soc__ico', children: jsx(Icon, { name: s.icon || 'globe' }) }),
+                              jsxs('div', {
+                                style: { display: 'flex', alignItems: 'center', gap: 8 },
+                                children: [
+                                  jsx(StatusPill, { kind: s.kind || 'good', children: s.status || 'Active' }),
+                                  jsx('button', {
+                                    type: 'button',
+                                    className: 'ibtn ibtn--sm action-chip action-chip--delete',
+                                    title: `Remove ${s.name}`,
+                                    onClick: () => handleDeleteSocial(s),
+                                    children: jsx(Icon, { name: 'trash' })
+                                  })
+                                ]
                               })
                             ]
+                          }),
+                          jsx('b', { className: 'cd-soc__name', children: s.name }),
+                          jsx('span', { className: 'cd-soc__handle', children: s.handle || '—' }),
+                          jsx('p', { className: 'cd-soc__desc', children: s.desc || 'No description provided' }),
+                          jsxs('a', {
+                            href: s.href || '#',
+                            target: '_blank',
+                            rel: 'noreferrer',
+                            className: 'cd-soc__cta',
+                            children: [s.cta || 'View Channel', jsx(Icon, { name: 'arrow-up-right' })]
                           })
                         ]
-                      }),
-                      jsx('b', { className: 'cd-soc__name', children: s.name }),
-                      jsx('span', { className: 'cd-soc__handle', children: s.handle || '—' }),
-                      jsx('p', { className: 'cd-soc__desc', children: s.desc || 'No description provided' }),
-                      jsxs('a', {
-                        href: s.href || '#',
-                        target: '_blank',
-                        rel: 'noreferrer',
-                        className: 'cd-soc__cta',
-                        children: [s.cta || 'View Channel', jsx(Icon, { name: 'arrow-up-right' })]
-                      })
-                    ]
-                  },
-                  s.id || s.key
-                )
-              )
-            });
-          })()
-        }),
+                      },
+                      s.id || s.key
+                    )
+                  )
+                });
+              })()
+            ]
+          })
+        })),
 
       // TAB 4: Credentials & Encrypted Server Vault
       activeTab === 'Credentials' &&
         withPager(lists.credentials, jsx(Card, {
-          title: 'Login Credentials',
-          sub: 'Login credentials (service, URL, username and password) for the client\'s cloud infrastructure, databases and deployment repos.',
-          tools: jsx('button', {
-            type: 'button', onClick: () => { setEditCredId(null); const firstSt = serviceTypes[0]; setNewCredServiceTypeId(firstSt ? String(firstSt._id) : ''); setNewCredType(firstSt ? firstSt.name : ''); setNewCredUrl(''); setNewCredUser(''); setNewCredPass(''); setNewCredNotes(''); setShowAddCredModal(true); },
-            className: 'btn btn--sm btn--primary',
-            children: jsxs('span', {
-              style: { display: 'flex', alignItems: 'center', gap: 6 },
-              children: [jsx(Icon, { name: 'plus' }), 'Add Login']
-            })
-          }),
           flush: true,
-          children: jsx('div', {
+          children: jsxs(Fragment, {
+            children: [
+              cdSectionToolbar(
+                'client-cred-search',
+                'Search logins, URL, username…',
+                qOf('credentials'),
+                setQOf('credentials'),
+                jsx('button', {
+                  type: 'button', onClick: () => { setEditCredId(null); const firstSt = serviceTypes[0]; setNewCredServiceTypeId(firstSt ? String(firstSt._id) : ''); setNewCredType(firstSt ? firstSt.name : ''); setNewCredUrl(''); setNewCredUser(''); setNewCredPass(''); setNewCredNotes(''); setShowAddCredModal(true); },
+                  className: 'btn btn--sm btn--primary',
+                  children: jsxs('span', {
+                    style: { display: 'flex', alignItems: 'center', gap: 6 },
+                    children: [jsx(Icon, { name: 'plus' }), 'Add Login']
+                  })
+                })
+              ),
+              jsx('div', {
                 className: 'table-wrap',
                 children: jsxs('table', {
                   className: 'table cd-table',
@@ -2319,20 +2354,28 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                   ]
                 })
               })
+            ]
+          })
         })),
 
       // TAB 5: Projects & Engineering Deliverables
       activeTab === 'Projects' &&
         withPager(lists.projects, jsx(Card, {
-          title: 'Projects & Engineering Deliverables',
-          sub: 'Ongoing sprints, contractual milestones and completion telemetry per project.',
-          tools: jsx('button', {
-            type: 'button', id: 'proj-add', className: 'btn btn--sm btn--primary', onClick: () => openProjModal(null),
-            children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Project'] })
-          }),
           flush: true,
-          children: jsx('div', {
-            className: 'table-wrap',
+          children: jsxs(Fragment, {
+            children: [
+              cdSectionToolbar(
+                'client-proj-search',
+                'Search projects, ID, domain, engineer…',
+                qOf('projects'),
+                setQOf('projects'),
+                jsx('button', {
+                  type: 'button', id: 'proj-add', className: 'btn btn--sm btn--primary', onClick: () => openProjModal(null),
+                  children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Project'] })
+                })
+              ),
+              jsx('div', {
+                className: 'table-wrap',
             children: jsxs('table', {
               className: 'table cd-table',
               id: 'proj-table',
@@ -2416,6 +2459,8 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
               ]
             })
           })
+            ]
+          })
         })),
 
       // TAB: Project-wise Complaints
@@ -2440,50 +2485,55 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                 })
               }),
               withPager(lists.complaints, jsx(Card, {
-                title: 'Project-wise Complaints Register',
-                sub: `Showing ${lists.complaints.rows.length} complaint${lists.complaints.rows.length === 1 ? '' : 's'} · ${cmpKpis.urgentHigh || 0} high/urgent active.`,
-                tools: jsxs('div', {
-                  style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
-                  children: [
-                    jsxs('select', {
-                      className: 'select',
-                      id: 'cmp-project-filter',
-                      value: cmpProjFilter,
-                      onChange: (e) => setCmpProjFilter(e.target.value),
-                      style: { height: 34, width: 185 },
-                      children: [
-                        jsx('option', { value: 'all', children: 'All projects' }),
-                        ...projects.map((p) => jsx('option', { value: p.id, children: p.title }, p.id))
-                      ]
-                    }),
-                    jsxs('select', {
-                      className: 'select',
-                      id: 'cmp-status-filter',
-                      value: cmpStatusFilter,
-                      onChange: (e) => setCmpStatusFilter(e.target.value),
-                      style: { height: 34, width: 140 },
-                      children: ['All', 'Open', 'In Progress', 'Resolved', 'Closed'].map((s) => jsx('option', { value: s, children: s === 'All' ? 'All statuses' : s }, s))
-                    }),
-                    jsxs('select', {
-                      className: 'select',
-                      id: 'cmp-priority-filter',
-                      value: cmpPriorityFilter,
-                      onChange: (e) => setCmpPriorityFilter(e.target.value),
-                      style: { height: 34, width: 140 },
-                      children: ['All', 'Urgent', 'High', 'Medium', 'Low'].map((p) => jsx('option', { value: p, children: p === 'All' ? 'All priorities' : p }, p))
-                    }),
-                    jsx('button', {
-                      type: 'button',
-                      id: 'cmp-add',
-                      className: 'btn btn--sm btn--primary',
-                      onClick: () => openCmpModal(null),
-                      children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Log Complaint'] })
-                    })
-                  ]
-                }),
                 flush: true,
-                children: jsx('div', {
-                  className: 'table-wrap',
+                children: jsxs(Fragment, {
+                  children: [
+                    cdSectionToolbar(
+                      'client-cmp-search',
+                      'Search complaints, ID, project…',
+                      qOf('complaints'),
+                      setQOf('complaints'),
+                      jsxs(Fragment, {
+                        children: [
+                          jsxs('select', {
+                            className: 'select',
+                            id: 'cmp-project-filter',
+                            value: cmpProjFilter,
+                            onChange: (e) => setCmpProjFilter(e.target.value),
+                            style: { height: 34, width: 185 },
+                            children: [
+                              jsx('option', { value: 'all', children: 'All projects' }),
+                              ...projects.map((p) => jsx('option', { value: p.id, children: p.title }, p.id))
+                            ]
+                          }),
+                          jsxs('select', {
+                            className: 'select',
+                            id: 'cmp-status-filter',
+                            value: cmpStatusFilter,
+                            onChange: (e) => setCmpStatusFilter(e.target.value),
+                            style: { height: 34, width: 140 },
+                            children: ['All', 'Open', 'In Progress', 'Resolved', 'Closed'].map((s) => jsx('option', { value: s, children: s === 'All' ? 'All statuses' : s }, s))
+                          }),
+                          jsxs('select', {
+                            className: 'select',
+                            id: 'cmp-priority-filter',
+                            value: cmpPriorityFilter,
+                            onChange: (e) => setCmpPriorityFilter(e.target.value),
+                            style: { height: 34, width: 140 },
+                            children: ['All', 'Urgent', 'High', 'Medium', 'Low'].map((p) => jsx('option', { value: p, children: p === 'All' ? 'All priorities' : p }, p))
+                          }),
+                          jsx('button', {
+                            type: 'button',
+                            id: 'cmp-add',
+                            className: 'btn btn--sm btn--primary',
+                            onClick: () => openCmpModal(null),
+                            children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Log Complaint'] })
+                          })
+                        ]
+                      })
+                    ),
+                    jsx('div', {
+                      className: 'table-wrap',
                   children: jsxs('table', {
                     className: 'table cd-table',
                     id: 'cmp-table',
@@ -2572,6 +2622,8 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                     ]
                   })
                 })
+                  ]
+                })
               }))
             ]
           });
@@ -2580,33 +2632,34 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
       // TAB 6: Invoices & Statutory Demands
       activeTab === 'Invoices' &&
         withPager(lists.invoices, (() => {
-          const rawRows = (lists.invoices && Array.isArray(lists.invoices.rows) && lists.invoices.rows.length) ? lists.invoices.rows : (client.invoices || []);
-          const allInv = rawRows.map((i) => ({ ...i, totalAmount: Number(i.totalAmount ?? i.amount ?? i.total ?? 0) }));
-          const shownInv = invProjFilter === 'all' ? allInv : invProjFilter === 'none' ? allInv.filter((i) => !i.projectId) : allInv.filter((i) => i.projectId === invProjFilter);
-          const shownTotal = shownInv.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
           return jsx(Card, {
-            title: 'Invoices & Statutory Demands',
-            sub: `State-compliant tax invoices grouped by project. Showing ${shownInv.length} invoice${shownInv.length === 1 ? '' : 's'} · ${fmtINR(shownTotal)}.`,
-            tools: jsxs('div', {
-              style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
-              children: [
-                jsxs('select', {
-                  className: 'select', id: 'inv-project-filter', value: invProjFilter, onChange: (e) => setInvProjFilter(e.target.value), style: { height: 34, width: 210 },
-                  children: [
-                    jsx('option', { value: 'all', children: 'All projects' }),
-                    ...projects.map((p) => jsx('option', { value: p.id, children: p.title }, p.id)),
-                    jsx('option', { value: 'none', children: 'Unassigned' })
-                  ]
-                }),
-                jsx('a', {
-                  href: '/finance/invoices', className: 'btn btn--sm btn--primary',
-                  children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Create Invoice'] })
-                })
-              ]
-            }),
             flush: true,
-            children: jsx('div', {
-              className: 'table-wrap',
+            children: jsxs(Fragment, {
+              children: [
+                cdSectionToolbar(
+                  'client-inv-search',
+                  'Search invoices, number, project…',
+                  qOf('invoices'),
+                  setQOf('invoices'),
+                  jsxs(Fragment, {
+                    children: [
+                      jsxs('select', {
+                        className: 'select', id: 'inv-project-filter', value: invProjFilter, onChange: (e) => setInvProjFilter(e.target.value), style: { height: 34, width: 210 },
+                        children: [
+                          jsx('option', { value: 'all', children: 'All projects' }),
+                          ...projects.map((p) => jsx('option', { value: p.id, children: p.title }, p.id)),
+                          jsx('option', { value: 'none', children: 'Unassigned' })
+                        ]
+                      }),
+                      jsx('a', {
+                        href: '/finance/invoices', className: 'btn btn--sm btn--primary',
+                        children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Create Invoice'] })
+                      })
+                    ]
+                  })
+                ),
+                jsx('div', {
+                  className: 'table-wrap',
               children: jsxs('table', {
                 className: 'table cd-table',
                 id: 'inv-table',
@@ -2656,16 +2709,24 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                 ]
               })
             })
+            ]
+          })
           });
         })()),
 
       // TAB 7: Transaction History
       activeTab === 'Payments' &&
         withPager(lists.payments, jsx(Card, {
-          title: 'Transaction History',
-          sub: 'Invoice settlements, monthly billing payments, bank transfers (RTGS / NEFT / SWIFT), and UTR references.',
           flush: true,
-          children: jsx('div', {
+          children: jsxs(Fragment, {
+            children: [
+              cdSectionToolbar(
+                'client-txn-search',
+                'Search receipt ID, channel, UTR…',
+                qOf('payments'),
+                setQOf('payments')
+              ),
+              jsx('div', {
                 className: 'table-wrap',
                 children: jsxs('table', {
                   className: 'table cd-table',
@@ -2709,6 +2770,8 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                   ]
                 })
               })
+            ]
+          })
         })),
 
       // TAB 8: Client Expenses Ledger
@@ -2717,33 +2780,32 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
           const expKpis = lists.expenses.kpis || { totalAmount: 0, count: 0, filteredAmount: 0, filteredCount: 0, categories: [] };
           const expCats = Array.isArray(expKpis.categories) ? expKpis.categories : [];
           return jsx(Card, {
-            title: 'Client Expenses',
-            sub: `Client-tagged operating expenses linked to ${client.company || client.name || 'this client'}. Showing ${expKpis.filteredCount || 0} expense${expKpis.filteredCount === 1 ? '' : 's'} · ${fmtINR(expKpis.filteredAmount || 0)}.`,
-            tools: jsxs('div', {
-              style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
-              children: [
-                jsxs('select', {
-                  className: 'select',
-                  id: 'client-exp-category',
-                  value: expCategory,
-                  onChange: (e) => setExpCategory(e.target.value),
-                  style: { height: 34, width: 170 },
-                  children: ['All', ...expCats].map((opt) => jsx('option', { value: opt, children: opt === 'All' ? 'All categories' : opt }, opt))
-                }),
-                jsx('a', {
-                  href: '/accounts/expenses',
-                  className: 'btn btn--sm btn--primary',
-                  children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Record Expense'] })
-                })
-              ]
-            }),
             flush: true,
-            children: jsxs('div', {
+            children: jsxs(Fragment, {
               children: [
-                jsx('div', {
-                  style: { padding: '0 18px 12px' },
-                  children: jsx(SearchInput, { id: 'client-exp-search', placeholder: 'Search expense, category, notes…', value: expQuery, onChange: setExpQuery })
-                }),
+                cdSectionToolbar(
+                  'client-exp-search',
+                  'Search expense, category, notes…',
+                  expQuery,
+                  setExpQuery,
+                  jsxs(Fragment, {
+                    children: [
+                      jsxs('select', {
+                        className: 'select',
+                        id: 'client-exp-category',
+                        value: expCategory,
+                        onChange: (e) => setExpCategory(e.target.value),
+                        style: { height: 34, width: 170 },
+                        children: ['All', ...expCats].map((opt) => jsx('option', { value: opt, children: opt === 'All' ? 'All categories' : opt }, opt))
+                      }),
+                      jsx('a', {
+                        href: '/accounts/expenses',
+                        className: 'btn btn--sm btn--primary',
+                        children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Record Expense'] })
+                      })
+                    ]
+                  })
+                ),
                 jsx('div', {
                   className: 'table-wrap',
                   children: jsxs('table', {
@@ -2755,7 +2817,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                           children: [
                             jsx('th', { className: 'col-sno', children: 'S NO' }),
                             jsx('th', { children: 'Date' }),
-                            jsx('th', { children: 'Purpose' }),
+                            jsx('th', { children: 'Description' }),
                             jsx('th', { children: 'Category' }),
                             jsx('th', { children: 'Payment Mode' }),
                             jsx('th', { children: 'Branch' }),
@@ -2843,18 +2905,23 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
               })
             }),
             jsx(Card, {
-              title: 'Monthly Payment Schedule',
-              sub: billing.kpis ? `${billing.kpis.months} month${billing.kpis.months === 1 ? '' : 's'} · Total ${fmtINR(billing.kpis.totalValue)} · Paid ${fmtINR(billing.kpis.totalPaid)} · Pending ${fmtINR(billing.kpis.totalPending)}` : 'Month-by-month billing generated from the agreement period.',
-              tools: jsxs('div', {
-                style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
-                children: [
-                  jsxs('select', { className: 'select', id: 'bill-filter', value: billStatus, onChange: (e) => setBillStatus(e.target.value), style: { height: 34, width: 140 }, children: ['All', 'Pending', 'Paid'].map((s) => jsx('option', { value: s, children: s === 'All' ? 'All statuses' : s }, s)) }),
-                  jsx('button', { type: 'button', id: 'bill-add', className: 'btn btn--sm btn--primary', onClick: () => { setFormErr(''); setBillModal({ month: '', baseAmount: billForm.amount || 0, dueDate: '', notes: '' }); }, children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Month'] }) })
-                ]
-              }),
               flush: true,
-              children: jsx('div', {
-                className: 'table-wrap',
+              children: jsxs(Fragment, {
+                children: [
+                  cdSectionToolbar(
+                    'client-bill-search',
+                    'Search month, due date, status…',
+                    qOf('billing'),
+                    setQOf('billing'),
+                    jsxs(Fragment, {
+                      children: [
+                        jsxs('select', { className: 'select', id: 'bill-filter', value: billStatus, onChange: (e) => setBillStatus(e.target.value), style: { height: 34, width: 140 }, children: ['All', 'Pending', 'Paid'].map((s) => jsx('option', { value: s, children: s === 'All' ? 'All statuses' : s }, s)) }),
+                        jsx('button', { type: 'button', id: 'bill-add', className: 'btn btn--sm btn--primary', onClick: () => { setFormErr(''); setBillModal({ month: '', baseAmount: billForm.amount || 0, dueDate: '', notes: '' }); }, children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Month'] }) })
+                      ]
+                    })
+                  ),
+                  jsx('div', {
+                    className: 'table-wrap',
                 children: jsxs('table', {
                   className: 'table cd-table', id: 'bill-table',
                   children: [
@@ -2890,6 +2957,8 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                   ]
                 })
               })
+              ]
+            })
             }),
             billing.pager ? jsx('div', { className: 'pager-slot', children: billing.pager }) : null
           ]
@@ -2918,18 +2987,24 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                 })
               }),
               withPager(lists.estimations, jsx(Card, {
-                title: 'Project-wise Cost Entries',
-                sub: `${estKpis.count || 0} estimated project${estKpis.count === 1 ? '' : 's'} · One estimation entry per project.`,
-                tools: jsx('button', {
-                  type: 'button',
-                  id: 'est-add',
-                  className: 'btn btn--sm btn--primary',
-                  onClick: () => openEstModal(null),
-                  children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Estimation'] })
-                }),
                 flush: true,
-                children: jsx('div', {
-                  className: 'table-wrap',
+                children: jsxs(Fragment, {
+                  children: [
+                    cdSectionToolbar(
+                      'client-est-search',
+                      'Search project estimation, notes…',
+                      qOf('estimations'),
+                      setQOf('estimations'),
+                      jsx('button', {
+                        type: 'button',
+                        id: 'est-add',
+                        className: 'btn btn--sm btn--primary',
+                        onClick: () => openEstModal(null),
+                        children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Estimation'] })
+                      })
+                    ),
+                    jsx('div', {
+                      className: 'table-wrap',
                   children: jsxs('table', {
                     className: 'table cd-table',
                     id: 'est-table',
@@ -3012,6 +3087,8 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                     ]
                   })
                 })
+                  ]
+                })
               }))
             ]
           });
@@ -3057,11 +3134,17 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                 })
               }),
               withPager(lists.pnl, jsx(Card, {
-                title: 'Project-wise P/L & Estimation Breakdown',
-                sub: 'Per-project inward collected vs. allocated client expenses vs. estimation & balance due.',
                 flush: true,
-                children: jsx('div', {
-                  className: 'table-wrap',
+                children: jsxs(Fragment, {
+                  children: [
+                    cdSectionToolbar(
+                      'client-pnl-search',
+                      'Search project or P/L row…',
+                      qOf('pnl'),
+                      setQOf('pnl')
+                    ),
+                    jsx('div', {
+                      className: 'table-wrap',
                   children: jsxs('table', {
                     className: 'table cd-table',
                     id: 'client-pnl-table',
@@ -3113,6 +3196,8 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                     ]
                   })
                 })
+                  ]
+                })
               }))
             ]
           });
@@ -3121,13 +3206,20 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
       // TAB 9: Contracts & Document Repository
       activeTab === 'Documents' &&
         withPager(lists.documents, jsx(Card, {
-          title: 'Contracts & Document Repository',
-          sub: 'Executed Master Services Agreements (MSA), Statements of Work (SOW), and NDA legal documents.',
-          tools: jsx('button', {
-            type: 'button', id: 'doc-add', className: 'btn btn--sm btn--primary', onClick: () => openDocModal(null),
-            children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'upload' }), 'Upload Documents / Add Contract'] })
-          }),
-          children: lists.documents.rows.length
+          children: jsxs(Fragment, {
+            children: [
+              cdSectionToolbar(
+                'client-doc-search',
+                'Search documents, contract, type…',
+                qOf('documents'),
+                setQOf('documents'),
+                jsx('button', {
+                  type: 'button', id: 'doc-add', className: 'btn btn--sm btn--primary', onClick: () => openDocModal(null),
+                  children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'upload' }), 'Upload Documents / Add Contract'] })
+                }),
+                false
+              ),
+              lists.documents.rows.length
             ? jsx('div', {
                 className: 'cd-social',
                 id: 'doc-grid',
@@ -3157,6 +3249,8 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                 })
               })
             : jsx(EmptyState, { icon: 'note', title: 'No legal documents uploaded', text: 'Upload signed MSAs, Statements of Work, and Letter of Undertakings.' })
+            ]
+          })
         })),
 
       // MODAL: Edit Profile
@@ -4046,7 +4140,7 @@ jsx('td', { className: 'col-sno', children: jsx('span', { className: `sno-pill $
                 children: [
                   ['Type', viewExpense.expenseType || 'Client'],
                   ['Client', viewExpense.clientName || client.company || client.name || '—'],
-                  ['Purpose', viewExpense.purpose || viewExpense.name || '—'],
+                  ['Description', viewExpense.purpose || viewExpense.name || '—'],
                   ['Category', viewExpense.category || '—'],
                   ['Amount', fmtINR(viewExpense.amount || 0)],
                   ['Date', viewExpense.date || '—'],

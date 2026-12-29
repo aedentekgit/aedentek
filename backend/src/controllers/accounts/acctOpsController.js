@@ -218,6 +218,13 @@ export const createExpense = async (req, res, next) => {
     if (titleInfo.error) {
       return res.status(400).json({ success: false, message: titleInfo.error });
     }
+    const cleanHexColor = (val) => {
+      const s = String(val || '').trim();
+      if (!s) return '';
+      const norm = s.startsWith('#') ? s : `#${s}`;
+      return /^#[0-9a-fA-F]{6}$/.test(norm) ? norm.toLowerCase() : '';
+    };
+
     const expense = await Expense.create({
       ...body,
       expenseType,
@@ -226,6 +233,7 @@ export const createExpense = async (req, res, next) => {
       ...party,
       categoryId: catDoc ? catDoc._id : null,
       category: catLabel,
+      color: cleanHexColor(body.color),
       accountCode: body.accountCode || catDoc?.accountCode || '5000'
     });
     await syncExpenseJournal(expense);
@@ -259,9 +267,14 @@ export const updateExpense = async (req, res, next) => {
       }
       req.body.branch = branchRes.branch;
     }
-    const allowed = ['name', 'purpose', 'description', 'expenseType', 'clientId', 'clientName', 'staffId', 'staffName', 'staffRole', 'category', 'categoryId', 'amount', 'paymentMode', 'branch', 'date', 'notes', 'accountCode', 'attachments'];
+    const allowed = ['name', 'purpose', 'description', 'expenseType', 'clientId', 'clientName', 'staffId', 'staffName', 'staffRole', 'category', 'categoryId', 'amount', 'paymentMode', 'branch', 'date', 'color', 'notes', 'accountCode', 'attachments'];
     for (const field of allowed) {
       if (req.body?.[field] !== undefined) expense[field] = req.body[field];
+    }
+    if (req.body?.color !== undefined) {
+      const s = String(req.body.color || '').trim();
+      const norm = s ? (s.startsWith('#') ? s : `#${s}`) : '';
+      expense.color = /^#[0-9a-fA-F]{6}$/.test(norm) ? norm.toLowerCase() : '';
     }
     if (req.body?.categoryId !== undefined || req.body?.category !== undefined) {
       const catDoc = await resolveCategoryRef(ExpenseCategory, {

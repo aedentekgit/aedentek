@@ -662,13 +662,20 @@ const billingKpis = (client) => {
   };
 };
 
-// GET /:id/billing?status=&page=&limit=
+const filterRowsByQuery = (rows, q, fields) => {
+  const needle = String(q || '').trim().toLowerCase();
+  if (!needle || !Array.isArray(rows)) return rows;
+  return rows.filter((row) => fields.some((f) => String(row?.[f] ?? '').toLowerCase().includes(needle)));
+};
+
+// GET /:id/billing?status=&q=&page=&limit=
 export const getBilling = async (req, res, next) => {
   try {
     const client = await findClient(req.params.id);
     if (!client) return bad(res, 'Client not found', 404);
     let rows = (client.monthlySchedule || []).map((x) => x.toObject());
     if (req.query.status && req.query.status !== 'All') rows = rows.filter((x) => x.status === req.query.status);
+    rows = filterRowsByQuery(rows, req.query.q, ['month', 'dueDate', 'paidDate', 'status', 'notes']);
     return res.json({
       success: true, data: rows, kpis: billingKpis(client),
       settings: client.monthlyBilling ? client.monthlyBilling.toObject() : {},
@@ -1552,13 +1559,15 @@ export const getClientList = async (req, res, next) => {
     }
     if (key === 'projectEstimations') {
       const estRes = await buildEstimationRows(client);
-      return res.json({ success: true, data: estRes.rows, total: estRes.rows.length, kpis: estRes.kpis });
+      const rows = filterRowsByQuery(estRes.rows, req.query.q, ['projectTitle', 'projectStatus', 'gstMode', 'notes']);
+      return res.json({ success: true, data: rows, total: rows.length, kpis: estRes.kpis });
     }
     if (key === 'pnl') {
       const pnlRes = await buildClientPnlReport(client, req.user, {
         branch: req.query.branch
       });
-      return res.json({ success: true, data: pnlRes.rows, total: pnlRes.rows.length, kpis: pnlRes.kpis });
+      const rows = filterRowsByQuery(pnlRes.rows, req.query.q, ['title', 'sub', 'status']);
+      return res.json({ success: true, data: rows, total: rows.length, kpis: pnlRes.kpis });
     }
     if (key === 'complaints') {
       const cmpRes = buildComplaintRows(client, {
@@ -1566,7 +1575,8 @@ export const getClientList = async (req, res, next) => {
         status: qstr(req.query.status),
         priority: qstr(req.query.priority)
       });
-      return res.json({ success: true, data: cmpRes.rows, total: cmpRes.rows.length, kpis: cmpRes.kpis });
+      const rows = filterRowsByQuery(cmpRes.rows, req.query.q, ['complaintNo', 'projectTitle', 'title', 'category', 'reportedBy', 'priority', 'status', 'notes']);
+      return res.json({ success: true, data: rows, total: rows.length, kpis: cmpRes.kpis });
     }
     if (key === 'payments') {
       const direct = (client.payments || []).map((x) => (x.toObject ? x.toObject() : { ...x }));
@@ -1603,7 +1613,8 @@ export const getClientList = async (req, res, next) => {
         });
       }
       txns.sort((a, b) => String(b.paymentDate || '').localeCompare(String(a.paymentDate || '')));
-      return res.json({ success: true, data: txns, total: txns.length });
+      const filteredTxns = filterRowsByQuery(txns, req.query.q, ['receiptId', 'paymentDate', 'paymentChannel', 'bankReference']);
+      return res.json({ success: true, data: filteredTxns, total: filteredTxns.length });
     }
     let rows = (client[key] || []).map((x) => (x.toObject ? x.toObject() : x));
     if (key === 'invoices') {
@@ -1616,6 +1627,14 @@ export const getClientList = async (req, res, next) => {
         rows = req.query.projectId === 'none' ? rows.filter((x) => !x.projectId) : rows.filter((x) => x.projectId === req.query.projectId);
       }
     }
+    const QUERY_FIELDS = {
+      social: ['name', 'handle', 'desc', 'href', 'status'],
+      credentials: ['serviceType', 'type', 'service', 'url', 'username', 'notes'],
+      projects: ['id', 'title', 'description', 'domain', 'leadEngineer', 'status'],
+      invoices: ['invoiceNumber', 'projectName', 'taxMode', 'status', 'paymentMode'],
+      documents: ['name', 'category', 'type', 'notes']
+    };
+    if (QUERY_FIELDS[key]) rows = filterRowsByQuery(rows, req.query.q, QUERY_FIELDS[key]);
     if (key === 'documents') rows = rows.map(({ data, ...rest }) => ({ ...rest, hasFile: !!data })); // never ship file bytes in a list
     return res.json({ success: true, data: rows, total: rows.length });
   } catch (e) { return next(e); }

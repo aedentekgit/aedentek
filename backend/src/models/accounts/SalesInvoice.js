@@ -52,6 +52,7 @@ const salesInvoiceSchema = new mongoose.Schema({
     index: true
   },
   branch: { type: String, default: 'All Branches', index: true },
+  color: { type: String, default: '', trim: true },
   notes: { type: String, default: '' },
   attachments: { type: [attachmentSubSchema], default: [] }
 }, { timestamps: true });

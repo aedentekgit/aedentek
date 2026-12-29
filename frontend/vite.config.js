@@ -1,5 +1,10 @@
 import { defineConfig } from 'vite';
+import fs from 'fs';
 import path from 'path';
+
+const BUILD_TIME = Date.now();
+const BUILD_VERSION = BUILD_TIME.toString(36);
+const BUILD_DATE = new Date(BUILD_TIME).toISOString();
 
 export default defineConfig({
   root: '.',
@@ -31,6 +36,10 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
+        target: process.env.VITE_API_TARGET || 'http://localhost:5001',
+        changeOrigin: true,
+      },
+      '/version.json': {
         target: process.env.VITE_API_TARGET || 'http://localhost:5001',
         changeOrigin: true,
       },
@@ -79,6 +88,25 @@ export default defineConfig({
           }
           next();
         });
+      },
+    },
+    {
+      name: 'aedentek-version-plugin',
+      transformIndexHtml(html) {
+        if (html.includes('name="app-build"')) return html;
+        return html.replace(
+          '</head>',
+          `  <meta name="app-build" content="${BUILD_VERSION}" />\n  <meta name="app-build-time" content="${BUILD_TIME}" />\n</head>`
+        );
+      },
+      closeBundle() {
+        const distDir = path.resolve('dist');
+        if (fs.existsSync(distDir)) {
+          fs.writeFileSync(
+            path.join(distDir, 'version.json'),
+            JSON.stringify({ version: BUILD_VERSION, buildTime: BUILD_TIME, buildDate: BUILD_DATE }, null, 2)
+          );
+        }
       },
     },
   ],

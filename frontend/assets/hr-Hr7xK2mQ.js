@@ -413,7 +413,7 @@ function HrTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, empty
   let tableHead = Array.isArray(head) ? [...head] : head;
   const hasHead = Array.isArray(tableHead) && tableHead.length > 0;
   const hasSno = (hasHead && (tableHead[0] === 'S No' || tableHead[0] === 'S NO' || tableHead[0] === '#')) ||
-                 (headNode && headNode.props && Array.isArray(headNode.props.children) && headNode.props.children[0]?.key === 'sno');
+    (headNode && headNode.props && Array.isArray(headNode.props.children) && headNode.props.children[0]?.key === 'sno');
 
   // Auto-detect if renderRow produces more cells than head (e.g. actions column omitted in head)
   if (hasHead && rows && rows.length > 0 && typeof renderRow === 'function') {
@@ -426,7 +426,7 @@ function HrTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, empty
       if (cells.length > expectedCount && !tableHead.some((h) => typeof h === 'string' && /action/i.test(h))) {
         tableHead.push('Actions');
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   let theadElement = headNode;
@@ -434,9 +434,9 @@ function HrTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, empty
     const theadChildren = hasSno
       ? tableHead.map((h) => jsx('th', { key: h, style: { textAlign: 'center' }, children: h }))
       : [
-          jsx('th', { key: 'sno', style: { width: 56, minWidth: 56, maxWidth: 56, textAlign: 'center', paddingLeft: 8, paddingRight: 8 }, children: 'S No' }),
-          ...tableHead.map((h) => jsx('th', { key: h, style: { textAlign: 'center' }, children: h }))
-        ];
+        jsx('th', { key: 'sno', style: { width: 56, minWidth: 56, maxWidth: 56, textAlign: 'center', paddingLeft: 8, paddingRight: 8 }, children: 'S No' }),
+        ...tableHead.map((h) => jsx('th', { key: h, style: { textAlign: 'center' }, children: h }))
+      ];
     theadElement = jsx('tr', { children: theadChildren });
   } else if (headNode && !hasSno && headNode.props && Array.isArray(headNode.props.children)) {
     const snoTh = jsx('th', { key: 'sno', style: { width: 56, minWidth: 56, maxWidth: 56, textAlign: 'center', paddingLeft: 8, paddingRight: 8 }, children: 'S No' });
@@ -460,27 +460,27 @@ function HrTable({ head, headNode, rows, renderRow, emptyTitle, emptyText, empty
           children: !rows.length
             ? [jsx('tr', { key: 'empty', className: 'cd-empty-row', children: jsx('td', { colSpan: colCount, className: 'cd-empty-td', children: jsx(EmptyState, loading ? { icon: 'clock', title: 'Loading…', text: loadingText || 'Fetching the latest records.' } : { icon: emptyIcon || 'search', title: emptyTitle || 'Nothing to show yet', text: emptyText || '' }) }) })]
             : rows.map((row, i) => {
-            const trNode = renderRow(row, i);
-            if (!hasSno && trNode && trNode.props) {
-              const existingChildren = Array.isArray(trNode.props.children) ? trNode.props.children : [trNode.props.children];
-              const snoTd = jsx('td', {
-                key: 'sno-' + i,
-                style: { width: 56, minWidth: 56, maxWidth: 56, textAlign: 'center', paddingLeft: 8, paddingRight: 8, verticalAlign: 'middle' },
-                children: jsx('span', {
-                  className: `sno-pill ${i + offset < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`,
-                  children: i + offset + 1
-                })
-              });
-              return {
-                ...trNode,
-                props: {
-                  ...trNode.props,
-                  children: [snoTd, ...existingChildren]
-                }
-              };
-            }
-            return trNode;
-          })
+              const trNode = renderRow(row, i);
+              if (!hasSno && trNode && trNode.props) {
+                const existingChildren = Array.isArray(trNode.props.children) ? trNode.props.children : [trNode.props.children];
+                const snoTd = jsx('td', {
+                  key: 'sno-' + i,
+                  style: { width: 56, minWidth: 56, maxWidth: 56, textAlign: 'center', paddingLeft: 8, paddingRight: 8, verticalAlign: 'middle' },
+                  children: jsx('span', {
+                    className: `sno-pill ${i + offset < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`,
+                    children: i + offset + 1
+                  })
+                });
+                return {
+                  ...trNode,
+                  props: {
+                    ...trNode.props,
+                    children: [snoTd, ...existingChildren]
+                  }
+                };
+              }
+              return trNode;
+            })
         })
       ]
     })
@@ -714,26 +714,26 @@ const HR_MODULE_CONFIG = {
         return /^[0-9a-f]{6}$/.test(s) ? `#${s}` : s;
       };
       return {
-      logo: values.logo || '',
-      themeColor: cleanHex(values.themeColor),
-      secondaryColor: cleanHex(values.secondaryColor),
-      themeMode: values.themeMode || '',
-      themeType: values.themeType || '',
-      headerFont: values.headerFont || '',
-      paragraphFont: values.paragraphFont || '',
-      showThemeToggle: Boolean(values.showThemeToggle),
-      name: values.name.trim(),
-      city: (values.city || '').trim(),
-      manager: (values.manager || '').trim(),
-      phone: (values.phone || '').trim(),
-      email: (values.email || '').trim(),
-      ipRestrictionMode: values.ipRestrictionMode || 'disabled',
-      allowedIps: Array.isArray(values.allowedIps)
-        ? values.allowedIps
-        : String(values.allowedIps || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean),
-      address: (values.address || '').trim(),
-      status: values.status || 'Active',
-      isDefault: Boolean(values.isDefault)
+        logo: values.logo || '',
+        themeColor: cleanHex(values.themeColor),
+        secondaryColor: cleanHex(values.secondaryColor),
+        themeMode: values.themeMode || '',
+        themeType: values.themeType || '',
+        headerFont: values.headerFont || '',
+        paragraphFont: values.paragraphFont || '',
+        showThemeToggle: Boolean(values.showThemeToggle),
+        name: values.name.trim(),
+        city: (values.city || '').trim(),
+        manager: (values.manager || '').trim(),
+        phone: (values.phone || '').trim(),
+        email: (values.email || '').trim(),
+        ipRestrictionMode: values.ipRestrictionMode || 'disabled',
+        allowedIps: Array.isArray(values.allowedIps)
+          ? values.allowedIps
+          : String(values.allowedIps || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean),
+        address: (values.address || '').trim(),
+        status: values.status || 'Active',
+        isDefault: Boolean(values.isDefault)
       };
     },
     kpis: (k) => [
@@ -786,10 +786,10 @@ const HR_MODULE_CONFIG = {
               jsx('span', { className: `branch-ip-badge branch-ip-badge--${tone}`, children: modeLabel }),
               ips.length
                 ? jsxs('span', {
-                    className: 'branch-ip-list',
-                    title: ips.join(', '),
-                    children: [ips[0], ips.length > 1 ? ` +${ips.length - 1}` : '']
-                  })
+                  className: 'branch-ip-list',
+                  title: ips.join(', '),
+                  children: [ips[0], ips.length > 1 ? ` +${ips.length - 1}` : '']
+                })
                 : jsx('span', { className: 'faint', children: 'No IP set' })
             ]
           });
@@ -817,7 +817,6 @@ const HR_MODULE_CONFIG = {
     cardTitle: 'Leave type catalogue',
     cardSub: 'Quotas, paid status and branch scope for every leave type.',
     formTitle: 'Add leave type',
-    formSub: 'Paid types draw from the monthly and annual quota.',
     needsStaff: false,
     initial: () => ({
       name: '',
@@ -831,7 +830,7 @@ const HR_MODULE_CONFIG = {
       textField('name', 'Leave type name', { required: true, placeholder: 'Casual Leave' }),
       numberField('monthlyQuota', 'Monthly quota', 'main'),
       numberField('annualQuota', 'Annual quota', 'main'),
-      { name: 'paid', label: 'Paid leave', type: 'toggle', onText: 'Paid', offText: 'Unpaid', description: 'Days taken on this leave type are paid in payroll.' },
+      { name: 'paid', label: 'Paid leave', type: 'toggle', onText: 'Paid', offText: 'Unpaid' },
       { name: 'branch', label: 'Branch scope', type: 'branch' },
       { name: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] }
     ],
@@ -1340,24 +1339,24 @@ function GenericHrModule({ config }) {
           }),
           chips.length
             ? jsx('div', {
-                className: 'ip-list-field__chips',
-                children: chips.map((ipEntry) =>
-                  jsxs('span', {
-                    className: 'ip-chip',
-                    key: ipEntry,
-                    children: [
-                      jsx('code', { children: ipEntry }),
-                      jsx('button', {
-                        type: 'button',
-                        className: 'ip-chip__remove',
-                        'aria-label': `Remove IP ${ipEntry}`,
-                        onClick: () => removeChip(ipEntry),
-                        children: '×'
-                      })
-                    ]
-                  })
-                )
-              })
+              className: 'ip-list-field__chips',
+              children: chips.map((ipEntry) =>
+                jsxs('span', {
+                  className: 'ip-chip',
+                  key: ipEntry,
+                  children: [
+                    jsx('code', { children: ipEntry }),
+                    jsx('button', {
+                      type: 'button',
+                      className: 'ip-chip__remove',
+                      'aria-label': `Remove IP ${ipEntry}`,
+                      onClick: () => removeChip(ipEntry),
+                      children: '×'
+                    })
+                  ]
+                })
+              )
+            })
             : null,
           jsx('small', {
             className: 'faint ip-list-field__hint',
@@ -1478,11 +1477,11 @@ function GenericHrModule({ config }) {
               }),
               validHex
                 ? jsx('button', {
-                    type: 'button',
-                    className: 'btn btn--sm btn--ghost',
-                    onClick: () => setValue(field.name, ''),
-                    children: 'Use default'
-                  })
+                  type: 'button',
+                  className: 'btn btn--sm btn--ghost',
+                  onClick: () => setValue(field.name, ''),
+                  children: 'Use default'
+                })
                 : null
             ]
           }),
@@ -1542,9 +1541,9 @@ function GenericHrModule({ config }) {
       jsx(KpiRow, { items: config.kpis(kpiData) }),
       error
         ? jsx('div', {
-            className: 'hr-banner hr-banner--bad',
-            children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
-          })
+          className: 'hr-banner hr-banner--bad',
+          children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
+        })
         : null,
       jsxs('div', {
         className: 'st-grid hr-split',
@@ -1554,11 +1553,11 @@ function GenericHrModule({ config }) {
             sub: config.formSub,
             tools: editingId
               ? jsx('button', {
-                  type: 'button',
-                  className: 'btn btn--sm btn--ghost',
-                  onClick: resetForm,
-                  children: 'Cancel edit'
-                })
+                type: 'button',
+                className: 'btn btn--sm btn--ghost',
+                onClick: resetForm,
+                children: 'Cancel edit'
+              })
               : null,
             children: jsxs('form', {
               noValidate: true,
@@ -1595,11 +1594,11 @@ function GenericHrModule({ config }) {
                   children: [
                     editingId
                       ? jsx('button', {
-                          type: 'button',
-                          className: 'btn btn--ghost',
-                          onClick: resetForm,
-                          children: 'Discard'
-                        })
+                        type: 'button',
+                        className: 'btn btn--ghost',
+                        onClick: resetForm,
+                        children: 'Discard'
+                      })
                       : null,
                     jsx('button', {
                       type: 'submit',
@@ -1616,13 +1615,14 @@ function GenericHrModule({ config }) {
             title: config.cardTitle,
             sub: `${total} record${total === 1 ? '' : 's'}`,
             flush: true,
-            children: jsxs('div', { children: [
-              jsx(HrToolbar, {
-                children: config.toolbarExtra
-                  ? [jsx(SearchInput, { key: 'q', value: query, onChange: setQuery, placeholder: 'Search…' }), jsx('span', { key: 'x', className: 'hr-toolbar__extra', children: config.toolbarExtra(kpiData, rows) })]
-                  : jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search…' })
-              }),
-              jsx(HrTable, {
+            children: jsxs('div', {
+              children: [
+                jsx(HrToolbar, {
+                  children: config.toolbarExtra
+                    ? [jsx(SearchInput, { key: 'q', value: query, onChange: setQuery, placeholder: 'Search…' }), jsx('span', { key: 'x', className: 'hr-toolbar__extra', children: config.toolbarExtra(kpiData, rows) })]
+                    : jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search…' })
+                }),
+                jsx(HrTable, {
                   loading,
                   loadingText: 'Fetching the latest records.',
                   head: [...config.columns.map((c) => c.head), 'Actions'],
@@ -1642,20 +1642,20 @@ function GenericHrModule({ config }) {
                           children: jsx(RowActions, {
                             extra: config.entity === 'branch' && !row.isDefault
                               ? jsx(ActionButton, {
-                                  icon: 'star',
-                                  label: 'Set as default branch',
-                                  variant: 'default',
-                                  onClick: async () => {
-                                    const res = await apiFetch(`/api/hr/branches/${row._id}/default`, { method: 'PUT' });
-                                    if (res.ok && res.data && res.data.success) {
-                                      toast(`${row.name} is now the default branch`, { icon: 'check' });
-                                      reload();
-                                      window.TesslyBranch?.refresh?.(true);
-                                    } else {
-                                      toast((res.data && res.data.message) || res.error || 'Could not set default branch', { icon: 'x' });
-                                    }
+                                icon: 'star',
+                                label: 'Set as default branch',
+                                variant: 'default',
+                                onClick: async () => {
+                                  const res = await apiFetch(`/api/hr/branches/${row._id}/default`, { method: 'PUT' });
+                                  if (res.ok && res.data && res.data.success) {
+                                    toast(`${row.name} is now the default branch`, { icon: 'check' });
+                                    reload();
+                                    window.TesslyBranch?.refresh?.(true);
+                                  } else {
+                                    toast((res.data && res.data.message) || res.error || 'Could not set default branch', { icon: 'x' });
                                   }
-                                })
+                                }
+                              })
                               : null,
                             onEdit: () => startEdit(row),
                             onDelete: (ev) => handleDelete(row, ev.currentTarget)
@@ -1664,7 +1664,8 @@ function GenericHrModule({ config }) {
                       ]
                     })
                 })
-            ] })
+              ]
+            })
           })
         ]
       })
@@ -1761,235 +1762,235 @@ const STAFF_SECTION_INFO = {
 function renderStaffField(key, ctx) {
   const { staff, isEdit, shiftOptions, branchList, snap, setSnap } = ctx;
   {
-              if (key === 'createLogin') {
-                return jsx(
-                  HrField,
-                  { key, label: 'Enable CRM login' },
-                  jsx('input', {
-                    type: 'checkbox',
-                    name: 'createLogin',
-                    defaultChecked: Boolean(staff && staff.createLogin)
-                  })
-                );
-              }
-              if (key === 'username') {
-                return jsx(
-                  HrField,
-                  { key, label: 'Login username' },
-                  jsx('input', {
-                    className: 'input',
-                    type: 'text',
-                    name: 'username',
-                    placeholder: 'e.g. john.doe (no spaces)',
-                    autoComplete: 'username',
-                    defaultValue: staff && staff.username ? staff.username : ''
-                  })
-                );
-              }
-              if (key === 'password') {
-                return jsx(
-                  HrField,
-                  { key, label: isEdit && staff && staff.createLogin ? 'New password (leave blank to keep)' : 'Login password' },
-                  jsx('input', {
-                    className: 'input',
-                    type: 'password',
-                    name: 'password',
-                    placeholder: 'Minimum 6 characters',
-                    autoComplete: 'new-password'
-                  })
-                );
-              }
-              if (key === 'confirmPassword') {
-                return jsx(
-                  HrField,
-                  { key, label: 'Confirm password' },
-                  jsx('input', {
-                    className: 'input',
-                    type: 'password',
-                    name: 'confirmPassword',
-                    placeholder: 'Re-enter the password',
-                    autoComplete: 'new-password'
-                  })
-                );
-              }
-              if (key === 'shift') {
-                return jsx(
-                  HrField,
-                  { key, label: 'Shift' },
-                  jsx(
-                    'select',
-                    {
-                      className: 'select',
-                      name: 'shift',
-                      defaultValue: staff && staff.shift ? staff.shift : ''
-                    },
-                    [
-                      jsx('option', { value: '', key: '__none', children: 'No shift' }),
-                      ...shiftOptions.map((opt) =>
-                        jsx('option', { value: opt.value, key: opt.value, children: opt.label })
-                      )
-                    ]
-                  )
-                );
-              }
-              if (key === 'branch') {
-                const current = (snap && snap.branch !== undefined) ? snap.branch : (staff && staff.branch ? staff.branch : '');
-                return jsx(BranchSelectField, {
-                  key,
-                  label: 'Branch',
-                  name: 'branch',
-                  required: true,
-                  autoDefault: !isEdit,
-                  value: current,
-                  extraOptions: branchList,
-                  onChange: (ev) => {
-                    const val = ev && ev.target ? ev.target.value : ev;
-                    const avail = (Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [])
-                      .filter((r) => isRoleAvailableForBranch(r, val))
-                      .map((r) => r.name);
-                    if (setSnap) {
-                      setSnap((prev) => {
-                        const next = { ...prev, branch: val };
-                        if (next.accessLevel && !avail.includes(next.accessLevel)) next.accessLevel = '';
-                        return next;
-                      });
-                    }
-                    const roleSel = document.querySelector('#hr-staff-form select[name="accessLevel"]');
-                    if (roleSel && roleSel.value && !avail.includes(roleSel.value)) {
-                      roleSel.value = '';
-                    }
-                  }
-                });
-              }
-              if (key === 'status') {
-                return staffSelect('status', 'Status', ['', ...STAFF_STATUSES], staff && staff.status ? staff.status : 'Active');
-              }
-              if (key === 'gender') {
-                return staffSelect('gender', 'Gender', ['', 'Male', 'Female', 'Other'], staff && staff.gender);
-              }
-              if (key === 'maritalStatus') {
-                return staffSelect(
-                  'maritalStatus',
-                  'Marital status',
-                  ['', 'Single', 'Married', 'Divorced', 'Widowed'],
-                  staff && staff.maritalStatus
-                );
-              }
-              if (key === 'employmentType') {
-                return staffSelect(
-                  'employmentType',
-                  'Employment type',
-                  ['', 'Full-time', 'Part-time', 'Contract', 'Intern'],
-                  staff && staff.employmentType ? staff.employmentType : ''
-                );
-              }
-              if (key === 'bloodGroup') {
-                return staffSelect(
-                  'bloodGroup',
-                  'Blood group',
-                  ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'],
-                  staff && staff.bloodGroup
-                );
-              }
-              if (key === 'role') {
-                const selectedBranch = (snap && snap.branch !== undefined)
-                  ? snap.branch
-                  : (staff && staff.branch ? staff.branch : '');
-                const allRoleOpts = Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [];
-                const activeRoleNames = (selectedBranch
-                  ? allRoleOpts.filter((r) => isRoleAvailableForBranch(r, selectedBranch))
-                  : allRoleOpts
-                ).map((r) => r.name).filter(Boolean);
-                const curVal = (snap && snap.role !== undefined)
-                  ? snap.role
-                  : (staff && staff.role ? displayRoleName(staff.role, allRoleOpts) : '');
-                const opts = curVal && !activeRoleNames.includes(curVal)
-                  ? [curVal, ...activeRoleNames]
-                  : activeRoleNames;
-                return jsx(
-                  HrField,
-                  { key, label: 'Role' },
-                  jsx(
-                    'select',
-                    {
-                      className: 'select',
-                      name: 'role',
-                      'data-testid': 'staff-employment-role-select',
-                      value: curVal,
-                      onChange: (ev) => {
-                        const val = ev.target.value;
-                        if (setSnap) setSnap((prev) => ({ ...prev, role: val }));
-                      }
-                    },
-                    [
-                      jsx('option', { value: '', key: '__none', children: 'Select role' }),
-                      ...opts.map((rn) => jsx('option', { value: rn, key: rn, children: rn }))
-                    ]
-                  )
-                );
-              }
-              if (key === 'accessLevel') {
-                const selectedBranch = (snap && snap.branch !== undefined)
-                  ? snap.branch
-                  : (staff && staff.branch ? staff.branch : '');
-                const allRoleOpts = Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [];
-                const roleOpts = selectedBranch
-                  ? allRoleOpts.filter((r) => isRoleAvailableForBranch(r, selectedBranch)).map((r) => r.name)
-                  : [];
-                const rawVal = (snap && snap.accessLevel !== undefined)
-                  ? snap.accessLevel
-                  : (staff && staff.accessLevel ? displayRoleName(staff.accessLevel, allRoleOpts) : '');
-                const curVal = rawVal && roleOpts.includes(rawVal) ? rawVal : '';
-                return jsx(
-                  HrField,
-                  { key, label: 'Login role (page access)' },
-                  jsx(
-                    'select',
-                    {
-                      className: 'select',
-                      name: 'accessLevel',
-                      'data-testid': 'staff-role-select',
-                      'data-role-id': (() => {
-                        const matched = allRoleOpts.find((r) => String(r.name || '').toLowerCase() === String(curVal || '').toLowerCase());
-                        return matched && matched._id ? String(matched._id) : '';
-                      })(),
-                      value: curVal,
-                      onChange: (ev) => {
-                        const val = ev.target.value;
-                        const matched = allRoleOpts.find((r) => String(r.name || '').toLowerCase() === String(val || '').toLowerCase());
-                        if (setSnap) setSnap((prev) => ({ ...prev, accessLevel: val, roleId: matched && matched._id ? String(matched._id) : '' }));
-                      }
-                    },
-                    [
-                      jsx('option', {
-                        value: '',
-                        key: '__none',
-                        children: selectedBranch ? 'Select role…' : 'Select branch first…'
-                      }),
-                      ...roleOpts.map((rn) => jsx('option', { value: rn, key: rn, children: rn }))
-                    ]
-                  )
-                );
-              }
-              if (key === 'salutation') {
-                return staffSelect('salutation', 'Salutation', ['', 'Mr', 'Mrs', 'Ms', 'Dr'], isEdit ? (staff && staff.salutation ? staff.salutation : '') : 'Mr');
-              }
-              const numeric = STAFF_NUMERIC.indexOf(key) >= 0;
-              const LABELS = { dob: 'Date of birth', bankBranch: 'Bank branch', ifscCode: 'IFSC code', iban: 'IBAN', biometricId: 'Biometric ID', hra: 'HRA' };
-              const label = LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
-              const value = staff && staff[key] !== undefined && staff[key] !== null ? staff[key] : '';
-              return jsx(
-                HrField,
-                { key, label, required: STAFF_REQUIRED.indexOf(key) >= 0 },
-                jsx('input', {
-                  className: 'input',
-                  type: numeric ? 'number' : (key === 'dob' || key === 'joiningDate' ? 'date' : 'text'),
-                  step: numeric ? 'any' : undefined,
-                  min: numeric ? '0' : undefined,
-                  name: key,
-                  defaultValue: value
-                })
-              );
+    if (key === 'createLogin') {
+      return jsx(
+        HrField,
+        { key, label: 'Enable CRM login' },
+        jsx('input', {
+          type: 'checkbox',
+          name: 'createLogin',
+          defaultChecked: Boolean(staff && staff.createLogin)
+        })
+      );
+    }
+    if (key === 'username') {
+      return jsx(
+        HrField,
+        { key, label: 'Login username' },
+        jsx('input', {
+          className: 'input',
+          type: 'text',
+          name: 'username',
+          placeholder: 'e.g. john.doe (no spaces)',
+          autoComplete: 'username',
+          defaultValue: staff && staff.username ? staff.username : ''
+        })
+      );
+    }
+    if (key === 'password') {
+      return jsx(
+        HrField,
+        { key, label: isEdit && staff && staff.createLogin ? 'New password (leave blank to keep)' : 'Login password' },
+        jsx('input', {
+          className: 'input',
+          type: 'password',
+          name: 'password',
+          placeholder: 'Minimum 6 characters',
+          autoComplete: 'new-password'
+        })
+      );
+    }
+    if (key === 'confirmPassword') {
+      return jsx(
+        HrField,
+        { key, label: 'Confirm password' },
+        jsx('input', {
+          className: 'input',
+          type: 'password',
+          name: 'confirmPassword',
+          placeholder: 'Re-enter the password',
+          autoComplete: 'new-password'
+        })
+      );
+    }
+    if (key === 'shift') {
+      return jsx(
+        HrField,
+        { key, label: 'Shift' },
+        jsx(
+          'select',
+          {
+            className: 'select',
+            name: 'shift',
+            defaultValue: staff && staff.shift ? staff.shift : ''
+          },
+          [
+            jsx('option', { value: '', key: '__none', children: 'No shift' }),
+            ...shiftOptions.map((opt) =>
+              jsx('option', { value: opt.value, key: opt.value, children: opt.label })
+            )
+          ]
+        )
+      );
+    }
+    if (key === 'branch') {
+      const current = (snap && snap.branch !== undefined) ? snap.branch : (staff && staff.branch ? staff.branch : '');
+      return jsx(BranchSelectField, {
+        key,
+        label: 'Branch',
+        name: 'branch',
+        required: true,
+        autoDefault: !isEdit,
+        value: current,
+        extraOptions: branchList,
+        onChange: (ev) => {
+          const val = ev && ev.target ? ev.target.value : ev;
+          const avail = (Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [])
+            .filter((r) => isRoleAvailableForBranch(r, val))
+            .map((r) => r.name);
+          if (setSnap) {
+            setSnap((prev) => {
+              const next = { ...prev, branch: val };
+              if (next.accessLevel && !avail.includes(next.accessLevel)) next.accessLevel = '';
+              return next;
+            });
+          }
+          const roleSel = document.querySelector('#hr-staff-form select[name="accessLevel"]');
+          if (roleSel && roleSel.value && !avail.includes(roleSel.value)) {
+            roleSel.value = '';
+          }
+        }
+      });
+    }
+    if (key === 'status') {
+      return staffSelect('status', 'Status', ['', ...STAFF_STATUSES], staff && staff.status ? staff.status : 'Active');
+    }
+    if (key === 'gender') {
+      return staffSelect('gender', 'Gender', ['', 'Male', 'Female', 'Other'], staff && staff.gender);
+    }
+    if (key === 'maritalStatus') {
+      return staffSelect(
+        'maritalStatus',
+        'Marital status',
+        ['', 'Single', 'Married', 'Divorced', 'Widowed'],
+        staff && staff.maritalStatus
+      );
+    }
+    if (key === 'employmentType') {
+      return staffSelect(
+        'employmentType',
+        'Employment type',
+        ['', 'Full-time', 'Part-time', 'Contract', 'Intern'],
+        staff && staff.employmentType ? staff.employmentType : ''
+      );
+    }
+    if (key === 'bloodGroup') {
+      return staffSelect(
+        'bloodGroup',
+        'Blood group',
+        ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'],
+        staff && staff.bloodGroup
+      );
+    }
+    if (key === 'role') {
+      const selectedBranch = (snap && snap.branch !== undefined)
+        ? snap.branch
+        : (staff && staff.branch ? staff.branch : '');
+      const allRoleOpts = Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [];
+      const activeRoleNames = (selectedBranch
+        ? allRoleOpts.filter((r) => isRoleAvailableForBranch(r, selectedBranch))
+        : allRoleOpts
+      ).map((r) => r.name).filter(Boolean);
+      const curVal = (snap && snap.role !== undefined)
+        ? snap.role
+        : (staff && staff.role ? displayRoleName(staff.role, allRoleOpts) : '');
+      const opts = curVal && !activeRoleNames.includes(curVal)
+        ? [curVal, ...activeRoleNames]
+        : activeRoleNames;
+      return jsx(
+        HrField,
+        { key, label: 'Role' },
+        jsx(
+          'select',
+          {
+            className: 'select',
+            name: 'role',
+            'data-testid': 'staff-employment-role-select',
+            value: curVal,
+            onChange: (ev) => {
+              const val = ev.target.value;
+              if (setSnap) setSnap((prev) => ({ ...prev, role: val }));
+            }
+          },
+          [
+            jsx('option', { value: '', key: '__none', children: 'Select role' }),
+            ...opts.map((rn) => jsx('option', { value: rn, key: rn, children: rn }))
+          ]
+        )
+      );
+    }
+    if (key === 'accessLevel') {
+      const selectedBranch = (snap && snap.branch !== undefined)
+        ? snap.branch
+        : (staff && staff.branch ? staff.branch : '');
+      const allRoleOpts = Array.isArray(ctx.roleOptions) ? ctx.roleOptions : [];
+      const roleOpts = selectedBranch
+        ? allRoleOpts.filter((r) => isRoleAvailableForBranch(r, selectedBranch)).map((r) => r.name)
+        : [];
+      const rawVal = (snap && snap.accessLevel !== undefined)
+        ? snap.accessLevel
+        : (staff && staff.accessLevel ? displayRoleName(staff.accessLevel, allRoleOpts) : '');
+      const curVal = rawVal && roleOpts.includes(rawVal) ? rawVal : '';
+      return jsx(
+        HrField,
+        { key, label: 'Login role (page access)' },
+        jsx(
+          'select',
+          {
+            className: 'select',
+            name: 'accessLevel',
+            'data-testid': 'staff-role-select',
+            'data-role-id': (() => {
+              const matched = allRoleOpts.find((r) => String(r.name || '').toLowerCase() === String(curVal || '').toLowerCase());
+              return matched && matched._id ? String(matched._id) : '';
+            })(),
+            value: curVal,
+            onChange: (ev) => {
+              const val = ev.target.value;
+              const matched = allRoleOpts.find((r) => String(r.name || '').toLowerCase() === String(val || '').toLowerCase());
+              if (setSnap) setSnap((prev) => ({ ...prev, accessLevel: val, roleId: matched && matched._id ? String(matched._id) : '' }));
+            }
+          },
+          [
+            jsx('option', {
+              value: '',
+              key: '__none',
+              children: selectedBranch ? 'Select role…' : 'Select branch first…'
+            }),
+            ...roleOpts.map((rn) => jsx('option', { value: rn, key: rn, children: rn }))
+          ]
+        )
+      );
+    }
+    if (key === 'salutation') {
+      return staffSelect('salutation', 'Salutation', ['', 'Mr', 'Mrs', 'Ms', 'Dr'], isEdit ? (staff && staff.salutation ? staff.salutation : '') : 'Mr');
+    }
+    const numeric = STAFF_NUMERIC.indexOf(key) >= 0;
+    const LABELS = { dob: 'Date of birth', bankBranch: 'Bank branch', ifscCode: 'IFSC code', iban: 'IBAN', biometricId: 'Biometric ID', hra: 'HRA' };
+    const label = LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+    const value = staff && staff[key] !== undefined && staff[key] !== null ? staff[key] : '';
+    return jsx(
+      HrField,
+      { key, label, required: STAFF_REQUIRED.indexOf(key) >= 0 },
+      jsx('input', {
+        className: 'input',
+        type: numeric ? 'number' : (key === 'dob' || key === 'joiningDate' ? 'date' : 'text'),
+        step: numeric ? 'any' : undefined,
+        min: numeric ? '0' : undefined,
+        name: key,
+        defaultValue: value
+      })
+    );
 
   }
 }
@@ -2208,25 +2209,25 @@ function StaffFormPage({ editId }) {
     children: !loaded
       ? jsx('div', { style: { padding: 24, color: 'var(--muted)' }, children: 'Loading employee…' })
       : jsx('form', {
-          id: 'hr-staff-form',
-          noValidate: true,
-          onSubmit: submit,
-          key: staff ? staff._id : 'new',
-          onInput: () => setSnap(readForm()),
-          onChange: () => setSnap(readForm()),
-          children: jsx(FormWizard, {
-            icon: 'team',
-            title: isEdit ? `Edit ${staff ? staff.name || 'employee' : 'employee'}` : 'Add employee',
-            subtitle: isEdit && staff ? staff.staffCode : 'Register a new person on the roster — step by step, with a live preview.',
-            steps, step, setStep, mode, setMode, preview,
-            backLabel: 'Back',
-            onBack: () => goStaff('/hr/staff'),
-            onCancel: () => goStaff('/hr/staff'),
-            onNext: goNext,
-            submitLabel: isEdit ? 'Save changes' : 'Create employee',
-            saving
-          })
+        id: 'hr-staff-form',
+        noValidate: true,
+        onSubmit: submit,
+        key: staff ? staff._id : 'new',
+        onInput: () => setSnap(readForm()),
+        onChange: () => setSnap(readForm()),
+        children: jsx(FormWizard, {
+          icon: 'team',
+          title: isEdit ? `Edit ${staff ? staff.name || 'employee' : 'employee'}` : 'Add employee',
+          subtitle: isEdit && staff ? staff.staffCode : 'Register a new person on the roster — step by step, with a live preview.',
+          steps, step, setStep, mode, setMode, preview,
+          backLabel: 'Back',
+          onBack: () => goStaff('/hr/staff'),
+          onCancel: () => goStaff('/hr/staff'),
+          onNext: goNext,
+          submitLabel: isEdit ? 'Save changes' : 'Create employee',
+          saving
         })
+      })
   });
 }
 
@@ -2315,9 +2316,9 @@ function StaffEmployeesPage() {
       }),
       error
         ? jsx('div', {
-            className: 'hr-banner hr-banner--bad',
-            children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
-          })
+          className: 'hr-banner hr-banner--bad',
+          children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
+        })
         : null,
       jsx(Card, {
         title: 'Employee directory',
@@ -2379,62 +2380,62 @@ function StaffEmployeesPage() {
               ]
             }),
             jsx(HrTable, {
-                  loading,
-                  loadingText: 'Fetching the roster.',
-                  head: [],
-                  headNode: staffHead,
-                  rows: visible,
-                  paged,
-                  emptyIcon: 'team',
-                  emptyTitle: query || status !== 'All' ? 'No matching employees' : 'No employees yet',
-                  emptyText: 'Add the first employee to start the roster.',
-                  renderRow: (row) =>
-                    jsx('tr', {
-                      'data-row': '',
-                      key: row._id,
-                      children: [
-                        jsx('td', { children: jsx('b', { children: asText(row.staffCode) }) }),
-                        jsx('td', {
-                          children: jsx('b', { children: asText(row.name) })
-                        }),
-                        jsx('td', { children: asText(row.role) }),
-                        jsx('td', { children: asText(row.department) }),
-                        jsx('td', { children: asText(row.branch) }),
-                        jsx('td', { children: jsx(StatusCell, { value: row.status }) }),
-                        jsx('td', {
-                          className: 'num',
-                          children: jsxs('span', {
-                            className: 'li__main',
-                            children: [
-                              jsx('b', { children: fmtINR(row.salary) }),
-                              jsx('small', { children: `Net ${fmtINR(row.netSalary)}` })
-                            ]
+              loading,
+              loadingText: 'Fetching the roster.',
+              head: [],
+              headNode: staffHead,
+              rows: visible,
+              paged,
+              emptyIcon: 'team',
+              emptyTitle: query || status !== 'All' ? 'No matching employees' : 'No employees yet',
+              emptyText: 'Add the first employee to start the roster.',
+              renderRow: (row) =>
+                jsx('tr', {
+                  'data-row': '',
+                  key: row._id,
+                  children: [
+                    jsx('td', { children: jsx('b', { children: asText(row.staffCode) }) }),
+                    jsx('td', {
+                      children: jsx('b', { children: asText(row.name) })
+                    }),
+                    jsx('td', { children: asText(row.role) }),
+                    jsx('td', { children: asText(row.department) }),
+                    jsx('td', { children: asText(row.branch) }),
+                    jsx('td', { children: jsx(StatusCell, { value: row.status }) }),
+                    jsx('td', {
+                      className: 'num',
+                      children: jsxs('span', {
+                        className: 'li__main',
+                        children: [
+                          jsx('b', { children: fmtINR(row.salary) }),
+                          jsx('small', { children: `Net ${fmtINR(row.netSalary)}` })
+                        ]
+                      })
+                    }),
+                    jsx('td', {
+                      className: 'hr-actions-cell',
+                      children: jsxs('div', {
+                        className: 'hr-row-actions',
+                        children: [
+                          jsx(ActionButton, {
+                            icon: 'edit',
+                            label: 'Edit employee',
+                            variant: 'edit',
+                            onClick: () => openStaffDrawer('edit', row)
+                          }),
+                          jsx(ActionButton, {
+                            icon: 'trash',
+                            label: 'Delete employee',
+                            variant: 'delete',
+                            danger: true,
+                            onClick: (ev) => handleDelete(row, ev.currentTarget)
                           })
-                        }),
-                        jsx('td', {
-                          className: 'hr-actions-cell',
-                          children: jsxs('div', {
-                            className: 'hr-row-actions',
-                            children: [
-                              jsx(ActionButton, {
-                                icon: 'edit',
-                                label: 'Edit employee',
-                                variant: 'edit',
-                                onClick: () => openStaffDrawer('edit', row)
-                              }),
-                              jsx(ActionButton, {
-                                icon: 'trash',
-                                label: 'Delete employee',
-                                variant: 'delete',
-                                danger: true,
-                                onClick: (ev) => handleDelete(row, ev.currentTarget)
-                              })
-                            ]
-                          })
-                        })
-                      ]
+                        ]
+                      })
                     })
+                  ]
                 })
+            })
           ]
         })
       })
@@ -2626,9 +2627,9 @@ function AttendancePage() {
       }),
       error
         ? jsx('div', {
-            className: 'hr-banner hr-banner--bad',
-            children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
-          })
+          className: 'hr-banner hr-banner--bad',
+          children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
+        })
         : null,
       jsx(Card, {
         title: 'Attendance ledger',
@@ -2667,44 +2668,44 @@ function AttendancePage() {
               ]
             }),
             jsx(HrTable, {
-                  loading,
-                  loadingText: 'Fetching attendance records.',
-                  head: ['Date', 'Staff', 'Role', 'Check in', 'Check out', 'Working hours', 'Status', 'Actions'],
-                  rows: visible,
-                  paged,
-                  emptyIcon: 'clock',
-                  emptyTitle: 'No attendance records',
-                  emptyText: 'Log a record manually or wait for the biometric device.',
-                  renderRow: (row) =>
-                    jsx('tr', {
-                      'data-row': '',
-                      key: row._id,
-                      children: [
-                        jsx('td', { children: fullDate(row.date) }),
-                        jsx('td', {
-                          children: jsxs('span', {
-                            className: 'li__main',
-                            children: [
-                              jsx('b', { children: asText(row.staffName) }),
-                              jsx('small', { children: asText(row.staffId) })
-                            ]
-                          })
-                        }),
-                        jsx('td', { children: asText(row.role) }),
-                        jsx('td', { children: asText(row.checkIn) }),
-                        jsx('td', { children: asText(row.checkOut) }),
-                        jsx('td', { children: asText(row.workingHours) }),
-                        jsx('td', { children: jsx(StatusCell, { value: row.status }) }),
-                        jsx('td', {
-                          className: 'hr-actions-cell',
-                          children: jsx(RowActions, {
-                            onEdit: () => openAttendanceDrawer('edit', row),
-                            onDelete: (ev) => handleDelete(row, ev.currentTarget)
-                          })
-                        })
-                      ]
+              loading,
+              loadingText: 'Fetching attendance records.',
+              head: ['Date', 'Staff', 'Role', 'Check in', 'Check out', 'Working hours', 'Status', 'Actions'],
+              rows: visible,
+              paged,
+              emptyIcon: 'clock',
+              emptyTitle: 'No attendance records',
+              emptyText: 'Log a record manually or wait for the biometric device.',
+              renderRow: (row) =>
+                jsx('tr', {
+                  'data-row': '',
+                  key: row._id,
+                  children: [
+                    jsx('td', { children: fullDate(row.date) }),
+                    jsx('td', {
+                      children: jsxs('span', {
+                        className: 'li__main',
+                        children: [
+                          jsx('b', { children: asText(row.staffName) }),
+                          jsx('small', { children: asText(row.staffId) })
+                        ]
+                      })
+                    }),
+                    jsx('td', { children: asText(row.role) }),
+                    jsx('td', { children: asText(row.checkIn) }),
+                    jsx('td', { children: asText(row.checkOut) }),
+                    jsx('td', { children: asText(row.workingHours) }),
+                    jsx('td', { children: jsx(StatusCell, { value: row.status }) }),
+                    jsx('td', {
+                      className: 'hr-actions-cell',
+                      children: jsx(RowActions, {
+                        onEdit: () => openAttendanceDrawer('edit', row),
+                        onDelete: (ev) => handleDelete(row, ev.currentTarget)
+                      })
                     })
+                  ]
                 })
+            })
           ]
         })
       })
@@ -2881,9 +2882,9 @@ function LeavePage() {
       }),
       error
         ? jsx('div', {
-            className: 'hr-banner hr-banner--bad',
-            children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
-          })
+          className: 'hr-banner hr-banner--bad',
+          children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
+        })
         : null,
       jsxs('div', {
         className: 'st-grid hr-split',
@@ -2983,9 +2984,9 @@ function LeavePage() {
                 }),
                 impact
                   ? jsx(PreviewBox, {
-                      title: 'Last submitted impact (from server)',
-                      children: jsx(ImpactChips, { impact })
-                    })
+                    title: 'Last submitted impact (from server)',
+                    children: jsx(ImpactChips, { impact })
+                  })
                   : null,
                 jsxs('div', {
                   className: 'st-actions',
@@ -3007,70 +3008,70 @@ function LeavePage() {
             tools: jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search requests…' }),
             flush: true,
             children: jsx(HrTable, {
-                  loading,
-                  loadingText: 'Fetching leave requests.',
-                  head: ['Employee', 'Type', 'From', 'To', 'Days', 'Paid', 'LOP', 'Status', 'Actions'],
-                  rows: visible,
-                  paged,
-                  emptyIcon: 'calendar',
-                  emptyTitle: 'No leave requests',
-                  emptyText: 'Use the form to apply for leave.',
-                  renderRow: (row) =>
-                    jsx('tr', {
-                      'data-row': '',
-                      key: row._id,
-                      children: [
-                        jsx('td', {
-                          children: jsxs('span', {
-                            className: 'li__main',
-                            children: [
-                              jsx('b', { children: asText(row.staffName) }),
-                              jsx('small', { children: asText(row.staffId) })
-                            ]
+              loading,
+              loadingText: 'Fetching leave requests.',
+              head: ['Employee', 'Type', 'From', 'To', 'Days', 'Paid', 'LOP', 'Status', 'Actions'],
+              rows: visible,
+              paged,
+              emptyIcon: 'calendar',
+              emptyTitle: 'No leave requests',
+              emptyText: 'Use the form to apply for leave.',
+              renderRow: (row) =>
+                jsx('tr', {
+                  'data-row': '',
+                  key: row._id,
+                  children: [
+                    jsx('td', {
+                      children: jsxs('span', {
+                        className: 'li__main',
+                        children: [
+                          jsx('b', { children: asText(row.staffName) }),
+                          jsx('small', { children: asText(row.staffId) })
+                        ]
+                      })
+                    }),
+                    jsx('td', { children: asText(row.leaveTypeName || row.leaveType) }),
+                    jsx('td', { children: fullDate(row.fromDate) }),
+                    jsx('td', { children: fullDate(row.toDate) }),
+                    jsx('td', { children: fmtCount(row.days) }),
+                    jsx('td', { children: fmtCount(row.paidDays) }),
+                    jsx('td', { children: fmtCount(row.lopDays) }),
+                    jsx('td', { children: jsx(StatusCell, { value: row.status }) }),
+                    jsx('td', {
+                      className: 'hr-actions-cell',
+                      children: jsxs('div', {
+                        className: 'hr-row-actions',
+                        children: [
+                          row.status === 'Pending'
+                            ? jsx(ActionButton, {
+                              icon: 'check',
+                              label: 'Approve leave',
+                              variant: 'approve',
+                              onClick: (ev) => decide(row, 'approve', ev.currentTarget)
+                            })
+                            : null,
+                          row.status === 'Pending'
+                            ? jsx(ActionButton, {
+                              icon: 'x',
+                              label: 'Reject leave',
+                              variant: 'reject',
+                              danger: true,
+                              onClick: (ev) => decide(row, 'reject', ev.currentTarget)
+                            })
+                            : null,
+                          jsx(ActionButton, {
+                            icon: 'trash',
+                            label: 'Delete leave request',
+                            variant: 'delete',
+                            danger: true,
+                            onClick: (ev) => handleDelete(row, ev.currentTarget)
                           })
-                        }),
-                        jsx('td', { children: asText(row.leaveTypeName || row.leaveType) }),
-                        jsx('td', { children: fullDate(row.fromDate) }),
-                        jsx('td', { children: fullDate(row.toDate) }),
-                        jsx('td', { children: fmtCount(row.days) }),
-                        jsx('td', { children: fmtCount(row.paidDays) }),
-                        jsx('td', { children: fmtCount(row.lopDays) }),
-                        jsx('td', { children: jsx(StatusCell, { value: row.status }) }),
-                        jsx('td', {
-                          className: 'hr-actions-cell',
-                          children: jsxs('div', {
-                            className: 'hr-row-actions',
-                            children: [
-                              row.status === 'Pending'
-                                ? jsx(ActionButton, {
-                                    icon: 'check',
-                                    label: 'Approve leave',
-                                    variant: 'approve',
-                                    onClick: (ev) => decide(row, 'approve', ev.currentTarget)
-                                  })
-                                : null,
-                              row.status === 'Pending'
-                                ? jsx(ActionButton, {
-                                    icon: 'x',
-                                    label: 'Reject leave',
-                                    variant: 'reject',
-                                    danger: true,
-                                    onClick: (ev) => decide(row, 'reject', ev.currentTarget)
-                                  })
-                                : null,
-                              jsx(ActionButton, {
-                                icon: 'trash',
-                                label: 'Delete leave request',
-                                variant: 'delete',
-                                danger: true,
-                                onClick: (ev) => handleDelete(row, ev.currentTarget)
-                              })
-                            ]
-                          })
-                        })
-                      ]
+                        ]
+                      })
                     })
+                  ]
                 })
+            })
           })
         ]
       })
@@ -3209,9 +3210,9 @@ function PayslipDoc({ run, slip }) {
               }),
               bank.bankBranch
                 ? jsxs('div', {
-                    className: 'hr-payslip__line',
-                    children: [jsx('span', { children: 'Bank branch' }), jsx('b', { children: asText(bank.bankBranch) })]
-                  })
+                  className: 'hr-payslip__line',
+                  children: [jsx('span', { children: 'Bank branch' }), jsx('b', { children: asText(bank.bankBranch) })]
+                })
                 : null,
               jsxs('div', {
                 className: 'hr-payslip__line',
@@ -3368,21 +3369,21 @@ function PayrollPage() {
       }),
       Number(kpiData.pendingLeaves) > 0
         ? jsx('div', {
-            className: 'hr-banner hr-banner--warn',
-            children: [
-              jsx(Icon, { name: 'clock' }),
-              jsx('span', {
-                children: `${fmtCount(kpiData.pendingLeaves)} leave request(s) are still pending and will not be reflected in this payroll.`
-              }),
-              jsx('a', { className: 'hr-banner__link', href: '/hr/leave', children: 'Review pending leave' })
-            ]
-          })
+          className: 'hr-banner hr-banner--warn',
+          children: [
+            jsx(Icon, { name: 'clock' }),
+            jsx('span', {
+              children: `${fmtCount(kpiData.pendingLeaves)} leave request(s) are still pending and will not be reflected in this payroll.`
+            }),
+            jsx('a', { className: 'hr-banner__link', href: '/hr/leave', children: 'Review pending leave' })
+          ]
+        })
         : null,
       error
         ? jsx('div', {
-            className: 'hr-banner hr-banner--bad',
-            children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
-          })
+          className: 'hr-banner hr-banner--bad',
+          children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
+        })
         : null,
       jsx(Card, {
         title: 'Execution control',
@@ -3431,105 +3432,105 @@ function PayrollPage() {
         sub: `${rows.length} run${rows.length === 1 ? '' : 's'}`,
         flush: true,
         children: jsx(HrTable, {
-              loading,
-              loadingText: 'Fetching payroll runs.',
-              head: ['Period', 'Branch', 'Status', 'Employees', 'Gross', 'Deductions', 'Net', 'Actions'],
-              rows,
-              emptyIcon: 'finance',
-              emptyTitle: 'No payroll runs yet',
-              emptyText: 'Choose a period above and run the payroll.',
-              renderRow: (run) =>
-                jsx('tr', {
-                  'data-row': '',
-                  key: run._id,
-                  className: selected === run._id ? 'is-selected' : '',
-                  children: [
-                    jsx('td', { children: asText(run.period) }),
-                    jsx('td', { children: asText(run.branch) }),
-                    jsx('td', { children: jsx(StatusCell, { value: run.status }) }),
-                    jsx('td', { children: fmtCount(run.employeeCount) }),
-                    jsx('td', { children: fmtINR(run.totalGross) }),
-                    jsx('td', { children: fmtINR(run.totalDeductions) }),
-                    jsx('td', { children: jsx('b', { children: fmtINR(run.totalNet) }) }),
-                    jsx('td', {
-                      className: 'hr-actions-cell',
-                      children: jsxs('div', {
-                        className: 'hr-row-actions',
-                        children: [
-                          jsx(ActionButton, {
-                            icon: 'eye',
-                            label: 'View payroll run',
-                            variant: 'view',
-                            onClick: () => openRun(run._id)
-                          }),
-                          run.status === 'Draft'
-                            ? jsx(ActionButton, {
-                                icon: 'check',
-                                label: 'Finalize payroll run',
-                                variant: 'approve',
-                                onClick: (ev) => advanceRun(run, 'finalize', ev.currentTarget)
-                              })
-                            : null,
-                          run.status === 'Finalized'
-                            ? jsx(ActionButton, {
-                                icon: 'card',
-                                label: 'Mark payroll as paid',
-                                variant: 'collect',
-                                onClick: (ev) => advanceRun(run, 'pay', ev.currentTarget)
-                              })
-                            : null,
-                          jsx(ActionButton, {
-                            icon: 'trash',
-                            label: 'Delete payroll run',
-                            variant: 'delete',
-                            danger: true,
-                            onClick: (ev) => handleDelete(run, ev.currentTarget)
-                          })
-                        ]
+          loading,
+          loadingText: 'Fetching payroll runs.',
+          head: ['Period', 'Branch', 'Status', 'Employees', 'Gross', 'Deductions', 'Net', 'Actions'],
+          rows,
+          emptyIcon: 'finance',
+          emptyTitle: 'No payroll runs yet',
+          emptyText: 'Choose a period above and run the payroll.',
+          renderRow: (run) =>
+            jsx('tr', {
+              'data-row': '',
+              key: run._id,
+              className: selected === run._id ? 'is-selected' : '',
+              children: [
+                jsx('td', { children: asText(run.period) }),
+                jsx('td', { children: asText(run.branch) }),
+                jsx('td', { children: jsx(StatusCell, { value: run.status }) }),
+                jsx('td', { children: fmtCount(run.employeeCount) }),
+                jsx('td', { children: fmtINR(run.totalGross) }),
+                jsx('td', { children: fmtINR(run.totalDeductions) }),
+                jsx('td', { children: jsx('b', { children: fmtINR(run.totalNet) }) }),
+                jsx('td', {
+                  className: 'hr-actions-cell',
+                  children: jsxs('div', {
+                    className: 'hr-row-actions',
+                    children: [
+                      jsx(ActionButton, {
+                        icon: 'eye',
+                        label: 'View payroll run',
+                        variant: 'view',
+                        onClick: () => openRun(run._id)
+                      }),
+                      run.status === 'Draft'
+                        ? jsx(ActionButton, {
+                          icon: 'check',
+                          label: 'Finalize payroll run',
+                          variant: 'approve',
+                          onClick: (ev) => advanceRun(run, 'finalize', ev.currentTarget)
+                        })
+                        : null,
+                      run.status === 'Finalized'
+                        ? jsx(ActionButton, {
+                          icon: 'card',
+                          label: 'Mark payroll as paid',
+                          variant: 'collect',
+                          onClick: (ev) => advanceRun(run, 'pay', ev.currentTarget)
+                        })
+                        : null,
+                      jsx(ActionButton, {
+                        icon: 'trash',
+                        label: 'Delete payroll run',
+                        variant: 'delete',
+                        danger: true,
+                        onClick: (ev) => handleDelete(run, ev.currentTarget)
                       })
-                    })
-                  ]
+                    ]
+                  })
                 })
+              ]
             })
+        })
       }),
       selected
         ? jsx(Card, {
-            title: `Payslips · ${detail ? detail.period : ''}`,
-            sub: detailLoading ? 'Loading payslips…' : `${payslips.length} payslip${payslips.length === 1 ? '' : 's'}`,
-            flush: true,
-            children: jsx(HrTable, {
-                  loading: detailLoading,
-                  loadingText: 'Fetching payslips.',
-                  head: ['Payslip no', 'Employee', 'Role', 'Gross', 'Earnings', 'Deductions', 'Net', 'Actions'],
-                  rows: payslips,
-                  emptyIcon: 'receipt',
-                  emptyTitle: 'No payslips',
-                  emptyText: 'This run has no employee payslips.',
-                  renderRow: (slip) =>
-                    jsx('tr', {
-                      'data-row': '',
-                      key: slip.payslipNo || slip.staffRef,
-                      children: [
-                        jsx('td', { children: asText(slip.payslipNo) }),
-                        jsx('td', { children: asText(slip.staffName) }),
-                        jsx('td', { children: asText(slip.designation) }),
-                        jsx('td', { children: fmtINR(slip.grossPay) }),
-                        jsx('td', { children: fmtINR(slip.totalEarnings) }),
-                        jsx('td', { children: fmtINR(slip.totalDeductions) }),
-                        jsx('td', { children: jsx('b', { children: fmtINR(slip.netPayout) }) }),
-                        jsx('td', {
-                          className: 'hr-actions-cell',
-                          children: jsx(ActionButton, {
-                            icon: 'printer',
-                            label: 'View & Print Payslip',
-                            variant: 'print',
-                            onClick: () => openPayslip(slip)
-                          })
-                        })
-                      ]
+          title: `Payslips · ${detail ? detail.period : ''}`,
+          sub: detailLoading ? 'Loading payslips…' : `${payslips.length} payslip${payslips.length === 1 ? '' : 's'}`,
+          flush: true,
+          children: jsx(HrTable, {
+            loading: detailLoading,
+            loadingText: 'Fetching payslips.',
+            head: ['Payslip no', 'Employee', 'Role', 'Gross', 'Earnings', 'Deductions', 'Net', 'Actions'],
+            rows: payslips,
+            emptyIcon: 'receipt',
+            emptyTitle: 'No payslips',
+            emptyText: 'This run has no employee payslips.',
+            renderRow: (slip) =>
+              jsx('tr', {
+                'data-row': '',
+                key: slip.payslipNo || slip.staffRef,
+                children: [
+                  jsx('td', { children: asText(slip.payslipNo) }),
+                  jsx('td', { children: asText(slip.staffName) }),
+                  jsx('td', { children: asText(slip.designation) }),
+                  jsx('td', { children: fmtINR(slip.grossPay) }),
+                  jsx('td', { children: fmtINR(slip.totalEarnings) }),
+                  jsx('td', { children: fmtINR(slip.totalDeductions) }),
+                  jsx('td', { children: jsx('b', { children: fmtINR(slip.netPayout) }) }),
+                  jsx('td', {
+                    className: 'hr-actions-cell',
+                    children: jsx(ActionButton, {
+                      icon: 'printer',
+                      label: 'View & Print Payslip',
+                      variant: 'print',
+                      onClick: () => openPayslip(slip)
                     })
-                })
+                  })
+                ]
+              })
           })
+        })
         : null
     ]
   });
@@ -3546,7 +3547,7 @@ function OfferLetterDoc({ offer, template, accentColor }) {
   const inferredCode = tpl.code || (
     /executive/i.test(o.templateName || tpl.name || "") ? "OLT-EXEC"
       : /tech|engineer/i.test(o.templateName || tpl.name || "") ? "OLT-TECH"
-      : "OLT-CORP"
+        : "OLT-CORP"
   );
   const color = accentColor
     || savedColors[tpl._id]
@@ -3606,28 +3607,28 @@ function OfferLetterDoc({ offer, template, accentColor }) {
   const headVariant = inferredCode === "OLT-EXEC"
     ? "ol-doc__head ol-doc__head--exec"
     : inferredCode === "OLT-TECH"
-    ? "ol-doc__head ol-doc__head--tech"
-    : "ol-doc__head";
+      ? "ol-doc__head ol-doc__head--tech"
+      : "ol-doc__head";
 
   const letterBadge = inferredCode === "OLT-EXEC"
     ? "Executive Appointment"
     : inferredCode === "OLT-TECH"
-    ? "Engineering & Technical Offer"
-    : "Offer & Appointment Letter";
+      ? "Engineering & Technical Offer"
+      : "Offer & Appointment Letter";
 
   const letterHeading = tpl.headerTitle || (
     inferredCode === "OLT-EXEC"
       ? "Executive Employment & Appointment Letter"
       : inferredCode === "OLT-TECH"
-      ? "Technical Offer of Employment"
-      : "Offer of Employment & Appointment Letter"
+        ? "Technical Offer of Employment"
+        : "Offer of Employment & Appointment Letter"
   );
 
   const divisionLine = inferredCode === "OLT-EXEC"
     ? `${orgBrand} · Office of the Managing Director`
     : inferredCode === "OLT-TECH"
-    ? `${orgBrand} · Engineering & People Operations`
-    : `${orgBrand} · Human Resources`;
+      ? `${orgBrand} · Engineering & People Operations`
+      : `${orgBrand} · Human Resources`;
 
   const renderClause = (text, idx) => {
     const str = String(text || "");
@@ -3950,10 +3951,10 @@ function OfferLettersPage() {
     const stBadge = offer.status === "Accepted"
       ? "paid"
       : offer.status === "Declined"
-      ? "overdue"
-      : offer.status === "Sent"
-      ? "sent"
-      : "draft";
+        ? "overdue"
+        : offer.status === "Sent"
+          ? "sent"
+          : "draft";
 
     const matchedTpl = (templates || []).find(
       (t) => (offer.templateRef && String(t._id) === String(offer.templateRef)) || (offer.templateName && t.name === offer.templateName)
@@ -4567,7 +4568,7 @@ const writeOlColor = (id, hex) => {
     if (typeof window !== "undefined" && window.__tlSavePreferences) {
       window.__tlSavePreferences({ offerLetterTemplateColors: all });
     }
-  } catch (e) {}
+  } catch (e) { }
 };
 
 function renderOlSwatch(tpl, activeColor) {
@@ -4914,12 +4915,12 @@ function OfferLetterTemplatesStudioPage() {
                         })
                       ]
                     }),
-            jsx("button", {
-              type: "button",
-              className: "btn btn--sm btn--outline tmpl-gallery__new",
-              onClick: () => openTemplateDrawer(),
-              children: [jsx(Icon, { name: "plus" }), "New Template"]
-            })]
+                    jsx("button", {
+                      type: "button",
+                      className: "btn btn--sm btn--outline tmpl-gallery__new",
+                      onClick: () => openTemplateDrawer(),
+                      children: [jsx(Icon, { name: "plus" }), "New Template"]
+                    })]
                   }),
                   templates.map((tpl) => {
                     const isSel = tpl._id === selectedId;
@@ -5060,29 +5061,31 @@ function OfferLetterTemplatesStudioPage() {
                           jsxs("span", { className: "tmpl-kpi", children: ["Page ", jsx("b", { children: "A4" })] })
                         ]
                       }),
-                      jsxs("div", { className: "tmpl-preview__actions", children: [
-            previewPool.length ? jsxs("div", {
-              style: { display: "flex", alignItems: "center", gap: "6px" },
-              children: [
-                jsx("span", { style: { fontSize: "12px", fontWeight: "600", color: "var(--muted)" }, children: "Candidate:" }),
-                jsx("select", {
-                  className: "select",
-                  style: { height: "34px", fontSize: "12px", minWidth: "170px" },
-                  value: sampleIdx,
-                  onChange: (e) => setSampleIdx(Number(e.target.value)),
-                  children: previewPool.map((c, i) =>
-                    jsx("option", { key: c._id || i, value: i, children: (c.candidateName || "—") + (c.position ? " (" + c.position + ")" : "") })
-                  )
-                })
-              ]
-            }) : null,
-            jsx("button", {
-              type: "button",
-              className: "btn btn--sm btn--primary",
-              onClick: handleSetDefault,
-              children: [jsx(Icon, { name: "check" }), isSaved ? "Saved as Default" : "Set as Default"]
-            })
-                      ] })
+                      jsxs("div", {
+                        className: "tmpl-preview__actions", children: [
+                          previewPool.length ? jsxs("div", {
+                            style: { display: "flex", alignItems: "center", gap: "6px" },
+                            children: [
+                              jsx("span", { style: { fontSize: "12px", fontWeight: "600", color: "var(--muted)" }, children: "Candidate:" }),
+                              jsx("select", {
+                                className: "select",
+                                style: { height: "34px", fontSize: "12px", minWidth: "170px" },
+                                value: sampleIdx,
+                                onChange: (e) => setSampleIdx(Number(e.target.value)),
+                                children: previewPool.map((c, i) =>
+                                  jsx("option", { key: c._id || i, value: i, children: (c.candidateName || "—") + (c.position ? " (" + c.position + ")" : "") })
+                                )
+                              })
+                            ]
+                          }) : null,
+                          jsx("button", {
+                            type: "button",
+                            className: "btn btn--sm btn--primary",
+                            onClick: handleSetDefault,
+                            children: [jsx(Icon, { name: "check" }), isSaved ? "Saved as Default" : "Set as Default"]
+                          })
+                        ]
+                      })
                     ]
                   }),
                   jsx("div", {
@@ -5235,11 +5238,11 @@ function CircleBadgeStack({ isAll, items, allTitle, kind }) {
       }),
       extra > 0
         ? jsx('span', {
-            key: '__more',
-            className: 'rl-circle rl-circle--item rl-circle--more',
-            title: fullTooltip,
-            children: `+${extra}`
-          })
+          key: '__more',
+          className: 'rl-circle rl-circle--item rl-circle--more',
+          title: fullTooltip,
+          children: `+${extra}`
+        })
         : null
     ]
   });
@@ -5436,8 +5439,8 @@ function RolesPage() {
     });
     const seedClientSections = seed
       ? (seed.hasFullAccess
-          ? allClientSectionIds
-          : (Array.isArray(seed.allowedClientSections) && seed.allowedClientSections.length ? seed.allowedClientSections : allClientSectionIds))
+        ? allClientSectionIds
+        : (Array.isArray(seed.allowedClientSections) && seed.allowedClientSections.length ? seed.allowedClientSections : allClientSectionIds))
       : [];
     setModal({
       id: null,
@@ -5595,11 +5598,11 @@ function RolesPage() {
           const prevOwn = Boolean(nextAccess[pg.path]?.own);
           nextAccess[pg.path] = enable
             ? {
-                view: true,
-                edit: !isRo && !isCellLocked(prev, pg.path, 'edit'),
-                delete: !isRo && !isCellLocked(prev, pg.path, 'delete'),
-                ...(isOwnCap ? { own: prevOwn } : {})
-              }
+              view: true,
+              edit: !isRo && !isCellLocked(prev, pg.path, 'edit'),
+              delete: !isRo && !isCellLocked(prev, pg.path, 'delete'),
+              ...(isOwnCap ? { own: prevOwn } : {})
+            }
             : { view: false, edit: false, delete: false, ...(isOwnCap ? { own: false } : {}) };
         });
       } else {
@@ -5830,9 +5833,9 @@ function RolesPage() {
       }),
       error
         ? jsx('div', {
-            className: 'hr-banner hr-banner--bad',
-            children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
-          })
+          className: 'hr-banner hr-banner--bad',
+          children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
+        })
         : null,
       jsx(Card, {
         title: 'Role directory & page access',
@@ -5891,207 +5894,207 @@ function RolesPage() {
               ]
             }),
             jsx('div', {
-                    className: 'table-wrap rl-table-wrap',
-                    tabIndex: 0,
-                    role: 'region',
-                    'aria-label': 'Roles and page permissions table',
-                    children: jsxs('table', {
-                      className: 'table rl-table rl-roles-table',
+              className: 'table-wrap rl-table-wrap',
+              tabIndex: 0,
+              role: 'region',
+              'aria-label': 'Roles and page permissions table',
+              children: jsxs('table', {
+                className: 'table rl-table rl-roles-table',
+                children: [
+                  jsx('thead', {
+                    children: jsxs('tr', {
                       children: [
-                        jsx('thead', {
-                          children: jsxs('tr', {
-                            children: [
-                              jsx('th', { className: 'col-sno', children: 'S NO' }),
-                              jsx('th', { style: { textAlign: 'center' }, children: 'Role' }),
-                              jsx('th', { style: { textAlign: 'center' }, children: 'Scope' }),
-                              jsx('th', { style: { textAlign: 'center' }, children: 'Branches' }),
-                              jsx('th', { style: { textAlign: 'center' }, children: 'Client Sections' }),
-                              jsx('th', { style: { textAlign: 'center' }, children: 'Allowed Pages' }),
-                              jsx('th', { style: { textAlign: 'center' }, children: 'Users' }),
-                              jsx('th', { style: { textAlign: 'center' }, children: 'Status' }),
-                              jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })
-                            ]
-                          })
-                        }),
-                        jsx('tbody', {
-                          children: loading
-                            ? [
-                                jsx('tr', {
-                                  key: 'loading',
-                                  className: 'cd-empty-row',
-                                  children: jsx('td', {
-                                    colSpan: 9,
-                                    className: 'cd-empty-td',
-                                    children: jsx(EmptyState, { icon: 'clock', title: 'Loading roles…', text: 'Fetching role definitions, branch scopes, and page access matrix.' })
-                                  })
-                                })
-                              ]
-                            : roles.length === 0
-                            ? [
-                                jsx('tr', {
-                                  key: 'empty',
-                                  className: 'cd-empty-row',
-                                  children: jsx('td', {
-                                    colSpan: 9,
-                                    className: 'cd-empty-td',
-                                    children: jsx(EmptyState, {
-                                      icon: 'lock',
-                                      title: 'No matching roles',
-                                      text: 'Create a custom role or adjust your branch/scope/status filter.',
-                                      action: jsx('button', { type: 'button', className: 'btn btn--primary btn--sm', onClick: () => openCreate(null), children: '+ New Role' })
-                                    })
-                                  })
-                                })
-                              ]
-                            : roles.map((row, idx) => {
-                            const visiblePages = (row.allowedPages || []).filter((p) => labelByPath[p]);
-                            const allPagesEnabled = (row.hasFullAccess && visiblePages.length >= Math.max(1, allPaths.length - 3)) || (allPaths.length > 0 && visiblePages.length >= allPaths.length);
-                            const pageItems = visiblePages.map((p) => ({
-                              key: p,
-                              code: PAGE_SHORT_CODES[p] || toShortCode(labelByPath[p], 'PG'),
-                              label: labelByPath[p]
-                            }));
-                            const rowBranches = Array.isArray(row.branches) && row.branches.length ? row.branches : ['All Branches'];
-                            const allBranchesEnabled = row.accessScope === 'global' || rowBranches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')));
-                            const branchItems = allBranchesEnabled
-                              ? []
-                              : rowBranches.map((b) => ({
-                                  key: b,
-                                  code: branchCodeMap[String(b).toLowerCase()] || toShortCode(b, 'BR'),
-                                  label: b
-                                }));
-                            const isBranchRole = row.accessScope === 'branch' || !allBranchesEnabled;
-                            const isRowActive = row.isActive !== false && row.status !== 'Inactive';
-                            const isProtectedRole = row.isSystem || row.key === 'admin' || row.key === 'branchadmin' || row.slug === 'admin';
-                            return jsxs('tr', {
-                              key: row._id,
-                              'data-row': '',
-                              'data-role-name': row.name,
-                              children: [
-                                jsx('td', {
-                                  className: 'col-sno',
-                                  children: jsx('span', { className: `sno-pill ${idx < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: idx + 1 })
-                                }),
-                                jsx('td', {
-                                  className: 'rl-role-cell',
-                                  style: { textAlign: 'center' },
-                                  children: jsx('span', { className: `rl-badge rl-badge--${row.color || 'primary'}`, children: row.name })
-                                }),
-                                jsx('td', {
-                                  className: 'rl-scope-cell',
-                                  style: { textAlign: 'center' },
-                                  children: jsxs('div', {
-                                    className: 'rl-role-tags',
-                                    children: [
-                                      jsx('span', {
-                                        className: `rl-scope-pill ${isBranchRole ? 'rl-scope-pill--branch' : 'rl-scope-pill--global'}`,
-                                        children: isBranchRole ? 'Branch' : 'Global'
-                                      }),
-                                      row.hasFullAccess
-                                        ? jsx('span', { className: 'rl-scope-pill rl-scope-pill--full', children: 'Full' })
-                                        : null,
-                                      isBranchRole && row.branchUniversalAccess === false
-                                        ? jsx('span', { className: 'rl-scope-pill rl-scope-pill--own', children: 'Own' })
-                                        : null
-                                    ]
-                                  })
-                                }),
-                                jsx('td', {
-                                  className: 'rl-circle-cell',
-                                  children: jsx(CircleBadgeStack, {
-                                    kind: 'branches',
-                                    isAll: allBranchesEnabled,
-                                    items: branchItems,
-                                    allTitle: 'All Branches'
-                                  })
-                                }),
-                                jsx('td', {
-                                  style: { textAlign: 'center' },
-                                  children: (() => {
-                                    const hasClientsPage = (Array.isArray(row.allowedPages) && row.allowedPages.includes('/clients')) ||
-                                      (row.hasFullAccess && (!row.access?.['/clients'] || row.access['/clients'].view !== false));
-                                    if (!hasClientsPage) {
-                                      return jsx('span', { className: 'muted', 'data-testid': 'role-client-sec-count', title: 'Clients page not enabled for this role', children: '—' });
-                                    }
-                                    const secs = Array.isArray(row.allowedClientSections) && row.allowedClientSections.length
-                                      ? row.allowedClientSections
-                                      : allClientSectionIds;
-                                    const totalSecs = allClientSectionIds.length || 9;
-                                    const isAllSecs = secs.length >= totalSecs;
-                                    return jsx('span', {
-                                      className: `rl-count-pill${isAllSecs ? ' is-all' : ''}`,
-                                      'data-testid': 'role-client-sec-count',
-                                      title: `Client 360° Header Sections: ${secs.join(', ')}`,
-                                      children: isAllSecs ? `All ${totalSecs}` : `${secs.length} / ${totalSecs}`
-                                    });
-                                  })()
-                                }),
-                                jsx('td', {
-                                  className: 'rl-circle-cell',
-                                  children: jsx(CircleBadgeStack, {
-                                    kind: 'pages',
-                                    isAll: allPagesEnabled,
-                                    items: pageItems,
-                                    allTitle: `All ${visiblePages.length} pages enabled`
-                                  })
-                                }),
-                                jsx('td', {
-                                  style: { textAlign: 'center' },
-                                  children: jsx('span', { className: 'rl-users-pill', children: `${row.userCount || 0} user${row.userCount === 1 ? '' : 's'}` })
-                                }),
-                                jsx('td', {
-                                  style: { textAlign: 'center' },
-                                  children: jsxs('button', {
-                                    type: 'button',
-                                    className: `rl-status-toggle${isRowActive ? ' is-active' : ''}`,
-                                    'data-testid': 'toggle-role-active',
-                                    disabled: row.key === 'admin' || row.slug === 'admin',
-                                    title: row.key === 'admin' || row.slug === 'admin' ? 'Super Admin is always active' : 'Toggle active status',
-                                    onClick: () => handleToggleActive(row),
-                                    children: [
-                                      jsx('span', { className: 'rl-status-toggle__knob' }),
-                                      jsx('span', { children: isRowActive ? 'Active' : 'Inactive' })
-                                    ]
-                                  })
-                                }),
-                                jsx('td', {
-                                  className: 'hr-actions-cell',
-                                  style: { textAlign: 'right' },
-                                  children: jsxs('div', {
-                                    className: 'hr-row-actions',
-                                    style: { justifyContent: 'flex-end' },
-                                    children: [
-                                      jsx(ActionButton, {
-                                        icon: 'edit',
-                                        label: `Edit ${row.name}`,
-                                        variant: 'edit',
-                                        onClick: () => openEdit(row)
-                                      }),
-                                      jsx(ActionButton, {
-                                        icon: 'copy',
-                                        label: `Duplicate ${row.name}`,
-                                        variant: 'view',
-                                        onClick: () => openCreate(row)
-                                      }),
-                                      !isProtectedRole
-                                        ? jsx(ActionButton, {
-                                            icon: 'trash',
-                                            label: `Delete ${row.name}`,
-                                            variant: 'delete',
-                                            danger: true,
-                                            onClick: (ev) => handleDelete(row, ev.currentTarget)
-                                          })
-                                        : null
-                                    ].filter(Boolean)
-                                  })
-                                })
-                              ]
-                            });
+                        jsx('th', { className: 'col-sno', children: 'S NO' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Role' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Scope' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Branches' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Client Sections' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Allowed Pages' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Users' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Status' }),
+                        jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })
+                      ]
+                    })
+                  }),
+                  jsx('tbody', {
+                    children: loading
+                      ? [
+                        jsx('tr', {
+                          key: 'loading',
+                          className: 'cd-empty-row',
+                          children: jsx('td', {
+                            colSpan: 9,
+                            className: 'cd-empty-td',
+                            children: jsx(EmptyState, { icon: 'clock', title: 'Loading roles…', text: 'Fetching role definitions, branch scopes, and page access matrix.' })
                           })
                         })
                       ]
-                    })
+                      : roles.length === 0
+                        ? [
+                          jsx('tr', {
+                            key: 'empty',
+                            className: 'cd-empty-row',
+                            children: jsx('td', {
+                              colSpan: 9,
+                              className: 'cd-empty-td',
+                              children: jsx(EmptyState, {
+                                icon: 'lock',
+                                title: 'No matching roles',
+                                text: 'Create a custom role or adjust your branch/scope/status filter.',
+                                action: jsx('button', { type: 'button', className: 'btn btn--primary btn--sm', onClick: () => openCreate(null), children: '+ New Role' })
+                              })
+                            })
+                          })
+                        ]
+                        : roles.map((row, idx) => {
+                          const visiblePages = (row.allowedPages || []).filter((p) => labelByPath[p]);
+                          const allPagesEnabled = (row.hasFullAccess && visiblePages.length >= Math.max(1, allPaths.length - 3)) || (allPaths.length > 0 && visiblePages.length >= allPaths.length);
+                          const pageItems = visiblePages.map((p) => ({
+                            key: p,
+                            code: PAGE_SHORT_CODES[p] || toShortCode(labelByPath[p], 'PG'),
+                            label: labelByPath[p]
+                          }));
+                          const rowBranches = Array.isArray(row.branches) && row.branches.length ? row.branches : ['All Branches'];
+                          const allBranchesEnabled = row.accessScope === 'global' || rowBranches.some((b) => /^all(\s+branches)?$/i.test(String(b || '')));
+                          const branchItems = allBranchesEnabled
+                            ? []
+                            : rowBranches.map((b) => ({
+                              key: b,
+                              code: branchCodeMap[String(b).toLowerCase()] || toShortCode(b, 'BR'),
+                              label: b
+                            }));
+                          const isBranchRole = row.accessScope === 'branch' || !allBranchesEnabled;
+                          const isRowActive = row.isActive !== false && row.status !== 'Inactive';
+                          const isProtectedRole = row.isSystem || row.key === 'admin' || row.key === 'branchadmin' || row.slug === 'admin';
+                          return jsxs('tr', {
+                            key: row._id,
+                            'data-row': '',
+                            'data-role-name': row.name,
+                            children: [
+                              jsx('td', {
+                                className: 'col-sno',
+                                children: jsx('span', { className: `sno-pill ${idx < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: idx + 1 })
+                              }),
+                              jsx('td', {
+                                className: 'rl-role-cell',
+                                style: { textAlign: 'center' },
+                                children: jsx('span', { className: `rl-badge rl-badge--${row.color || 'primary'}`, children: row.name })
+                              }),
+                              jsx('td', {
+                                className: 'rl-scope-cell',
+                                style: { textAlign: 'center' },
+                                children: jsxs('div', {
+                                  className: 'rl-role-tags',
+                                  children: [
+                                    jsx('span', {
+                                      className: `rl-scope-pill ${isBranchRole ? 'rl-scope-pill--branch' : 'rl-scope-pill--global'}`,
+                                      children: isBranchRole ? 'Branch' : 'Global'
+                                    }),
+                                    row.hasFullAccess
+                                      ? jsx('span', { className: 'rl-scope-pill rl-scope-pill--full', children: 'Full' })
+                                      : null,
+                                    isBranchRole && row.branchUniversalAccess === false
+                                      ? jsx('span', { className: 'rl-scope-pill rl-scope-pill--own', children: 'Own' })
+                                      : null
+                                  ]
+                                })
+                              }),
+                              jsx('td', {
+                                className: 'rl-circle-cell',
+                                children: jsx(CircleBadgeStack, {
+                                  kind: 'branches',
+                                  isAll: allBranchesEnabled,
+                                  items: branchItems,
+                                  allTitle: 'All Branches'
+                                })
+                              }),
+                              jsx('td', {
+                                style: { textAlign: 'center' },
+                                children: (() => {
+                                  const hasClientsPage = (Array.isArray(row.allowedPages) && row.allowedPages.includes('/clients')) ||
+                                    (row.hasFullAccess && (!row.access?.['/clients'] || row.access['/clients'].view !== false));
+                                  if (!hasClientsPage) {
+                                    return jsx('span', { className: 'muted', 'data-testid': 'role-client-sec-count', title: 'Clients page not enabled for this role', children: '—' });
+                                  }
+                                  const secs = Array.isArray(row.allowedClientSections) && row.allowedClientSections.length
+                                    ? row.allowedClientSections
+                                    : allClientSectionIds;
+                                  const totalSecs = allClientSectionIds.length || 9;
+                                  const isAllSecs = secs.length >= totalSecs;
+                                  return jsx('span', {
+                                    className: `rl-count-pill${isAllSecs ? ' is-all' : ''}`,
+                                    'data-testid': 'role-client-sec-count',
+                                    title: `Client 360° Header Sections: ${secs.join(', ')}`,
+                                    children: isAllSecs ? `All ${totalSecs}` : `${secs.length} / ${totalSecs}`
+                                  });
+                                })()
+                              }),
+                              jsx('td', {
+                                className: 'rl-circle-cell',
+                                children: jsx(CircleBadgeStack, {
+                                  kind: 'pages',
+                                  isAll: allPagesEnabled,
+                                  items: pageItems,
+                                  allTitle: `All ${visiblePages.length} pages enabled`
+                                })
+                              }),
+                              jsx('td', {
+                                style: { textAlign: 'center' },
+                                children: jsx('span', { className: 'rl-users-pill', children: `${row.userCount || 0} user${row.userCount === 1 ? '' : 's'}` })
+                              }),
+                              jsx('td', {
+                                style: { textAlign: 'center' },
+                                children: jsxs('button', {
+                                  type: 'button',
+                                  className: `rl-status-toggle${isRowActive ? ' is-active' : ''}`,
+                                  'data-testid': 'toggle-role-active',
+                                  disabled: row.key === 'admin' || row.slug === 'admin',
+                                  title: row.key === 'admin' || row.slug === 'admin' ? 'Super Admin is always active' : 'Toggle active status',
+                                  onClick: () => handleToggleActive(row),
+                                  children: [
+                                    jsx('span', { className: 'rl-status-toggle__knob' }),
+                                    jsx('span', { children: isRowActive ? 'Active' : 'Inactive' })
+                                  ]
+                                })
+                              }),
+                              jsx('td', {
+                                className: 'hr-actions-cell',
+                                style: { textAlign: 'right' },
+                                children: jsxs('div', {
+                                  className: 'hr-row-actions',
+                                  style: { justifyContent: 'flex-end' },
+                                  children: [
+                                    jsx(ActionButton, {
+                                      icon: 'edit',
+                                      label: `Edit ${row.name}`,
+                                      variant: 'edit',
+                                      onClick: () => openEdit(row)
+                                    }),
+                                    jsx(ActionButton, {
+                                      icon: 'copy',
+                                      label: `Duplicate ${row.name}`,
+                                      variant: 'view',
+                                      onClick: () => openCreate(row)
+                                    }),
+                                    !isProtectedRole
+                                      ? jsx(ActionButton, {
+                                        icon: 'trash',
+                                        label: `Delete ${row.name}`,
+                                        variant: 'delete',
+                                        danger: true,
+                                        onClick: (ev) => handleDelete(row, ev.currentTarget)
+                                      })
+                                      : null
+                                  ].filter(Boolean)
+                                })
+                              })
+                            ]
+                          });
+                        })
                   })
+                ]
+              })
+            })
           ]
         })
       }),
@@ -6099,582 +6102,582 @@ function RolesPage() {
       // CREATE / EDIT ROLE MODAL
       modal
         ? jsx('div', {
-            className: 'scrim rl-scrim',
-            onClick: () => !saving && setModal(null),
-            children: jsxs('div', {
-              className: 'card rl-modal',
-              role: 'dialog',
-              'aria-modal': 'true',
-              'aria-label': modal.id ? `Edit Role ${modal.name}` : 'Create Role',
-              onClick: (ev) => ev.stopPropagation(),
-              children: [
-                jsxs('div', {
-                  className: 'rl-modal__head',
-                  children: [
-                    jsxs('div', {
-                      children: [
-                        jsx('h2', { className: 'rl-modal__title', children: modal.id ? `Edit Role — ${modal.name}` : 'Create New Role' }),
-                        jsx('p', { className: 'rl-modal__sub', children: 'Configure cross-branch or branch scope, Clients header sections, and View / Edit / Delete / Own-Only page matrix.' })
-                      ]
-                    }),
-                    jsx('button', {
-                      type: 'button',
-                      className: 'ibtn ibtn--sm',
-                      'aria-label': 'Close modal',
-                      onClick: () => !saving && setModal(null),
-                      children: jsx(Icon, { name: 'x' })
-                    })
-                  ]
-                }),
-                jsxs('form', {
-                  className: 'rl-form',
-                  onSubmit: handleSave,
-                  children: [
-                    jsxs('div', {
-                      className: 'rl-modal__body',
-                      children: [
-                        jsxs('div', {
-                          className: 'rl-identity-card',
-                          children: [
-                            jsxs('div', {
-                              className: 'form-grid form-grid--2 rl-meta-grid rl-meta-grid--2',
-                              children: [
-                                jsxs('label', {
-                                  className: 'field',
-                                  children: [
-                                    jsx('span', { children: 'Role Name *' }),
-                                    jsx('input', {
-                                      className: 'input',
-                                      name: 'roleName',
-                                      required: true,
-                                      disabled: modal.isSystem || isAdminRoot(modal) || isBranchAdminModal(modal),
-                                      value: modal.name,
-                                      placeholder: 'e.g. Accountant, Branch Coordinator',
-                                      onChange: (ev) => setModal((p) => ({ ...p, name: ev.target.value }))
-                                    })
-                                  ]
-                                }),
-                                jsxs('label', {
-                                  className: 'field',
-                                  children: [
-                                    jsx('span', { children: 'Status' }),
-                                    jsxs('select', {
-                                      className: 'select',
-                                      name: 'roleStatus',
-                                      disabled: isAdminRoot(modal),
-                                      value: modal.status,
-                                      onChange: (ev) => setModal((p) => ({ ...p, status: ev.target.value })),
-                                      children: [
-                                        jsx('option', { value: '', children: 'Select…' }),
-                                        jsx('option', { value: 'Active', children: 'Active' }),
-                                        jsx('option', { value: 'Inactive', children: 'Inactive' })
-                                      ]
-                                    })
-                                  ]
-                                })
-                              ]
-                            })
-                          ]
-                        }),
-                        jsxs('div', {
-                          className: 'rl-scope-panel',
-                          children: [
-                            jsxs('div', {
-                              className: 'rl-scope-panel__head',
-                              children: [
-                                jsxs('div', {
-                                  className: 'rl-scope-panel__title',
-                                  children: [
-                                    jsxs('div', {
-                                      className: 'rl-scope-panel__title-row',
-                                      children: [
-                                        jsx('b', { children: 'Access Scope & Branch Isolation' }),
-                                        jsx('span', {
-                                          className: `rl-count-pill${modal.accessScope === 'global' || modal.branches.has('All Branches') ? ' is-all' : ''}`,
-                                          children: modal.accessScope === 'global' || modal.branches.has('All Branches')
-                                            ? 'All Branches'
-                                            : `${modal.branches.size} / ${activeBranches.length} branch${modal.branches.size === 1 ? '' : 'es'}`
-                                        })
-                                      ]
-                                    }),
-                                    jsx('small', {
-                                      children: isAdminRoot(modal)
-                                        ? 'Super Admin always holds global cross-branch access.'
-                                        : (isBranchAdminModal(modal)
-                                            ? 'Branch Admin is isolated to assigned branch(es) and cannot manage Settings, Roles, or Shared Masters.'
-                                            : (modal.accessScope === 'global'
-                                                ? 'Cross-branch visibility across every active location.'
-                                                : 'Users assigned to this role are strictly isolated to the selected branch(es) below.'))
-                                    })
-                                  ]
-                                }),
-                                jsxs('div', {
-                                  className: 'rl-scope-seg',
-                                  children: [
-                                    jsx('button', {
-                                      type: 'button',
-                                      'data-testid': 'scope-global',
-                                      className: modal.accessScope === 'global' ? 'is-on' : '',
-                                      disabled: isAdminRoot(modal) || isBranchAdminModal(modal),
-                                      onClick: () => setScopeMode('global'),
-                                      children: 'Global · Cross-Branch'
-                                    }),
-                                    jsx('button', {
-                                      type: 'button',
-                                      'data-testid': 'scope-branch',
-                                      className: modal.accessScope === 'branch' ? 'is-on' : '',
-                                      disabled: isAdminRoot(modal) || isBranchAdminModal(modal),
-                                      onClick: () => setScopeMode('branch'),
-                                      children: 'Branch Restricted'
-                                    })
-                                  ]
-                                })
-                              ]
-                            }),
-                            modal.accessScope === 'branch'
-                              ? jsx('div', {
-                                  className: 'rl-scope-panel__branches',
-                                  children: jsxs('div', {
-                                    className: 'field rl-scope-panel__branch-field',
-                                    ref: branchDdRef,
+          className: 'scrim rl-scrim',
+          onClick: () => !saving && setModal(null),
+          children: jsxs('div', {
+            className: 'card rl-modal',
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-label': modal.id ? `Edit Role ${modal.name}` : 'Create Role',
+            onClick: (ev) => ev.stopPropagation(),
+            children: [
+              jsxs('div', {
+                className: 'rl-modal__head',
+                children: [
+                  jsxs('div', {
+                    children: [
+                      jsx('h2', { className: 'rl-modal__title', children: modal.id ? `Edit Role — ${modal.name}` : 'Create New Role' }),
+                      jsx('p', { className: 'rl-modal__sub', children: 'Configure cross-branch or branch scope, Clients header sections, and View / Edit / Delete / Own-Only page matrix.' })
+                    ]
+                  }),
+                  jsx('button', {
+                    type: 'button',
+                    className: 'ibtn ibtn--sm',
+                    'aria-label': 'Close modal',
+                    onClick: () => !saving && setModal(null),
+                    children: jsx(Icon, { name: 'x' })
+                  })
+                ]
+              }),
+              jsxs('form', {
+                className: 'rl-form',
+                onSubmit: handleSave,
+                children: [
+                  jsxs('div', {
+                    className: 'rl-modal__body',
+                    children: [
+                      jsxs('div', {
+                        className: 'rl-identity-card',
+                        children: [
+                          jsxs('div', {
+                            className: 'form-grid form-grid--2 rl-meta-grid rl-meta-grid--2',
+                            children: [
+                              jsxs('label', {
+                                className: 'field',
+                                children: [
+                                  jsx('span', { children: 'Role Name *' }),
+                                  jsx('input', {
+                                    className: 'input',
+                                    name: 'roleName',
+                                    required: true,
+                                    disabled: modal.isSystem || isAdminRoot(modal) || isBranchAdminModal(modal),
+                                    value: modal.name,
+                                    placeholder: 'e.g. Accountant, Branch Coordinator',
+                                    onChange: (ev) => setModal((p) => ({ ...p, name: ev.target.value }))
+                                  })
+                                ]
+                              }),
+                              jsxs('label', {
+                                className: 'field',
+                                children: [
+                                  jsx('span', { children: 'Status' }),
+                                  jsxs('select', {
+                                    className: 'select',
+                                    name: 'roleStatus',
+                                    disabled: isAdminRoot(modal),
+                                    value: modal.status,
+                                    onChange: (ev) => setModal((p) => ({ ...p, status: ev.target.value })),
                                     children: [
-                                      jsx('span', { children: 'Allowed Branches *' }),
-                                      jsxs('div', {
-                                        className: `rl-branch-dd${branchMenuOpen ? ' is-open' : ''}`,
+                                      jsx('option', { value: '', children: 'Select…' }),
+                                      jsx('option', { value: 'Active', children: 'Active' }),
+                                      jsx('option', { value: 'Inactive', children: 'Inactive' })
+                                    ]
+                                  })
+                                ]
+                              })
+                            ]
+                          })
+                        ]
+                      }),
+                      jsxs('div', {
+                        className: 'rl-scope-panel',
+                        children: [
+                          jsxs('div', {
+                            className: 'rl-scope-panel__head',
+                            children: [
+                              jsxs('div', {
+                                className: 'rl-scope-panel__title',
+                                children: [
+                                  jsxs('div', {
+                                    className: 'rl-scope-panel__title-row',
+                                    children: [
+                                      jsx('b', { children: 'Access Scope & Branch Isolation' }),
+                                      jsx('span', {
+                                        className: `rl-count-pill${modal.accessScope === 'global' || modal.branches.has('All Branches') ? ' is-all' : ''}`,
+                                        children: modal.accessScope === 'global' || modal.branches.has('All Branches')
+                                          ? 'All Branches'
+                                          : `${modal.branches.size} / ${activeBranches.length} branch${modal.branches.size === 1 ? '' : 'es'}`
+                                      })
+                                    ]
+                                  }),
+                                  jsx('small', {
+                                    children: isAdminRoot(modal)
+                                      ? 'Super Admin always holds global cross-branch access.'
+                                      : (isBranchAdminModal(modal)
+                                        ? 'Branch Admin is isolated to assigned branch(es) and cannot manage Settings, Roles, or Shared Masters.'
+                                        : (modal.accessScope === 'global'
+                                          ? 'Cross-branch visibility across every active location.'
+                                          : 'Users assigned to this role are strictly isolated to the selected branch(es) below.'))
+                                  })
+                                ]
+                              }),
+                              jsxs('div', {
+                                className: 'rl-scope-seg',
+                                children: [
+                                  jsx('button', {
+                                    type: 'button',
+                                    'data-testid': 'scope-global',
+                                    className: modal.accessScope === 'global' ? 'is-on' : '',
+                                    disabled: isAdminRoot(modal) || isBranchAdminModal(modal),
+                                    onClick: () => setScopeMode('global'),
+                                    children: 'Global · Cross-Branch'
+                                  }),
+                                  jsx('button', {
+                                    type: 'button',
+                                    'data-testid': 'scope-branch',
+                                    className: modal.accessScope === 'branch' ? 'is-on' : '',
+                                    disabled: isAdminRoot(modal) || isBranchAdminModal(modal),
+                                    onClick: () => setScopeMode('branch'),
+                                    children: 'Branch Restricted'
+                                  })
+                                ]
+                              })
+                            ]
+                          }),
+                          modal.accessScope === 'branch'
+                            ? jsx('div', {
+                              className: 'rl-scope-panel__branches',
+                              children: jsxs('div', {
+                                className: 'field rl-scope-panel__branch-field',
+                                ref: branchDdRef,
+                                children: [
+                                  jsx('span', { children: 'Allowed Branches *' }),
+                                  jsxs('div', {
+                                    className: `rl-branch-dd${branchMenuOpen ? ' is-open' : ''}`,
+                                    children: [
+                                      jsxs('button', {
+                                        type: 'button',
+                                        className: 'select rl-branch-dd__trigger',
+                                        'data-testid': 'branch-dropdown-trigger',
+                                        disabled: isAdminRoot(modal),
+                                        'aria-haspopup': 'listbox',
+                                        'aria-expanded': branchMenuOpen,
+                                        onClick: () => !isAdminRoot(modal) && setBranchMenuOpen((o) => !o),
                                         children: [
-                                          jsxs('button', {
-                                            type: 'button',
-                                            className: 'select rl-branch-dd__trigger',
-                                            'data-testid': 'branch-dropdown-trigger',
-                                            disabled: isAdminRoot(modal),
-                                            'aria-haspopup': 'listbox',
-                                            'aria-expanded': branchMenuOpen,
-                                            onClick: () => !isAdminRoot(modal) && setBranchMenuOpen((o) => !o),
-                                            children: [
-                                              jsx('span', {
-                                                className: 'rl-branch-dd__chips',
-                                                children: modal.branches.size > 0 && !modal.branches.has('All Branches')
-                                                  ? [...modal.branches].filter((b) => !/^all/i.test(b)).map((bName) => {
-                                                      const code = branchCodeMap[String(bName).toLowerCase()] || toShortCode(bName, 'BR');
-                                                      return jsxs('span', {
-                                                        key: bName,
-                                                        className: 'rl-branch-dd__chip',
-                                                        children: [
-                                                          jsx('span', { className: 'rl-branch-pill__dot', children: code }),
-                                                          jsx('span', { children: bName })
-                                                        ]
-                                                      });
+                                          jsx('span', {
+                                            className: 'rl-branch-dd__chips',
+                                            children: modal.branches.size > 0 && !modal.branches.has('All Branches')
+                                              ? [...modal.branches].filter((b) => !/^all/i.test(b)).map((bName) => {
+                                                const code = branchCodeMap[String(bName).toLowerCase()] || toShortCode(bName, 'BR');
+                                                return jsxs('span', {
+                                                  key: bName,
+                                                  className: 'rl-branch-dd__chip',
+                                                  children: [
+                                                    jsx('span', { className: 'rl-branch-pill__dot', children: code }),
+                                                    jsx('span', { children: bName })
+                                                  ]
+                                                });
+                                              })
+                                              : jsx('span', { className: 'rl-branch-dd__ph', children: 'Select allowed branch(es)…' })
+                                          })
+                                        ]
+                                      }),
+                                      branchMenuOpen
+                                        ? jsx('div', {
+                                          className: 'theme-dropdown rl-branch-dd__menu',
+                                          role: 'listbox',
+                                          'aria-multiselectable': 'true',
+                                          children: activeBranches.length
+                                            ? activeBranches.map((br) => {
+                                              const isOn = modal.accessScope === 'branch' && !modal.branches.has('All Branches') && modal.branches.has(br.name);
+                                              const code = (br.code || toShortCode(br.name, 'BR')).toUpperCase().slice(0, 3);
+                                              return jsxs('button', {
+                                                key: br.name,
+                                                type: 'button',
+                                                role: 'option',
+                                                'aria-selected': isOn,
+                                                'data-branch-opt': br.name,
+                                                disabled: isAdminRoot(modal),
+                                                className: `theme-dropdown-item rl-branch-dd__opt${isOn ? ' is-selected is-on' : ''}`,
+                                                onClick: () => toggleBranchItem(br.name),
+                                                children: [
+                                                  jsxs('span', {
+                                                    className: 'rl-branch-dd__opt-label',
+                                                    children: [
+                                                      jsx('span', { className: 'rl-branch-pill__dot', children: code }),
+                                                      jsx('span', { className: 'theme-dropdown-text', children: br.name })
+                                                    ]
+                                                  }),
+                                                  isOn
+                                                    ? jsx('span', {
+                                                      className: 'theme-dropdown-check',
+                                                      children: jsx(Icon, { name: 'check' })
                                                     })
-                                                  : jsx('span', { className: 'rl-branch-dd__ph', children: 'Select allowed branch(es)…' })
+                                                    : null
+                                                ]
+                                              });
+                                            })
+                                            : jsx('div', { className: 'muted', style: { padding: '8px 12px', fontSize: 12 }, children: 'No active branches available' })
+                                        })
+                                        : null
+                                    ]
+                                  })
+                                ]
+                              })
+                            })
+                            : null,
+                          jsxs('div', {
+                            className: 'rl-toggle-cards',
+                            children: [
+                              jsxs('label', {
+                                className: `rl-toggle-card${modal.hasFullAccess ? ' is-on' : ''}${isAdminRoot(modal) ? ' is-disabled' : ''}`,
+                                title: modal.hasFullAccess
+                                  ? 'Default full access (*); explicit matrix denials still apply.'
+                                  : 'Grant full access to unconfigured pages by default.',
+                                children: [
+                                  jsx('span', {
+                                    className: 'rl-toggle-card__txt',
+                                    children: jsx('b', { children: 'Universal Full Access' })
+                                  }),
+                                  jsxs('span', {
+                                    className: 'rl-switch',
+                                    children: [
+                                      jsx('input', {
+                                        type: 'checkbox',
+                                        'data-testid': 'toggle-has-full-access',
+                                        disabled: isAdminRoot(modal),
+                                        checked: modal.hasFullAccess,
+                                        onChange: (ev) => {
+                                          const on = ev.target.checked;
+                                          setModal((p) => {
+                                            if (!p) return p;
+                                            if (!on) {
+                                              const clearedAccess = buildInitialAccessMatrix(catalog, {
+                                                allowedPages: [],
+                                                hasFullAccess: false,
+                                                readOnlySet,
+                                                ownSet,
+                                                defaultOwn: false
+                                              });
+                                              if (isAdminRoot(p)) {
+                                                ['/today', '/hr/roles', '/settings'].forEach((rp) => {
+                                                  if (clearedAccess[rp]) clearedAccess[rp] = { view: true, edit: rp !== '/today', delete: rp !== '/today' };
+                                                });
+                                              }
+                                              return { ...p, hasFullAccess: false, allowedClientSections: new Set(), access: clearedAccess };
+                                            }
+                                            const nextAccess = buildInitialAccessMatrix(catalog, {
+                                              hasFullAccess: true,
+                                              readOnlySet,
+                                              ownSet,
+                                              defaultOwn: p.accessScope === 'branch' && !p.branchUniversalAccess
+                                            });
+                                            if (isBranchAdminModal(p)) {
+                                              DEFAULT_ADMIN_ONLY_PAGES.forEach((ap) => {
+                                                nextAccess[ap] = { view: false, edit: false, delete: false };
+                                              });
+                                            }
+                                            return { ...p, hasFullAccess: true, allowedClientSections: new Set(allClientSectionIds), access: nextAccess };
+                                          });
+                                        }
+                                      }),
+                                      jsx('span', { className: 'rl-switch__track' })
+                                    ]
+                                  })
+                                ]
+                              }),
+                              jsxs('label', {
+                                className: `rl-toggle-card${modal.branchUniversalAccess ? ' is-on' : ''}${modal.accessScope !== 'branch' ? ' is-disabled' : ''}`,
+                                title: modal.accessScope !== 'branch'
+                                  ? 'Available when Branch Restricted scope is active.'
+                                  : (modal.branchUniversalAccess
+                                    ? 'Sees all records in assigned branch(es) unless Own Only is checked.'
+                                    : 'Defaults own-scopable pages to Own Only unless cleared.'),
+                                children: [
+                                  jsx('span', {
+                                    className: 'rl-toggle-card__txt',
+                                    children: jsx('b', { children: 'Branch-Wide Record Default' })
+                                  }),
+                                  jsxs('span', {
+                                    className: 'rl-switch',
+                                    children: [
+                                      jsx('input', {
+                                        type: 'checkbox',
+                                        'data-testid': 'toggle-branch-universal',
+                                        disabled: modal.accessScope !== 'branch',
+                                        checked: modal.accessScope !== 'branch' ? true : modal.branchUniversalAccess,
+                                        onChange: (ev) => {
+                                          const val = ev.target.checked;
+                                          setModal((p) => ({ ...p, branchUniversalAccess: val }));
+                                        }
+                                      }),
+                                      jsx('span', { className: 'rl-switch__track' })
+                                    ]
+                                  })
+                                ]
+                              })
+                            ]
+                          })
+                        ]
+                      }),
+                      jsxs('div', {
+                        className: 'rl-presets-bar',
+                        children: [
+                          jsxs('div', {
+                            className: 'rl-presets-bar__title',
+                            children: [
+                              jsx('b', { children: 'Page-Wise Permissions Matrix' }),
+                              jsx('span', { className: 'rl-count-pill', children: `${selectedCount} / ${allPaths.length} pages viewable` })
+                            ]
+                          }),
+                          jsxs('div', {
+                            className: 'rl-presets-bar__btns',
+                            children: [
+                              jsx('button', { type: 'button', className: 'btn btn--ghost btn--sm', onClick: () => applyPreset('all'), children: 'Select All' }),
+                              jsx('button', { type: 'button', className: 'btn btn--ghost btn--sm', onClick: () => applyPreset('Manager'), children: 'Manager Preset' }),
+                              jsx('button', { type: 'button', className: 'btn btn--ghost btn--sm', onClick: () => applyPreset('Staff'), children: 'Staff Preset' }),
+                              jsx('button', { type: 'button', className: 'btn btn--ghost btn--sm', onClick: () => applyPreset('none'), children: 'Minimal' })
+                            ]
+                          })
+                        ]
+                      }),
+                      jsx('div', {
+                        className: 'rl-perm-grid',
+                        children: catalog.map((grp) => {
+                          const grpViewCount = grp.pages.filter((p) => modal.access[p.path]?.view).length;
+                          const grpAllView = grp.pages.every((pg) => isCellLocked(modal, pg.path, 'view') || modal.access[pg.path]?.view);
+                          const grpEditEligible = grp.pages.filter((pg) => !isCellLocked(modal, pg.path, 'edit'));
+                          const grpAllEdit = grpEditEligible.length > 0 && grpEditEligible.every((pg) => modal.access[pg.path]?.edit);
+                          const grpDelEligible = grp.pages.filter((pg) => !isCellLocked(modal, pg.path, 'delete'));
+                          const grpAllDel = grpDelEligible.length > 0 && grpDelEligible.every((pg) => modal.access[pg.path]?.delete);
+                          return jsxs('section', {
+                            key: grp.group,
+                            className: 'rl-perm-group',
+                            children: [
+                              jsxs('header', {
+                                className: 'rl-perm-group__head',
+                                children: [
+                                  jsxs('span', {
+                                    className: 'rl-perm-group__title',
+                                    children: [
+                                      jsx('b', { children: grp.group }),
+                                      jsx('small', { children: `${grpViewCount}/${grp.pages.length}` })
+                                    ]
+                                  }),
+                                  jsxs('div', {
+                                    className: 'rl-perm-group__bulk',
+                                    children: [
+                                      jsx('button', {
+                                        type: 'button',
+                                        className: `rl-perm-bulk-btn${grpAllView && grpAllEdit && grpAllDel ? ' is-on' : ''}`,
+                                        onClick: () => toggleGroupAction(grp.pages, 'all'),
+                                        children: 'All'
+                                      }),
+                                      jsx('button', {
+                                        type: 'button',
+                                        className: `rl-perm-bulk-btn${grpAllView ? ' is-on' : ''}`,
+                                        onClick: () => toggleGroupAction(grp.pages, 'view'),
+                                        children: 'View'
+                                      }),
+                                      grpEditEligible.length > 0
+                                        ? jsx('button', {
+                                          type: 'button',
+                                          className: `rl-perm-bulk-btn${grpAllEdit ? ' is-on' : ''}`,
+                                          onClick: () => toggleGroupAction(grp.pages, 'edit'),
+                                          children: 'Edit'
+                                        })
+                                        : null,
+                                      grpDelEligible.length > 0
+                                        ? jsx('button', {
+                                          type: 'button',
+                                          className: `rl-perm-bulk-btn${grpAllDel ? ' is-on' : ''}`,
+                                          onClick: () => toggleGroupAction(grp.pages, 'delete'),
+                                          children: 'Del'
+                                        })
+                                        : null
+                                    ].filter(Boolean)
+                                  })
+                                ]
+                              }),
+                              jsxs('div', {
+                                className: 'rl-matrix-cols',
+                                children: [
+                                  jsx('span', { children: 'Page' }),
+                                  jsx('span', { title: 'View / Read', children: 'V' }),
+                                  jsx('span', { title: 'Create / Edit', children: 'E' }),
+                                  jsx('span', { title: 'Delete', children: 'D' }),
+                                  jsx('span', { title: 'Own-Only Record Scoping', children: 'Own' })
+                                ]
+                              }),
+                              jsx('div', {
+                                className: 'rl-perm-group__list',
+                                children: grp.pages.map((pg) => {
+                                  const entry = modal.access[pg.path] || { view: false, edit: false, delete: false };
+                                  const isRo = readOnlySet.has(pg.path);
+                                  const isSharedM = sharedMasterSet.has(pg.path);
+                                  const isAdminOnly = adminOnlySet.has(pg.path);
+                                  const isOwnCap = ownSet.has(pg.path);
+                                  const lockV = isCellLocked(modal, pg.path, 'view');
+                                  const lockE = isCellLocked(modal, pg.path, 'edit');
+                                  const lockD = isCellLocked(modal, pg.path, 'delete');
+                                  const lockO = !isOwnCap || isAdminRoot(modal);
+                                  const rowNode = jsxs('div', {
+                                    key: pg.path,
+                                    className: `rl-matrix-row${entry.view ? ' is-on' : ''}${isRo ? ' is-ro' : ''}`,
+                                    'data-matrix-row': pg.path,
+                                    children: [
+                                      jsxs('div', {
+                                        className: 'rl-perm-item__txt',
+                                        children: [
+                                          jsxs('b', {
+                                            children: [
+                                              pg.label,
+                                              isRo ? jsx('span', { className: 'rl-tag-mini', title: 'Read-only view', children: 'RO' }) : null,
+                                              isSharedM ? jsx('span', { className: 'rl-tag-mini', title: 'Shared Master (Super Admin writes only)', children: 'Master' }) : null,
+                                              isAdminOnly ? jsx('span', { className: 'rl-tag-mini', title: 'Super Admin only', children: 'SA' }) : null
+                                            ]
+                                          }),
+                                          jsx('small', { children: pg.desc })
+                                        ]
+                                      }),
+                                      jsx('div', {
+                                        className: 'rl-matrix-cell',
+                                        children: jsx('input', {
+                                          type: 'checkbox',
+                                          className: 'rl-perm-check',
+                                          'data-page-path': pg.path,
+                                          'data-action': 'view',
+                                          'aria-label': `View ${pg.label}`,
+                                          checked: Boolean(entry.view),
+                                          disabled: lockV,
+                                          onChange: () => toggleAction(pg.path, 'view')
+                                        })
+                                      }),
+                                      jsx('div', {
+                                        className: 'rl-matrix-cell',
+                                        children: jsx('input', {
+                                          type: 'checkbox',
+                                          className: 'rl-perm-check',
+                                          'data-page-edit': pg.path,
+                                          'data-action': 'edit',
+                                          'aria-label': `Edit ${pg.label}`,
+                                          checked: Boolean(entry.edit),
+                                          disabled: lockE,
+                                          onChange: () => toggleAction(pg.path, 'edit')
+                                        })
+                                      }),
+                                      jsx('div', {
+                                        className: 'rl-matrix-cell',
+                                        children: jsx('input', {
+                                          type: 'checkbox',
+                                          className: 'rl-perm-check',
+                                          'data-page-delete': pg.path,
+                                          'data-action': 'delete',
+                                          'aria-label': `Delete ${pg.label}`,
+                                          checked: Boolean(entry.delete),
+                                          disabled: lockD,
+                                          onChange: () => toggleAction(pg.path, 'delete')
+                                        })
+                                      }),
+                                      jsx('div', {
+                                        className: 'rl-matrix-cell',
+                                        children: isOwnCap
+                                          ? jsx('input', {
+                                            type: 'checkbox',
+                                            className: 'rl-perm-check',
+                                            'data-page-own': pg.path,
+                                            'data-action': 'own',
+                                            'aria-label': `Own Only ${pg.label}`,
+                                            checked: Boolean(entry.own),
+                                            disabled: lockO,
+                                            onChange: () => toggleAction(pg.path, 'own')
+                                          })
+                                          : jsx('span', { className: 'muted', style: { fontSize: 11 }, children: '—' })
+                                      })
+                                    ]
+                                  });
+                                  if (pg.path !== '/clients' || !entry.view) return rowNode;
+                                  const selectedSecs = allClientSectionIds.filter((sid) => modal.allowedClientSections && modal.allowedClientSections.has(sid));
+                                  const secCount = selectedSecs.length;
+                                  const totalSecCount = clientSectionCatalog.length || 9;
+                                  return jsxs(Fragment, {
+                                    key: pg.path,
+                                    children: [
+                                      rowNode,
+                                      jsxs('div', {
+                                        className: 'rl-csec-inline',
+                                        'data-testid': 'client-sections-inline',
+                                        children: [
+                                          jsxs('div', {
+                                            className: 'rl-csec-inline__head',
+                                            children: [
+                                              jsx('span', { className: 'rl-csec-inline__title', children: 'Client Sections' }),
+                                              jsx('span', {
+                                                className: `rl-count-pill${secCount >= totalSecCount ? ' is-all' : (secCount === 0 ? ' is-warn' : '')}`,
+                                                'data-testid': 'client-sections-count',
+                                                children: `${secCount} / ${totalSecCount}`
+                                              }),
+                                              jsxs('div', {
+                                                className: 'rl-csec-inline__acts',
+                                                children: [
+                                                  jsx('button', {
+                                                    type: 'button',
+                                                    className: 'rl-perm-bulk-btn',
+                                                    'data-testid': 'client-sections-select-all',
+                                                    onClick: () => setModal((p) => p ? { ...p, allowedClientSections: new Set(allClientSectionIds) } : p),
+                                                    children: 'All'
+                                                  }),
+                                                  jsx('button', {
+                                                    type: 'button',
+                                                    className: 'rl-perm-bulk-btn',
+                                                    'data-testid': 'client-sections-clear-all',
+                                                    onClick: () => setModal((p) => p ? { ...p, allowedClientSections: new Set() } : p),
+                                                    children: 'Clear'
+                                                  })
+                                                ]
                                               })
                                             ]
                                           }),
-                                          branchMenuOpen
-                                            ? jsx('div', {
-                                                className: 'theme-dropdown rl-branch-dd__menu',
-                                                role: 'listbox',
-                                                'aria-multiselectable': 'true',
-                                                children: activeBranches.length
-                                                  ? activeBranches.map((br) => {
-                                                      const isOn = modal.accessScope === 'branch' && !modal.branches.has('All Branches') && modal.branches.has(br.name);
-                                                      const code = (br.code || toShortCode(br.name, 'BR')).toUpperCase().slice(0, 3);
-                                                      return jsxs('button', {
-                                                        key: br.name,
-                                                        type: 'button',
-                                                        role: 'option',
-                                                        'aria-selected': isOn,
-                                                        'data-branch-opt': br.name,
-                                                        disabled: isAdminRoot(modal),
-                                                        className: `theme-dropdown-item rl-branch-dd__opt${isOn ? ' is-selected is-on' : ''}`,
-                                                        onClick: () => toggleBranchItem(br.name),
-                                                        children: [
-                                                          jsxs('span', {
-                                                            className: 'rl-branch-dd__opt-label',
-                                                            children: [
-                                                              jsx('span', { className: 'rl-branch-pill__dot', children: code }),
-                                                              jsx('span', { className: 'theme-dropdown-text', children: br.name })
-                                                            ]
-                                                          }),
-                                                          isOn
-                                                            ? jsx('span', {
-                                                                className: 'theme-dropdown-check',
-                                                                children: jsx(Icon, { name: 'check' })
-                                                              })
-                                                            : null
-                                                        ]
-                                                      });
-                                                    })
-                                                  : jsx('div', { className: 'muted', style: { padding: '8px 12px', fontSize: 12 }, children: 'No active branches available' })
-                                              })
-                                            : null
+                                          jsx('div', {
+                                            className: 'rl-csec-inline__list',
+                                            children: clientSectionCatalog.map((sec) => {
+                                              const isOn = modal.allowedClientSections && modal.allowedClientSections.has(sec.id);
+                                              return jsxs('label', {
+                                                key: sec.id,
+                                                className: `rl-csec-chip${isOn ? ' is-on' : ''}`,
+                                                children: [
+                                                  jsx('input', {
+                                                    type: 'checkbox',
+                                                    className: 'rl-perm-check',
+                                                    'data-testid': `client-sec-${sec.id}`,
+                                                    checked: Boolean(isOn),
+                                                    onChange: () => toggleClientSection(sec.id)
+                                                  }),
+                                                  jsx('span', { children: sec.label })
+                                                ]
+                                              });
+                                            })
+                                          })
                                         ]
                                       })
                                     ]
-                                  })
+                                  });
                                 })
-                              : null,
-                            jsxs('div', {
-                              className: 'rl-toggle-cards',
-                              children: [
-                                jsxs('label', {
-                                  className: `rl-toggle-card${modal.hasFullAccess ? ' is-on' : ''}${isAdminRoot(modal) ? ' is-disabled' : ''}`,
-                                  title: modal.hasFullAccess
-                                    ? 'Default full access (*); explicit matrix denials still apply.'
-                                    : 'Grant full access to unconfigured pages by default.',
-                                  children: [
-                                    jsx('span', {
-                                      className: 'rl-toggle-card__txt',
-                                      children: jsx('b', { children: 'Universal Full Access' })
-                                    }),
-                                    jsxs('span', {
-                                      className: 'rl-switch',
-                                      children: [
-                                        jsx('input', {
-                                          type: 'checkbox',
-                                          'data-testid': 'toggle-has-full-access',
-                                          disabled: isAdminRoot(modal),
-                                          checked: modal.hasFullAccess,
-                                          onChange: (ev) => {
-                                            const on = ev.target.checked;
-                                            setModal((p) => {
-                                              if (!p) return p;
-                                              if (!on) {
-                                                const clearedAccess = buildInitialAccessMatrix(catalog, {
-                                                  allowedPages: [],
-                                                  hasFullAccess: false,
-                                                  readOnlySet,
-                                                  ownSet,
-                                                  defaultOwn: false
-                                                });
-                                                if (isAdminRoot(p)) {
-                                                  ['/today', '/hr/roles', '/settings'].forEach((rp) => {
-                                                    if (clearedAccess[rp]) clearedAccess[rp] = { view: true, edit: rp !== '/today', delete: rp !== '/today' };
-                                                  });
-                                                }
-                                                return { ...p, hasFullAccess: false, allowedClientSections: new Set(), access: clearedAccess };
-                                              }
-                                              const nextAccess = buildInitialAccessMatrix(catalog, {
-                                                hasFullAccess: true,
-                                                readOnlySet,
-                                                ownSet,
-                                                defaultOwn: p.accessScope === 'branch' && !p.branchUniversalAccess
-                                              });
-                                              if (isBranchAdminModal(p)) {
-                                                DEFAULT_ADMIN_ONLY_PAGES.forEach((ap) => {
-                                                  nextAccess[ap] = { view: false, edit: false, delete: false };
-                                                });
-                                              }
-                                              return { ...p, hasFullAccess: true, allowedClientSections: new Set(allClientSectionIds), access: nextAccess };
-                                            });
-                                          }
-                                        }),
-                                        jsx('span', { className: 'rl-switch__track' })
-                                      ]
-                                    })
-                                  ]
-                                }),
-                                jsxs('label', {
-                                  className: `rl-toggle-card${modal.branchUniversalAccess ? ' is-on' : ''}${modal.accessScope !== 'branch' ? ' is-disabled' : ''}`,
-                                  title: modal.accessScope !== 'branch'
-                                    ? 'Available when Branch Restricted scope is active.'
-                                    : (modal.branchUniversalAccess
-                                        ? 'Sees all records in assigned branch(es) unless Own Only is checked.'
-                                        : 'Defaults own-scopable pages to Own Only unless cleared.'),
-                                  children: [
-                                    jsx('span', {
-                                      className: 'rl-toggle-card__txt',
-                                      children: jsx('b', { children: 'Branch-Wide Record Default' })
-                                    }),
-                                    jsxs('span', {
-                                      className: 'rl-switch',
-                                      children: [
-                                        jsx('input', {
-                                          type: 'checkbox',
-                                          'data-testid': 'toggle-branch-universal',
-                                          disabled: modal.accessScope !== 'branch',
-                                          checked: modal.accessScope !== 'branch' ? true : modal.branchUniversalAccess,
-                                          onChange: (ev) => {
-                                            const val = ev.target.checked;
-                                            setModal((p) => ({ ...p, branchUniversalAccess: val }));
-                                          }
-                                        }),
-                                        jsx('span', { className: 'rl-switch__track' })
-                                      ]
-                                    })
-                                  ]
-                                })
-                              ]
-                            })
-                          ]
-                        }),
-                        jsxs('div', {
-                          className: 'rl-presets-bar',
-                          children: [
-                            jsxs('div', {
-                              className: 'rl-presets-bar__title',
-                              children: [
-                                jsx('b', { children: 'Page-Wise Permissions Matrix' }),
-                                jsx('span', { className: 'rl-count-pill', children: `${selectedCount} / ${allPaths.length} pages viewable` })
-                              ]
-                            }),
-                            jsxs('div', {
-                              className: 'rl-presets-bar__btns',
-                              children: [
-                                jsx('button', { type: 'button', className: 'btn btn--ghost btn--sm', onClick: () => applyPreset('all'), children: 'Select All' }),
-                                jsx('button', { type: 'button', className: 'btn btn--ghost btn--sm', onClick: () => applyPreset('Manager'), children: 'Manager Preset' }),
-                                jsx('button', { type: 'button', className: 'btn btn--ghost btn--sm', onClick: () => applyPreset('Staff'), children: 'Staff Preset' }),
-                                jsx('button', { type: 'button', className: 'btn btn--ghost btn--sm', onClick: () => applyPreset('none'), children: 'Minimal' })
-                              ]
-                            })
-                          ]
-                        }),
-                        jsx('div', {
-                          className: 'rl-perm-grid',
-                          children: catalog.map((grp) => {
-                            const grpViewCount = grp.pages.filter((p) => modal.access[p.path]?.view).length;
-                            const grpAllView = grp.pages.every((pg) => isCellLocked(modal, pg.path, 'view') || modal.access[pg.path]?.view);
-                            const grpEditEligible = grp.pages.filter((pg) => !isCellLocked(modal, pg.path, 'edit'));
-                            const grpAllEdit = grpEditEligible.length > 0 && grpEditEligible.every((pg) => modal.access[pg.path]?.edit);
-                            const grpDelEligible = grp.pages.filter((pg) => !isCellLocked(modal, pg.path, 'delete'));
-                            const grpAllDel = grpDelEligible.length > 0 && grpDelEligible.every((pg) => modal.access[pg.path]?.delete);
-                            return jsxs('section', {
-                              key: grp.group,
-                              className: 'rl-perm-group',
-                              children: [
-                                jsxs('header', {
-                                  className: 'rl-perm-group__head',
-                                  children: [
-                                    jsxs('span', {
-                                      className: 'rl-perm-group__title',
-                                      children: [
-                                        jsx('b', { children: grp.group }),
-                                        jsx('small', { children: `${grpViewCount}/${grp.pages.length}` })
-                                      ]
-                                    }),
-                                    jsxs('div', {
-                                      className: 'rl-perm-group__bulk',
-                                      children: [
-                                        jsx('button', {
-                                          type: 'button',
-                                          className: `rl-perm-bulk-btn${grpAllView && grpAllEdit && grpAllDel ? ' is-on' : ''}`,
-                                          onClick: () => toggleGroupAction(grp.pages, 'all'),
-                                          children: 'All'
-                                        }),
-                                        jsx('button', {
-                                          type: 'button',
-                                          className: `rl-perm-bulk-btn${grpAllView ? ' is-on' : ''}`,
-                                          onClick: () => toggleGroupAction(grp.pages, 'view'),
-                                          children: 'View'
-                                        }),
-                                        grpEditEligible.length > 0
-                                          ? jsx('button', {
-                                              type: 'button',
-                                              className: `rl-perm-bulk-btn${grpAllEdit ? ' is-on' : ''}`,
-                                              onClick: () => toggleGroupAction(grp.pages, 'edit'),
-                                              children: 'Edit'
-                                            })
-                                          : null,
-                                        grpDelEligible.length > 0
-                                          ? jsx('button', {
-                                              type: 'button',
-                                              className: `rl-perm-bulk-btn${grpAllDel ? ' is-on' : ''}`,
-                                              onClick: () => toggleGroupAction(grp.pages, 'delete'),
-                                              children: 'Del'
-                                            })
-                                          : null
-                                      ].filter(Boolean)
-                                    })
-                                  ]
-                                }),
-                                jsxs('div', {
-                                  className: 'rl-matrix-cols',
-                                  children: [
-                                    jsx('span', { children: 'Page' }),
-                                    jsx('span', { title: 'View / Read', children: 'V' }),
-                                    jsx('span', { title: 'Create / Edit', children: 'E' }),
-                                    jsx('span', { title: 'Delete', children: 'D' }),
-                                    jsx('span', { title: 'Own-Only Record Scoping', children: 'Own' })
-                                  ]
-                                }),
-                                jsx('div', {
-                                  className: 'rl-perm-group__list',
-                                  children: grp.pages.map((pg) => {
-                                    const entry = modal.access[pg.path] || { view: false, edit: false, delete: false };
-                                    const isRo = readOnlySet.has(pg.path);
-                                    const isSharedM = sharedMasterSet.has(pg.path);
-                                    const isAdminOnly = adminOnlySet.has(pg.path);
-                                    const isOwnCap = ownSet.has(pg.path);
-                                    const lockV = isCellLocked(modal, pg.path, 'view');
-                                    const lockE = isCellLocked(modal, pg.path, 'edit');
-                                    const lockD = isCellLocked(modal, pg.path, 'delete');
-                                    const lockO = !isOwnCap || isAdminRoot(modal);
-                                    const rowNode = jsxs('div', {
-                                      key: pg.path,
-                                      className: `rl-matrix-row${entry.view ? ' is-on' : ''}${isRo ? ' is-ro' : ''}`,
-                                      'data-matrix-row': pg.path,
-                                      children: [
-                                        jsxs('div', {
-                                          className: 'rl-perm-item__txt',
-                                          children: [
-                                            jsxs('b', {
-                                              children: [
-                                                pg.label,
-                                                isRo ? jsx('span', { className: 'rl-tag-mini', title: 'Read-only view', children: 'RO' }) : null,
-                                                isSharedM ? jsx('span', { className: 'rl-tag-mini', title: 'Shared Master (Super Admin writes only)', children: 'Master' }) : null,
-                                                isAdminOnly ? jsx('span', { className: 'rl-tag-mini', title: 'Super Admin only', children: 'SA' }) : null
-                                              ]
-                                            }),
-                                            jsx('small', { children: pg.desc })
-                                          ]
-                                        }),
-                                        jsx('div', {
-                                          className: 'rl-matrix-cell',
-                                          children: jsx('input', {
-                                            type: 'checkbox',
-                                            className: 'rl-perm-check',
-                                            'data-page-path': pg.path,
-                                            'data-action': 'view',
-                                            'aria-label': `View ${pg.label}`,
-                                            checked: Boolean(entry.view),
-                                            disabled: lockV,
-                                            onChange: () => toggleAction(pg.path, 'view')
-                                          })
-                                        }),
-                                        jsx('div', {
-                                          className: 'rl-matrix-cell',
-                                          children: jsx('input', {
-                                            type: 'checkbox',
-                                            className: 'rl-perm-check',
-                                            'data-page-edit': pg.path,
-                                            'data-action': 'edit',
-                                            'aria-label': `Edit ${pg.label}`,
-                                            checked: Boolean(entry.edit),
-                                            disabled: lockE,
-                                            onChange: () => toggleAction(pg.path, 'edit')
-                                          })
-                                        }),
-                                        jsx('div', {
-                                          className: 'rl-matrix-cell',
-                                          children: jsx('input', {
-                                            type: 'checkbox',
-                                            className: 'rl-perm-check',
-                                            'data-page-delete': pg.path,
-                                            'data-action': 'delete',
-                                            'aria-label': `Delete ${pg.label}`,
-                                            checked: Boolean(entry.delete),
-                                            disabled: lockD,
-                                            onChange: () => toggleAction(pg.path, 'delete')
-                                          })
-                                        }),
-                                        jsx('div', {
-                                          className: 'rl-matrix-cell',
-                                          children: isOwnCap
-                                            ? jsx('input', {
-                                                type: 'checkbox',
-                                                className: 'rl-perm-check',
-                                                'data-page-own': pg.path,
-                                                'data-action': 'own',
-                                                'aria-label': `Own Only ${pg.label}`,
-                                                checked: Boolean(entry.own),
-                                                disabled: lockO,
-                                                onChange: () => toggleAction(pg.path, 'own')
-                                              })
-                                            : jsx('span', { className: 'muted', style: { fontSize: 11 }, children: '—' })
-                                        })
-                                      ]
-                                    });
-                                    if (pg.path !== '/clients' || !entry.view) return rowNode;
-                                    const selectedSecs = allClientSectionIds.filter((sid) => modal.allowedClientSections && modal.allowedClientSections.has(sid));
-                                    const secCount = selectedSecs.length;
-                                    const totalSecCount = clientSectionCatalog.length || 9;
-                                    return jsxs(Fragment, {
-                                      key: pg.path,
-                                      children: [
-                                        rowNode,
-                                        jsxs('div', {
-                                          className: 'rl-csec-inline',
-                                          'data-testid': 'client-sections-inline',
-                                          children: [
-                                            jsxs('div', {
-                                              className: 'rl-csec-inline__head',
-                                              children: [
-                                                jsx('span', { className: 'rl-csec-inline__title', children: 'Client Sections' }),
-                                                jsx('span', {
-                                                  className: `rl-count-pill${secCount >= totalSecCount ? ' is-all' : (secCount === 0 ? ' is-warn' : '')}`,
-                                                  'data-testid': 'client-sections-count',
-                                                  children: `${secCount} / ${totalSecCount}`
-                                                }),
-                                                jsxs('div', {
-                                                  className: 'rl-csec-inline__acts',
-                                                  children: [
-                                                    jsx('button', {
-                                                      type: 'button',
-                                                      className: 'rl-perm-bulk-btn',
-                                                      'data-testid': 'client-sections-select-all',
-                                                      onClick: () => setModal((p) => p ? { ...p, allowedClientSections: new Set(allClientSectionIds) } : p),
-                                                      children: 'All'
-                                                    }),
-                                                    jsx('button', {
-                                                      type: 'button',
-                                                      className: 'rl-perm-bulk-btn',
-                                                      'data-testid': 'client-sections-clear-all',
-                                                      onClick: () => setModal((p) => p ? { ...p, allowedClientSections: new Set() } : p),
-                                                      children: 'Clear'
-                                                    })
-                                                  ]
-                                                })
-                                              ]
-                                            }),
-                                            jsx('div', {
-                                              className: 'rl-csec-inline__list',
-                                              children: clientSectionCatalog.map((sec) => {
-                                                const isOn = modal.allowedClientSections && modal.allowedClientSections.has(sec.id);
-                                                return jsxs('label', {
-                                                  key: sec.id,
-                                                  className: `rl-csec-chip${isOn ? ' is-on' : ''}`,
-                                                  children: [
-                                                    jsx('input', {
-                                                      type: 'checkbox',
-                                                      className: 'rl-perm-check',
-                                                      'data-testid': `client-sec-${sec.id}`,
-                                                      checked: Boolean(isOn),
-                                                      onChange: () => toggleClientSection(sec.id)
-                                                    }),
-                                                    jsx('span', { children: sec.label })
-                                                  ]
-                                                });
-                                              })
-                                            })
-                                          ]
-                                        })
-                                      ]
-                                    });
-                                  })
-                                })
-                              ]
-                            });
-                          })
+                              })
+                            ]
+                          });
                         })
-                      ]
-                    }),
-                    jsxs('div', {
-                      className: 'rl-modal__foot',
-                      children: [
-                        jsx('span', { className: 'muted', style: { fontSize: 'var(--fs-xs)' }, children: 'Changes apply immediately across sidebar, route guards, UI action controls, and APIs.' }),
-                        jsxs('div', {
-                          style: { display: 'flex', gap: 10 },
-                          children: [
-                            jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => !saving && setModal(null), children: 'Cancel' }),
-                            jsx('button', { type: 'submit', className: 'btn btn--primary', 'data-testid': 'save-role-btn', disabled: saving, children: saving ? 'Saving…' : (modal.id ? 'Save Role Changes' : 'Create Role') })
-                          ]
-                        })
-                      ]
-                    })
-                  ]
-                })
-              ]
-            })
+                      })
+                    ]
+                  }),
+                  jsxs('div', {
+                    className: 'rl-modal__foot',
+                    children: [
+                      jsx('span', { className: 'muted', style: { fontSize: 'var(--fs-xs)' }, children: 'Changes apply immediately across sidebar, route guards, UI action controls, and APIs.' }),
+                      jsxs('div', {
+                        style: { display: 'flex', gap: 10 },
+                        children: [
+                          jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => !saving && setModal(null), children: 'Cancel' }),
+                          jsx('button', { type: 'submit', className: 'btn btn--primary', 'data-testid': 'save-role-btn', disabled: saving, children: saving ? 'Saving…' : (modal.id ? 'Save Role Changes' : 'Create Role') })
+                        ]
+                      })
+                    ]
+                  })
+                ]
+              })
+            ]
           })
+        })
         : null
     ]
   });
@@ -6942,9 +6945,9 @@ function UserLoginsPage() {
       }),
       error
         ? jsx('div', {
-            className: 'hr-banner hr-banner--bad',
-            children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
-          })
+          className: 'hr-banner hr-banner--bad',
+          children: [jsx(Icon, { name: 'x' }), jsx('span', { children: error })]
+        })
         : null,
       jsx(Card, {
         title: 'Portal Login Accounts',
@@ -6998,454 +7001,454 @@ function UserLoginsPage() {
                 }),
                 canEdit && !isOwnOnly
                   ? jsx('button', {
-                      type: 'button',
-                      className: 'btn btn--primary',
-                      'data-testid': 'new-login-btn',
-                      onClick: openCreate,
-                      children: [jsx(Icon, { name: 'plus' }), 'New Login']
-                    })
+                    type: 'button',
+                    className: 'btn btn--primary',
+                    'data-testid': 'new-login-btn',
+                    onClick: openCreate,
+                    children: [jsx(Icon, { name: 'plus' }), 'New Login']
+                  })
                   : null
               ].filter(Boolean)
             }),
             jsx('div', {
-                    className: 'table-wrap rl-table-wrap',
-                    tabIndex: 0,
-                    role: 'region',
-                    'aria-label': 'Portal login accounts table',
-                    children: jsxs('table', {
-                      className: 'table rl-table',
+              className: 'table-wrap rl-table-wrap',
+              tabIndex: 0,
+              role: 'region',
+              'aria-label': 'Portal login accounts table',
+              children: jsxs('table', {
+                className: 'table rl-table',
+                children: [
+                  jsx('thead', {
+                    children: jsxs('tr', {
                       children: [
-                        jsx('thead', {
-                          children: jsxs('tr', {
-                            children: [
-                              jsx('th', { className: 'col-sno', children: 'S NO' }),
-                              jsx('th', { children: 'Account' }),
-                              jsx('th', { children: 'Assigned Role' }),
-                              jsx('th', { style: { textAlign: 'center' }, children: 'Branch' }),
-                              jsx('th', { children: 'Last Login' }),
-                              jsx('th', { style: { textAlign: 'center' }, children: 'Status' }),
-                              jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })
-                            ]
-                          })
-                        }),
-                        jsx('tbody', {
-                          children: loading
-                            ? [
-                                jsx('tr', {
-                                  key: 'loading',
-                                  className: 'cd-empty-row',
-                                  children: jsx('td', {
-                                    colSpan: 7,
-                                    className: 'cd-empty-td',
-                                    children: jsx(EmptyState, { icon: 'clock', title: 'Loading login accounts…', text: 'Fetching portal users, assigned roles, and branch scopes.' })
-                                  })
-                                })
-                              ]
-                            : logins.length === 0
-                            ? [
-                                jsx('tr', {
-                                  key: 'empty',
-                                  className: 'cd-empty-row',
-                                  children: jsx('td', {
-                                    colSpan: 7,
-                                    className: 'cd-empty-td',
-                                    children: jsx(EmptyState, {
-                                      icon: 'lock',
-                                      title: 'No matching login accounts',
-                                      text: 'Adjust your search/filters or add a new portal login account.'
-                                    })
-                                  })
-                                })
-                              ]
-                            : logins.map((row, idx) => {
-                            const rColor = roleColorMap[String(row.accessLevel || row.role).toLowerCase()] || 'primary';
-                            const isSelf = myId && String(row._id) === String(myId);
-                            const isActive = row.active !== false;
-                            return jsxs('tr', {
-                              key: row._id,
-                              'data-row': '',
-                              'data-login-username': row.username,
-                              children: [
-                                jsx('td', {
-                                  className: 'col-sno',
-                                  children: jsx('span', { className: `sno-pill ${idx < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: idx + 1 })
-                                }),
-                                jsx('td', {
-                                  children: jsxs('div', {
-                                    className: 'rl-name-cell',
-                                    children: [
-                                      jsxs('b', {
-                                        style: { fontSize: 'var(--fs-md)' },
-                                        children: [
-                                          row.name || row.username,
-                                          isSelf ? jsx('span', { className: 'rl-tag-mini', children: 'You' }) : null,
-                                          row.allowRemoteAccess
-                                            ? jsx('span', {
-                                                className: 'rl-tag-mini rl-tag-mini--remote',
-                                                title: 'Allowed outside branch office IP',
-                                                children: 'Remote OK'
-                                              })
-                                            : null
-                                        ]
-                                      }),
-                                      jsx('small', {
-                                        className: 'rl-kind',
-                                        children: `@${row.username}${row.email ? ` · ${row.email}` : ''}`
-                                      })
-                                    ]
-                                  })
-                                }),
-                                jsx('td', {
-                                  children: jsx('span', {
-                                    className: `rl-badge rl-badge--${rColor}`,
-                                    children: displayRoleName(row.accessLevel || row.role, rolesCatalog)
-                                  })
-                                }),
-                                jsx('td', {
-                                  style: { textAlign: 'center' },
-                                  children: jsx('span', { className: 'rl-users-pill', children: asText(row.branch) })
-                                }),
-                                jsx('td', {
-                                  children: jsx('span', {
-                                    className: 'rl-desc',
-                                    children: row.lastLogin ? fullDate(row.lastLogin) : 'Never'
-                                  })
-                                }),
-                                jsx('td', {
-                                  style: { textAlign: 'center' },
-                                  children: jsxs('button', {
-                                    type: 'button',
-                                    className: `rl-status-toggle${isActive ? ' is-active' : ''}`,
-                                    'data-testid': 'toggle-login-active',
-                                    disabled: !canEdit || isOwnOnly || isSelf,
-                                    title: isSelf ? 'Cannot deactivate your own login' : 'Toggle active status',
-                                    onClick: () => handleToggleActive(row),
-                                    children: [
-                                      jsx('span', { className: 'rl-status-toggle__knob' }),
-                                      jsx('span', { children: isActive ? 'Active' : 'Inactive' })
-                                    ]
-                                  })
-                                }),
-                                jsx('td', {
-                                  className: 'hr-actions-cell',
-                                  style: { textAlign: 'right' },
-                                  children: jsxs('div', {
-                                    className: 'hr-row-actions',
-                                    style: { justifyContent: 'flex-end' },
-                                    children: [
-                                      canEdit
-                                        ? jsx(ActionButton, {
-                                            icon: 'edit',
-                                            label: `Edit ${row.username}`,
-                                            variant: 'edit',
-                                            onClick: () => openEdit(row)
-                                          })
-                                        : null,
-                                      canDelete && !isOwnOnly && !isSelf
-                                        ? jsx(ActionButton, {
-                                            icon: 'trash',
-                                            label: `Delete ${row.username}`,
-                                            variant: 'delete',
-                                            danger: true,
-                                            onClick: (ev) => handleDelete(row, ev.currentTarget)
-                                          })
-                                        : null
-                                    ].filter(Boolean)
-                                  })
-                                })
-                              ]
-                            });
+                        jsx('th', { className: 'col-sno', children: 'S NO' }),
+                        jsx('th', { children: 'Account' }),
+                        jsx('th', { children: 'Assigned Role' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Branch' }),
+                        jsx('th', { children: 'Last Login' }),
+                        jsx('th', { style: { textAlign: 'center' }, children: 'Status' }),
+                        jsx('th', { style: { textAlign: 'right' }, children: 'Actions' })
+                      ]
+                    })
+                  }),
+                  jsx('tbody', {
+                    children: loading
+                      ? [
+                        jsx('tr', {
+                          key: 'loading',
+                          className: 'cd-empty-row',
+                          children: jsx('td', {
+                            colSpan: 7,
+                            className: 'cd-empty-td',
+                            children: jsx(EmptyState, { icon: 'clock', title: 'Loading login accounts…', text: 'Fetching portal users, assigned roles, and branch scopes.' })
                           })
                         })
                       ]
-                    })
+                      : logins.length === 0
+                        ? [
+                          jsx('tr', {
+                            key: 'empty',
+                            className: 'cd-empty-row',
+                            children: jsx('td', {
+                              colSpan: 7,
+                              className: 'cd-empty-td',
+                              children: jsx(EmptyState, {
+                                icon: 'lock',
+                                title: 'No matching login accounts',
+                                text: 'Adjust your search/filters or add a new portal login account.'
+                              })
+                            })
+                          })
+                        ]
+                        : logins.map((row, idx) => {
+                          const rColor = roleColorMap[String(row.accessLevel || row.role).toLowerCase()] || 'primary';
+                          const isSelf = myId && String(row._id) === String(myId);
+                          const isActive = row.active !== false;
+                          return jsxs('tr', {
+                            key: row._id,
+                            'data-row': '',
+                            'data-login-username': row.username,
+                            children: [
+                              jsx('td', {
+                                className: 'col-sno',
+                                children: jsx('span', { className: `sno-pill ${idx < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: idx + 1 })
+                              }),
+                              jsx('td', {
+                                children: jsxs('div', {
+                                  className: 'rl-name-cell',
+                                  children: [
+                                    jsxs('b', {
+                                      style: { fontSize: 'var(--fs-md)' },
+                                      children: [
+                                        row.name || row.username,
+                                        isSelf ? jsx('span', { className: 'rl-tag-mini', children: 'You' }) : null,
+                                        row.allowRemoteAccess
+                                          ? jsx('span', {
+                                            className: 'rl-tag-mini rl-tag-mini--remote',
+                                            title: 'Allowed outside branch office IP',
+                                            children: 'Remote OK'
+                                          })
+                                          : null
+                                      ]
+                                    }),
+                                    jsx('small', {
+                                      className: 'rl-kind',
+                                      children: `@${row.username}${row.email ? ` · ${row.email}` : ''}`
+                                    })
+                                  ]
+                                })
+                              }),
+                              jsx('td', {
+                                children: jsx('span', {
+                                  className: `rl-badge rl-badge--${rColor}`,
+                                  children: displayRoleName(row.accessLevel || row.role, rolesCatalog)
+                                })
+                              }),
+                              jsx('td', {
+                                style: { textAlign: 'center' },
+                                children: jsx('span', { className: 'rl-users-pill', children: asText(row.branch) })
+                              }),
+                              jsx('td', {
+                                children: jsx('span', {
+                                  className: 'rl-desc',
+                                  children: row.lastLogin ? fullDate(row.lastLogin) : 'Never'
+                                })
+                              }),
+                              jsx('td', {
+                                style: { textAlign: 'center' },
+                                children: jsxs('button', {
+                                  type: 'button',
+                                  className: `rl-status-toggle${isActive ? ' is-active' : ''}`,
+                                  'data-testid': 'toggle-login-active',
+                                  disabled: !canEdit || isOwnOnly || isSelf,
+                                  title: isSelf ? 'Cannot deactivate your own login' : 'Toggle active status',
+                                  onClick: () => handleToggleActive(row),
+                                  children: [
+                                    jsx('span', { className: 'rl-status-toggle__knob' }),
+                                    jsx('span', { children: isActive ? 'Active' : 'Inactive' })
+                                  ]
+                                })
+                              }),
+                              jsx('td', {
+                                className: 'hr-actions-cell',
+                                style: { textAlign: 'right' },
+                                children: jsxs('div', {
+                                  className: 'hr-row-actions',
+                                  style: { justifyContent: 'flex-end' },
+                                  children: [
+                                    canEdit
+                                      ? jsx(ActionButton, {
+                                        icon: 'edit',
+                                        label: `Edit ${row.username}`,
+                                        variant: 'edit',
+                                        onClick: () => openEdit(row)
+                                      })
+                                      : null,
+                                    canDelete && !isOwnOnly && !isSelf
+                                      ? jsx(ActionButton, {
+                                        icon: 'trash',
+                                        label: `Delete ${row.username}`,
+                                        variant: 'delete',
+                                        danger: true,
+                                        onClick: (ev) => handleDelete(row, ev.currentTarget)
+                                      })
+                                      : null
+                                  ].filter(Boolean)
+                                })
+                              })
+                            ]
+                          });
+                        })
                   })
+                ]
+              })
+            })
           ]
         })
       }),
       modal
         ? jsx('div', {
-            className: 'scrim rl-scrim',
-            onClick: () => !saving && setModal(null),
-            children: jsxs('div', {
-              className: 'card rl-modal',
-              style: { maxWidth: 660 },
-              role: 'dialog',
-              'aria-modal': 'true',
-              'aria-label': modal.id ? `Edit Login ${modal.username}` : 'Create Login Account',
-              onClick: (ev) => ev.stopPropagation(),
-              children: [
-                jsxs('div', {
-                  className: 'rl-modal__head',
-                  children: [
-                    jsxs('div', {
-                      children: [
-                        jsx('h2', { className: 'rl-modal__title', children: modal.id ? `Edit Login — ${modal.username}` : 'Create Login Account' }),
-                        jsx('p', { className: 'rl-modal__sub', children: 'Configure portal login credentials, assigned role permissions, and branch assignment.' })
-                      ]
-                    }),
-                    jsx('button', {
-                      type: 'button',
-                      className: 'ibtn ibtn--sm',
-                      'aria-label': 'Close modal',
-                      onClick: () => !saving && setModal(null),
-                      children: jsx(Icon, { name: 'x' })
-                    })
-                  ]
-                }),
-                jsxs('form', {
-                  className: 'rl-form',
-                  onSubmit: handleSave,
-                  children: [
-                    jsx('div', {
-                      className: 'rl-modal__body',
-                      children: jsx('div', {
-                        className: 'rl-identity-card',
-                        children: jsxs('div', {
-                          className: 'form-grid',
-                          children: [
-                            jsxs('label', {
-                              className: 'field',
-                              children: [
-                                jsx('span', { children: 'Full Name *' }),
-                                modal.id
-                                  ? jsx('input', {
-                                      className: 'input',
-                                      name: 'loginName',
-                                      readOnly: true,
-                                      disabled: true,
-                                      value: modal.name
-                                    })
-                                  : jsx('select', {
-                                      className: 'select',
-                                      name: 'loginName',
-                                      'data-testid': 'login-staff-select',
-                                      required: true,
-                                      value: modal.staffRef || '',
-                                      onChange: (ev) => {
-                                        const sid = ev.target.value;
-                                        const chosen = staffList.find((s) => String(s._id) === String(sid));
-                                        if (!chosen) {
-                                          setModal((p) => ({
-                                            ...p,
-                                            staffRef: '',
-                                            staffId: '',
-                                            name: '',
-                                            email: '',
-                                            phone: '',
-                                            branch: '',
-                                            accessLevel: '',
-                                            roleId: ''
-                                          }));
-                                          return;
-                                        }
-                                        const fullName = staffDisplayName(chosen);
-                                        const staffRole = resolveStaffRole(chosen);
-                                        const matchedStaffRoleObj = rolesCatalog.find((r) => String(r._id || '') === String(chosen.roleId || '') || String(r.name || '').toLowerCase() === String(staffRole || '').toLowerCase());
-                                        const suggestedUser =
-                                          chosen.username ||
-                                          fullName.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
-                                        setModal((p) => ({
-                                          ...p,
-                                          staffRef: String(chosen._id),
-                                          staffId: chosen.staffId || '',
-                                          name: fullName,
-                                          email: chosen.email || '',
-                                          phone: chosen.phone || p.phone || '',
-                                          branch: chosen.branch || p.branch || '',
-                                          accessLevel: matchedStaffRoleObj ? matchedStaffRoleObj.name : staffRole,
-                                          roleId: chosen.roleId || (matchedStaffRoleObj ? matchedStaffRoleObj._id : ''),
-                                          username: p.username || suggestedUser
-                                        }));
-                                      },
-                                      children: [
-                                        jsx('option', { value: '', key: '__none', children: 'Select staff…' }),
-                                        ...staffList.map((s) => {
-                                          const label = staffDisplayName(s);
-                                          const meta = [s.role || s.accessLevel, s.branch].filter(Boolean).join(' · ');
-                                          return jsx('option', {
-                                            value: String(s._id),
-                                            key: String(s._id),
-                                            children: meta ? `${label} (${meta})` : label
-                                          });
-                                        })
-                                      ]
-                                    })
-                              ]
-                            }),
-                            jsxs('label', {
-                              className: 'field',
-                              children: [
-                                jsx('span', { children: 'Username *' }),
-                                jsx('input', {
+          className: 'scrim rl-scrim',
+          onClick: () => !saving && setModal(null),
+          children: jsxs('div', {
+            className: 'card rl-modal',
+            style: { maxWidth: 660 },
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-label': modal.id ? `Edit Login ${modal.username}` : 'Create Login Account',
+            onClick: (ev) => ev.stopPropagation(),
+            children: [
+              jsxs('div', {
+                className: 'rl-modal__head',
+                children: [
+                  jsxs('div', {
+                    children: [
+                      jsx('h2', { className: 'rl-modal__title', children: modal.id ? `Edit Login — ${modal.username}` : 'Create Login Account' }),
+                      jsx('p', { className: 'rl-modal__sub', children: 'Configure portal login credentials, assigned role permissions, and branch assignment.' })
+                    ]
+                  }),
+                  jsx('button', {
+                    type: 'button',
+                    className: 'ibtn ibtn--sm',
+                    'aria-label': 'Close modal',
+                    onClick: () => !saving && setModal(null),
+                    children: jsx(Icon, { name: 'x' })
+                  })
+                ]
+              }),
+              jsxs('form', {
+                className: 'rl-form',
+                onSubmit: handleSave,
+                children: [
+                  jsx('div', {
+                    className: 'rl-modal__body',
+                    children: jsx('div', {
+                      className: 'rl-identity-card',
+                      children: jsxs('div', {
+                        className: 'form-grid',
+                        children: [
+                          jsxs('label', {
+                            className: 'field',
+                            children: [
+                              jsx('span', { children: 'Full Name *' }),
+                              modal.id
+                                ? jsx('input', {
                                   className: 'input',
-                                  name: 'loginUsername',
-                                  required: true,
-                                  value: modal.username,
-                                  placeholder: 'e.g. priya.raman',
-                                  onChange: (ev) => setModal((p) => ({ ...p, username: ev.target.value }))
-                                })
-                              ]
-                            }),
-                            jsxs('label', {
-                              className: 'field',
-                              children: [
-                                jsx('span', { children: 'Email' }),
-                                jsx('input', {
-                                  className: 'input',
-                                  name: 'loginEmail',
-                                  type: 'email',
+                                  name: 'loginName',
                                   readOnly: true,
                                   disabled: true,
-                                  value: modal.email,
-                                  placeholder: 'Auto-filled from staff'
+                                  value: modal.name
                                 })
-                              ]
-                            }),
-                            jsxs('label', {
-                              className: 'field',
-                              children: [
-                                jsx('span', { children: 'Phone' }),
-                                jsx('input', {
-                                  className: 'input',
-                                  name: 'loginPhone',
-                                  value: modal.phone,
-                                  placeholder: '+91 98200 00000',
-                                  onChange: (ev) => setModal((p) => ({ ...p, phone: ev.target.value }))
-                                })
-                              ]
-                            }),
-                            jsx(BranchSelectField, {
-                              label: 'Home Branch',
-                              name: 'loginBranch',
-                              required: true,
-                              allowAll: false,
-                              disabled: isOwnOnly,
-                              value: modal.branch,
-                              extraOptions: activeBranches.map((b) => b.name),
-                              onChange: (ev) => {
-                                const nextBranch = ev && ev.target ? ev.target.value : ev;
-                                setModal((p) => ({ ...p, branch: nextBranch }));
-                              }
-                            }),
-                            jsxs('label', {
-                              className: 'field',
-                              children: [
-                                jsx('span', { children: 'Assigned Role *' }),
-                                jsx('input', {
-                                  className: 'input',
-                                  name: 'loginRole',
-                                  'data-testid': 'login-role-readonly',
-                                  readOnly: true,
-                                  disabled: true,
-                                  value: modal.accessLevel || '',
-                                  placeholder: 'Auto-filled from staff'
-                                })
-                              ]
-                            }),
-                            jsxs('label', {
-                              className: 'field',
-                              children: [
-                                jsx('span', { children: modal.id ? 'New Password (optional)' : 'Password *' }),
-                                jsxs('div', {
-                                  style: { display: 'flex', gap: 6 },
-                                  children: [
-                                    jsx('input', {
-                                      className: 'input',
-                                      name: 'loginPassword',
-                                      type: showPwd ? 'text' : 'password',
-                                      required: !modal.id,
-                                      value: modal.password,
-                                      placeholder: modal.id ? 'Leave blank to keep current' : 'Minimum 6 characters',
-                                      onChange: (ev) => setModal((p) => ({ ...p, password: ev.target.value }))
-                                    }),
-                                    jsx('button', {
-                                      type: 'button',
-                                      className: 'btn btn--ghost btn--sm',
-                                      onClick: () => setShowPwd((v) => !v),
-                                      children: showPwd ? 'Hide' : 'Show'
-                                    })
-                                  ]
-                                })
-                              ]
-                            }),
-                            jsxs('label', {
-                              className: 'field',
-                              children: [
-                                jsx('span', { children: 'Status' }),
-                                jsxs('select', {
+                                : jsx('select', {
                                   className: 'select',
-                                  name: 'loginStatus',
-                                  disabled: isSelfEditing || isOwnOnly,
-                                  value: modal.active === null || modal.active === undefined ? '' : (modal.active ? 'Active' : 'Inactive'),
-                                  onChange: (ev) => setModal((p) => ({
-                                    ...p,
-                                    active: ev.target.value === '' ? null : ev.target.value === 'Active'
-                                  })),
+                                  name: 'loginName',
+                                  'data-testid': 'login-staff-select',
+                                  required: true,
+                                  value: modal.staffRef || '',
+                                  onChange: (ev) => {
+                                    const sid = ev.target.value;
+                                    const chosen = staffList.find((s) => String(s._id) === String(sid));
+                                    if (!chosen) {
+                                      setModal((p) => ({
+                                        ...p,
+                                        staffRef: '',
+                                        staffId: '',
+                                        name: '',
+                                        email: '',
+                                        phone: '',
+                                        branch: '',
+                                        accessLevel: '',
+                                        roleId: ''
+                                      }));
+                                      return;
+                                    }
+                                    const fullName = staffDisplayName(chosen);
+                                    const staffRole = resolveStaffRole(chosen);
+                                    const matchedStaffRoleObj = rolesCatalog.find((r) => String(r._id || '') === String(chosen.roleId || '') || String(r.name || '').toLowerCase() === String(staffRole || '').toLowerCase());
+                                    const suggestedUser =
+                                      chosen.username ||
+                                      fullName.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
+                                    setModal((p) => ({
+                                      ...p,
+                                      staffRef: String(chosen._id),
+                                      staffId: chosen.staffId || '',
+                                      name: fullName,
+                                      email: chosen.email || '',
+                                      phone: chosen.phone || p.phone || '',
+                                      branch: chosen.branch || p.branch || '',
+                                      accessLevel: matchedStaffRoleObj ? matchedStaffRoleObj.name : staffRole,
+                                      roleId: chosen.roleId || (matchedStaffRoleObj ? matchedStaffRoleObj._id : ''),
+                                      username: p.username || suggestedUser
+                                    }));
+                                  },
                                   children: [
-                                    jsx('option', { value: '', key: '__none', children: 'Select status…' }),
-                                    jsx('option', { value: 'Active', children: 'Active' }),
-                                    jsx('option', { value: 'Inactive', children: 'Inactive' })
-                                  ]
-                                })
-                              ]
-                            }),
-                            jsxs('div', {
-                              className: 'field span-2',
-                              children: [
-                                jsx('span', { children: 'Office Network Exemption' }),
-                                jsxs('label', {
-                                  className: 'rl-switch-row',
-                                  children: [
-                                    jsx('input', {
-                                      type: 'checkbox',
-                                      name: 'allowRemoteAccess',
-                                      'data-testid': 'allow-remote-access-toggle',
-                                      switch: '',
-                                      className: 'rl-switch-input',
-                                      disabled: isOwnOnly,
-                                      checked: Boolean(modal.allowRemoteAccess),
-                                      onChange: (ev) => setModal((p) => ({ ...p, allowRemoteAccess: ev.target.checked }))
-                                    }),
-                                    jsxs('span', {
-                                      className: 'rl-switch-copy',
-                                      children: [
-                                        jsx('b', {
-                                          children: modal.allowRemoteAccess
-                                            ? 'Remote access enabled (bypasses Branch Office IP)'
-                                            : 'Enforce Branch Office IP policy'
-                                        }),
-                                        jsx('small', {
-                                          children: 'Allow signing in and punching attendance from outside the assigned branch office Wi-Fi.'
-                                        })
-                                      ]
+                                    jsx('option', { value: '', key: '__none', children: 'Select staff…' }),
+                                    ...staffList.map((s) => {
+                                      const label = staffDisplayName(s);
+                                      const meta = [s.role || s.accessLevel, s.branch].filter(Boolean).join(' · ');
+                                      return jsx('option', {
+                                        value: String(s._id),
+                                        key: String(s._id),
+                                        children: meta ? `${label} (${meta})` : label
+                                      });
                                     })
                                   ]
                                 })
-                              ]
-                            })
-                          ]
-                        })
+                            ]
+                          }),
+                          jsxs('label', {
+                            className: 'field',
+                            children: [
+                              jsx('span', { children: 'Username *' }),
+                              jsx('input', {
+                                className: 'input',
+                                name: 'loginUsername',
+                                required: true,
+                                value: modal.username,
+                                placeholder: 'e.g. priya.raman',
+                                onChange: (ev) => setModal((p) => ({ ...p, username: ev.target.value }))
+                              })
+                            ]
+                          }),
+                          jsxs('label', {
+                            className: 'field',
+                            children: [
+                              jsx('span', { children: 'Email' }),
+                              jsx('input', {
+                                className: 'input',
+                                name: 'loginEmail',
+                                type: 'email',
+                                readOnly: true,
+                                disabled: true,
+                                value: modal.email,
+                                placeholder: 'Auto-filled from staff'
+                              })
+                            ]
+                          }),
+                          jsxs('label', {
+                            className: 'field',
+                            children: [
+                              jsx('span', { children: 'Phone' }),
+                              jsx('input', {
+                                className: 'input',
+                                name: 'loginPhone',
+                                value: modal.phone,
+                                placeholder: '+91 98200 00000',
+                                onChange: (ev) => setModal((p) => ({ ...p, phone: ev.target.value }))
+                              })
+                            ]
+                          }),
+                          jsx(BranchSelectField, {
+                            label: 'Home Branch',
+                            name: 'loginBranch',
+                            required: true,
+                            allowAll: false,
+                            disabled: isOwnOnly,
+                            value: modal.branch,
+                            extraOptions: activeBranches.map((b) => b.name),
+                            onChange: (ev) => {
+                              const nextBranch = ev && ev.target ? ev.target.value : ev;
+                              setModal((p) => ({ ...p, branch: nextBranch }));
+                            }
+                          }),
+                          jsxs('label', {
+                            className: 'field',
+                            children: [
+                              jsx('span', { children: 'Assigned Role *' }),
+                              jsx('input', {
+                                className: 'input',
+                                name: 'loginRole',
+                                'data-testid': 'login-role-readonly',
+                                readOnly: true,
+                                disabled: true,
+                                value: modal.accessLevel || '',
+                                placeholder: 'Auto-filled from staff'
+                              })
+                            ]
+                          }),
+                          jsxs('label', {
+                            className: 'field',
+                            children: [
+                              jsx('span', { children: modal.id ? 'New Password (optional)' : 'Password *' }),
+                              jsxs('div', {
+                                style: { display: 'flex', gap: 6 },
+                                children: [
+                                  jsx('input', {
+                                    className: 'input',
+                                    name: 'loginPassword',
+                                    type: showPwd ? 'text' : 'password',
+                                    required: !modal.id,
+                                    value: modal.password,
+                                    placeholder: modal.id ? 'Leave blank to keep current' : 'Minimum 6 characters',
+                                    onChange: (ev) => setModal((p) => ({ ...p, password: ev.target.value }))
+                                  }),
+                                  jsx('button', {
+                                    type: 'button',
+                                    className: 'btn btn--ghost btn--sm',
+                                    onClick: () => setShowPwd((v) => !v),
+                                    children: showPwd ? 'Hide' : 'Show'
+                                  })
+                                ]
+                              })
+                            ]
+                          }),
+                          jsxs('label', {
+                            className: 'field',
+                            children: [
+                              jsx('span', { children: 'Status' }),
+                              jsxs('select', {
+                                className: 'select',
+                                name: 'loginStatus',
+                                disabled: isSelfEditing || isOwnOnly,
+                                value: modal.active === null || modal.active === undefined ? '' : (modal.active ? 'Active' : 'Inactive'),
+                                onChange: (ev) => setModal((p) => ({
+                                  ...p,
+                                  active: ev.target.value === '' ? null : ev.target.value === 'Active'
+                                })),
+                                children: [
+                                  jsx('option', { value: '', key: '__none', children: 'Select status…' }),
+                                  jsx('option', { value: 'Active', children: 'Active' }),
+                                  jsx('option', { value: 'Inactive', children: 'Inactive' })
+                                ]
+                              })
+                            ]
+                          }),
+                          jsxs('div', {
+                            className: 'field span-2',
+                            children: [
+                              jsx('span', { children: 'Office Network Exemption' }),
+                              jsxs('label', {
+                                className: 'rl-switch-row',
+                                children: [
+                                  jsx('input', {
+                                    type: 'checkbox',
+                                    name: 'allowRemoteAccess',
+                                    'data-testid': 'allow-remote-access-toggle',
+                                    switch: '',
+                                    className: 'rl-switch-input',
+                                    disabled: isOwnOnly,
+                                    checked: Boolean(modal.allowRemoteAccess),
+                                    onChange: (ev) => setModal((p) => ({ ...p, allowRemoteAccess: ev.target.checked }))
+                                  }),
+                                  jsxs('span', {
+                                    className: 'rl-switch-copy',
+                                    children: [
+                                      jsx('b', {
+                                        children: modal.allowRemoteAccess
+                                          ? 'Remote access enabled (bypasses Branch Office IP)'
+                                          : 'Enforce Branch Office IP policy'
+                                      }),
+                                      jsx('small', {
+                                        children: 'Allow signing in and punching attendance from outside the assigned branch office Wi-Fi.'
+                                      })
+                                    ]
+                                  })
+                                ]
+                              })
+                            ]
+                          })
+                        ]
                       })
-                    }),
-                    jsxs('div', {
-                      className: 'rl-modal__foot',
-                      children: [
-                        jsx('span', { className: 'muted', style: { fontSize: 'var(--fs-xs)' }, children: 'Password resets immediately rotate auth sessions.' }),
-                        jsxs('div', {
-                          style: { display: 'flex', gap: 10 },
-                          children: [
-                            jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => !saving && setModal(null), children: 'Cancel' }),
-                            jsx('button', { type: 'submit', className: 'btn btn--primary', 'data-testid': 'save-login-btn', disabled: saving, children: saving ? 'Saving…' : (modal.id ? 'Save Changes' : 'Create Login') })
-                          ]
-                        })
-                      ]
                     })
-                  ]
-                })
-              ]
-            })
+                  }),
+                  jsxs('div', {
+                    className: 'rl-modal__foot',
+                    children: [
+                      jsx('span', { className: 'muted', style: { fontSize: 'var(--fs-xs)' }, children: 'Password resets immediately rotate auth sessions.' }),
+                      jsxs('div', {
+                        style: { display: 'flex', gap: 10 },
+                        children: [
+                          jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: () => !saving && setModal(null), children: 'Cancel' }),
+                          jsx('button', { type: 'submit', className: 'btn btn--primary', 'data-testid': 'save-login-btn', disabled: saving, children: saving ? 'Saving…' : (modal.id ? 'Save Changes' : 'Create Login') })
+                        ]
+                      })
+                    ]
+                  })
+                ]
+              })
+            ]
           })
+        })
         : null
     ]
   });

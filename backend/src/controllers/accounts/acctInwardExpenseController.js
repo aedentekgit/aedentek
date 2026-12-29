@@ -29,6 +29,7 @@ const fromExpense = (e) => ({
   paidAmount: round2(e.amount),
   balanceDue: 0,
   status: 'Paid',
+  color: String(e.color || '').trim(),
   notes: e.notes || '',
   raw: e.toObject()
 });
@@ -48,6 +49,7 @@ const fromInward = (i) => {
     paidAmount: round2(i.paidAmount),
     balanceDue: round2(i.balanceDue),
     status: i.status,
+    color: String(i.color || '').trim(),
     notes: i.notes || '',
     items: (i.items || []).length,
     raw: i.toObject()
@@ -77,6 +79,7 @@ const fromSalesInvoice = (s) => {
     paidAmount: round2(s.paidAmount),
     balanceDue: round2(s.outstandingAmount),
     status: s.status,
+    color: String(s.color || '').trim(),
     notes: s.notes || '',
     items: (s.items || []).length,
     raw: s.toObject()

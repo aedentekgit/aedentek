@@ -26,6 +26,7 @@ const expenseSchema = new mongoose.Schema({
   },
   branch: { type: String, default: 'All Branches', index: true },
   date: { type: String, required: true, index: true },
+  color: { type: String, default: '', trim: true },
   notes: { type: String, default: '' },
   accountCode: { type: String, default: '5000' },
   attachments: { type: [attachmentSubSchema], default: [] }

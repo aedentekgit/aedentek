@@ -366,12 +366,15 @@ export const authenticateUser = async (req, res, next) => {
   let rawToken = null;
   const isBearerHeader = !!(authHeader && authHeader.startsWith('Bearer '));
   const isAuthKeyHeader = !!(authKeyHeader && String(authKeyHeader).trim());
+  const isSsePath = reqPath === '/api/events' || reqPath === '/api/realtime';
   const isExplicitHeader = isBearerHeader || isAuthKeyHeader;
 
   if (isBearerHeader) {
     rawToken = authHeader.slice(7).trim();
   } else if (isAuthKeyHeader) {
     rawToken = String(authKeyHeader).trim();
+  } else if (isSsePath && typeof req.query?.token === 'string' && req.query.token.trim()) {
+    rawToken = req.query.token.trim();
   } else if (req.headers?.cookie) {
     const match = req.headers.cookie.match(/(?:^|;\s*)tessly_jwt=([^;]+)/);
     if (match) rawToken = decodeURIComponent(match[1]);

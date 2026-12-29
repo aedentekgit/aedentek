@@ -42,7 +42,7 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 import { sanitizeRequest } from './middleware/sanitize.js';
 import { resolveIncomingIdReferences } from './middleware/idResolver.js';
 import { securityHeaders } from './middleware/securityHeaders.js';
-import { sseHandler, liveMutationBroadcaster } from './utils/liveEvents.js';
+import { sseHandler, liveMutationBroadcaster, getLiveClientCount } from './utils/liveEvents.js';
 
 // Load environment variables
 dotenv.config();
@@ -58,16 +58,16 @@ const UPLOAD_DIR = process.env.UPLOAD_DIR || path.resolve(__dirname, '../uploads
 const HAS_SPA = fs.existsSync(PUBLIC_DIR);
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-let __cachedBuildVersion = null;
-const getBuildVersion = () => {
-  if (__cachedBuildVersion) return __cachedBuildVersion;
+const SERVER_BOOT_TIME = Date.now();
+const DEV_FRONTEND_DIR = path.resolve(__dirname, '../../frontend');
+const scanBuildMtime = (dir) => {
   let maxMtime = 0;
   try {
-    const idxStat = fs.statSync(path.join(PUBLIC_DIR, 'index.html'));
+    const idxStat = fs.statSync(path.join(dir, 'index.html'));
     maxMtime = Math.max(maxMtime, idxStat.mtimeMs || 0);
   } catch {}
   try {
-    const assetsDir = path.join(PUBLIC_DIR, 'assets');
+    const assetsDir = path.join(dir, 'assets');
     if (fs.existsSync(assetsDir)) {
       for (const f of fs.readdirSync(assetsDir)) {
         if (/\.(js|mjs|css)$/i.test(f)) {
@@ -76,10 +76,24 @@ const getBuildVersion = () => {
       }
     }
   } catch {}
-  __cachedBuildVersion = maxMtime > 0 ? Math.floor(maxMtime).toString(36) : Date.now().toString(36);
-  return __cachedBuildVersion;
+  return maxMtime;
 };
-const BUILD_VERSION = HAS_SPA ? getBuildVersion() : String(Date.now());
+let __cachedBuildInfo = null;
+const getBuildInfo = () => {
+  if (__cachedBuildInfo && HAS_SPA) return __cachedBuildInfo;
+  const targetDir = HAS_SPA ? PUBLIC_DIR : (fs.existsSync(DEV_FRONTEND_DIR) ? DEV_FRONTEND_DIR : '');
+  const maxMtime = targetDir ? scanBuildMtime(targetDir) : 0;
+  const buildTime = maxMtime > 0 ? Math.floor(maxMtime) : SERVER_BOOT_TIME;
+  const info = {
+    version: buildTime.toString(36),
+    buildTime,
+    buildDate: new Date(buildTime).toISOString(),
+  };
+  if (HAS_SPA) __cachedBuildInfo = info;
+  return info;
+};
+const BUILD_INFO = getBuildInfo();
+const BUILD_VERSION = BUILD_INFO.version;
 
 app.disable('x-powered-by');
 app.set('etag', false);
@@ -197,7 +211,7 @@ const getSpaHtml = () => {
     (_, p1, p2) => (p1.endsWith('index-DG0_cRQu.js') || p1.endsWith('ui-D4_WaMI9.js') ? `${p1}${p2}` : `${p1}?v=${BUILD_VERSION}${p2}`)
   );
   if (!html.includes('name="app-build"')) {
-    html = html.replace('</head>', `  <meta name="app-build" content="${BUILD_VERSION}" />\n</head>`);
+    html = html.replace('</head>', `  <meta name="app-build" content="${BUILD_VERSION}" />\n  <meta name="app-build-time" content="${BUILD_INFO.buildTime}" />\n</head>`);
   }
   __cachedSpaHtml = html;
   return __cachedSpaHtml;
@@ -218,6 +232,17 @@ app.get('/', (req, res) => {
   apiOverview(res);
 });
 
+const sendVersionJson = (req, res) => {
+  const info = getBuildInfo();
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  return res.status(200).json(info);
+};
+
+app.get('/version.json', sendVersionJson);
+app.get('/api/version', sendVersionJson);
+
 app.get('/api/health', (req, res) => {
   const dbStateMap = {
     0: 'disconnected',
@@ -227,10 +252,13 @@ app.get('/api/health', (req, res) => {
   };
 
   const dbState = dbStateMap[mongoose.connection.readyState] || 'unknown';
+  const info = getBuildInfo();
 
   res.status(200).json({
     status: 'healthy',
-    buildVersion: BUILD_VERSION,
+    buildVersion: info.version,
+    buildTime: info.buildTime,
+    buildDate: info.buildDate,
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     database: {
@@ -382,6 +410,16 @@ app.use('/api', (req, res, next) => {
 });
 app.use('/api', authenticateUser);
 app.get('/api/events', sseHandler);
+app.get('/api/realtime', sseHandler);
+const sendLiveStatus = (req, res) =>
+  res.status(200).json({
+    ok: true,
+    status: 'online',
+    activeClients: getLiveClientCount(),
+    timestamp: new Date().toISOString(),
+  });
+app.get('/api/events/status', sendLiveStatus);
+app.get('/api/realtime/status', sendLiveStatus);
 app.use('/api', liveMutationBroadcaster);
 app.use('/api', paginateResponses);
 app.use('/api/auth', authRoutes);

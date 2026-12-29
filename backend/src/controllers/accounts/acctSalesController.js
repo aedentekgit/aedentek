@@ -260,6 +260,13 @@ export const createSalesInvoice = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Selected category was not found' });
     }
 
+    const cleanHexColor = (val) => {
+      const s = String(val || '').trim();
+      if (!s) return '';
+      const norm = s.startsWith('#') ? s : `#${s}`;
+      return /^#[0-9a-fA-F]{6}$/.test(norm) ? norm.toLowerCase() : '';
+    };
+
     const invoiceNumber = await nextEntryNumber(SalesInvoice, 'INV', 'invoiceNumber');
     const invoice = await SalesInvoice.create({
       ...body,
@@ -269,6 +276,7 @@ export const createSalesInvoice = async (req, res, next) => {
       purpose: cleanPurpose,
       categoryId: catDoc ? catDoc._id : null,
       category: catDoc ? catDoc.name : cleanCategoryRaw,
+      color: cleanHexColor(body.color),
       items,
       invoiceNumber
     });
@@ -316,10 +324,15 @@ export const updateSalesInvoice = async (req, res, next) => {
     const allowed = [
       'inwardType', 'customer', 'clientId', 'clientName', 'staffId', 'staffName', 'staffRole',
       'purpose', 'category', 'categoryId', 'invoiceDate', 'dueDate', 'paymentTerms', 'items', 'discount', 'tax',
-      'paymentMode', 'status', 'branch', 'notes', 'attachments'
+      'paymentMode', 'status', 'branch', 'color', 'notes', 'attachments'
     ];
     for (const field of allowed) {
       if (body[field] !== undefined) invoice[field] = body[field];
+    }
+    if (body.color !== undefined) {
+      const s = String(body.color || '').trim();
+      const norm = s ? (s.startsWith('#') ? s : `#${s}`) : '';
+      invoice.color = /^#[0-9a-fA-F]{6}$/.test(norm) ? norm.toLowerCase() : '';
     }
 
     if (body.amount !== undefined && (!Array.isArray(body.items) || !body.items.length)) {

@@ -13,6 +13,36 @@
   let activeDropdown = null;
   let activeCalendar = null;
 
+  const OVERLAY_SEL = '.tl-tbl-popover, .theme-dropdown, .theme-calendar, .tl-combo-input, .tl-dialog-scrim, .toasts, .toast';
+  function isOverlayEl(node) {
+    if (!node || node.nodeType !== 1) return false;
+    return Boolean((node.matches && node.matches(OVERLAY_SEL)) || (node.closest && node.closest(OVERLAY_SEL)));
+  }
+  function hasRelevantDomMutation(muts) {
+    if (!muts || !muts.length) return true;
+    for (let i = 0; i < muts.length; i++) {
+      const m = muts[i];
+      if (m.type === 'attributes') continue;
+      const t = m.target && (m.target.nodeType === 1 ? m.target : m.target.parentElement);
+      if (isOverlayEl(t)) continue;
+      if (m.type === 'childList') {
+        let nonOverlay = false;
+        for (let a = 0; a < m.addedNodes.length; a++) {
+          if (!isOverlayEl(m.addedNodes[a])) { nonOverlay = true; break; }
+        }
+        if (!nonOverlay && !m.addedNodes.length) {
+          for (let r = 0; r < m.removedNodes.length; r++) {
+            if (!isOverlayEl(m.removedNodes[r])) { nonOverlay = true; break; }
+          }
+        }
+        if (!nonOverlay && (m.addedNodes.length || m.removedNodes.length)) continue;
+      }
+      return true;
+    }
+    return false;
+  }
+  window.__tlHasRelevantMutation = hasRelevantDomMutation;
+
   function closeAll() {
     if (activeDropdown) {
       if (activeDropdown._cleanupCombo) activeDropdown._cleanupCombo();
@@ -152,7 +182,8 @@
     });
   }
   let phQueued = false;
-  function queuePlaceholders() {
+  function queuePlaceholders(muts) {
+    if (muts && !hasRelevantDomMutation(muts)) return;
     if (phQueued) return;
     phQueued = true;
     requestAnimationFrame(() => { phQueued = false; ensureSelectPlaceholders(document); });
@@ -1591,10 +1622,17 @@
     syncPreview();
     setInterval(syncPreview, 1500);
   }
+  let uploadsQueued = false;
   function scanUploads(root) {
     (root || document).querySelectorAll('label.field input, .field input').forEach(enhanceUpload);
   }
-  new MutationObserver(() => scanUploads()).observe(document.documentElement, { childList: true, subtree: true });
+  function queueScanUploads(muts) {
+    if (muts && !hasRelevantDomMutation(muts)) return;
+    if (uploadsQueued) return;
+    uploadsQueued = true;
+    requestAnimationFrame(() => { uploadsQueued = false; scanUploads(); });
+  }
+  new MutationObserver(queueScanUploads).observe(document.documentElement, { childList: true, subtree: true });
   scanUploads();
 
   // ---------------------------------------------------------------------
@@ -1686,7 +1724,7 @@
     return false;
   }
 
-  const CHIP_SKIP = /(^|\s)(side__close|side__theme|side__collapse|top__bell|top__sidebar-toggle|top__branch-x|top__range-main|top__range-x|top__range-chev|tl-chev|me-btn|nav__chev|nav__item|ibtn--close|switch|tabbar__|side-goal|form-save-row|tl-cancel|lb-card__open|lb-cont|lb-mark|dl-owner|dl-chip|dl-clear|dl-col__add|ol-print-btn|rl-perm-bulk-btn|rl-branch-pill|rl-status-toggle|rl-branch-dd__trigger|rl-branch-dd__opt|tl-branch-ms__trigger|tl-branch-ms__chip-x|tl-branch-ms__clear-btn|pr-eye-btn|pr-change-pw-btn|ca-\S*)(\s|$)/;
+  const CHIP_SKIP = /(^|\s)(side__close|side__theme|side__collapse|top__bell|top__sidebar-toggle|top__branch-x|top__range-main|top__range-x|top__range-chev|tl-chev|me-btn|nav__chev|nav__item|ibtn--close|switch|tabbar__|side-goal|form-save-row|tl-cancel|lb-card__open|lb-cont|lb-mark|dl-owner|dl-chip|dl-clear|dl-col__add|ol-print-btn|rl-perm-bulk-btn|rl-branch-pill|rl-status-toggle|rl-branch-dd__trigger|rl-branch-dd__opt|tl-branch-ms__trigger|tl-branch-ms__chip-x|tl-branch-ms__clear-btn|pr-eye-btn|pr-change-pw-btn|tl-deploy-toast__close|tl-deploy-toast__btn|ca-\S*)(\s|$)/;
   function globalActKind(el) {
     if (el.classList.contains('lb-card__open') || el.classList.contains('lb-cont') || el.classList.contains('dl-owner')) return null;
     if (isCalendarElement(el)) return null;
@@ -1712,6 +1750,7 @@
     });
 
     document.querySelectorAll('button, a.ibtn, a.btn').forEach(el => {
+      if (el.closest && el.closest('.tl-deploy-toast')) return;
       if (isCalendarElement(el)) {
         if (el.dataset.tlAct || el.classList.contains('tl-act')) {
           delete el.dataset.tlAct;
@@ -1802,13 +1841,21 @@
       if (/^\s*cancel\s*$/i.test(b.textContent || '')) { b.dataset.tlCancel = '1'; b.classList.add('tl-cancel'); }
     });
   }
-  new MutationObserver(() => enhanceCancelButtons()).observe(document.documentElement, { childList: true, subtree: true });
+  let actEnhanceQueued = false;
+  function queueActionEnhance(muts) {
+    if (muts && !hasRelevantDomMutation(muts)) return;
+    if (actEnhanceQueued) return;
+    actEnhanceQueued = true;
+    requestAnimationFrame(() => {
+      actEnhanceQueued = false;
+      enhanceCancelButtons();
+      enhanceActionTables();
+      enhanceActionButtons();
+    });
+  }
+  new MutationObserver(queueActionEnhance).observe(document.documentElement, { childList: true, subtree: true });
   enhanceCancelButtons();
-
-  new MutationObserver(() => enhanceActionTables()).observe(document.documentElement, { childList: true, subtree: true });
   enhanceActionTables();
-
-  new MutationObserver(() => enhanceActionButtons()).observe(document.documentElement, { childList: true, subtree: true });
   enhanceActionButtons();
 
   // ---------------------------------------------------------------------
@@ -1929,16 +1976,91 @@
       _branchObsLock = false;
     }
   }
+  function enhanceTableCellWrapping() {
+    document.querySelectorAll('table').forEach((table) => {
+      if (table.matches('.inv-sheet, .inv-lines, .acct-view-table table') || table.closest('.inv-sheet, .printable-invoice-sheet, [data-spec-sheet], .spec-sheet, .tmpl-preview, .inv-editor__sheet, #printable-invoice-doc, .acct-lines, .acct-view-table')) {
+        if (table.hasAttribute('data-tl-multiwrap')) table.removeAttribute('data-tl-multiwrap');
+        return;
+      }
+      if (table.querySelector('tbody input, tbody select, tbody textarea')) {
+        if (table.hasAttribute('data-tl-multiwrap')) table.removeAttribute('data-tl-multiwrap');
+        return;
+      }
+      if (table.getAttribute('data-tl-multiwrap') !== '1') table.setAttribute('data-tl-multiwrap', '1');
+      const ths = table.querySelectorAll('thead th');
+      let snoIdx = -1;
+      ths.forEach((th, i) => {
+        const lbl = (th.getAttribute('data-tl-label') || th.textContent || '').replace(/\s+/g, ' ').trim();
+        if (/^(s\.?\s*no|s\s*no|sr\.?\s*no|#)$/i.test(lbl)) snoIdx = i;
+      });
+      table.querySelectorAll('tbody tr').forEach((tr) => {
+        const cells = tr.cells;
+        for (let i = 0; i < cells.length; i++) {
+          const td = cells[i];
+          if (!td) continue;
+          if (td.colSpan > 1 || td.classList.contains('cd-empty-td')) {
+            if (td.hasAttribute('data-tl-cell')) td.removeAttribute('data-tl-cell');
+            continue;
+          }
+          if (i === snoIdx || td.classList.contains('col-sno')) {
+            if (td.getAttribute('data-tl-cell') !== 'sno') td.setAttribute('data-tl-cell', 'sno');
+            if (!td.hasAttribute('data-tl-sno')) td.setAttribute('data-tl-sno', '1');
+            continue;
+          }
+          if (td.classList.contains('tl-branch-td') || td.classList.contains('rl-circle-cell')) {
+            if (td.getAttribute('data-tl-cell') !== 'branch') td.setAttribute('data-tl-cell', 'branch');
+            continue;
+          }
+          if (td.classList.contains('tl-act-cell') || td.classList.contains('acct-actions-cell') || td.classList.contains('hr-actions-cell') || td.querySelector('button, .acct-row-actions, .hr-row-actions, .action-btn')) {
+            if (td.getAttribute('data-tl-cell') !== 'actions') td.setAttribute('data-tl-cell', 'actions');
+            td.removeAttribute('data-tl-atomic');
+            continue;
+          }
+          const txt = (td.textContent || '').replace(/\s+/g, ' ').trim();
+          const hasMultiLineSub = Boolean(td.querySelector('.li__main small, .sub'));
+          const isAtomic = !hasMultiLineSub && (!txt || (txt.length <= 24 && (
+            /^[+\-−]?\s*(?:₹|Rs\.?|\$|€|£|AED|SAR|SGD|AUD|CAD|NZD|CHF|MYR|RM|Rp|THB|৳|฿|¥)?\s*[\d,]+(?:\.\d+)?$/i.test(txt) ||
+            /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2}(?:,?\s+\d{2,4})?$/i.test(txt) ||
+            /^\d{4}-\d{2}-\d{2}$/.test(txt) ||
+            /^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/.test(txt) ||
+            /^[A-Z]{1,6}-\d+(?:-\d+)?$/.test(txt) ||
+            /^\+?\d[\d\s\-()]{6,16}\d$/.test(txt) ||
+            txt === '—' || txt === '-'
+          )));
+          if (isAtomic) {
+            if (td.getAttribute('data-tl-cell') !== 'atomic') td.setAttribute('data-tl-cell', 'atomic');
+            if (td.getAttribute('data-tl-atomic') !== '1') td.setAttribute('data-tl-atomic', '1');
+            if (td.hasAttribute('data-tl-wrap')) td.removeAttribute('data-tl-wrap');
+          } else {
+            if (td.hasAttribute('data-tl-atomic')) td.removeAttribute('data-tl-atomic');
+            const kind = (txt.length > 22 || hasMultiLineSub) ? 'wrap' : 'normal';
+            if (td.getAttribute('data-tl-cell') !== kind) td.setAttribute('data-tl-cell', kind);
+            if (kind === 'wrap') {
+              if (td.getAttribute('data-tl-wrap') !== '1') td.setAttribute('data-tl-wrap', '1');
+            } else if (td.hasAttribute('data-tl-wrap')) {
+              td.removeAttribute('data-tl-wrap');
+            }
+          }
+        }
+      });
+    });
+  }
+
+  let branchEnhanceQueued = false;
   new MutationObserver((muts) => {
+    if (!hasRelevantDomMutation(muts)) return;
     const relevant = muts.some((m) => {
       const t = m.target;
       if (t && t.nodeType === 1 && t.closest && t.closest('.tl-branch-circles')) return false;
       if (t && t.nodeType === 3 && t.parentElement && t.parentElement.closest('.tl-branch-circles')) return false;
       return true;
     });
-    if (relevant) enhanceBranchTables();
+    if (!relevant || branchEnhanceQueued) return;
+    branchEnhanceQueued = true;
+    requestAnimationFrame(() => { branchEnhanceQueued = false; enhanceBranchTables(); enhanceTableCellWrapping(); });
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   enhanceBranchTables();
+  enhanceTableCellWrapping();
 
   window.addEventListener('tessly:branch', function () {
     enhanceBranchTables();
@@ -2042,39 +2164,40 @@
   // Runs synchronously in the mutation microtask (before the browser paints), so the
   // old symbol is never visible - no flash of static values on load or navigation.
   let curApplying = false;
-  const curObserver = new MutationObserver(() => {
-    if (curApplying) return;
+  const curObserver = new MutationObserver((muts) => {
+    if (curApplying || !hasRelevantDomMutation(muts)) return;
     curApplying = true;
-    try { applyCurrency(document.body); } finally { curObserver.takeRecords(); curApplying = false; }
+    try {
+      const targets = new Set();
+      for (let i = 0; i < muts.length; i++) {
+        const m = muts[i];
+        if (m.type === 'characterData') {
+          const p = m.target && m.target.parentElement;
+          if (p && !isOverlayEl(p)) targets.add(p);
+        } else if (m.type === 'childList') {
+          for (let a = 0; a < m.addedNodes.length; a++) {
+            const n = m.addedNodes[a];
+            if (!isOverlayEl(n)) targets.add(n.nodeType === 1 ? n : m.target);
+          }
+        }
+      }
+      if (!targets.size) return;
+      if (targets.size > 24) applyCurrency(document.body);
+      else targets.forEach((node) => { if (node && node.isConnected) applyCurrency(node); });
+    } finally { curObserver.takeRecords(); curApplying = false; }
   });
   curObserver.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   applyCurrency(document.body);
 
   // ---------------------------------------------------------------------
-  // Row-limited tables (per page): show N rows, then scroll inside the table with the header pinned.
+  // Paginated tables expand naturally to show all rows on the page
+  // (e.g., 10 / 25 / 50 / 100 per page) without internal vertical scrolling.
   // ---------------------------------------------------------------------
-  const ROW_LIMIT_PAGES = { '/accounts/sales': 5 };
-  function applyRowLimits() {
-    const limit = ROW_LIMIT_PAGES[location.pathname.replace(/\/+$/, '')];
-    document.querySelectorAll('.table-wrap').forEach((wrap) => {
-      const table = wrap.querySelector('table');
-      if (!table) return;
-      if (!limit) { if (wrap.dataset.rowLimit) { wrap.style.maxHeight = ''; wrap.style.overflowY = ''; delete wrap.dataset.rowLimit; } return; }
-      const rows = [...table.querySelectorAll('tbody tr')];
-      if (rows.length <= limit) { wrap.style.maxHeight = ''; wrap.style.overflowY = ''; delete wrap.dataset.rowLimit; return; }
-      const head = table.querySelector('thead');
-      const h = (head ? head.getBoundingClientRect().height : 0) + rows.slice(0, limit).reduce((s, r) => s + r.getBoundingClientRect().height, 0);
-      if (h > 0) {
-        wrap.style.maxHeight = Math.ceil(h) + 'px';
-        wrap.style.overflowY = 'auto';
-        wrap.dataset.rowLimit = String(limit);
-      }
-    });
-  }
-  new MutationObserver(() => applyRowLimits()).observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener('resize', applyRowLimits);
-  setInterval(applyRowLimits, 1200);
-  applyRowLimits();
+  document.querySelectorAll('.table-wrap[data-row-limit]').forEach((wrap) => {
+    wrap.style.maxHeight = '';
+    wrap.style.overflowY = '';
+    delete wrap.dataset.rowLimit;
+  });
 
   // ---------------------------------------------------------------------
   // GLOBAL AUTO-REFRESH & NAVIGATION SHIELD
@@ -3122,8 +3245,12 @@
 
     syncTableBar(table, st, dataRows.length, shownCount, activeFilterEntries);
     syncEmptyFilterNote(table, st, dataRows.length, shownCount, activeFilterEntries.length > 0);
-    if (typeof window.__responsiveSweep === 'function') {
-      window.__responsiveSweep();
+    if (typeof window.__responsiveSweep === 'function' && !st._sweepQueued) {
+      st._sweepQueued = true;
+      requestAnimationFrame(function () {
+        st._sweepQueued = false;
+        if (typeof window.__responsiveSweep === 'function') window.__responsiveSweep();
+      });
     }
   }
 
@@ -3161,13 +3288,25 @@
       colBtn.setAttribute('aria-label', 'Show / Hide Columns');
       colBtn.setAttribute('title', 'Show / Hide Columns');
       colBtn.innerHTML = COLS_SVG;
-      colBtn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
+      var lastColPointerAt = 0;
+      var toggleColsPopover = function () {
         if (activePopover && activePopover.kind === 'cols' && activePopover.table === table) {
           closePopover();
           return;
         }
         openColumnsPopover(table, colBtn);
+      };
+      colBtn.addEventListener('pointerdown', function (ev) {
+        if (ev.button !== 0 && ev.pointerType !== 'touch') return;
+        lastColPointerAt = Date.now();
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggleColsPopover();
+      });
+      colBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (Date.now() - lastColPointerAt < 400) return;
+        toggleColsPopover();
       });
 
       st.colBtnEl = colBtn;
@@ -3383,7 +3522,7 @@
       positionPopover(pop, anchorEl);
     };
 
-    document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('pointerdown', onDocDown);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onReposition);
     window.addEventListener('scroll', onReposition, true);
@@ -3395,7 +3534,7 @@
       anchorEl: anchorEl,
       el: pop,
       cleanup: function () {
-        document.removeEventListener('mousedown', onDocDown);
+        document.removeEventListener('pointerdown', onDocDown);
         document.removeEventListener('keydown', onKey);
         window.removeEventListener('resize', onReposition);
         window.removeEventListener('scroll', onReposition, true);
@@ -3426,6 +3565,7 @@
       var list = document.createElement('div');
       list.className = 'tl-tbl-pop__list';
       var toggleable = st.cols.filter(function (c) { return c.toggleable; });
+      var frag = document.createDocumentFragment();
 
       toggleable.forEach(function (col) {
         var row = document.createElement('label');
@@ -3455,9 +3595,10 @@
         txt.textContent = col.label;
         row.appendChild(cb);
         row.appendChild(txt);
-        list.appendChild(row);
+        frag.appendChild(row);
       });
 
+      list.appendChild(frag);
       pop.appendChild(list);
 
       var foot = document.createElement('div');
@@ -3506,6 +3647,7 @@
   }
 
   var obs = new MutationObserver(function (muts) {
+    if (window.__tlHasRelevantMutation && !window.__tlHasRelevantMutation(muts)) return;
     for (var i = 0; i < muts.length; i++) {
       var m = muts[i];
       if (m.type === 'attributes') continue;
@@ -3526,46 +3668,476 @@
 })();
 
 /* ========================================================================== */
-/* BUILD VERSION GUARD — auto-loads updated assets on navigation after deploy */
+/* DEPLOYMENT REFRESH TOAST & CLEAR-CACHE WORKFLOW                            */
+/* Detects newly deployed builds, renders bottom-right Update Deployed toast, */
+/* supports 15-min snooze, clears browser caches & reloads preserving auth.   */
 /* ========================================================================== */
-(function initBuildVersionGuard() {
+(function initDeploymentUpdateToast() {
   if (typeof window === 'undefined' || window.__tlBuildGuard) return;
   window.__tlBuildGuard = true;
-  var meta = document.querySelector('meta[name="app-build"]');
-  var bootVer = meta ? (meta.getAttribute('content') || '') : '';
-  if (!bootVer) return; // only active in deployed builds with meta[name="app-build"]
-  var stale = false;
-  var lastCheck = 0;
 
-  function checkBuild() {
-    var now = Date.now();
-    if (stale || now - lastCheck < 15000) return;
-    lastCheck = now;
-    fetch('/api/health?t=' + now, { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (d && d.buildVersion && d.buildVersion !== bootVer) {
-          stale = true;
-        }
-      })
-      .catch(function () {});
+  var ACK_STORAGE_KEY = 'tessly_acknowledged_build_time';
+  var BASELINE_SESSION_KEY = 'tessly_initial_baseline_build_time';
+  var DISMISS_UNTIL_KEY = 'tessly_deploy_dismissed_until';
+  var CHUNK_RELOAD_KEY = 'tessly_last_chunk_reload';
+  var LEGACY_ACK_KEY = 'gg_acknowledged_build_time';
+  var LEGACY_DISMISS_KEY = 'gg_deploy_dismissed_until';
+  var LEGACY_CHUNK_KEY = 'gg_last_chunk_reload';
+
+  var SNOOZE_MS = 15 * 60 * 1000;
+  var POLL_INTERVAL_MS = 60 * 1000;
+  var INITIAL_DELAY_MS = 3000;
+  var MIN_CHECK_GAP_MS = 4000;
+
+  var PRESERVED_AUTH_KEYS = [
+    'tessly:jwt',
+    'tessly:authKey',
+    'tessly:token',
+    'tessly:tokenExp',
+    'tessly:me',
+    'tessly:user',
+    'tessly:role',
+    'tessly:rbac',
+    'tessly:allowedPages',
+    'tessly:allowedBranches',
+    'tessly:userBranch',
+    'tessly:isSuperAdmin',
+    'tessly:branch',
+    'tessly:theme',
+    'tessly:rail',
+    'tessly:display-prefs',
+    'tessly:brand-config',
+    'tessly:rememberedIdent',
+    'tessly:rememberPref',
+    'tl:country'
+  ];
+
+  var lastCheckAt = 0;
+  var checking = false;
+  var pendingBuildTime = 0;
+  var pendingVersion = '';
+
+  function readMetaBuildTime() {
+    var metaTime = document.querySelector('meta[name="app-build-time"]');
+    var raw = metaTime ? Number(metaTime.getAttribute('content') || 0) : 0;
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
   }
 
+  function readMetaBuildVersion() {
+    var metaVer = document.querySelector('meta[name="app-build"]');
+    return metaVer ? String(metaVer.getAttribute('content') || '').trim() : '';
+  }
+
+  function safeGet(storage, key) {
+    try { return storage.getItem(key); } catch (_) { return null; }
+  }
+
+  function safeSet(storage, key, val) {
+    try { storage.setItem(key, String(val)); } catch (_) {}
+  }
+
+  function safeRemove(storage, key) {
+    try { storage.removeItem(key); } catch (_) {}
+  }
+
+  function getDismissedUntil() {
+    var raw = safeGet(sessionStorage, DISMISS_UNTIL_KEY) || safeGet(sessionStorage, LEGACY_DISMISS_KEY) || '0';
+    var n = Number(raw);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function isSnoozed() {
+    return Date.now() < getDismissedUntil();
+  }
+
+  function getAcknowledgedBuildTime() {
+    var ack = Number(safeGet(localStorage, ACK_STORAGE_KEY) || safeGet(localStorage, LEGACY_ACK_KEY) || 0);
+    if (Number.isFinite(ack) && ack > 0) return ack;
+    var base = Number(safeGet(sessionStorage, BASELINE_SESSION_KEY) || 0);
+    if (Number.isFinite(base) && base > 0) return base;
+    var metaTs = readMetaBuildTime();
+    if (metaTs > 0) {
+      safeSet(sessionStorage, BASELINE_SESSION_KEY, metaTs);
+      return metaTs;
+    }
+    return 0;
+  }
+
+  function resolveVersionUrl(path) {
+    var baseUrl = (typeof window.__TL_API_BASE === 'string' && window.__TL_API_BASE) ? window.__TL_API_BASE.replace(/\/$/, '') : '';
+    var sep = path.indexOf('?') === -1 ? '?' : '&';
+    return (baseUrl && path.indexOf('/api/') === 0 ? baseUrl + path : path) + sep + '_t=' + Date.now();
+  }
+
+  function fetchVersionPayload() {
+    var primary = resolveVersionUrl('/version.json');
+    var fallback = resolveVersionUrl('/api/version');
+    return fetch(primary, { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .catch(function () {
+        return fetch(fallback, { cache: 'no-store', credentials: 'same-origin' })
+          .then(function (r) { return r.ok ? r.json() : null; });
+      });
+  }
+
+  function removeToastElement() {
+    var el = document.querySelector('.tl-deploy-toast');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  function dismissToast() {
+    var until = Date.now() + SNOOZE_MS;
+    safeSet(sessionStorage, DISMISS_UNTIL_KEY, until);
+    safeSet(sessionStorage, LEGACY_DISMISS_KEY, until);
+    removeToastElement();
+  }
+
+  function snapshotAuthStorage() {
+    var snapLocal = {};
+    var snapSession = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k) continue;
+        if (PRESERVED_AUTH_KEYS.indexOf(k) !== -1 || k.indexOf('tessly:') === 0 || k.indexOf('tl:') === 0) {
+          snapLocal[k] = localStorage.getItem(k);
+        }
+      }
+    } catch (_) {}
+    try {
+      for (var j = 0; j < sessionStorage.length; j++) {
+        var sk = sessionStorage.key(j);
+        if (!sk) continue;
+        if (PRESERVED_AUTH_KEYS.indexOf(sk) !== -1 || sk.indexOf('tessly:') === 0 || sk.indexOf('tl:') === 0) {
+          snapSession[sk] = sessionStorage.getItem(sk);
+        }
+      }
+    } catch (_) {}
+    return { local: snapLocal, session: snapSession };
+  }
+
+  function restoreAuthStorage(snap) {
+    if (!snap) return;
+    try {
+      Object.keys(snap.local || {}).forEach(function (k) {
+        if (snap.local[k] !== null && snap.local[k] !== undefined) {
+          localStorage.setItem(k, snap.local[k]);
+        }
+      });
+    } catch (_) {}
+    try {
+      Object.keys(snap.session || {}).forEach(function (k) {
+        if (snap.session[k] !== null && snap.session[k] !== undefined) {
+          sessionStorage.setItem(k, snap.session[k]);
+        }
+      });
+    } catch (_) {}
+  }
+
+  function clearCachesAndReload(explicitBuildTime) {
+    var ackTime = Number(explicitBuildTime || pendingBuildTime || Date.now());
+    if (!Number.isFinite(ackTime) || ackTime <= 0) ackTime = Date.now();
+
+    // 1. Acknowledge the new build so toast does not reappear after reload
+    safeSet(localStorage, ACK_STORAGE_KEY, ackTime);
+    safeSet(localStorage, LEGACY_ACK_KEY, ackTime);
+    safeSet(sessionStorage, BASELINE_SESSION_KEY, ackTime);
+    safeRemove(sessionStorage, DISMISS_UNTIL_KEY);
+    safeRemove(sessionStorage, LEGACY_DISMISS_KEY);
+
+    // Snapshot auth keys before touching transient session/cache keys
+    var authSnap = snapshotAuthStorage();
+
+    // 2. Clear transient chunk-reload guards
+    safeRemove(sessionStorage, CHUNK_RELOAD_KEY);
+    safeRemove(sessionStorage, LEGACY_CHUNK_KEY);
+
+    // 3. Purge CacheStorage entries
+    var cachePromise = Promise.resolve();
+    if (window.caches && typeof window.caches.keys === 'function') {
+      cachePromise = window.caches.keys()
+        .then(function (keys) {
+          return Promise.all(keys.map(function (key) {
+            return window.caches.delete(key).catch(function () { return false; });
+          }));
+        })
+        .catch(function () {});
+    }
+
+    // 4. Update or unregister Service Workers
+    var swPromise = Promise.resolve();
+    if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
+      swPromise = navigator.serviceWorker.getRegistrations()
+        .then(function (regs) {
+          return Promise.all(regs.map(function (reg) {
+            return reg.update().catch(function () {
+              return reg.unregister().catch(function () { return false; });
+            });
+          }));
+        })
+        .catch(function () {});
+    }
+
+    return Promise.all([cachePromise, swPromise]).then(function () {
+      // 5. Ensure auth & workspace keys are strictly preserved
+      restoreAuthStorage(authSnap);
+      safeSet(localStorage, ACK_STORAGE_KEY, ackTime);
+      safeSet(localStorage, LEGACY_ACK_KEY, ackTime);
+      safeSet(sessionStorage, BASELINE_SESSION_KEY, ackTime);
+
+      // 6. Reload with cache-busting ?_v=<timestamp>
+      var nextUrl;
+      try {
+        var u = new URL(window.location.href);
+        u.searchParams.set('_v', String(Date.now()));
+        nextUrl = u.toString();
+      } catch (_) {
+        var base = window.location.href.split('#')[0];
+        var hash = window.location.hash || '';
+        base = base.replace(/([?&])_v=\d+(&?)/g, function (_m, p1, p2) {
+          return p2 ? p1 : '';
+        }).replace(/[?&]$/, '');
+        var sep = base.indexOf('?') === -1 ? '?' : '&';
+        nextUrl = base + sep + '_v=' + Date.now() + hash;
+      }
+      window.location.replace(nextUrl);
+    });
+  }
+
+  function showToast(remoteBuildTime, remoteVersion) {
+    if (isSnoozed()) return;
+    pendingBuildTime = Number(remoteBuildTime || Date.now());
+    pendingVersion = String(remoteVersion || '');
+
+    var existing = document.querySelector('.tl-deploy-toast');
+    if (existing) {
+      existing.setAttribute('data-build-time', String(pendingBuildTime));
+      return;
+    }
+
+    var toast = document.createElement('div');
+    toast.className = 'tl-deploy-toast';
+    toast.setAttribute('role', 'alert');
+    toast.setAttribute('aria-live', 'polite');
+    toast.setAttribute('data-build-time', String(pendingBuildTime));
+    if (pendingVersion) toast.setAttribute('data-build-version', pendingVersion);
+
+    toast.innerHTML =
+      '<div class="tl-deploy-toast__head">' +
+        '<div class="tl-deploy-toast__ico" aria-hidden="true">' +
+          '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>' +
+            '<path d="M3 3v5h5"></path>' +
+            '<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>' +
+            '<path d="M16 16h5v5"></path>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="tl-deploy-toast__txt">' +
+          '<div class="tl-deploy-toast__title">Update Deployed</div>' +
+          '<div class="tl-deploy-toast__sub">A newer version of Aedentek CRM is live. Refresh &amp; clear browser caches to load the latest changes without logging out.</div>' +
+        '</div>' +
+        '<button type="button" class="tl-deploy-toast__close" aria-label="Dismiss alert" title="Later">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
+        '</button>' +
+      '</div>' +
+      '<div class="tl-deploy-toast__acts">' +
+        '<button type="button" class="tl-deploy-toast__btn tl-deploy-toast__btn--ghost tl-deploy-toast__btn--later">Later</button>' +
+        '<button type="button" class="tl-deploy-toast__btn tl-deploy-toast__btn--primary tl-deploy-toast__btn--refresh">Refresh &amp; Clear Cache</button>' +
+      '</div>';
+
+    var refreshBtn = toast.querySelector('.tl-deploy-toast__btn--refresh');
+    var laterBtn = toast.querySelector('.tl-deploy-toast__btn--later');
+    var closeBtn = toast.querySelector('.tl-deploy-toast__close');
+
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', function () {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = 'Refreshing...';
+        clearCachesAndReload(pendingBuildTime);
+      });
+    }
+    if (laterBtn) laterBtn.addEventListener('click', dismissToast);
+    if (closeBtn) closeBtn.addEventListener('click', dismissToast);
+
+    (document.body || document.documentElement).appendChild(toast);
+  }
+
+  function handleVersionPayload(data) {
+    if (!data) return;
+    var remoteTime = Number(data.buildTime || 0);
+    var remoteVersion = String(data.version || data.buildVersion || '').trim();
+    if (!Number.isFinite(remoteTime) || remoteTime <= 0) return;
+
+    var baseline = getAcknowledgedBuildTime();
+    if (!baseline) {
+      // First load in this browser without acknowledged/meta baseline: establish session baseline silently
+      safeSet(sessionStorage, BASELINE_SESSION_KEY, remoteTime);
+      var metaVer = readMetaBuildVersion();
+      if (metaVer && remoteVersion && metaVer !== remoteVersion) {
+        showToast(remoteTime, remoteVersion);
+      }
+      return;
+    }
+
+    if (remoteTime > baseline) {
+      showToast(remoteTime, remoteVersion);
+    }
+  }
+
+  function checkForDeploymentUpdate(force) {
+    if (isSnoozed()) return Promise.resolve(false);
+    var now = Date.now();
+    if (!force && (checking || now - lastCheckAt < MIN_CHECK_GAP_MS)) {
+      return Promise.resolve(false);
+    }
+    checking = true;
+    lastCheckAt = now;
+    return fetchVersionPayload()
+      .then(function (data) {
+        handleVersionPayload(data);
+        return Boolean(data && Number(data.buildTime || 0) > getAcknowledgedBuildTime());
+      })
+      .catch(function () { return false; })
+      .finally(function () { checking = false; });
+  }
+
+  // Trigger 1: Initial load after 3s
+  setTimeout(function () { checkForDeploymentUpdate(false); }, INITIAL_DELAY_MS);
+
+  // Trigger 2: Periodic polling every 60s
+  setInterval(function () { checkForDeploymentUpdate(false); }, POLL_INTERVAL_MS);
+
+  // Trigger 3: Window focus / tab visibility change
+  window.addEventListener('focus', function () { checkForDeploymentUpdate(false); });
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') checkBuild();
+    if (document.visibilityState === 'visible') checkForDeploymentUpdate(false);
   });
 
-  // When a newer deploy is detected, cleanly perform a full navigation on the next route click
-  document.addEventListener('click', function (e) {
-    if (!stale) return;
-    var a = e.target && e.target.closest ? e.target.closest('a[href^="/"]') : null;
-    if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
-    var href = a.getAttribute('href') || '';
-    if (!href || href.startsWith('/uploads/') || href.startsWith('/api/')) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    window.location.assign(href);
-  }, true);
+  // Trigger 4: Custom browser events
+  function onDeploymentEvent(ev) {
+    var detail = (ev && ev.detail) || {};
+    if (detail.updateAvailable === false) return;
+    var remoteTime = Number(detail.remoteBuildTime || detail.buildTime || Date.now());
+    var remoteVer = String(detail.version || detail.buildVersion || '');
+    if (detail.force) {
+      safeRemove(sessionStorage, DISMISS_UNTIL_KEY);
+      safeRemove(sessionStorage, LEGACY_DISMISS_KEY);
+    }
+    if (!isSnoozed()) {
+      showToast(remoteTime, remoteVer);
+    }
+  }
+  window.addEventListener('aedentek:deployment-detected', onDeploymentEvent);
+  window.addEventListener('gym:deployment-detected', onDeploymentEvent);
 
-  setTimeout(checkBuild, 8000);
+  // Trigger 5: Realtime SSE liveSync events for system_deployment / deployment
+  window.addEventListener('tessly:data-changed', function (ev) {
+    var detail = (ev && ev.detail) || {};
+    var scope = String(detail.scope || detail.resource || '').toLowerCase();
+    if (scope === 'system_deployment' || scope === 'deployment') {
+      checkForDeploymentUpdate(true);
+    }
+  });
+
+  window.__tlDeploymentUpdate = {
+    check: function () { return checkForDeploymentUpdate(true); },
+    dismiss: dismissToast,
+    show: function (ts, ver) { showToast(ts || Date.now(), ver || ''); },
+    clearCachesAndReload: clearCachesAndReload,
+    getState: function () {
+      return {
+        acknowledgedBuildTime: getAcknowledgedBuildTime(),
+        dismissedUntil: getDismissedUntil(),
+        snoozed: isSnoozed(),
+        pendingBuildTime: pendingBuildTime,
+        toastVisible: Boolean(document.querySelector('.tl-deploy-toast'))
+      };
+    }
+  };
+})();
+
+/* ========================================================================== */
+/* HEADER REALTIME LIVE SYNC STATUS INDICATOR (LIVE / SYNCING / OFFLINE)      */
+/* ========================================================================== */
+(function initRealtimeStatusBadge() {
+  if (typeof window === 'undefined' || window.__tlLivePillInit) return;
+  window.__tlLivePillInit = true;
+
+  var LABEL_MAP = {
+    connected: 'LIVE',
+    connecting: 'SYNCING',
+    disconnected: 'OFFLINE'
+  };
+  var TITLE_MAP = {
+    connected: 'Real-time Live Sync connected — updates appear automatically without page refresh',
+    connecting: 'Connecting to Real-time Live Sync stream…',
+    disconnected: 'Real-time Live Sync offline — attempting automatic reconnect'
+  };
+
+  function currentStatus() {
+    try {
+      if (window.__tesslySync && typeof window.__tesslySync.getStatus === 'function') {
+        return window.__tesslySync.getStatus() || 'connecting';
+      }
+    } catch (_) {}
+    return 'connecting';
+  }
+
+  function applyStatus(el, st) {
+    if (!el) return;
+    var status = LABEL_MAP[st] ? st : 'connecting';
+    el.setAttribute('data-status', status);
+    el.setAttribute('title', TITLE_MAP[status]);
+    el.setAttribute('aria-label', 'Live Sync status: ' + LABEL_MAP[status]);
+    var lbl = el.querySelector('.tl-live-pill__label');
+    if (lbl) lbl.textContent = LABEL_MAP[status];
+  }
+
+  function ensureBadge() {
+    if (location.pathname.startsWith('/login') || location.pathname.startsWith('/signin')) {
+      var stray = document.querySelector('.tl-live-pill');
+      if (stray && stray.parentNode) stray.parentNode.removeChild(stray);
+      return;
+    }
+    var bell = document.querySelector('.top .top__bell');
+    if (!bell || !bell.parentNode) return;
+    var badge = bell.parentNode.querySelector('.tl-live-pill');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'tl-live-pill';
+      badge.setAttribute('role', 'status');
+      badge.setAttribute('aria-live', 'polite');
+      badge.innerHTML =
+        '<span class="tl-live-pill__dot" aria-hidden="true"></span>' +
+        '<span class="tl-live-pill__label">SYNCING</span>';
+      bell.parentNode.insertBefore(badge, bell);
+    }
+    applyStatus(badge, currentStatus());
+  }
+
+  window.addEventListener('tessly:realtime-status', function (ev) {
+    var status = ev && ev.detail && ev.detail.status ? ev.detail.status : currentStatus();
+    ensureBadge();
+    applyStatus(document.querySelector('.tl-live-pill'), status);
+  });
+
+  if (window.__tesslySync && typeof window.__tesslySync.onStatus === 'function') {
+    window.__tesslySync.onStatus(function (status) {
+      ensureBadge();
+      applyStatus(document.querySelector('.tl-live-pill'), status);
+    });
+  }
+
+  var mountTimer = 0;
+  var mo = new MutationObserver(function () {
+    clearTimeout(mountTimer);
+    mountTimer = setTimeout(ensureBadge, 60);
+  });
+  if (document.body || document.documentElement) {
+    mo.observe(document.body || document.documentElement, { childList: true, subtree: true });
+  }
+  setTimeout(ensureBadge, 150);
 })();

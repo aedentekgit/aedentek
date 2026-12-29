@@ -1172,3 +1172,173 @@
   border-top: 1px solid var(--line);
 }
 
+/* --- Row Color Picker & Contrasting Table Rows --------------------------- */
+
+.acct-color-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.acct-color-picker__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.acct-color-clear,
+.acct-color-custom {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid var(--line-2);
+  background: var(--card-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.acct-color-clear.is-on {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+
+.acct-color-custom input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+  overflow: hidden;
+}
+
+.acct-color-custom input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.acct-color-custom input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 999px;
+}
+
+.acct-color-sw {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid rgba(15, 23, 42, 0.14);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.acct-color-sw .ico {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5px;
+}
+
+.acct-color-sw.is-on {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--primary);
+}
+
+.acct-color-preview {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Colored tabular rows (Inward, Expenses, Inward & Expenses) */
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color] > td {
+  background: var(--acct-row-bg) !important;
+  color: var(--acct-row-fg) !important;
+  border-bottom-color: var(--acct-row-badge-border) !important;
+}
+
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color]:hover > td {
+  background: color-mix(in srgb, var(--acct-row-bg) 90%, var(--acct-row-fg)) !important;
+  color: var(--acct-row-fg) !important;
+}
+
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color] > td :where(b, strong, a, .acct-due) {
+  color: var(--acct-row-fg) !important;
+}
+
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color] > td > span:not(.rl-circle):not(.tl-branch-badge):not(.pill),
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color] > td .li__main > b {
+  color: var(--acct-row-fg) !important;
+}
+
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color] > td :where(.muted, small, .li__main > small) {
+  color: var(--acct-row-muted) !important;
+}
+
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color] > td .inex-count,
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color] > td .sno-pill {
+  background: var(--acct-row-badge-bg) !important;
+  color: var(--acct-row-fg) !important;
+  border: 1px solid var(--acct-row-badge-border) !important;
+}
+
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color] > td .tl-row-type-badge,
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color] > td .pill {
+  background: var(--acct-row-badge-bg) !important;
+  color: var(--acct-row-fg) !important;
+  border: 1px solid var(--acct-row-badge-border) !important;
+}
+
+.table:not(.printable-invoice-sheet table) tbody tr[data-row-color] > td .pill i {
+  background: var(--acct-row-fg) !important;
+}
+
+html body .table:not(.printable-invoice-sheet table) tbody tr[data-row-color][data-color-dark="1"] > td .acct-row-actions > button.action-btn,
+html body .table:not(.printable-invoice-sheet table) tbody tr[data-row-color][data-color-dark="1"] > td .action-btn,
+html body .table:not(.printable-invoice-sheet table) tbody tr[data-row-color][data-color-dark="1"] > td .tl-act {
+  background: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.42) !important;
+  color: #ffffff !important;
+}
+
+html body .table:not(.printable-invoice-sheet table) tbody tr[data-row-color][data-color-dark="1"] > td .action-btn svg,
+html body .table:not(.printable-invoice-sheet table) tbody tr[data-row-color][data-color-dark="1"] > td .tl-act svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+html body .table:not(.printable-invoice-sheet table) tbody tr[data-row-color][data-color-dark="0"] > td .acct-row-actions > button.action-btn,
+html body .table:not(.printable-invoice-sheet table) tbody tr[data-row-color][data-color-dark="0"] > td .action-btn,
+html body .table:not(.printable-invoice-sheet table) tbody tr[data-row-color][data-color-dark="0"] > td .tl-act {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 23, 42, 0.22) !important;
+  color: #0f172a !important;
+}
+
+html body .table:not(.printable-invoice-sheet table) tbody tr[data-row-color][data-color-dark="0"] > td .action-btn svg,
+html body .table:not(.printable-invoice-sheet table) tbody tr[data-row-color][data-color-dark="0"] > td .tl-act svg {
+  color: #0f172a !important;
+  stroke: #0f172a !important;
+}
+

@@ -46,6 +46,7 @@ const stockInwardSchema = new mongoose.Schema({
     default: 'Unpaid Credit',
     index: true
   },
+  color: { type: String, default: '', trim: true },
   notes: { type: String, default: '' },
   attachments: { type: [attachmentSubSchema], default: [] }
 }, { timestamps: true });

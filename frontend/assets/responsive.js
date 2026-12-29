@@ -125,6 +125,7 @@
   window.__responsiveSweep = sweep; // lets the responsive audit settle layout synchronously
 
   new MutationObserver(function (muts) {
+    if (window.__tlHasRelevantMutation && !window.__tlHasRelevantMutation(muts)) return;
     for (var i = 0; i < muts.length; i++) {
       var t = muts[i].target;
       var el = t.nodeType === 1 ? t : t.parentElement;
@@ -436,7 +437,8 @@
     });
   }
   var queued = false;
-  new MutationObserver(function () {
+  new MutationObserver(function (muts) {
+    if (window.__tlHasRelevantMutation && !window.__tlHasRelevantMutation(muts)) return;
     if (queued) return; queued = true;
     requestAnimationFrame(function () { queued = false; scan(); });
   }).observe(document.documentElement, { childList: true, subtree: true });
@@ -478,7 +480,10 @@
     if (board.style.getPropertyValue('--dl-avail') !== v) board.style.setProperty('--dl-avail', v);
   }
   var queued = false;
-  function schedule() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; fit(); }); }
+  function schedule(muts) {
+    if (Array.isArray(muts) && window.__tlHasRelevantMutation && !window.__tlHasRelevantMutation(muts)) return;
+    if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; fit(); });
+  }
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
   window.addEventListener('resize', schedule);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule); else schedule();

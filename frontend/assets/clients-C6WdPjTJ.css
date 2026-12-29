@@ -143,7 +143,13 @@
 .card .table.cd-table.cd-table th:first-child,.card .table.cd-table.cd-table td:first-child{width:auto!important;min-width:200px!important;max-width:none!important;padding-left:24px!important;text-align:left!important}
 .card .table.cd-table.cd-table td:first-child b,.card .table.cd-table.cd-table td:first-child{font-weight:600!important}
 .card .table.cd-table.cd-table th:last-child,.card .table.cd-table.cd-table td:last-child{text-align:right!important;padding-right:24px!important;width:auto!important;min-width:0!important;max-width:none!important}
-.card .table.cd-table.cd-table td{white-space:nowrap!important}
+.card .table.cd-table.cd-table td{white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;line-height:1.42!important}
+@media (min-width:1025px){
+  .card .table.cd-table.cd-table td{max-width:240px!important}
+  .card .table.cd-table.cd-table td[data-tl-atomic="1"]{white-space:nowrap!important;max-width:none!important}
+  .card .table.cd-table.cd-table td[data-tl-wrap="1"]{min-width:190px!important;max-width:240px!important}
+}
+.card .table.cd-table.cd-table td:last-child:has(button){white-space:nowrap!important;max-width:none!important}
 .card .table.cd-table.cd-table td:first-child{white-space:normal!important}
 
 /* Client detail tiles & timeline */
@@ -183,3 +189,34 @@
 .cd-doc__meta{display:flex;align-items:center;gap:8px;margin:4px 0 16px;font-size:12.5px;color:var(--muted)}
 .cd-doc__dot{width:3px;height:3px;border-radius:50%;background:var(--faint)}
 button.cd-soc__cta{cursor:pointer;font-family:inherit}
+
+/* Client 360 section toolbars (searchbar-only top bar replacing 2-line headers) */
+.client-sec-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--line);
+}
+.client-sec-toolbar.is-inset {
+  padding: 0 0 14px;
+  margin-bottom: 4px !important;
+}
+.client-sec-toolbar .toolbar__search {
+  flex: 1 1 260px !important;
+  max-width: 340px !important;
+  margin-right: auto !important;
+}
+@media (max-width: 760px) {
+  .client-sec-toolbar {
+    padding: 12px 14px;
+  }
+  .client-sec-toolbar .toolbar__search {
+    flex: 1 1 100%;
+    max-width: 100%;
+    margin-right: 0;
+  }
+}

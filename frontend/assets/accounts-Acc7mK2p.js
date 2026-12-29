@@ -65,6 +65,140 @@ const { jsx, jsxs, Fragment } = jsxRuntime();
 const withChildren = (props, children) => ({ ...props, children });
 
 /* ------------------------------------------------------------------ *
+ * Row Color Helpers & Picker (Inward & Expense Highlighting)
+ * ------------------------------------------------------------------ */
+
+const ACCT_ROW_COLORS = [
+  '#fee2e2', '#fef3c7', '#dcfce7', '#dbeafe', '#ede9fe', '#fce7f3', '#e0f2fe',
+  '#7627c4', '#1d4ed8', '#15803d', '#b45309', '#b91c1c', '#0f172a'
+];
+
+const normalizeHexColor = (raw) => {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const norm = s.startsWith('#') ? s : `#${s}`;
+  return /^#[0-9a-fA-F]{6}$/.test(norm) ? norm.toLowerCase() : '';
+};
+
+const contrastForHex = (hex) => {
+  const clean = normalizeHexColor(hex);
+  if (!clean) return null;
+  const r = parseInt(clean.slice(1, 3), 16) / 255;
+  const g = parseInt(clean.slice(3, 5), 16) / 255;
+  const b = parseInt(clean.slice(5, 7), 16) / 255;
+  const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const isDark = lum <= 0.34;
+  return {
+    hex: clean,
+    isDark,
+    text: isDark ? '#ffffff' : '#0f172a',
+    muted: isDark ? 'rgba(255, 255, 255, 0.84)' : 'rgba(15, 23, 42, 0.72)',
+    badgeBg: isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(15, 23, 42, 0.08)',
+    badgeBorder: isDark ? 'rgba(255, 255, 255, 0.34)' : 'rgba(15, 23, 42, 0.18)'
+  };
+};
+
+const coloredRowProps = (rawColor) => {
+  const info = contrastForHex(rawColor);
+  if (!info) return {};
+  return {
+    'data-row-color': info.hex,
+    'data-color-dark': info.isDark ? '1' : '0',
+    style: {
+      '--acct-row-bg': info.hex,
+      '--acct-row-fg': info.text,
+      '--acct-row-muted': info.muted,
+      '--acct-row-badge-bg': info.badgeBg,
+      '--acct-row-badge-border': info.badgeBorder
+    }
+  };
+};
+
+function AcctRowColorField({ value, onChange }) {
+  const cur = normalizeHexColor(value);
+  const contrast = contrastForHex(cur);
+  const pick = (hex) => onChange(normalizeHexColor(hex));
+  return jsx(AcctField, {
+    className: 'span-2',
+    label: 'Row color (optional)',
+    children: jsxs('div', {
+      className: 'acct-color-picker',
+      children: [
+        jsxs('div', {
+          className: 'acct-color-picker__swatches',
+          role: 'radiogroup',
+          'aria-label': 'Row highlight color',
+          children: [
+            jsx('button', {
+              type: 'button',
+              className: `acct-color-clear${!cur ? ' is-on' : ''}`,
+              title: 'Default (no color)',
+              'aria-pressed': !cur,
+              onClick: () => onChange(''),
+              children: 'Default'
+            }),
+            ...ACCT_ROW_COLORS.map((hex) => {
+              const info = contrastForHex(hex);
+              const active = cur === hex;
+              return jsx('button', {
+                key: hex,
+                type: 'button',
+                role: 'radio',
+                'aria-checked': active,
+                'aria-label': `Color ${hex}`,
+                title: hex.toUpperCase(),
+                className: `acct-color-sw${active ? ' is-on' : ''}`,
+                'data-color': hex,
+                style: { background: hex, color: info ? info.text : '#fff' },
+                onClick: () => pick(hex),
+                children: active ? jsx(Icon, { name: 'check' }) : null
+              });
+            }),
+            cur && !ACCT_ROW_COLORS.includes(cur)
+              ? jsx('button', {
+                  key: 'custom-sw',
+                  type: 'button',
+                  role: 'radio',
+                  'aria-checked': true,
+                  title: cur.toUpperCase(),
+                  className: 'acct-color-sw is-on',
+                  'data-color': cur,
+                  style: { background: cur, color: contrast ? contrast.text : '#fff' },
+                  onClick: () => pick(cur),
+                  children: jsx(Icon, { name: 'check' })
+                })
+              : null,
+            jsxs('label', {
+              className: 'acct-color-custom',
+              title: 'Pick custom color',
+              children: [
+                jsx('input', {
+                  type: 'color',
+                  'aria-label': 'Pick custom row color',
+                  value: cur || '#7627c4',
+                  onChange: (ev) => pick(ev.target.value)
+                }),
+                jsx('span', { children: 'Custom' })
+              ]
+            })
+          ]
+        }),
+        cur && contrast
+          ? jsxs('div', {
+              className: 'acct-color-preview',
+              style: { background: contrast.hex, color: contrast.text, borderColor: contrast.badgeBorder },
+              children: [
+                jsx('span', { children: `Preview (${cur.toUpperCase()}) — Matched text contrast` })
+              ]
+            })
+          : null
+      ]
+    })
+  });
+}
+
+/* ------------------------------------------------------------------ *
  * Attachment Helpers & Components (Images & PDFs)
  * ------------------------------------------------------------------ */
 
@@ -305,7 +439,6 @@ function AcctAttachmentsView({ attachments = [] }) {
  * ------------------------------------------------------------------ */
 
 const ACCOUNT_MODULES = [
-  { id: 'dashboard', label: 'Overview', href: '/accounts/dashboard', icon: 'finance' },
   { id: 'sales', label: 'Inward', href: '/accounts/sales', icon: 'receipt' },
   { id: 'expenses', label: 'Expenses', href: '/accounts/expenses', icon: 'card' },
   { id: 'expense-categories', label: 'Expense Categories', href: '/accounts/expense-categories', icon: 'tag' },
@@ -319,10 +452,6 @@ const ACCOUNT_MODULES = [
 ];
 
 const ACCOUNT_PAGES = {
-  dashboard: {
-    title: 'Accounts Overview',
-    sub: 'Every rupee that moved through the ledger — inward, spend, cash and profit in one view.'
-  },
   sales: {
     title: 'Inward & Invoicing',
     sub: 'Raise invoices, collect payments and watch receivables age against the ledger.'
@@ -365,7 +494,7 @@ const ACCOUNT_PAGES = {
   }
 };
 
-const DEFAULT_SUB = 'dashboard';
+const DEFAULT_SUB = 'sales';
 
 /* ------------------------------------------------------------------ *
  * Domain constants (mirrors of the backend enums)
@@ -1868,7 +1997,12 @@ function usePartyOptions(initialClients, initialEmployees) {
 function EntryTypeBadge({ type }) {
   const resolved = normalizeEntryType(type);
   const kind = resolved === 'Client' ? 'cobalt' : resolved === 'Employee' ? 'teal' : 'slate';
-  return jsx(StatusPill, { kind, children: resolved });
+  const typeCls = `pill--type-${resolved.toLowerCase()}`;
+  return jsx('span', {
+    className: `pill pill--plain pill--entry-type ${typeCls} pill--${kind}`,
+    'data-entry-type': resolved,
+    children: resolved
+  });
 }
 
 function CounterpartyCell({ row, normalName }) {
@@ -2012,6 +2146,7 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
         paymentMode: '',
         status: '',
         branch: '',
+        color: '',
         notes: '',
         discount: '',
         tax: '',
@@ -2037,6 +2172,7 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
       paymentMode: invoice.paymentMode || '',
       status: invoice.status || '',
       branch: invoice.branch || '',
+      color: normalizeHexColor(invoice.color || ''),
       notes: invoice.notes || '',
       discount: Number(invoice.discount || 0),
       tax: Number(invoice.tax || 0),
@@ -2166,10 +2302,6 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
       toast('Please select an employee for an employee inward', { icon: 'x' });
       return;
     }
-    if (!itemized && !values.purpose.trim()) {
-      toast('Inward purpose is required', { icon: 'x' });
-      return;
-    }
     if (!itemized && !(Number(values.amount) > 0)) {
       toast('Inward amount must be greater than zero', { icon: 'x' });
       return;
@@ -2211,6 +2343,7 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
       paymentMode: values.paymentMode,
       status: values.status,
       branch: values.branch.trim(),
+      color: normalizeHexColor(values.color),
       notes: values.notes,
       attachments: values.attachments || [],
       discount: itemized ? toNum(values.discount) : 0,
@@ -2280,9 +2413,9 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
                 normalPlaceholder: 'e.g. Customer / Payer name',
                 normalValue: values.customer
               }),
-              jsx(AcctField, { className: 'span-2', label: 'Purpose', required: !itemized, children: jsx('input', {
+              jsx(AcctField, { className: 'span-2', label: 'Description', children: jsx('input', {
                 className: 'input',
-                'aria-label': 'Purpose',
+                'aria-label': 'Description',
                 value: values.purpose,
                 placeholder: values.inwardType === 'Employee'
                   ? 'e.g. Travel advance return, Staff reimbursement'
@@ -2493,6 +2626,10 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
           jsxs('div', {
             className: 'form-grid',
             children: [
+              jsx(AcctRowColorField, {
+                value: values.color,
+                onChange: (c) => setValue('color', c)
+              }),
               jsx(AcctField, { className: 'span-2', label: 'Notes', children: jsx('textarea', {
                 className: 'textarea',
                 rows: 2,
@@ -2687,7 +2824,7 @@ function SalesViewDrawer({ invoice, onEdit, onPrint }) {
     ...(inwType === 'Normal' ? [['Name / Customer', invoice.customer]] : []),
     ...(inwType === 'Client' ? [['Client', invoice.clientName || invoice.clientId || invoice.customer || '—']] : []),
     ...(inwType === 'Employee' ? [['Employee', empLabel]] : []),
-    ['Purpose', invoice.purpose || (invoice.items?.[0]?.productService || '—')],
+    ['Description', invoice.purpose || (invoice.items?.[0]?.productService || '—')],
     ['Category', invoice.category || 'Cash Inward'],
     ['Amount', fmtINR(invoice.grandTotal)],
     ['Paid', fmtINR(invoice.paidAmount)],
@@ -2819,7 +2956,7 @@ function SalesPage() {
           children: [
             jsx(AcctToolbar, {
               children: [
-                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search invoice, name, purpose, category…' }),
+                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search invoice, name, description, category…' }),
                 jsx(
                   'select', withChildren(
                   {
@@ -2889,7 +3026,7 @@ function SalesPage() {
             jsx(AcctTable, {
                   loading,
                   loadingText: 'Fetching the inward ledger.',
-                  head: ['Invoice #', 'Type', 'Name', 'Purpose', 'Category', 'Branch', 'Date', 'Due date', 'Grand total', 'Paid', 'Outstanding', 'Payment mode', 'Status', 'Actions'],
+                  head: ['Invoice #', 'Type', 'Name', 'Description', 'Category', 'Branch', 'Date', 'Due date', 'Grand total', 'Paid', 'Outstanding', 'Payment mode', 'Status', 'Actions'],
                   rows: visible,
                   paged,
                   emptyIcon: 'receipt',
@@ -2899,6 +3036,7 @@ function SalesPage() {
                     const displayPurpose = row.purpose || (row.items?.[0]?.productService || '');
                     return jsx('tr', {
                       'data-row': '',
+                      ...coloredRowProps(row.color),
                       key: row._id,
                       children: [
                         jsx('td', { children: jsx('b', { children: asText(row.invoiceNumber) }) }),
@@ -3002,6 +3140,7 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
     paymentMode: expense ? expense.paymentMode || '' : '',
     branch: expense ? expense.branch || '' : '',
     date: expense ? expense.date || '' : '',
+    color: normalizeHexColor(expense ? expense.color || '' : ''),
     notes: expense ? expense.notes || '' : '',
     attachments: expense ? expense.attachments || [] : []
   }));
@@ -3090,6 +3229,7 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
         paymentMode: values.paymentMode,
         branch: values.branch.trim(),
         date: values.date,
+        color: normalizeHexColor(values.color),
         notes: values.notes.trim(),
         attachments: values.attachments || []
       })
@@ -3146,9 +3286,9 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
             normalLabel: 'Name',
             normalPlaceholder: 'e.g. YES Connect, TNEB'
           }),
-          jsx(AcctField, { className: 'span-2', label: 'Purpose', children: jsx('input', {
+          jsx(AcctField, { className: 'span-2', label: 'Description', children: jsx('input', {
             className: 'input',
-            'aria-label': 'Purpose',
+            'aria-label': 'Description',
             value: values.purpose,
             placeholder: values.expenseType === 'Employee'
               ? 'e.g. Travel allowance, Bonus, Reimbursement'
@@ -3203,6 +3343,10 @@ function ExpenseDrawer({ expense, categories, clients: initialClients, employees
             { className: 'select', value: values.paymentMode, onChange: (ev) => setValue('paymentMode', ev.target.value) }, 
             [jsx('option', { value: '', key: '__none', children: 'Select payment mode…' }), ...EXPENSE_PAYMENT_MODES.map((opt) => jsx('option', { value: opt, key: opt, children: opt }))]
           )) }),
+          jsx(AcctRowColorField, {
+            value: values.color,
+            onChange: (c) => setValue('color', c)
+          }),
           jsx(AcctField, { className: 'span-2', label: 'Notes', children: jsx('textarea', {
             className: 'textarea',
             rows: 2,
@@ -3229,7 +3373,7 @@ function ExpenseViewDrawer({ expense, onEdit }) {
     ...(expType === 'Normal' ? [['Name', expense.name]] : []),
     ...(expType === 'Client' ? [['Client', expense.clientName || expense.clientId || '—']] : []),
     ...(expType === 'Employee' ? [['Employee', empLabel]] : []),
-    ['Purpose', expType === 'Normal' ? (expense.purpose || '—') : (expense.purpose || expense.name || '—')],
+    ['Description', expType === 'Normal' ? (expense.purpose || '—') : (expense.purpose || expense.name || '—')],
     ['Category', expense.category],
     ['Amount', fmtINR(expense.amount)],
     ['Date', expense.date],
@@ -3316,7 +3460,7 @@ function ExpensesPage() {
           children: [
             jsx(AcctToolbar, {
               children: [
-                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, purpose, client, employee, category…' }),
+                jsx(SearchInput, { value: query, onChange: setQuery, placeholder: 'Search name, description, client, employee, category…' }),
                 jsx(
                   'select', withChildren(
                   {
@@ -3376,7 +3520,7 @@ function ExpensesPage() {
             jsx(AcctTable, {
                   loading,
                   loadingText: 'Fetching the expense ledger.',
-                  head: ['Date', 'Type', 'Name', 'Purpose', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
+                  head: ['Date', 'Type', 'Name', 'Description', 'Category', 'Payment mode', 'Branch', 'Amount', 'Notes', 'Actions'],
                   rows: visible,
                   paged,
                   emptyIcon: 'card',
@@ -3387,6 +3531,7 @@ function ExpensesPage() {
                     const displayPurpose = rowType === 'Normal' ? (row.purpose || '') : (row.purpose || row.name || '');
                     return jsx('tr', {
                       'data-row': '',
+                      ...coloredRowProps(row.color),
                       key: row._id,
                       children: [
                         jsx('td', { children: shortDate(row.date) }),
@@ -3460,7 +3605,7 @@ function InwardExpenseViewDrawer({ row, onBack }) {
           ['Invoice number', raw.invoiceNumber],
           ['Type', normalizeEntryType(raw.inwardType || row.inwardType)],
           ['Customer / Payer', row.party || raw.customer],
-          ['Purpose', raw.purpose || row.purpose],
+          ['Description', raw.purpose || row.purpose],
           ['Category', raw.category || row.category || 'Cash Inward'],
           ['Date', shortDate(raw.invoiceDate || row.date)],
           ['Payment mode', raw.paymentMode || row.paymentMode],
@@ -3636,6 +3781,7 @@ function InexGroupDrawer({ kind, label, rows }) {
                 children: rows.map((r, i) =>
                   jsx('tr', {
                     'data-row': '',
+                    ...coloredRowProps(r.color),
                     key: r._id,
                     children: [
                       jsx('td', { children: jsx('span', { className: `sno-pill ${i < 3 ? 'sno-pill--top' : 'sno-pill--normal'}`, children: i + 1 }) }),
@@ -3763,9 +3909,11 @@ function InwardExpensesPage() {
       const amount = sum(g.rows, 'amount');
       const due = sum(g.rows, 'balanceDue');
       const statuses = uniq(g.rows, (r) => r.status);
+      const rowColor = (g.rows.find((r) => normalizeHexColor(r.color)) || latest).color;
       return jsx('tr', {
         'data-row': '',
         'data-kind': 'Inward',
+        ...coloredRowProps(rowColor),
         key: `InwardG-${latest._id}`,
         children: [
           jsx('td', { children: shortDate(latest.date) }),
@@ -3812,9 +3960,11 @@ function InwardExpensesPage() {
       const subLabel = g.rows.length > 1
         ? `${g.rows.length} entries`
         : (itemLabel || '');
+      const rowColor = (g.rows.find((r) => normalizeHexColor(r.color)) || latest).color;
       return jsx('tr', {
         'data-row': '',
         'data-kind': 'Expense',
+        ...coloredRowProps(rowColor),
         key: `ExpenseG-${catName}-${latest._id}`,
         children: [
           jsx('td', { children: shortDate(latest.date) }),
@@ -6098,7 +6248,7 @@ function AccountsPage({ route }) {
       jsx(PageHeader, {
         crumbs: [
           { label: 'Workspace' },
-          { label: 'Accounts & Finance', href: '/accounts/dashboard' },
+          { label: 'Accounts & Finance', href: '/accounts/sales' },
           { label: meta.title }
         ],
         title: meta.title,
