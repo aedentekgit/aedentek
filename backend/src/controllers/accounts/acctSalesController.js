@@ -267,6 +267,11 @@ export const createSalesInvoice = async (req, res, next) => {
       return /^#[0-9a-fA-F]{6}$/.test(norm) ? norm.toLowerCase() : '';
     };
 
+    const nonEmptyStr = (v) => {
+      const s = String(v ?? '').trim();
+      return s || undefined;
+    };
+
     const invoiceNumber = await nextEntryNumber(SalesInvoice, 'INV', 'invoiceNumber');
     const invoice = await SalesInvoice.create({
       ...body,
@@ -276,6 +281,8 @@ export const createSalesInvoice = async (req, res, next) => {
       purpose: cleanPurpose,
       categoryId: catDoc ? catDoc._id : null,
       category: catDoc ? catDoc.name : cleanCategoryRaw,
+      paymentTerms: nonEmptyStr(body.paymentTerms),
+      status: nonEmptyStr(body.status),
       color: cleanHexColor(body.color),
       items,
       invoiceNumber
@@ -326,8 +333,11 @@ export const updateSalesInvoice = async (req, res, next) => {
       'purpose', 'category', 'categoryId', 'invoiceDate', 'dueDate', 'paymentTerms', 'items', 'discount', 'tax',
       'paymentMode', 'status', 'branch', 'color', 'notes', 'attachments'
     ];
+    const enumFields = new Set(['paymentTerms', 'status']);
     for (const field of allowed) {
-      if (body[field] !== undefined) invoice[field] = body[field];
+      if (body[field] === undefined) continue;
+      if (enumFields.has(field) && !String(body[field] ?? '').trim()) continue;
+      invoice[field] = body[field];
     }
     if (body.color !== undefined) {
       const s = String(body.color || '').trim();
@@ -542,8 +552,18 @@ export const createCreditNote = async (req, res, next) => {
       return denyBranchAccess(res, req, body.branch, 'credit note');
     }
 
+    const nonEmptyStr = (v) => {
+      const s = String(v ?? '').trim();
+      return s || undefined;
+    };
     const creditNoteNumber = await nextEntryNumber(CreditNote, 'CN', 'creditNoteNumber');
-    const note = await CreditNote.create({ ...body, creditNoteNumber });
+    const note = await CreditNote.create({
+      ...body,
+      reason: nonEmptyStr(body.reason),
+      settlementMethod: nonEmptyStr(body.settlementMethod),
+      status: nonEmptyStr(body.status),
+      creditNoteNumber
+    });
 
     // A direct refund disburses cash immediately.
     if (note.settlementMethod === 'Direct Refund' && note.status !== 'Draft' && note.status !== 'Cancelled') {

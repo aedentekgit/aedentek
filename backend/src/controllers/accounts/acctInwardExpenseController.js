@@ -100,7 +100,7 @@ export const getInwardExpenses = async (req, res, next) => {
         success: true,
         message: 'Inward and expense records retrieved successfully',
         data: [],
-        kpis: { totalRecords: 0, expenseCount: 0, inwardCount: 0, totalExpenses: 0, totalInward: 0, totalSpend: 0, payable: 0 }
+        kpis: { totalRecords: 0, expenseCount: 0, inwardCount: 0, totalExpenses: 0, totalInward: 0, totalSpend: 0, remaining: 0, payable: 0 }
       });
     }
     const [expenses, inwards, sales] = await Promise.all([
@@ -143,6 +143,7 @@ export const getInwardExpenses = async (req, res, next) => {
         totalExpenses: sum(exp, 'amount'),
         totalInward: sum(inw, 'amount'),
         totalSpend: round2(sum(exp, 'amount') + sum(inw, 'amount')),
+        remaining: round2(sum(inw, 'amount') - sum(exp, 'amount')),
         payable: sum(inw, 'balanceDue')
       }
     });

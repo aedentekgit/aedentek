@@ -119,8 +119,18 @@ export const createAsset = async (req, res, next) => {
     }
     body.branch = branchRes.branch;
 
+    const nonEmptyStr = (v) => {
+      const s = String(v ?? '').trim();
+      return s || undefined;
+    };
     const assetId = body.assetId || (await nextEntryNumber(Asset, 'AST', 'assetId'));
-    const asset = await Asset.create({ ...body, assetId });
+    const asset = await Asset.create({
+      ...body,
+      depreciationMethod: nonEmptyStr(body.depreciationMethod),
+      paymentType: nonEmptyStr(body.paymentType),
+      status: nonEmptyStr(body.status),
+      assetId
+    });
     asset.currentValue = bookValue(asset);
     await asset.save();
     await syncAssetJournal(asset);
@@ -159,8 +169,11 @@ export const updateAsset = async (req, res, next) => {
       'usefulLifeYears', 'depreciationMethod', 'depreciationRate', 'salvageValue',
       'location', 'assignedEmployee', 'paymentType', 'paymentMode', 'status', 'branch', 'notes', 'attachments'
     ];
+    const enumFields = new Set(['depreciationMethod', 'paymentType', 'status']);
     for (const field of allowed) {
-      if (req.body?.[field] !== undefined) asset[field] = req.body[field];
+      if (req.body?.[field] === undefined) continue;
+      if (enumFields.has(field) && !String(req.body[field] ?? '').trim()) continue;
+      asset[field] = req.body[field];
     }
     if (req.body?.categoryId !== undefined || req.body?.category !== undefined) {
       const catDoc = await resolveCategoryRef(AssetCategory, {
@@ -472,8 +485,17 @@ export const createJournalVoucher = async (req, res, next) => {
     }
     body.branch = branchRes.branch;
 
+    const nonEmptyStr = (v) => {
+      const s = String(v ?? '').trim();
+      return s || undefined;
+    };
     const entryNumber = await nextEntryNumber(JournalVoucher, 'JV', 'entryNumber');
-    const voucher = await JournalVoucher.create({ ...body, entryNumber });
+    const voucher = await JournalVoucher.create({
+      ...body,
+      entryType: nonEmptyStr(body.entryType),
+      status: nonEmptyStr(body.status),
+      entryNumber
+    });
     return res.status(201).json({
       success: true,
       message: `Journal voucher ${voucher.entryNumber} created successfully`,
@@ -510,8 +532,11 @@ export const updateJournalVoucher = async (req, res, next) => {
       req.body.branch = branchRes.branch;
     }
     const allowed = ['date', 'entryType', 'referenceNumber', 'narration', 'debitAccount', 'creditAccount', 'amount', 'status', 'branch', 'attachments'];
+    const enumFields = new Set(['entryType', 'status']);
     for (const field of allowed) {
-      if (req.body?.[field] !== undefined) voucher[field] = req.body[field];
+      if (req.body?.[field] === undefined) continue;
+      if (enumFields.has(field) && !String(req.body[field] ?? '').trim()) continue;
+      voucher[field] = req.body[field];
     }
     await voucher.save();
     return res.status(200).json({

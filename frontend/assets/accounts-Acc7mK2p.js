@@ -2353,7 +2353,7 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
       dueDate: values.dueDate,
       paymentTerms: values.paymentTerms || 'Due on Receipt',
       paymentMode: values.paymentMode,
-      status: values.status,
+      ...(String(values.status || '').trim() ? { status: String(values.status).trim() } : {}),
       branch: values.branch.trim(),
       color: normalizeHexColor(values.color),
       notes: values.notes,
@@ -3873,7 +3873,7 @@ function InwardExpensesPage() {
     inwardDue: sum(liveInwards, 'balanceDue')
   };
   totals.totalSpend = Math.round((totals.expenseTotal + totals.inwardTotal) * 100) / 100;
-  totals.cashOut = Math.round((totals.expenseTotal + totals.inwardPaid) * 100) / 100;
+  totals.remaining = Math.round((totals.inwardTotal - totals.expenseTotal) * 100) / 100;
 
   const inwardGroups = useMemo(() => groupInexRows(inwards, (r) => r.party), [inwards]);
   const expenseGroups = useMemo(() => groupInexRows(filteredExpenses, (r) => r.category || 'Operating Expense'), [filteredExpenses]);
@@ -4088,8 +4088,7 @@ function InwardExpensesPage() {
             summaryCell('inward', 'Total inward', fmtINR(totals.inwardTotal), `${totals.inwardCount} record${totals.inwardCount === 1 ? '' : 's'}`, 'teal'),
             summaryCell('expense', 'Total expense', fmtINR(totals.expenseTotal), `${totals.expenseCount} record${totals.expenseCount === 1 ? '' : 's'}`, 'amber'),
             summaryCell('spend', 'Total spend', fmtINR(totals.totalSpend), `${fmtINR(totals.inwardTotal)} + ${fmtINR(totals.expenseTotal)}`, 'cobalt'),
-            summaryCell('paid', 'Paid out', fmtINR(totals.cashOut), `Expenses + ${fmtINR(totals.inwardPaid)} paid to suppliers`, 'slate'),
-            summaryCell('due', 'Supplier payable', fmtINR(totals.inwardDue), 'Balance due on stock inward', totals.inwardDue > 0 ? 'bad' : 'good')
+            summaryCell('remaining', 'Remaining', fmtINR(totals.remaining), `${fmtINR(totals.inwardTotal)} - ${fmtINR(totals.expenseTotal)}`, totals.remaining >= 0 ? 'good' : 'bad')
           ]
         })
       })
@@ -4571,10 +4570,10 @@ function CreditNoteDrawer({ note, onDone }) {
       body: JSON.stringify({
         customer: values.customer.trim(),
         referenceInvoice: values.referenceInvoice.trim(),
-        reason: values.reason,
-        settlementMethod: values.settlementMethod,
+        ...(String(values.reason || '').trim() ? { reason: values.reason } : {}),
+        ...(String(values.settlementMethod || '').trim() ? { settlementMethod: values.settlementMethod } : {}),
         paymentMode: values.paymentMode,
-        status: values.status,
+        ...(String(values.status || '').trim() ? { status: String(values.status).trim() } : {}),
         branch: values.branch.trim() || 'All Branches',
         notes: values.notes.trim(),
         attachments: values.attachments || [],
@@ -5029,14 +5028,14 @@ function AssetDrawer({ asset, categories, onDone }) {
       purchaseDate: values.purchaseDate,
       purchaseCost: toNum(values.purchaseCost),
       usefulLifeYears: toNum(values.usefulLifeYears),
-      depreciationMethod: values.depreciationMethod,
+      ...(String(values.depreciationMethod || '').trim() ? { depreciationMethod: values.depreciationMethod } : {}),
       depreciationRate: toNum(values.depreciationRate),
       salvageValue: toNum(values.salvageValue),
       location: values.location.trim(),
       assignedEmployee: values.assignedEmployee.trim(),
-      paymentType: values.paymentType,
+      ...(String(values.paymentType || '').trim() ? { paymentType: values.paymentType } : {}),
       paymentMode: values.paymentMode,
-      status: values.status,
+      ...(String(values.status || '').trim() ? { status: String(values.status).trim() } : {}),
       branch: values.branch.trim(),
       notes: values.notes.trim(),
       attachments: values.attachments || []
@@ -5563,13 +5562,13 @@ function AdjustmentEntryPage() {
       method: editingId ? 'PUT' : 'POST',
       body: JSON.stringify({
         date: values.date,
-        entryType: values.entryType,
+        ...(String(values.entryType || '').trim() ? { entryType: values.entryType } : {}),
         referenceNumber: values.referenceNumber.trim(),
         narration: values.narration.trim(),
         debitAccount: values.debitAccount,
         creditAccount: values.creditAccount,
         amount: toNum(values.amount),
-        status: values.status,
+        ...(String(values.status || '').trim() ? { status: String(values.status).trim() } : {}),
         branch: values.branch.trim() || 'All Branches',
         attachments: values.attachments || []
       })

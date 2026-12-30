@@ -4059,7 +4059,7 @@ html body .inex-split .rl-circle { width: 28px; height: 28px; font-size: 10px; }
 html body .inex-split .status { padding: 3px 8px !important; font-size: 11px !important; }
 .inex-sum {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 @media (max-width: 1100px) { .inex-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
