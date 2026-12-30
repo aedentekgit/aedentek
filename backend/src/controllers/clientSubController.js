@@ -1008,7 +1008,7 @@ export const buildComplaintRows = (client, { projectId = '', status = '', priori
   }
   if (status && status !== 'All') rows = rows.filter((c) => c.status === status);
   if (priority && priority !== 'All') rows = rows.filter((c) => c.priority === priority);
-  rows.sort((a, b) => String(b.reportedDate || '').localeCompare(String(a.reportedDate || '')) || String(b.complaintNo || '').localeCompare(String(a.complaintNo || '')));
+  rows.sort((a, b) => String(a.reportedDate || '').localeCompare(String(b.reportedDate || '')) || String(a.complaintNo || '').localeCompare(String(b.complaintNo || '')));
   return { rows, kpis };
 };
 
@@ -1172,7 +1172,7 @@ export const fetchClientExpenses = async (client, reqUser, { q = '', category = 
     ...(brCheck.filter ? { branch: brCheck.filter } : {})
   };
 
-  const allDocs = await Expense.find(baseFilter).sort({ date: -1, createdAt: -1 }).lean();
+  const allDocs = await Expense.find(baseFilter).sort({ date: 1, createdAt: 1 }).lean();
   const categories = [...new Set(allDocs.map((e) => e.category).filter(Boolean))].sort();
   const totalAmount = Math.round(allDocs.reduce((s, e) => s + (Number(e.amount) || 0), 0) * 100) / 100;
 
@@ -1233,7 +1233,7 @@ export const mergeFinanceInvoicesForClient = async (client) => {
   ].filter(Boolean);
 
   if (matchClauses.length) {
-    const invList = await Invoice.find({ $or: matchClauses }).sort({ createdAt: -1 });
+    const invList = await Invoice.find({ $or: matchClauses }).sort({ issueDate: 1, createdAt: 1 });
     mappedInvs = invList.map((inv) => {
       const totalAmt = Number(inv.totalAmount ?? inv.subtotal ?? 0);
       const paidAmt = Number(inv.paidAmount ?? 0);
@@ -1276,7 +1276,7 @@ export const mergeFinanceInvoicesForClient = async (client) => {
       inwardType: 'Client',
       status: { $ne: 'Cancelled' },
       $or: inwardOr
-    }).sort({ invoiceDate: -1, createdAt: -1 });
+    }).sort({ invoiceDate: 1, createdAt: 1 });
     for (const s of salesList) {
       if (s.invoiceNumber && existingNos.has(s.invoiceNumber)) continue;
       const totalAmt = Number(s.grandTotal ?? s.subtotal ?? 0);
@@ -1329,7 +1329,7 @@ export const mergeFinanceInvoicesForClient = async (client) => {
     }
   }
 
-  mappedInvs.sort((a, b) => String(b.issueDate || b.date || '').localeCompare(String(a.issueDate || a.date || '')));
+  mappedInvs.sort((a, b) => String(a.issueDate || a.date || '').localeCompare(String(b.issueDate || b.date || '')));
 
   const totalBilled = mappedInvs.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0);
   const invPaid = mappedInvs.reduce((s, i) => s + (Number(i.paidAmount) || (i.status === 'Paid' ? Number(i.totalAmount) || 0 : 0)), 0);
@@ -1613,7 +1613,7 @@ export const getClientList = async (req, res, next) => {
           amount: r2(b.totalAmount)
         });
       }
-      txns.sort((a, b) => String(b.paymentDate || '').localeCompare(String(a.paymentDate || '')));
+      txns.sort((a, b) => String(a.paymentDate || '').localeCompare(String(b.paymentDate || '')));
       const filteredTxns = filterRowsByQuery(txns, req.query.q, ['receiptId', 'paymentDate', 'paymentChannel', 'bankReference']);
       return res.json({ success: true, data: filteredTxns, total: filteredTxns.length });
     }

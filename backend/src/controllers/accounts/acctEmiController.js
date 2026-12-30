@@ -81,7 +81,7 @@ export const getAllEmis = async (req, res, next) => {
       query.$or = [{ emiNumber: rx }, { productName: rx }, { category: rx }];
     }
     const kpiFilter = brCheck.filter ? { branch: brCheck.filter } : {};
-    const [docs, all] = await Promise.all([Emi.find(query).sort({ createdAt: -1 }), Emi.find(kpiFilter)]);
+    const [docs, all] = await Promise.all([Emi.find(query).sort({ startDate: 1, createdAt: 1 }), Emi.find(kpiFilter)]);
     let data = docs.map(decorate);
     if (status && status !== 'All') data = data.filter((d) => d.status === status);
     const live = all.map(decorate);

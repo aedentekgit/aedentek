@@ -126,10 +126,10 @@ export const getAllExpenses = async (req, res, next) => {
     const sameFilter = Object.keys(query).length === Object.keys(kpiFilter).length &&
       Object.keys(query).every((k) => query[k] === kpiFilter[k]);
     const [expenses, all] = sameFilter
-      ? await Promise.all([Expense.find(query).sort({ date: -1 }).lean()])
+      ? await Promise.all([Expense.find(query).sort({ date: 1, createdAt: 1 }).lean()])
           .then(([exps]) => [exps, exps])
       : await Promise.all([
-          Expense.find(query).sort({ date: -1 }).lean(),
+          Expense.find(query).sort({ date: 1, createdAt: 1 }).lean(),
           Expense.find(kpiFilter).select('amount category').lean()
         ]);
     const total = round2(all.reduce((s, e) => s + (Number(e.amount) || 0), 0));
@@ -553,7 +553,7 @@ export const getAllStockInwards = async (req, res, next) => {
       query.$or = [{ inwardNumber: rx }, { supplier: rx }, { supplierInvoice: rx }];
     }
 
-    const inwards = await StockInward.find(query).sort({ createdAt: -1 });
+    const inwards = await StockInward.find(query).sort({ date: 1, createdAt: 1 });
     const kpiFilter = brCheck.filter ? { branch: brCheck.filter } : {};
     const all = await StockInward.find(kpiFilter);
 

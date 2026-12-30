@@ -260,7 +260,7 @@ export const getAllBankTransfers = async (req, res, next) => {
       const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ transferNumber: rx }, { referenceNumber: rx }];
     }
-    const transfers = await BankTransfer.find(query).sort({ createdAt: -1 });
+    const transfers = await BankTransfer.find(query).sort({ date: 1, createdAt: 1 });
     return res.status(200).json({
       success: true,
       message: 'Bank transfers retrieved successfully',

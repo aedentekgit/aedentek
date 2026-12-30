@@ -74,7 +74,7 @@ export const getAllLeaveRequests = async (req, res, next) => {
       query.$or = [{ staffName: rx }, { staffId: rx }, { leaveTypeName: rx }];
     }
 
-    const requests = await LeaveRequest.find(query).sort({ createdAt: -1 });
+    const requests = await LeaveRequest.find(query).sort({ fromDate: 1, createdAt: 1 });
     const count = (s) => requests.filter((r) => r.status === s).length;
 
     return res.status(200).json({

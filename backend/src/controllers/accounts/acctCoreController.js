@@ -118,8 +118,8 @@ export const getDashboard = async (req, res, next) => {
       canUserAccessBranch(req.user, doc.branch);
 
     const [invoices, expenses, credits, assets, vouches, bankAccounts, inwards] = await Promise.all([
-      SalesInvoice.find().sort({ createdAt: -1 }),
-      Expense.find().sort({ date: -1 }),
+      SalesInvoice.find().sort({ invoiceDate: 1, createdAt: 1 }),
+      Expense.find().sort({ date: 1, createdAt: 1 }),
       CreditNote.find(),
       Asset.find(),
       JournalVoucher.find(),

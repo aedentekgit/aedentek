@@ -139,7 +139,7 @@ export const getInvoices = async (req, res, next) => {
       const rx = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ invoiceNumber: rx }, { clientName: rx }, { title: rx }, { branch: rx }];
     }
-    const invoices = await Invoice.find(query).sort({ createdAt: -1 });
+    const invoices = await Invoice.find(query).sort({ issueDate: 1, createdAt: 1 });
     res.status(200).json({
       success: true,
       count: invoices.length,
@@ -528,7 +528,7 @@ export const resetInvoices = async (req, res, next) => {
       const created = await Invoice.create(inv);
       await syncFinanceInvoiceJournal(created);
     }
-    const fresh = await Invoice.find().sort({ createdAt: -1 });
+    const fresh = await Invoice.find().sort({ issueDate: 1, createdAt: 1 });
     res.status(200).json({
       success: true,
       message: 'Invoices reset to live records',

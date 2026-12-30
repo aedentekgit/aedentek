@@ -61,7 +61,7 @@ export const getAllAssets = async (req, res, next) => {
       query.$or = [{ assetId: rx }, { assetName: rx }, { location: rx }];
     }
 
-    const assets = await Asset.find(query).sort({ createdAt: -1 });
+    const assets = await Asset.find(query).sort({ purchaseDate: 1, createdAt: 1 });
     const all = await Asset.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {});
 
     return res.status(200).json({
@@ -425,7 +425,7 @@ export const getAllJournalVouchers = async (req, res, next) => {
       query.$or = [{ entryNumber: rx }, { narration: rx }, { referenceNumber: rx }];
     }
 
-    const vouchers = await JournalVoucher.find(query).sort({ createdAt: -1 });
+    const vouchers = await JournalVoucher.find(query).sort({ date: 1, createdAt: 1 });
     const all = await JournalVoucher.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {});
 
     return res.status(200).json({

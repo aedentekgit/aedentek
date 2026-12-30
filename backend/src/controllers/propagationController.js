@@ -74,7 +74,7 @@ export const getPropagations = async (req, res, next) => {
       const rx = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       query.$or = [{ propagationNumber: rx }, { clientName: rx }, { title: rx }, { branch: rx }];
     }
-    const propagations = await Propagation.find(query).sort({ createdAt: -1 });
+    const propagations = await Propagation.find(query).sort({ issueDate: 1, createdAt: 1 });
     res.status(200).json({
       success: true,
       count: propagations.length,

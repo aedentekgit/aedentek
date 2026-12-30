@@ -124,7 +124,7 @@ export const getInwardExpenses = async (req, res, next) => {
       const rx = escapeRx(q.trim());
       rows = rows.filter((r) => [r.reference, r.party, r.purpose, r.category, r.branch, r.notes].some((v) => rx.test(String(v || ''))));
     }
-    rows.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.reference).localeCompare(String(a.reference)));
+    rows.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.reference).localeCompare(String(b.reference)));
 
     // KPIs describe the filtered view; cancelled inwards are ignored.
     const live = rows.filter((r) => r.status !== 'Cancelled');

@@ -96,7 +96,7 @@ export const getAllPayrollRuns = async (req, res, next) => {
     if (brCheck.filter) query.branch = brCheck.filter;
     if (status && status !== 'All') query.status = status;
 
-    const runs = await PayrollRun.find(query).sort({ createdAt: -1 });
+    const runs = await PayrollRun.find(query).sort({ createdAt: 1 });
 
     // Count leave requests still awaiting a decision inside the requested period.
     let pendingLeaves = 0;

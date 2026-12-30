@@ -3753,10 +3753,10 @@ function groupInexRows(list, keyOf) {
   }
   return [...map.values()]
     .map((rows) => {
-      const sorted = [...rows].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      const sorted = [...rows].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
       return { rows: sorted, latest: sorted[0] };
     })
-    .sort((a, b) => String(b.latest.date || '').localeCompare(String(a.latest.date || '')));
+    .sort((a, b) => String(a.latest.date || '').localeCompare(String(b.latest.date || '')));
 }
 
 function InexGroupDrawer({ kind, label, rows }) {

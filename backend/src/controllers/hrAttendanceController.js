@@ -53,7 +53,7 @@ export const getAllAttendance = async (req, res, next) => {
       query.$or = [{ staffName: rx }, { staffId: rx }, { role: rx }];
     }
 
-    const records = await StaffAttendance.find(query).sort({ date: -1, staffName: 1 });
+    const records = await StaffAttendance.find(query).sort({ date: 1, staffName: 1 });
     const count = (s) => records.filter((r) => r.status === s).length;
     const totalMinutes = records.reduce((sum, r) => {
       const m = /(\d+)h\s*(\d+)m/.exec(r.workingHours || '');

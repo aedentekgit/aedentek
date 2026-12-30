@@ -150,7 +150,7 @@ export const getAllSales = async (req, res, next) => {
       ];
     }
 
-    const invoices = await SalesInvoice.find(query).sort({ createdAt: -1 });
+    const invoices = await SalesInvoice.find(query).sort({ invoiceDate: 1, createdAt: 1 });
     const allFilter = {};
     if (brCheck.filter) allFilter.branch = brCheck.filter;
     if (query.invoiceDate) allFilter.invoiceDate = query.invoiceDate;
@@ -501,7 +501,7 @@ export const getAllCreditNotes = async (req, res, next) => {
       query.$or = [{ creditNoteNumber: rx }, { customer: rx }, { referenceInvoice: rx }];
     }
 
-    const notes = await CreditNote.find(query).sort({ createdAt: -1 });
+    const notes = await CreditNote.find(query).sort({ date: 1, createdAt: 1 });
     const all = await CreditNote.find(brCheck.filter ? { branch: brCheck.filter } : {});
     const live = all.filter((c) => c.status !== 'Cancelled' && c.status !== 'Draft');
 
