@@ -522,7 +522,7 @@
 
       if (st.tab === 'date') {
         h += '<div class="drp__fields"><label class="drp__field"><span>From</span><input class="drp__input" data-field="from" inputmode="numeric" placeholder="dd/mm/yyyy" value="' + dmy(st.from) + '" aria-label="From date"></label>' +
-          '<i class="drp__slash">/</i>' +
+          '<i class="drp__slash" aria-hidden="true">→</i>' +
           '<label class="drp__field"><span>To</span><input class="drp__input" data-field="to" inputmode="numeric" placeholder="dd/mm/yyyy" value="' + dmy(st.to) + '" aria-label="To date"></label></div>';
         h += '<div class="drp__body"><div class="drp__side"><div class="drp__cap">Presets</div>' +
           [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['last7', 'Last 7 days'], ['last30', 'Last 30 days'], ['month', 'Whole month']].map(function (p) {
@@ -530,7 +530,7 @@
           }).join('') + '</div>';
         var atCurrentMonth = st.viewY > now.getFullYear() || (st.viewY === now.getFullYear() && st.viewM >= now.getMonth());
         h += '<div class="drp__main"><div class="drp__nav"><button type="button" class="drp__arrow" data-act="prev" aria-label="Previous month">' + icon('left') + '</button>' +
-          '<div class="drp__navt"><b>' + MONTHS[st.viewM] + ' ' + st.viewY + '</b><small>Select a start and an end date</small></div>' +
+          '<div class="drp__navt"><b>' + MONTHS[st.viewM] + ' ' + st.viewY + '</b></div>' +
           '<button type="button" class="drp__arrow" data-act="next" aria-label="Next month"' + (atCurrentMonth ? ' disabled' : '') + '>' + icon('right') + '</button></div>';
         h += '<div class="drp__dow">' + DOW.map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div><div class="drp__days">';
         var first = new Date(st.viewY, st.viewM, 1).getDay();
@@ -555,7 +555,7 @@
         var pe = parseYmd(st.to || st.from);
         var peAnchor = pe;
         h += '<div class="drp__fields"><div class="drp__field"><span>From</span><div class="drp__input drp__input--ro" data-ro="from">' + (ps ? MONTHS[ps.getMonth()] + ' ' + ps.getFullYear() : '—') + '</div></div>' +
-          '<i class="drp__slash">/</i>' +
+          '<i class="drp__slash" aria-hidden="true">→</i>' +
           '<div class="drp__field"><span>To</span><div class="drp__input drp__input--ro" data-ro="to">' + (peAnchor ? MONTHS[peAnchor.getMonth()] + ' ' + peAnchor.getFullYear() : '—') + '</div></div></div>';
         h += '<div class="drp__body drp__body--month">';
         var curCycle = getCurrentBillingCycleRange(now);
@@ -589,7 +589,7 @@
       }
 
       h += '<div class="drp__scope" data-scope role="status">' + esc(scopeText()) + '</div>';
-      var quick = st.tab === 'date' ? '<button type="button" class="drp__quick" data-act="selmonth">Select ' + MON[st.viewM] + '</button><button type="button" class="drp__quick" data-act="today">Today</button>'
+      var quick = st.tab === 'date' ? '<button type="button" class="drp__quick" data-act="selmonth">Select ' + MON[st.viewM] + '</button>'
         : st.tab === 'month' ? '<button type="button" class="drp__quick" data-act="selmonthcycle">Select ' + MON[st.viewM] + '</button><button type="button" class="drp__quick" data-act="thismonth">This month</button>'
           : st.tab === 'year' ? '<button type="button" class="drp__quick" data-act="thisyear">This year</button>' : '';
       h += '<div class="drp__foot"><button type="button" class="drp__clear" data-act="clear">Clear</button><span class="drp__spacer"></span>' + quick +
