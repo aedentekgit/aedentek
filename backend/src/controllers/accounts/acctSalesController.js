@@ -231,7 +231,7 @@ export const createSalesInvoice = async (req, res, next) => {
     let items = Array.isArray(body.items) ? body.items : [];
     if (!items.length && Number(body.amount) > 0) {
       items = [{
-        productService: cleanPurpose || cleanCategoryRaw || 'Inward Receipt',
+        productService: cleanPurpose || 'Inward Receipt',
         quantity: 1,
         rate: round2(body.amount),
         stockRef: ''
@@ -340,7 +340,7 @@ export const updateSalesInvoice = async (req, res, next) => {
         return res.status(400).json({ success: false, message: 'Inward amount must be greater than zero' });
       }
       invoice.items = [{
-        productService: String(invoice.purpose || invoice.category || 'Inward Receipt').trim(),
+        productService: String(invoice.purpose || 'Inward Receipt').trim(),
         quantity: 1,
         rate: round2(body.amount),
         stockRef: ''

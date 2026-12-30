@@ -976,24 +976,376 @@
     visibility: visible;
   }
 
+  body.acct-printing .drawer,
+  body.acct-printing .drawer__body,
+  body.acct-printing .modal {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    background: #ffffff !important;
+  }
+
   body.acct-printing .acct-print-area {
-    position: absolute;
-    inset: 0;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    padding: 0;
+    position: static !important;
+    width: 100% !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  /* Fallback direct Ctrl/Cmd+P on any Accounts page (when not using #printable-accounts-doc) */
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .side,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .top,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .tabbar,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .crumbs,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .phead__actions,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .acct-toolbar,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .tl-tbl-bar,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .tl-tbl-inline-ctls,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) [data-tl-pager],
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .pager,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .tl-deploy-toast,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) td.acct-actions-cell,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) table.table thead th:last-child:has(~ th),
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) table.table:has(td.acct-actions-cell) thead th:last-child {
+    display: none !important;
+  }
+
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) .table-wrap {
+    overflow: visible !important;
+    max-width: 100% !important;
+    border-radius: 8px !important;
+  }
+
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) table.table {
+    width: 100% !important;
+    table-layout: auto !important;
+    font-size: 7.5pt !important;
+    border-collapse: collapse !important;
+  }
+
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) table.table th,
+  body:not(.hr-printing):not(.acct-printing):not(.acct-pdf-printing):has(.page.accounts) table.table td {
+    padding: 4px 5px !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+    max-width: none !important;
   }
 }
 
-.acct-printing {
+/* ==========================================================================
+   ACCOUNTS TABULAR PDF EXPORT SHEET (#printable-accounts-doc)
+   ========================================================================== */
+.acct-pdf-sheet {
   display: none;
+  background: #ffffff;
+  color: #141a26;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  padding: 6px 4px;
 }
 
 @media print {
-  .acct-printing {
-    display: block;
+  body.acct-pdf-printing .acct-pdf-sheet,
+  #printable-accounts-doc {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+    color: #141a26 !important;
   }
+}
+
+.acct-pdf-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 2px solid #7627c4;
+}
+
+.acct-pdf-brand {
+  font-size: 9pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7627c4;
+  margin-bottom: 2px;
+}
+
+.acct-pdf-title {
+  margin: 0;
+  font-size: 14pt;
+  font-weight: 800;
+  color: #141a26;
+  line-height: 1.2;
+}
+
+.acct-pdf-sub {
+  margin: 3px 0 0;
+  font-size: 8.5pt;
+  color: #586174;
+}
+
+.acct-pdf-meta {
+  text-align: right;
+  font-size: 8pt;
+  color: #475569;
+  line-height: 1.45;
+  flex: none;
+}
+
+.acct-pdf-kpis {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.acct-pdf-kpi {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.acct-pdf-kpi span {
+  font-size: 7.5pt;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.acct-pdf-kpi strong {
+  font-size: 11pt;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.acct-pdf-verify {
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 8.5pt;
+  font-weight: 700;
+}
+
+.acct-pdf-verify.is-good {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.acct-pdf-verify.is-bad {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.acct-pdf-statements {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.acct-pdf-stmt-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.acct-pdf-stmt-card h2 {
+  margin: 0;
+  padding: 7px 10px;
+  font-size: 9.5pt;
+  font-weight: 700;
+  background: #7627c4;
+  color: #ffffff;
+}
+
+.acct-pdf-stmt-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+}
+
+.acct-pdf-stmt-tbl td {
+  padding: 5px 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.acct-pdf-stmt-tbl tr.is-strong td {
+  font-weight: 700;
+  background: #f8fafc;
+}
+
+.acct-pdf-stmt-tbl td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.acct-pdf-section {
+  margin-bottom: 12px;
+}
+
+.acct-pdf-section-title {
+  margin: 0 0 6px;
+  font-size: 10pt;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.acct-pdf-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 8pt;
+  line-height: 1.3;
+  border: 1px solid #cbd5e1;
+}
+
+.acct-pdf-table.is-wide {
+  font-size: 7.2pt;
+}
+
+.acct-pdf-table.is-ultra {
+  font-size: 6.4pt;
+}
+
+.acct-pdf-table thead {
+  display: table-header-group;
+}
+
+.acct-pdf-table thead th {
+  background: #7627c4 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-align: left;
+  padding: 6px 5px;
+  border: 1px solid #6b21a8;
+  white-space: normal;
+  word-break: normal;
+}
+
+.acct-pdf-table.is-ultra thead th,
+.acct-pdf-table.is-ultra tbody td {
+  padding: 4px 3px;
+}
+
+.acct-pdf-table tbody tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.acct-pdf-table tbody tr:nth-child(even):not([style*="background"]) {
+  background: #f8fafc;
+}
+
+.acct-pdf-table tbody td {
+  padding: 5px;
+  border: 1px solid #e2e8f0;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.acct-pdf-table .acct-pdf-subline {
+  display: block;
+  font-size: 0.88em;
+  color: #64748b;
+}
+
+.acct-pdf-table .pill {
+  height: auto;
+  padding: 1px 6px;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+.acct-pdf-empty {
+  text-align: center !important;
+  padding: 14px !important;
+  color: #64748b;
+  font-style: italic;
+}
+
+.acct-pdf-table-meta {
+  margin-top: 4px;
+  font-size: 7.5pt;
+  color: #64748b;
+  text-align: right;
+}
+
+.acct-pdf-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.acct-pdf-summary-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 8.5pt;
+}
+
+.acct-pdf-summary-item span {
+  color: #475569;
+}
+
+.acct-pdf-summary-item strong {
+  color: #0f172a;
+}
+
+.acct-page-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin: -2px 0 8px;
+}
+
+.acct-pdf-export-btn {
+  white-space: nowrap;
+  gap: 6px;
+  background: var(--card, #ffffff);
+  border: 1px solid var(--line-2, rgba(20, 26, 38, 0.14));
+  border-radius: 10px;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text, #141a26);
+}
+.acct-pdf-export-btn:hover {
+  border-color: var(--primary, #7627c4);
+  color: var(--primary, #7627c4);
 }
 
 /* --- 3-tile KPI rows (master-data pages: Expense / Asset Categories) --- */

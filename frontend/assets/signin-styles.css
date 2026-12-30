@@ -1441,36 +1441,37 @@ header.top .search:focus-within,
     visibility: hidden !important;
   }
 
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .side,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) nav.tabbar,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) nav.tabbar.tabbar--v5,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .msheet,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .top,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .scrim,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .backdrop,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .tstack,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .toast,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__head,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__foot,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .phead,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .inv-editor__bar,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .tabs,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .app:not(:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet)),
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .main:not(:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet)),
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) #main > *:not(:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet)),
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .commissions-page > *:not(:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet)) {
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .side,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) nav.tabbar,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) nav.tabbar.tabbar--v5,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .msheet,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .top,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .scrim,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .backdrop,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .tstack,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .toast,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .tl-deploy-toast,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .drawer__head,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .drawer__foot,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .phead,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .inv-editor__bar,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .tabs,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .app:not(:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet)),
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .main:not(:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet)),
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) #main > *:not(:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet)),
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .commissions-page > *:not(:has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet)) {
     display: none !important;
   }
 
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .app,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .main,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .commissions-page,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__body,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .drawer__body > *,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .inv-editor,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .inv-editor__canvas,
-  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, .spec-sheet) .inv-editor__sheet {
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .app,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .main,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .commissions-page,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .drawer,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .drawer__body,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .drawer__body > *,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .inv-editor,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .inv-editor__canvas,
+  body:not(.hr-printing):not(.acct-printing):has(#printable-invoice-doc, #printable-propagation-doc, #printable-offer-letter-doc, #printable-accounts-doc, .spec-sheet) .inv-editor__sheet {
     position: static !important;
     inset: auto !important;
     width: 100% !important;

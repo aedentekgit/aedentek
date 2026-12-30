@@ -1282,7 +1282,8 @@ export const mergeFinanceInvoicesForClient = async (client) => {
       const totalAmt = Number(s.grandTotal ?? s.subtotal ?? 0);
       const paidAmt = Number(s.paidAmount ?? (s.status === 'Paid' ? totalAmt : 0));
       const bal = Number(s.outstandingAmount ?? Math.max(0, totalAmt - paidAmt));
-      const desc = s.purpose || (s.items && s.items[0] && s.items[0].productService) || 'Inward Receipt';
+      const rawItemDesc = String((s.items && s.items[0] && s.items[0].productService) || '').trim();
+      const desc = String(s.purpose || '').trim() || (rawItemDesc && !/^inward receipt$/i.test(rawItemDesc) ? rawItemDesc : '');
       mappedInvs.push({
         id: s._id.toString(),
         no: s.invoiceNumber,

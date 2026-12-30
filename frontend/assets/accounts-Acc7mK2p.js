@@ -1994,6 +1994,20 @@ function usePartyOptions(initialClients, initialEmployees) {
   return { clientList, employeeList };
 }
 
+function resolveInwardDescription(row) {
+  if (!row) return '';
+  const p = String(row.purpose || '').trim();
+  if (p) return p;
+  const items = Array.isArray(row.items) ? row.items : [];
+  if (items.length === 1) {
+    const itemDesc = String(items[0]?.productService || '').trim();
+    if (!itemDesc || /^inward receipt$/i.test(itemDesc)) return '';
+    if (row.category && itemDesc.toLowerCase() === String(row.category).trim().toLowerCase()) return '';
+    return itemDesc;
+  }
+  return items.length > 1 ? String(items[0]?.productService || '').trim() : '';
+}
+
 function EntryTypeBadge({ type }) {
   const resolved = normalizeEntryType(type);
   const kind = resolved === 'Client' ? 'cobalt' : resolved === 'Employee' ? 'teal' : 'slate';
@@ -2122,9 +2136,7 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
   const initSingleAmount = invoice
     ? (invoice.grandTotal != null ? String(invoice.grandTotal) : (invoice.items?.[0]?.rate != null ? String(invoice.items[0].rate) : ''))
     : '';
-  const initPurpose = invoice
-    ? (invoice.purpose || (invoice.items?.length === 1 ? invoice.items[0].productService || '' : ''))
-    : '';
+  const initPurpose = invoice ? resolveInwardDescription(invoice) : '';
 
   const [values, setValues] = useState(() => {
     if (!invoice) {
@@ -2233,7 +2245,7 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
           ...prev,
           items: firstEmpty
             ? [{
-                productService: prev.purpose.trim() || prev.category || 'Inward Receipt',
+                productService: prev.purpose.trim() || 'Inward Receipt',
                 quantity: 1,
                 rate: toNum(prev.amount) || '',
                 stockRef: ''
@@ -2313,7 +2325,7 @@ function SalesInvoiceDrawer({ invoice, categories: initialCategories, clients: i
     const usable = itemized
       ? values.items.filter((i) => i.productService.trim())
       : [{
-          productService: values.purpose.trim() || values.category || 'Inward Receipt',
+          productService: values.purpose.trim() || 'Inward Receipt',
           quantity: 1,
           rate: toNum(values.amount),
           stockRef: values.items?.[0]?.stockRef || ''
@@ -2824,7 +2836,7 @@ function SalesViewDrawer({ invoice, onEdit, onPrint }) {
     ...(inwType === 'Normal' ? [['Name / Customer', invoice.customer]] : []),
     ...(inwType === 'Client' ? [['Client', invoice.clientName || invoice.clientId || invoice.customer || '—']] : []),
     ...(inwType === 'Employee' ? [['Employee', empLabel]] : []),
-    ['Description', invoice.purpose || (invoice.items?.[0]?.productService || '—')],
+    ['Description', resolveInwardDescription(invoice) || '—'],
     ['Category', invoice.category || 'Cash Inward'],
     ['Amount', fmtINR(invoice.grandTotal)],
     ['Paid', fmtINR(invoice.paidAmount)],
@@ -3033,7 +3045,7 @@ function SalesPage() {
                   emptyTitle: query || status !== 'All' || inwardTypeFilter !== 'All' || categoryFilter !== 'All' ? 'No matching inward records' : 'No inward records yet',
                   emptyText: 'Add the first inward receipt or invoice to get started.',
                   renderRow: (row) => {
-                    const displayPurpose = row.purpose || (row.items?.[0]?.productService || '');
+                    const displayPurpose = resolveInwardDescription(row);
                     return jsx('tr', {
                       'data-row': '',
                       ...coloredRowProps(row.color),
@@ -6222,10 +6234,387 @@ function ReportsPage() {
  * Page shell
  * ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ *
+ * Shared Tabular PDF / Print Export Engine (all Accounts pages)
+ * ------------------------------------------------------------------ */
+
+function cleanupAccountsPdfSheet() {
+  if (typeof document === 'undefined') return;
+  document.getElementById('printable-accounts-doc')?.remove();
+  document.getElementById('acct-pdf-page-style')?.remove();
+  document.body.classList.remove('acct-pdf-printing');
+}
+
+function isHiddenColumnHeader(th) {
+  if (!th) return true;
+  if (th.hidden || th.getAttribute('aria-hidden') === 'true' || th.dataset?.tlHidden === '1') return true;
+  if (th.classList.contains('tl-col-hidden')) return true;
+  try {
+    if (getComputedStyle(th).display === 'none') return true;
+  } catch (_) {}
+  return false;
+}
+
+function extractCleanCellNode(td) {
+  const outTd = document.createElement('td');
+  const rawAlign = td.style?.textAlign || '';
+  if (rawAlign) outTd.style.textAlign = rawAlign;
+
+  // Empty-table banner cell
+  if (td.classList.contains('cd-empty-td') || td.hasAttribute('colspan')) {
+    outTd.className = 'acct-pdf-empty';
+    outTd.textContent = (td.querySelector('.empty b')?.textContent || td.textContent || 'No records to display').trim();
+    return outTd;
+  }
+
+  // Entry type badge
+  const entryPill = td.querySelector('.pill--entry-type');
+  if (entryPill) {
+    const badge = document.createElement('span');
+    badge.className = entryPill.className;
+    badge.textContent = entryPill.textContent.trim();
+    outTd.appendChild(badge);
+    return outTd;
+  }
+
+  // Status / generic pill
+  const statusPill = td.querySelector('.pill');
+  if (statusPill) {
+    const badge = document.createElement('span');
+    badge.className = statusPill.className;
+    badge.textContent = statusPill.textContent.trim();
+    outTd.appendChild(badge);
+    return outTd;
+  }
+
+  // S No pill
+  const sno = td.querySelector('.sno-pill');
+  if (sno) {
+    outTd.style.textAlign = 'center';
+    outTd.textContent = sno.textContent.trim();
+    return outTd;
+  }
+
+  // Branch circle / chip list
+  const branchText = td.querySelector('.tl-branch-raw, .tl-branch-circles');
+  if (branchText) {
+    const txt = (branchText.getAttribute('title') || branchText.textContent || '').trim();
+    outTd.textContent = txt || '—';
+    return outTd;
+  }
+
+  // Two-line label (.li__main b + small)
+  const liMain = td.querySelector('.li__main');
+  if (liMain) {
+    const mainB = liMain.querySelector('b')?.textContent?.trim() || '';
+    const subSm = liMain.querySelector('small')?.textContent?.trim() || '';
+    if (mainB) {
+      const bEl = document.createElement('strong');
+      bEl.textContent = mainB;
+      outTd.appendChild(bEl);
+    }
+    if (subSm) {
+      const smEl = document.createElement('small');
+      smEl.className = 'acct-pdf-subline';
+      smEl.textContent = subSm;
+      outTd.appendChild(smEl);
+    }
+    if (!mainB && !subSm) outTd.textContent = td.textContent.trim() || '—';
+    return outTd;
+  }
+
+  // Clone and strip interactive buttons/icons cleanly
+  const txt = (td.innerText || td.textContent || '').replace(/\s+/g, ' ').trim();
+  if (td.querySelector('b')) {
+    const strong = document.createElement('strong');
+    strong.textContent = txt || '—';
+    outTd.appendChild(strong);
+  } else {
+    outTd.textContent = txt || '—';
+  }
+  return outTd;
+}
+
+function buildAccountsPdfSheet({ title = 'Accounts Report', sub = '', branch = '', rangeLabel = '' } = {}) {
+  cleanupAccountsPdfSheet();
+  const pageRoot = document.querySelector('.page.accounts');
+  if (!pageRoot) return null;
+
+  const sheet = document.createElement('div');
+  sheet.id = 'printable-accounts-doc';
+  sheet.className = 'acct-pdf-sheet';
+
+  // Active sub-tab title (e.g. Financial Reports -> Profit & Loss)
+  const activeTabText = pageRoot.querySelector('.tabs .tab.is-active, .seg .seg__btn.is-on')?.textContent?.trim() || '';
+  const fullTitle = activeTabText && !title.toLowerCase().includes(activeTabText.toLowerCase())
+    ? `${title} — ${activeTabText}`
+    : title;
+
+  // Brand header
+  const brand = (typeof window !== 'undefined' && window.__tesslyBranding) || {};
+  const companyTitle = String(brand.companyName || brand.siteName || 'Aedentek CRM').trim();
+
+  const header = document.createElement('header');
+  header.className = 'acct-pdf-head';
+
+  const headLeft = document.createElement('div');
+  const brandEl = document.createElement('div');
+  brandEl.className = 'acct-pdf-brand';
+  brandEl.textContent = companyTitle;
+  const titleEl = document.createElement('h1');
+  titleEl.className = 'acct-pdf-title';
+  titleEl.textContent = fullTitle;
+  headLeft.appendChild(brandEl);
+  headLeft.appendChild(titleEl);
+  if (sub) {
+    const subEl = document.createElement('p');
+    subEl.className = 'acct-pdf-sub';
+    subEl.textContent = sub;
+    headLeft.appendChild(subEl);
+  }
+
+  const headRight = document.createElement('div');
+  headRight.className = 'acct-pdf-meta';
+  const metaLines = [
+    `Branch: ${branch || 'All Branches'}`,
+    `Period: ${rangeLabel || 'All Dates'}`,
+    `Generated: ${new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
+  ];
+  for (const line of metaLines) {
+    const div = document.createElement('div');
+    div.textContent = line;
+    headRight.appendChild(div);
+  }
+
+  header.appendChild(headLeft);
+  header.appendChild(headRight);
+  sheet.appendChild(header);
+
+  // KPI strip
+  const kpiEls = [...pageRoot.querySelectorAll('.kpis .kpi')];
+  if (kpiEls.length) {
+    const kpiGrid = document.createElement('div');
+    kpiGrid.className = 'acct-pdf-kpis';
+    kpiGrid.style.gridTemplateColumns = `repeat(${Math.min(4, kpiEls.length)}, minmax(0, 1fr))`;
+    for (const kpi of kpiEls) {
+      const card = document.createElement('div');
+      card.className = 'acct-pdf-kpi';
+      const lbl = document.createElement('span');
+      lbl.textContent = kpi.querySelector('.kpi__label, small, .muted')?.textContent?.trim() || '';
+      const val = document.createElement('strong');
+      val.textContent = kpi.querySelector('.kpi__val, .kpi__value, b')?.textContent?.trim() || '0';
+      card.appendChild(lbl);
+      card.appendChild(val);
+      kpiGrid.appendChild(card);
+    }
+    sheet.appendChild(kpiGrid);
+  }
+
+  // Verification banner (e.g. Trial Balance / Balance Sheet)
+  const verifyEl = pageRoot.querySelector('.acct-verify');
+  if (verifyEl) {
+    const banner = document.createElement('div');
+    banner.className = `acct-pdf-verify ${verifyEl.classList.contains('is-good') ? 'is-good' : 'is-bad'}`;
+    banner.textContent = verifyEl.textContent.trim();
+    sheet.appendChild(banner);
+  }
+
+  // Financial statement grids (Balance Sheet / Profit & Loss cards without <table>)
+  const statementGrids = [...pageRoot.querySelectorAll('.acct-grid')].filter((g) => g.querySelector('.acct-report') && !g.querySelector('table'));
+  for (const grid of statementGrids) {
+    const pdfGrid = document.createElement('div');
+    pdfGrid.className = 'acct-pdf-statements';
+    for (const card of grid.querySelectorAll('.card')) {
+      const box = document.createElement('section');
+      box.className = 'acct-pdf-stmt-card';
+      const h = card.querySelector('.card__title')?.textContent?.trim();
+      if (h) {
+        const hEl = document.createElement('h2');
+        hEl.textContent = h;
+        box.appendChild(hEl);
+      }
+      const tbl = document.createElement('table');
+      tbl.className = 'acct-pdf-stmt-tbl';
+      const tbody = document.createElement('tbody');
+      for (const rRow of card.querySelectorAll('.acct-report > *')) {
+        const tr = document.createElement('tr');
+        if (rRow.classList.contains('is-strong') || rRow.classList.contains('is-total')) {
+          tr.className = 'is-strong';
+        }
+        const tdL = document.createElement('td');
+        tdL.textContent = rRow.children[0]?.textContent?.trim() || '';
+        const tdR = document.createElement('td');
+        tdR.className = 'num';
+        tdR.textContent = rRow.children[1]?.textContent?.trim() || '';
+        tr.appendChild(tdL);
+        tr.appendChild(tdR);
+        tbody.appendChild(tr);
+      }
+      tbl.appendChild(tbody);
+      box.appendChild(tbl);
+      pdfGrid.appendChild(box);
+    }
+    sheet.appendChild(pdfGrid);
+  }
+
+  // Every visible table inside the active Accounts page
+  let maxCols = 0;
+  const tables = [...pageRoot.querySelectorAll('table.table')];
+  for (const srcTable of tables) {
+    const sectionWrap = document.createElement('section');
+    sectionWrap.className = 'acct-pdf-section';
+
+    // Section heading if nested in a card / split panel
+    const parentCard = srcTable.closest('.card, section');
+    const secHeading =
+      parentCard?.querySelector('.acct-side-head b, .card__title')?.textContent?.trim() || '';
+    if (secHeading && tables.length > 1) {
+      const h2 = document.createElement('h2');
+      h2.className = 'acct-pdf-section-title';
+      h2.textContent = secHeading;
+      sectionWrap.appendChild(h2);
+    }
+
+    const headerCells = [...srcTable.querySelectorAll('thead th')];
+    const keptIndexes = [];
+    const keptHeaders = [];
+    headerCells.forEach((th, idx) => {
+      const label = (th.textContent || '').replace(/\s+/g, ' ').trim();
+      if (/^actions?$/i.test(label) || isHiddenColumnHeader(th)) return;
+      keptIndexes.push(idx);
+      keptHeaders.push(label);
+    });
+
+    if (!keptIndexes.length) continue;
+    maxCols = Math.max(maxCols, keptIndexes.length);
+
+    const outTable = document.createElement('table');
+    outTable.className =
+      keptIndexes.length >= 13
+        ? 'acct-pdf-table is-ultra'
+        : keptIndexes.length >= 8
+        ? 'acct-pdf-table is-wide'
+        : 'acct-pdf-table';
+    outTable.setAttribute('data-col-count', String(keptIndexes.length));
+
+    const thead = document.createElement('thead');
+    const headTr = document.createElement('tr');
+    for (const label of keptHeaders) {
+      const th = document.createElement('th');
+      th.textContent = label;
+      if (/^(s\s*no|#)$/i.test(label)) th.style.width = '28px';
+      headTr.appendChild(th);
+    }
+    thead.appendChild(headTr);
+    outTable.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    const srcRows = [...srcTable.querySelectorAll('tbody tr')];
+    let dataRowCount = 0;
+    for (const srcTr of srcRows) {
+      if (srcTr.classList.contains('cd-empty-row')) {
+        const emptyTr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = keptIndexes.length;
+        td.className = 'acct-pdf-empty';
+        td.textContent = (srcTr.querySelector('.empty b')?.textContent || srcTr.textContent || 'No records found').trim();
+        emptyTr.appendChild(td);
+        tbody.appendChild(emptyTr);
+        continue;
+      }
+      const outTr = document.createElement('tr');
+      if (srcTr.style?.backgroundColor) outTr.style.backgroundColor = srcTr.style.backgroundColor;
+      if (srcTr.style?.color) outTr.style.color = srcTr.style.color;
+      const tds = [...srcTr.querySelectorAll('td')];
+      for (const idx of keptIndexes) {
+        const srcTd = tds[idx];
+        if (!srcTd || srcTd.classList.contains('acct-actions-cell')) {
+          const blankTd = document.createElement('td');
+          blankTd.textContent = '—';
+          outTr.appendChild(blankTd);
+          continue;
+        }
+        outTr.appendChild(extractCleanCellNode(srcTd));
+      }
+      tbody.appendChild(outTr);
+      dataRowCount++;
+    }
+    outTable.appendChild(tbody);
+    sectionWrap.appendChild(outTable);
+
+    const footMeta = document.createElement('div');
+    footMeta.className = 'acct-pdf-table-meta';
+    footMeta.textContent = `${keptHeaders.length} columns · ${dataRowCount} record${dataRowCount === 1 ? '' : 's'} shown`;
+    sectionWrap.appendChild(footMeta);
+
+    sheet.appendChild(sectionWrap);
+  }
+
+  // Standalone summary totals block (.acct-report outside .acct-grid)
+  const summaryBlocks = [...pageRoot.querySelectorAll('.acct-report')].filter((el) => !el.closest('.acct-grid'));
+  for (const rep of summaryBlocks) {
+    const sumWrap = document.createElement('div');
+    sumWrap.className = 'acct-pdf-summary';
+    for (const row of rep.children) {
+      const item = document.createElement('div');
+      item.className = 'acct-pdf-summary-item';
+      const lbl = document.createElement('span');
+      lbl.textContent = row.children[0]?.textContent?.trim() || '';
+      const val = document.createElement('strong');
+      val.textContent = row.children[1]?.textContent?.trim() || '';
+      item.appendChild(lbl);
+      item.appendChild(val);
+      sumWrap.appendChild(item);
+    }
+    sheet.appendChild(sumWrap);
+  }
+
+  const orientation = maxCols >= 6 ? 'landscape' : 'portrait';
+  sheet.setAttribute('data-orientation', orientation);
+
+  const pageStyle = document.createElement('style');
+  pageStyle.id = 'acct-pdf-page-style';
+  pageStyle.textContent = `@page { size: A4 ${orientation}; margin: 8mm; }`;
+  document.head.appendChild(pageStyle);
+  document.body.appendChild(sheet);
+  document.body.classList.add('acct-pdf-printing');
+  return { sheet, orientation, maxCols };
+}
+
+function triggerAccountsPdfPrint(opts = {}) {
+  const built = buildAccountsPdfSheet(opts);
+  if (!built) {
+    window.print();
+    return;
+  }
+  const done = () => {
+    window.removeEventListener('afterprint', done);
+    cleanupAccountsPdfSheet();
+  };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => {
+    try {
+      window.print();
+    } finally {
+      setTimeout(done, 800);
+    }
+  }, 50);
+}
+
+if (typeof window !== 'undefined') {
+  window.__acctPdfExport = {
+    buildSheet: buildAccountsPdfSheet,
+    cleanup: cleanupAccountsPdfSheet,
+    print: triggerAccountsPdfPrint
+  };
+}
+
 function AccountsPage({ route }) {
   const rawSub = route && route.sub ? String(route.sub) : '';
   const sub = ACCOUNT_PAGES[rawSub] ? rawSub : DEFAULT_SUB;
   const meta = ACCOUNT_PAGES[sub];
+  const { activeBranch } = useGlobalBranch();
+  const globalRange = useDateRange();
 
   let content = null;
   if (sub === 'sales') content = jsx(SalesPage, {});
@@ -6240,8 +6629,6 @@ function AccountsPage({ route }) {
   else if (sub === 'reports') content = jsx(ReportsPage, {});
   else content = jsx(DashboardPage, {});
 
-  const isOverview = !sub || sub === 'dashboard' || sub === 'overview';
-
   return jsxs('div', {
     className: 'page accounts',
     children: [
@@ -6253,6 +6640,23 @@ function AccountsPage({ route }) {
         ],
         title: meta.title,
         sub: meta.sub
+      }),
+      jsx('div', {
+        className: 'acct-page-tools',
+        children: jsx('button', {
+          type: 'button',
+          className: 'btn btn--ghost btn--sm acct-pdf-export-btn',
+          'data-tl-raw': '1',
+          title: 'Export tabular columns to PDF / Print',
+          onClick: () =>
+            triggerAccountsPdfPrint({
+              title: meta.title,
+              sub: meta.sub,
+              branch: activeBranch || 'All Branches',
+              rangeLabel: globalRange?.label || 'All Dates'
+            }),
+          children: [jsx(Icon, { name: 'download' }), jsx('span', { children: 'Print / Save PDF' })]
+        })
       }),
       jsx('div', { className: 'acct-stack', children: content })
     ]
