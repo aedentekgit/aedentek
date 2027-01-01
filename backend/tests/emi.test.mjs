@@ -181,6 +181,16 @@ async function runTests() {
     check(p3.body.data.status === 'Completed' && p3.body.data.outstandingAmount === 0 && p3.body.data.nextDueDate === null, 'final EMI → Completed, outstanding 0');
     check((await request('POST', `/api/accounts/emi/${sid}/pay`)).status === 409, 'paying a completed plan → 409');
     check((await request('POST', '/api/accounts/emi/000000000000000000000000/pay')).status === 404, 'pay unknown id → 404');
+
+    // Reduce paid EMI count (-1) including reversing from Completed
+    const u1 = await request('POST', `/api/accounts/emi/${sid}/unpay`);
+    check(u1.status === 200 && u1.body.data.paidCount === 2 && u1.body.data.status !== 'Completed' && u1.body.data.outstandingAmount === 1000, 'reduce from Completed → paidCount 2, non-Completed, outstanding 1000');
+    const u2 = await request('POST', `/api/accounts/emi/${sid}/pay`, { action: 'reduce' });
+    check(u2.status === 200 && u2.body.data.paidCount === 1 && u2.body.data.outstandingAmount === 2000, 'pay action="reduce" → paidCount 1, outstanding 2000');
+    const u3 = await request('POST', `/api/accounts/emi/${sid}/unpay`);
+    check(u3.status === 200 && u3.body.data.paidCount === 0 && u3.body.data.outstandingAmount === 3000, 'reduce to 0 → paidCount 0, outstanding 3000');
+    check((await request('POST', `/api/accounts/emi/${sid}/unpay`)).status === 409, 'reducing when paidCount=0 → 409');
+    check((await request('POST', '/api/accounts/emi/000000000000000000000000/unpay')).status === 404, 'unpay unknown id → 404');
     await request('DELETE', `/api/accounts/emi/${sid}`);
 
     console.log('\nTest 12: KPIs + dashboard integration');

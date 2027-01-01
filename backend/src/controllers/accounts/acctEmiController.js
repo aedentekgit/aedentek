@@ -186,22 +186,38 @@ export const updateEmi = async (req, res, next) => {
   }
 };
 
-// POST /api/accounts/emi/:id/pay — record the next instalment as paid
-export const payEmi = async (req, res, next) => {
+const adjustPaidCount = async (req, res, next, delta) => {
   try {
     const doc = await Emi.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'EMI plan not found' });
     if (!canUserAccessBranch(req.user, doc.branch)) return denyBranchAccess(res, req, doc.branch, 'EMI plan');
-    if (doc.paidCount >= doc.emiCount) {
+    const currentPaid = Number(doc.paidCount) || 0;
+    const totalCount = Number(doc.emiCount) || 0;
+    if (delta > 0 && currentPaid >= totalCount) {
       return res.status(409).json({ success: false, message: 'All EMIs for this plan are already paid' });
     }
-    doc.paidCount += 1;
+    if (delta < 0 && currentPaid <= 0) {
+      return res.status(409).json({ success: false, message: 'No paid EMIs to reduce' });
+    }
+    doc.paidCount = Math.min(totalCount, Math.max(0, currentPaid + delta));
     await doc.save();
-    return res.status(200).json({ success: true, message: `EMI ${doc.paidCount} of ${doc.emiCount} marked as paid`, data: decorate(doc) });
+    const message = delta > 0
+      ? `EMI ${doc.paidCount} of ${doc.emiCount} marked as paid`
+      : `Paid EMI count reduced to ${doc.paidCount} of ${doc.emiCount}`;
+    return res.status(200).json({ success: true, message, data: decorate(doc) });
   } catch (error) {
     return next(error);
   }
 };
+
+// POST /api/accounts/emi/:id/pay — record the next instalment as paid (or reduce when action='reduce')
+export const payEmi = (req, res, next) => {
+  const delta = req.body?.action === 'reduce' || Number(req.body?.delta) === -1 ? -1 : 1;
+  return adjustPaidCount(req, res, next, delta);
+};
+
+// POST /api/accounts/emi/:id/unpay — reduce paid EMI count by 1
+export const unpayEmi = (req, res, next) => adjustPaidCount(req, res, next, -1);
 
 export const deleteEmi = async (req, res, next) => {
   try {

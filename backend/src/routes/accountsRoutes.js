@@ -25,7 +25,7 @@ import {
   getAllBankTransfers, createBankTransfer, deleteBankTransfer
 } from '../controllers/accounts/acctBankingController.js';
 
-import { getAllEmis, calculateEmi, getEmiById, createEmi, updateEmi, payEmi, deleteEmi } from '../controllers/accounts/acctEmiController.js';
+import { getAllEmis, calculateEmi, getEmiById, createEmi, updateEmi, payEmi, unpayEmi, deleteEmi } from '../controllers/accounts/acctEmiController.js';
 
 import { getInwardExpenses } from '../controllers/accounts/acctInwardExpenseController.js';
 import { requireRole, ROLES } from '../middleware/rbac.js';
@@ -93,6 +93,7 @@ router.get('/emi/:id', getEmiById);
 router.post('/emi', createEmi);
 router.put('/emi/:id', updateEmi);
 router.post('/emi/:id/pay', payEmi);
+router.post('/emi/:id/unpay', unpayEmi);
 router.delete('/emi/:id', deleteEmi);
 
 router.get('/stock-inward', getAllStockInwards);

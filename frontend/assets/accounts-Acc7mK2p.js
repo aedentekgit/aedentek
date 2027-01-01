@@ -4727,7 +4727,7 @@ function EmiDrawer({ emi, onDone }) {
     principal: emi ? emi.principal : '',
     emiCount: emi ? emi.emiCount : '',
     interestRate: emi ? emi.interestRate : '',
-    startDate: emi ? emi.startDate || '' : '',
+    startDate: emi ? (emi.emiDate || emi.startDate || '') : '',
     emiDate: emi ? (emi.emiDate || emi.startDate || '') : '',
     paidCount: emi ? emi.paidCount ?? '' : '',
     initialPayment: emi ? emi.initialPayment || 0 : '',
@@ -4739,7 +4739,7 @@ function EmiDrawer({ emi, onDone }) {
   }));
   const [saving, setSaving] = useState(false);
   const setValue = (name, value) => setValues((prev) => ({ ...prev, [name]: value }));
-  const preview = previewEmi(values);
+  const preview = previewEmi({ ...values, emiDate: values.startDate });
 
   const submit = async (ev) => {
     ev.preventDefault();
@@ -4751,7 +4751,7 @@ function EmiDrawer({ emi, onDone }) {
     else if (!(Number(values.principal) > 0)) problem = 'Product amount must be greater than 0';
     else if (!Number.isInteger(count) || count < 1 || count > 600) problem = 'Number of EMIs must be a whole number from 1 to 600';
     else if (values.interestRate === '' || Number(values.interestRate) < 0 || Number(values.interestRate) > 100) problem = 'Interest percentage must be between 0 and 100';
-    else if (!values.startDate) problem = 'Start date is required';
+    else if (!values.startDate) problem = 'EMI date is required';
     else if (Number(values.paidCount) > count) problem = 'EMIs paid cannot exceed the number of EMIs';
     else if (values.initialPayment !== '' && !(Number(values.initialPayment) >= 0)) problem = 'Initial payment must be 0 or more';
     else if (Number(values.initialPayment || 0) >= Number(values.principal)) problem = 'Initial payment must be less than the product amount';
@@ -4774,7 +4774,7 @@ function EmiDrawer({ emi, onDone }) {
         emiCount: count,
         interestRate: toNum(values.interestRate),
         startDate: values.startDate,
-        emiDate: values.emiDate || values.startDate,
+        emiDate: values.startDate,
         paidCount: toNum(values.paidCount),
         initialPayment: toNum(values.initialPayment),
         processingCharges: toNum(values.processingCharges),
@@ -4847,23 +4847,25 @@ function EmiDrawer({ emi, onDone }) {
               jsx(AcctField, { label: 'Product amount (₹)', required: true, children: numberInput('principal', { min: '0', placeholder: '0' }) }),
               jsx(AcctField, { label: 'Number of EMIs (months)', required: true, children: numberInput('emiCount', { min: '1', max: '600', step: '1', placeholder: '12' }) }),
               jsx(AcctField, { label: 'Interest (% per year)', required: true, children: numberInput('interestRate', { min: '0', max: '100', placeholder: '0' }) }),
-              jsx(AcctField, { label: 'Start date', required: true, children: jsx('input', {
+              jsx(AcctField, { label: 'EMI date', required: true, children: jsx('input', {
                 className: 'input',
                 type: 'date',
                 name: 'startDate',
                 value: values.startDate,
                 onChange: (ev) => {
                   const d = ev.target.value;
-                  setValue('startDate', d);
-                  if (!values.emiDate || values.emiDate === values.startDate) setValue('emiDate', d);
+                  setValues((prev) => ({ ...prev, startDate: d, emiDate: d }));
                 }
               }) }),
-              jsx(AcctField, { label: 'EMI date', children: jsx('input', {
+              jsx(AcctField, { label: 'End month (auto)', children: jsx('input', {
                 className: 'input',
-                type: 'date',
-                name: 'emiDate',
-                value: values.emiDate,
-                onChange: (ev) => setValue('emiDate', ev.target.value)
+                type: 'text',
+                name: 'endMonthPreview',
+                'aria-label': 'Calculated end month',
+                value: preview ? `${monthLabel(preview.endMonth)} · ${shortDate(preview.endDate)}` : '',
+                placeholder: 'Auto-calculated from EMI count',
+                readOnly: true,
+                disabled: true
               }) }),
               jsx(AcctField, { label: 'EMIs already paid', children: numberInput('paidCount', { min: '0', step: '1' }) }),
               jsx(AcctField, { label: 'Initial payment (₹, paid upfront)', children: numberInput('initialPayment', { min: '0', placeholder: '0' }) }),
@@ -4939,6 +4941,16 @@ function EmiPage() {
     }
   };
 
+  const reducePaid = async (row) => {
+    const res = await apiFetch(`/api/accounts/emi/${row._id}/unpay`, { method: 'POST' });
+    if (res.ok && res.data && res.data.success) {
+      toast(res.data.message || 'Paid EMI count reduced', { icon: 'check' });
+      reload();
+    } else {
+      toast((res.data && res.data.message) || res.error || 'Could not reduce paid EMI count', { icon: 'x' });
+    }
+  };
+
   const filterSelect = (value, setter, label, options) =>
     jsx(
       'select', withChildren(
@@ -4981,7 +4993,7 @@ function EmiPage() {
             jsx(AcctTable, {
                   loading,
                   loadingText: 'Fetching the EMI register.',
-                  head: ['EMI #', 'Product', 'Category', 'Amount', 'Initial', 'Interest', 'Processing', 'Txn fee', 'EMIs', 'Monthly EMI', 'Start', 'EMI date', 'End month', 'Outstanding', 'Status', 'Actions'],
+                  head: ['EMI #', 'Product', 'Category', 'Amount', 'Initial', 'Interest', 'Processing', 'Txn fee', 'EMIs', 'Monthly EMI', 'EMI date', 'End month', 'Outstanding', 'Status', 'Actions'],
                   rows: visible,
                   paged,
                   emptyIcon: 'archive',
@@ -5007,8 +5019,7 @@ function EmiPage() {
                         jsx('td', { children: jsx('span', { className: Number(row.transactionFee) > 0 ? '' : 'muted', children: fmtINR(row.transactionFee) }) }),
                         jsx('td', { children: jsx('span', { className: 'muted', children: `${row.paidCount} / ${row.emiCount}` }) }),
                         jsx('td', { children: jsx('b', { children: fmtINR(row.emiAmount) }) }),
-                        jsx('td', { children: shortDate(row.startDate) }),
-                        jsx('td', { children: jsx('span', { className: row.emiDate ? '' : 'muted', children: shortDate(row.emiDate || row.startDate) }) }),
+                        jsx('td', { children: shortDate(row.emiDate || row.startDate) }),
                         jsx('td', {
                           children: jsxs('span', {
                             className: 'li__main',
@@ -5027,10 +5038,17 @@ function EmiPage() {
                             children: [
                               jsx(ActionButton, {
                                 icon: 'check',
-                                label: 'Mark next EMI paid',
-                                variant: 'edit',
-                                disabled: row.status === 'Completed',
+                                label: 'Mark next EMI paid (+1)',
+                                variant: 'pay',
+                                disabled: Number(row.paidCount || 0) >= Number(row.emiCount || 0) || row.status === 'Completed',
                                 onClick: () => markPaid(row)
+                              }),
+                              jsx(ActionButton, {
+                                icon: 'minus',
+                                label: 'Reduce paid EMI (-1)',
+                                variant: 'reverse',
+                                disabled: Number(row.paidCount || 0) <= 0,
+                                onClick: () => reducePaid(row)
                               }),
                               jsx(ActionButton, {
                                 icon: 'edit',
