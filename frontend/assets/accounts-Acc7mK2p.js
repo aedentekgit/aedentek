@@ -4202,14 +4202,36 @@ function groupInexRows(list, keyOf) {
     .sort((a, b) => String(a.latest.date || '').localeCompare(String(b.latest.date || '')));
 }
 
-function InexGroupDrawer({ kind, label, rows }) {
+// Group records into YYYY-MM monthly summary buckets (Undated rows kept cleanly at the end).
+function groupInexByMonth(list) {
+  const map = new Map();
+  for (const r of list) {
+    const raw = String(r.date || '').trim();
+    const ym = /^\d{4}-\d{2}/.test(raw) ? raw.slice(0, 7) : '__undated__';
+    if (!map.has(ym)) map.set(ym, []);
+    map.get(ym).push(r);
+  }
+  return [...map.entries()]
+    .map(([ym, rows]) => {
+      const sorted = [...rows].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+      return { ym, label: ym === '__undated__' ? 'Undated' : monthLabel(ym), rows: sorted };
+    })
+    .sort((a, b) => {
+      if (a.ym === '__undated__' && b.ym !== '__undated__') return 1;
+      if (b.ym === '__undated__' && a.ym !== '__undated__') return -1;
+      return a.ym.localeCompare(b.ym);
+    });
+}
+
+function InexGroupDrawer({ kind, label, subtitle = '', rows }) {
   const isInward = kind === 'Inward';
   const total = Math.round(rows.reduce((s, r) => s + (Number(r.amount) || 0), 0) * 100) / 100;
   const due = Math.round(rows.reduce((s, r) => s + (Number(r.balanceDue) || 0), 0) * 100) / 100;
-  const open = (row) => openDrawer(jsx(InwardExpenseViewDrawer, { row, onBack: () => openDrawer(jsx(InexGroupDrawer, { kind, label, rows })) }));
+  const open = (row) => openDrawer(jsx(InexGroupDrawer, { kind, label, subtitle, rows }));
+  const openRow = (row) => openDrawer(jsx(InwardExpenseViewDrawer, { row, onBack: () => open(row) }));
   return jsxs(ModalDrawer, {
     title: asText(label),
-    sub: `${rows.length} ${isInward ? 'stock inward record' : 'entr'}${isInward ? (rows.length === 1 ? '' : 's') : (rows.length === 1 ? 'y' : 'ies')} grouped under this ${isInward ? 'supplier' : 'category'}.`,
+    sub: subtitle || `${rows.length} ${isInward ? 'stock inward record' : 'entr'}${isInward ? (rows.length === 1 ? '' : 's') : (rows.length === 1 ? 'y' : 'ies')} grouped under this ${isInward ? 'supplier' : 'category'}.`,
     foot: jsx('button', { type: 'button', className: 'btn btn--primary', onClick: closeDrawer, children: 'Close' }),
     children: jsxs('div', {
       className: 'acct-stack',
@@ -4219,7 +4241,7 @@ function InexGroupDrawer({ kind, label, rows }) {
           title: 'Collection summary',
           children: jsxs('div', {
             children: [
-              jsx(PreviewRow, { label: isInward ? 'Supplier' : 'Category', value: asText(label) }),
+              jsx(PreviewRow, { label: subtitle ? 'Period' : (isInward ? 'Supplier' : 'Category'), value: asText(label) }),
               jsx(PreviewRow, { label: 'Entries', value: String(rows.length) }),
               jsx(PreviewRow, { label: 'Total amount', value: fmtINR(total) }),
               isInward ? jsx(PreviewRow, { label: 'Balance due', value: fmtINR(due) }) : null
@@ -4247,7 +4269,7 @@ function InexGroupDrawer({ kind, label, rows }) {
                       jsx('td', { children: jsx('b', { children: fmtINR(r.amount) }) }),
                       jsx(ActionCell, {
                         children: jsx(RowActions, {
-                          children: jsx(ActionButton, { icon: 'eye', label: isInward ? 'View stock inward' : 'View expense', variant: 'view', onClick: () => open(r) })
+                          children: jsx(ActionButton, { icon: 'eye', label: isInward ? 'View stock inward' : 'View expense', variant: 'view', onClick: () => openRow(r) })
                         })
                       })
                     ]
@@ -4271,6 +4293,15 @@ function InwardExpensesPage() {
   const globalRange = useDateRange();
   const from = globalRange.from;
   const to = globalRange.to;
+  const [viewMode, setViewMode] = useState('auto');
+  useEffect(() => {
+    setViewMode('auto');
+  }, [globalRange.filterType, from, to]);
+
+  const isMultiMonthRange = !globalRange.filterType
+    || ['all', 'year', 'quarter'].includes(globalRange.filterType)
+    || (Boolean(from && to) && String(from).slice(0, 7) !== String(to).slice(0, 7));
+  const useMonthlySummary = viewMode === 'monthly' || (viewMode === 'auto' && isMultiMonthRange);
 
   const visible = useMemo(
     () =>
@@ -4320,16 +4351,18 @@ function InwardExpensesPage() {
 
   const inwardGroups = useMemo(() => groupInexRows(inwards, (r) => r.party), [inwards]);
   const expenseGroups = useMemo(() => groupInexRows(filteredExpenses, (r) => r.category || 'Operating Expense'), [filteredExpenses]);
+  const inwardMonths = useMemo(() => groupInexByMonth(inwards), [inwards]);
+  const expenseMonths = useMemo(() => groupInexByMonth(filteredExpenses), [filteredExpenses]);
 
   const filtered = Boolean(from || to);
-  const groupButton = (kind, label, rows) =>
+  const groupButton = (kind, label, rows, subtitle = '') =>
     jsx(ActionCell, {
       children: jsx(RowActions, {
         children: jsx(ActionButton, {
           icon: 'eye',
-          label: kind === 'Inward' ? 'View supplier entries' : 'View entries',
+          label: subtitle ? `View ${label} entries` : (kind === 'Inward' ? 'View supplier entries' : 'View entries'),
           variant: 'edit',
-          onClick: () => openDrawer(jsx(InexGroupDrawer, { kind, label, rows }))
+          onClick: () => openDrawer(jsx(InexGroupDrawer, { kind, label, subtitle, rows }))
         })
       })
     });
@@ -4351,7 +4384,40 @@ function InwardExpensesPage() {
     const brs = uniq(list, (r) => r.branch);
     return brs.length ? brs.join(', ') : '—';
   };
-  const inwardTable = jsx(AcctTable, {
+  const inwardTable = useMonthlySummary
+    ? jsx(AcctTable, {
+        loading,
+        loadingText: 'Fetching stock inward.',
+        head: ['Month', 'Suppliers', 'Records', 'Amount', 'Balance due', 'Actions'],
+        rows: inwardMonths,
+        emptyIcon: 'archive',
+        emptyTitle: filtered ? 'No matching stock inward' : 'No stock inward yet',
+        emptyText: 'Procurement recorded in Accounts appears here.',
+        renderRow: (g) => {
+          const amount = sum(g.rows, 'amount');
+          const due = sum(g.rows, 'balanceDue');
+          const supCount = uniq(g.rows, (r) => String(r.party || '').trim().toLowerCase()).length;
+          return jsx('tr', {
+            'data-row': '',
+            'data-kind': 'Inward',
+            key: `InwardM-${g.ym}`,
+            children: [
+              jsx('td', { children: jsx('b', { children: g.label }) }),
+              jsx('td', { children: `${supCount} supplier${supCount === 1 ? '' : 's'}` }),
+              jsx('td', { children: `${g.rows.length} record${g.rows.length === 1 ? '' : 's'}` }),
+              jsx('td', { children: jsx('b', { children: fmtINR(amount) }) }),
+              jsx('td', {
+                children: jsx('span', {
+                  className: due > 0 ? 'acct-due' : 'muted',
+                  children: fmtINR(due)
+                })
+              }),
+              groupButton('Inward', g.label, g.rows, `${g.rows.length} stock inward record${g.rows.length === 1 ? '' : 's'} in ${g.label}.`)
+            ]
+          });
+        }
+      })
+    : jsx(AcctTable, {
     loading,
     loadingText: 'Fetching stock inward.',
     head: ['Date', 'Supplier', 'Branch', 'Amount', 'Balance due', 'Status', 'Actions'],
@@ -4394,7 +4460,32 @@ function InwardExpensesPage() {
     }
   });
 
-  const expenseTable = jsx(AcctTable, {
+  const expenseTable = useMonthlySummary
+    ? jsx(AcctTable, {
+        loading,
+        loadingText: 'Fetching expenses.',
+        head: ['Month', 'Categories', 'Entries', 'Amount', 'Actions'],
+        rows: expenseMonths,
+        emptyIcon: 'card',
+        emptyTitle: (filtered || expenseCategory !== 'All') ? 'No matching expenses' : 'No expenses yet',
+        emptyText: 'Operating expenses recorded in Accounts appear here.',
+        renderRow: (g) => {
+          const catCount = uniq(g.rows, (r) => String(r.category || 'Operating Expense').trim().toLowerCase()).length;
+          return jsx('tr', {
+            'data-row': '',
+            'data-kind': 'Expense',
+            key: `ExpenseM-${g.ym}`,
+            children: [
+              jsx('td', { children: jsx('b', { children: g.label }) }),
+              jsx('td', { children: `${catCount} categor${catCount === 1 ? 'y' : 'ies'}` }),
+              jsx('td', { children: `${g.rows.length} entr${g.rows.length === 1 ? 'y' : 'ies'}` }),
+              jsx('td', { children: jsx('b', { children: fmtINR(sum(g.rows, 'amount')) }) }),
+              groupButton('Expense', g.label, g.rows, `${g.rows.length} expense entr${g.rows.length === 1 ? 'y' : 'ies'} in ${g.label}.`)
+            ]
+          });
+        }
+      })
+    : jsx(AcctTable, {
     loading,
     loadingText: 'Fetching expenses.',
     head: ['Date', 'Category', 'Branch', 'Payment', 'Amount', 'Actions'],
@@ -4473,6 +4564,37 @@ function InwardExpensesPage() {
       ]
     });
 
+  const viewToggleEl = jsxs('div', {
+    className: 'inex-seg',
+    role: 'tablist',
+    'aria-label': 'Inward & Expenses view mode',
+    children: [
+      jsx('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': useMonthlySummary,
+        className: `inex-seg__btn${useMonthlySummary ? ' is-active' : ''}`,
+        onClick: () => setViewMode('monthly'),
+        children: 'By Month'
+      }),
+      jsx('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': !useMonthlySummary,
+        className: `inex-seg__btn${!useMonthlySummary ? ' is-active' : ''}`,
+        onClick: () => setViewMode('detailed'),
+        children: 'Detailed'
+      })
+    ]
+  });
+
+  const inwardSub = useMonthlySummary
+    ? `${inwardMonths.length} month${inwardMonths.length === 1 ? '' : 's'} · ${inwards.length} record${inwards.length === 1 ? '' : 's'}`
+    : `${inwardGroups.length} supplier${inwardGroups.length === 1 ? '' : 's'} · ${inwards.length} record${inwards.length === 1 ? '' : 's'}`;
+  const expenseSub = useMonthlySummary
+    ? `${expenseMonths.length} month${expenseMonths.length === 1 ? '' : 's'} · ${filteredExpenses.length} entr${filteredExpenses.length === 1 ? 'y' : 'ies'}`
+    : `${expenseGroups.length} categor${expenseGroups.length === 1 ? 'y' : 'ies'} · ${filteredExpenses.length} entr${filteredExpenses.length === 1 ? 'y' : 'ies'}`;
+
   return jsxs('div', {
     className: 'acct-stack',
     children: [
@@ -4485,7 +4607,7 @@ function InwardExpensesPage() {
             children: jsxs('div', {
               'data-side': 'inward',
               children: [
-                sideHead('Inward', `${inwardGroups.length} supplier${inwardGroups.length === 1 ? '' : 's'} · ${inwards.length} record${inwards.length === 1 ? '' : 's'}`, fmtINR(sum(inwards, 'amount'))),
+                sideHead('Inward', inwardSub, fmtINR(sum(inwards, 'amount')), viewToggleEl),
                 inwardTable
               ]
             })
@@ -4497,7 +4619,7 @@ function InwardExpensesPage() {
               children: [
                 sideHead(
                   'Expense',
-                  `${expenseGroups.length} categor${expenseGroups.length === 1 ? 'y' : 'ies'} · ${filteredExpenses.length} entr${filteredExpenses.length === 1 ? 'y' : 'ies'}`,
+                  expenseSub,
                   fmtINR(sum(filteredExpenses, 'amount')),
                   expenseCatFilterEl
                 ),
