@@ -1,4 +1,10 @@
-import './social-calendar.css';
+if (typeof document !== 'undefined' && !document.querySelector('link[href*="/assets/social-calendar.css"]')) {
+  const scCss = document.createElement('link');
+  scCss.rel = 'stylesheet';
+  scCss.crossOrigin = 'anonymous';
+  scCss.href = '/assets/social-calendar.css?v=20270101a';
+  document.head.appendChild(scCss);
+}
 import {
   useLiveSync,
   useBranch,
