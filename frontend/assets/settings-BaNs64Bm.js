@@ -2053,8 +2053,18 @@ function O(){let n=l(u()),
     : [(0, w.jsx)(`path`, { d: `M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z` }, `p1`), (0, w.jsx)(`circle`, { cx: `12`, cy: `12`, r: `3` }, `c1`)]
   });
   const branchText = r.v.branch || savedInit.branch || `Unassigned`;
-  const pwdStatus = secInfo.passwordChangedAt ? `Changed ${new Date(secInfo.passwordChangedAt).toLocaleDateString()}` : `Secured in MongoDB`;
-  const lastLoginText = secInfo.lastLogin ? new Date(secInfo.lastLogin).toLocaleString() : `Active authenticated session`;
+  const fmtSecDate = (val) => {
+    if (!val) return '';
+    if (typeof window !== 'undefined' && typeof window.__tlFmtDate === 'function') return window.__tlFmtDate(val);
+    try { return new Date(val).toLocaleDateString(); } catch { return String(val); }
+  };
+  const fmtSecDateTime = (val) => {
+    if (!val) return '';
+    if (typeof window !== 'undefined' && typeof window.__tlFmtDateTime === 'function') return window.__tlFmtDateTime(val);
+    try { return new Date(val).toLocaleString(); } catch { return String(val); }
+  };
+  const pwdStatus = secInfo.passwordChangedAt ? `Changed ${fmtSecDate(secInfo.passwordChangedAt)}` : `Secured in MongoDB`;
+  const lastLoginText = secInfo.lastLogin ? fmtSecDateTime(secInfo.lastLogin) : `Active authenticated session`;
 
   return (0, w.jsxs)(`div`, {
     className: `pr-layout st-section`,

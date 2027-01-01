@@ -6805,10 +6805,13 @@ function buildAccountsPdfSheet({ title = 'Accounts Report', sub = '', branch = '
 
   const headRight = document.createElement('div');
   headRight.className = 'acct-pdf-meta';
+  const generatedText = (typeof window !== 'undefined' && typeof window.__tlFmtDateTime === 'function')
+    ? window.__tlFmtDateTime(new Date())
+    : new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
   const metaLines = [
     `Branch: ${branch || 'All Branches'}`,
     `Period: ${rangeLabel || 'All Dates'}`,
-    `Generated: ${new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
+    `Generated: ${generatedText}`
   ];
   for (const line of metaLines) {
     const div = document.createElement('div');

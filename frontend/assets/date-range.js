@@ -41,12 +41,42 @@
     var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? d : null;
   }
-  function dmy(s) { var d = parseYmd(s); return d ? pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() : ''; }
+  function getDateFormatPref() {
+    try {
+      var dp = window.__tlDisplayPrefs || JSON.parse(localStorage.getItem('tessly:display-prefs') || 'null') || {};
+      return String(dp.dateFormat || '').trim();
+    } catch (e) { return ''; }
+  }
+  function fmtPref(s) {
+    var d = parseYmd(s);
+    if (!d) return '';
+    var pref = getDateFormatPref();
+    if (pref === 'MM/DD/YYYY') return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.getFullYear();
+    if (pref === 'YYYY-MM-DD') return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+  function getPlaceholderPref() {
+    var pref = getDateFormatPref();
+    if (pref === 'MM/DD/YYYY') return 'mm/dd/yyyy';
+    if (pref === 'YYYY-MM-DD') return 'yyyy-mm-dd';
+    return 'dd/mm/yyyy';
+  }
+  function dmy(s) { return fmtPref(s); }
   function fromDmy(t) {
-    var m = /^\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})\s*$/.exec(String(t || ''));
+    var raw = String(t || '').trim();
+    var isoM = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw);
+    if (isoM) {
+      var di = new Date(Number(isoM[1]), Number(isoM[2]) - 1, Number(isoM[3]));
+      return di.getFullYear() === Number(isoM[1]) && di.getMonth() === Number(isoM[2]) - 1 && di.getDate() === Number(isoM[3]) ? ymd(di) : '';
+    }
+    var m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(raw);
     if (!m) return '';
-    var d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
-    return d.getFullYear() === Number(m[3]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[1]) ? ymd(d) : '';
+    var pref = getDateFormatPref();
+    var yr = Number(m[3]), mo, dy;
+    if (pref === 'MM/DD/YYYY') { mo = Number(m[1]); dy = Number(m[2]); }
+    else { dy = Number(m[1]); mo = Number(m[2]); }
+    var d = new Date(yr, mo - 1, dy);
+    return d.getFullYear() === yr && d.getMonth() === mo - 1 && d.getDate() === dy ? ymd(d) : '';
   }
   function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
   function todayIso() { return ymd(new Date()); }
@@ -151,6 +181,9 @@
       };
     }
     function shortDay(x, withYear) {
+      var pref = getDateFormatPref();
+      var iso = ymd(x);
+      if (pref) return fmtPref(iso);
       return x.getDate() + ' ' + MON[x.getMonth()] + (withYear ? ' ' + x.getFullYear() : '');
     }
     if (from === (to || from)) return { label: shortDay(a, true), badge: 'Date' };
@@ -521,9 +554,10 @@
       }).join('') + '</div>';
 
       if (st.tab === 'date') {
-        h += '<div class="drp__fields"><label class="drp__field"><span>From</span><input class="drp__input" data-field="from" inputmode="numeric" placeholder="dd/mm/yyyy" value="' + dmy(st.from) + '" aria-label="From date"></label>' +
+        var ph = getPlaceholderPref();
+        h += '<div class="drp__fields"><label class="drp__field"><span>From</span><input class="drp__input" data-field="from" inputmode="numeric" placeholder="' + ph + '" value="' + dmy(st.from) + '" aria-label="From date"></label>' +
           '<i class="drp__slash" aria-hidden="true">→</i>' +
-          '<label class="drp__field"><span>To</span><input class="drp__input" data-field="to" inputmode="numeric" placeholder="dd/mm/yyyy" value="' + dmy(st.to) + '" aria-label="To date"></label></div>';
+          '<label class="drp__field"><span>To</span><input class="drp__input" data-field="to" inputmode="numeric" placeholder="' + ph + '" value="' + dmy(st.to) + '" aria-label="To date"></label></div>';
         h += '<div class="drp__body drp__body--date">';
         var atCurrentMonth = st.viewY > now.getFullYear() || (st.viewY === now.getFullYear() && st.viewM >= now.getMonth());
         h += '<div class="drp__main"><div class="drp__nav"><button type="button" class="drp__arrow" data-act="prev" aria-label="Previous month">' + icon('left') + '</button>' +
@@ -812,6 +846,11 @@
     render();
     try { window.dispatchEvent(new CustomEvent('tessly:daterange-ui', { detail: { open: true } })); } catch (e) {}
   }
+
+  window.addEventListener('tessly:display-prefs-changed', function () {
+    state = buildState(state);
+    emit();
+  });
 
   window.TesslyDateRange = {
     get: snapshot,

@@ -26,6 +26,8 @@ import {
   useEffect,
   useMemo,
   wfFetch,
+  fmtDate,
+  fmtTime,
   streamUploadFile,
   fetchClientOptions
 } from './workflow-shared.js';
@@ -48,14 +50,8 @@ const STATUS_TONE = {
   Cancelled: 'slate'
 };
 
-function formatTime12(hhmm) {
-  const [hStr = '09', mStr = '00'] = String(hhmm || '09:00').split(':');
-  const h = Number(hStr);
-  const m = Number(mStr);
-  if (Number.isNaN(h)) return hhmm || '09:00 AM';
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  const h12 = h % 12 || 12;
-  return `${String(h12).padStart(2, '0')}:${String(Number.isNaN(m) ? 0 : m).padStart(2, '0')} ${ampm}`;
+function formatTimePref(hhmm) {
+  return fmtTime(hhmm || '09:00');
 }
 
 function getMediaKind(mediaItem) {
@@ -577,7 +573,7 @@ export default function SocialCalendarPage() {
                                       jsx(StatusPill, { tone: STATUS_TONE[p.status] || 'slate', children: p.status }),
                                       jsxs('span', {
                                         className: 'sc-post-time',
-                                        children: [jsx(Icon, { name: 'clock' }), formatTime12(p.scheduledTime)]
+                                        children: [jsx(Icon, { name: 'clock' }), formatTimePref(p.scheduledTime)]
                                       })
                                     ]
                                   })
@@ -627,7 +623,7 @@ export default function SocialCalendarPage() {
                                       onChange: (e) => setSelectedIds((prev) => e.target.checked ? [...prev, p._id] : prev.filter((x) => x !== p._id))
                                     })
                                   }),
-                                  jsx('td', { 'data-label': 'Date & Time', children: `${p.scheduledDate} · ${formatTime12(p.scheduledTime)}` }),
+                                  jsx('td', { 'data-label': 'Date & Time', children: `${fmtDate(p.scheduledDate)} · ${formatTimePref(p.scheduledTime)}` }),
                                   jsx('td', { 'data-label': 'Client', children: p.clientName }),
                                   jsx('td', { 'data-label': 'Title', children: jsx('b', { children: p.title }) }),
                                   jsx('td', { 'data-label': 'Platforms', children: (p.platforms || []).join(', ') }),

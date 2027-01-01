@@ -2245,7 +2245,7 @@ function StaffFormPage({ editId }) {
     title: fullName || (staff && staff.name) || 'New Employee',
     subtitle: [snap.role, snap.department].filter(Boolean).join(' · ') || 'Role not set',
     tabs: [
-      { label: 'Employment', rows: [['Branch', snap.branch], ['Type', snap.employmentType], ['Joining date', snap.joiningDate], ['Status', snap.status], ['Biometric ID', snap.biometricId]] },
+      { label: 'Employment', rows: [['Branch', snap.branch], ['Type', snap.employmentType], ['Joining date', snap.joiningDate ? fmtDate(snap.joiningDate) : ''], ['Status', snap.status], ['Biometric ID', snap.biometricId]] },
       { label: 'Salary', rows: [['Basic', snap.basic ? fmtINR(num(snap.basic)) : ''], ['Total earnings', earnings ? fmtINR(earnings) : ''], ['Deductions', snap.otherDeductions ? fmtINR(num(snap.otherDeductions)) : ''], ['Net monthly', earnings ? fmtINR(gross) : ''], ['Bank', snap.bankName], ['Bank branch', snap.bankBranch]] },
       { label: 'Portal', rows: [['Login email', snap.email || (staff && staff.email) || (staff && staff.username) || ''], ['Login role', selectedAccessRole], ['Login', ((snap.password && String(snap.password).length >= 6) || (staff && staff.createLogin)) ? 'Enabled' : 'Not created']] }
     ]
@@ -2654,7 +2654,7 @@ function AttendancePage() {
     const ok = await confirmModal(
       {
         title: 'Delete this attendance record?',
-        text: `${row.staffName || 'This record'} on ${row.date} will be removed.`,
+        text: `${row.staffName || 'This record'} on ${fmtDate(row.date)} will be removed.`,
         ok: 'Delete',
         danger: true
       },
@@ -2842,7 +2842,7 @@ function LeavePage() {
       openDrawer(
         jsxs(ModalDrawer, {
           title: 'Reject leave request',
-          sub: `${row.staffName || 'Employee'} · ${row.fromDate} → ${row.toDate}`,
+          sub: `${row.staffName || 'Employee'} · ${fmtDate(row.fromDate)} → ${fmtDate(row.toDate)}`,
           foot: jsxs(Fragment, {
             children: [
               jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: closeDrawer, children: 'Cancel' }),
@@ -2912,7 +2912,7 @@ function LeavePage() {
     const ok = await confirmModal(
       {
         title: 'Delete this leave request?',
-        text: `${row.staffName || 'Employee'} · ${row.fromDate} → ${row.toDate}`,
+        text: `${row.staffName || 'Employee'} · ${fmtDate(row.fromDate)} → ${fmtDate(row.toDate)}`,
         ok: 'Delete',
         danger: true
       },
@@ -3930,14 +3930,43 @@ function OfferLetterDoc({ offer, template, accentColor }) {
 const fmtDate = (d) => {
   if (!d) return "—";
   try {
-    const s = String(d).includes("T") ? d.split("T")[0] : String(d);
+    if (typeof window !== "undefined" && typeof window.__tlFmtDate === "function") {
+      return window.__tlFmtDate(d);
+    }
+    const raw = String(d).trim();
+    const dp = (() => {
+      try {
+        return (typeof window !== "undefined" && window.__tlDisplayPrefs) || JSON.parse(localStorage.getItem("tessly:display-prefs") || "null") || {};
+      } catch {
+        return {};
+      }
+    })();
+    let s = raw;
+    if (s.includes("T") && dp.timezone) {
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: dp.timezone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).formatToParts(new Date(s));
+        const y = parts.find((p) => p.type === "year")?.value;
+        const m = parts.find((p) => p.type === "month")?.value;
+        const day = parts.find((p) => p.type === "day")?.value;
+        if (y && m && day) s = `${y}-${m}-${day}`;
+      } catch {}
+    } else if (s.includes("T")) {
+      s = s.split("T")[0];
+    }
     const parts = s.split("-");
     if (parts.length === 3) {
+      const [yr, mo, day] = parts;
+      if (dp.dateFormat === "DD/MM/YYYY") return `${day}/${mo}/${yr}`;
+      if (dp.dateFormat === "MM/DD/YYYY") return `${mo}/${day}/${yr}`;
+      if (dp.dateFormat === "YYYY-MM-DD") return `${yr}-${mo}-${day}`;
       const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      const yr = parts[0];
-      const mo = months[parseInt(parts[1], 10) - 1] || parts[1];
-      const day = parts[2];
-      return `${day} ${mo} ${yr}`;
+      const moLabel = months[parseInt(mo, 10) - 1] || mo;
+      return `${day} ${moLabel} ${yr}`;
     }
     return s;
   } catch {
@@ -4927,8 +4956,8 @@ function OfferLetterTemplatesStudioPage() {
     .replace(/{position}/g, curOffer.position || "—")
     .replace(/{department}/g, curOffer.department || "—")
     .replace(/{branch}/g, curOffer.branch || "—")
-    .replace(/{joiningDate}/g, curOffer.joiningDate || "—")
-    .replace(/{expiryDate}/g, curOffer.expiryDate || "—")
+    .replace(/{joiningDate}/g, curOffer.joiningDate ? fmtDate(curOffer.joiningDate) : "—")
+    .replace(/{expiryDate}/g, curOffer.expiryDate ? fmtDate(curOffer.expiryDate) : "—")
     .replace(/{ctc}/g, curOffer.ctc ? "₹" + Number(curOffer.ctc).toLocaleString("en-IN") : "₹ 0")
     .replace(/{companyName}/g, orgBrand);
 
@@ -7725,7 +7754,7 @@ function DailyReportsPage() {
                       jsxs('tr', {
                         key: r._id,
                         children: [
-                          jsx('td', { 'data-label': 'Date', children: r.date }),
+                          jsx('td', { 'data-label': 'Date', children: fmtDate(r.date) }),
                           jsx('td', { 'data-label': 'Employee', children: jsx('b', { children: r.staffName }) }),
                           jsx('td', { 'data-label': 'Check In / Out', children: `${r.checkIn || '—'} → ${r.checkOut || '—'} (${r.workingMinutes || 0}m)` }),
                           jsx('td', { 'data-label': 'Summary', children: String(r.summary || '').slice(0, 90) }),

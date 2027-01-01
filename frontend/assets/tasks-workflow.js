@@ -23,6 +23,8 @@ import {
   useMemo,
   wfFetch,
   streamUploadFile,
+  fmtDate,
+  fmtTime,
   fmtDateTime,
   fetchClientOptions,
   getCurrentSessionUser,
@@ -380,7 +382,7 @@ function TaskDetailDrawer({ taskId, clients, assignees, onChanged }) {
             jsx(StatusPill, { tone: PRIORITY_TONE[task.priority] || 'cobalt', children: task.priority }),
             task.isOverdue ? jsx(StatusPill, { tone: 'bad', children: 'OVERDUE' }) : null,
             task.requiresMgmtApproval ? jsx(StatusPill, { tone: 'amber', children: '2-Step Final Approval' }) : null,
-            jsx('span', { className: 'muted', style: { fontSize: 12 }, children: `Due: ${task.dueDate || 'None'} ${task.dueTime || ''}` })
+            jsx('span', { className: 'muted', style: { fontSize: 12 }, children: `Due: ${task.dueDate ? fmtDate(task.dueDate) : 'None'}${task.dueTime ? ' ' + fmtTime(task.dueTime) : ''}` })
           ]
         }),
         task.description ? jsx('p', { style: { margin: 0, lineHeight: 1.5 }, children: task.description }) : null,
@@ -776,7 +778,7 @@ export default function TasksWorkflowPage() {
                               jsx('td', { 'data-label': 'Priority', children: jsx(StatusPill, { tone: PRIORITY_TONE[t.priority] || 'cobalt', children: t.priority }) }),
                               jsx('td', { 'data-label': 'Status', children: jsx(StatusPill, { tone: sm.tone, children: sm.label }) }),
                               jsx('td', { 'data-label': 'Assignee', children: t.assignedToName || 'Unassigned' }),
-                              jsx('td', { 'data-label': 'Due', children: t.dueDate ? `${t.dueDate} ${t.dueTime || ''}` : '—' }),
+                              jsx('td', { 'data-label': 'Due', children: t.dueDate ? `${fmtDate(t.dueDate)}${t.dueTime ? ' ' + fmtTime(t.dueTime) : ''}` : '—' }),
                               jsx('td', { 'data-label': 'Version', children: t.latestVersion > 0 ? `v${t.latestVersion}` : '—' }),
                               jsx('td', {
                                 'data-label': 'Actions',
