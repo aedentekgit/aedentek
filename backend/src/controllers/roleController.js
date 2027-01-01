@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Role from '../models/Role.js';
+import { recordAudit } from '../utils/auditLogger.js';
 import User from '../models/User.js';
 import Branch from '../models/Branch.js';
 import Staff from '../models/Staff.js';
@@ -42,17 +43,17 @@ export function derivePermissionsFromPages(pages = [], isAdminRole = false, acce
   const canEdit = (p) => (access && access[p] ? Boolean(access[p].edit) : set.has(p));
   const canDel = (p) => (access && access[p] ? Boolean(access[p].delete) : false);
 
-  const wsPages = ['/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach'];
+  const wsPages = ['/today', '/clients', '/tasks', '/projects', '/deals', '/reports', '/inbox', '/team-chat', '/social-calendar', '/calendar', '/outreach'];
   const hasWorkspace = wsPages.some((p) => set.has(p));
-  const wsWrite = ['/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach'].some((p) => canEdit(p));
-  const wsDel = ['/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach'].some((p) => canDel(p));
+  const wsWrite = ['/clients', '/tasks', '/projects', '/deals', '/reports', '/inbox', '/team-chat', '/social-calendar', '/calendar', '/outreach'].some((p) => canEdit(p));
+  const wsDel = ['/clients', '/tasks', '/projects', '/deals', '/reports', '/inbox', '/team-chat', '/social-calendar', '/calendar', '/outreach'].some((p) => canDel(p));
 
   const hasFinance = set.has('/finance');
   const hasFinanceSettings = set.has('/finance/settings');
   const hasAccounts = set.has('/accounts');
-  const hrCorePages = ['/hr', '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/leave'];
+  const hrCorePages = ['/hr', '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/daily-reports', '/hr/leave'];
   const hasHrCore = hrCorePages.some((p) => set.has(p));
-  const hrWrite = ['/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/leave'].some((p) => canEdit(p));
+  const hrWrite = ['/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/daily-reports', '/hr/leave'].some((p) => canEdit(p));
   const hasSalary = set.has('/hr/salary');
   const hasPayroll = set.has('/hr/payroll') || set.has('/hr/advances') || set.has('/hr/adjustments');
   const hasMasters = set.has('/masters') || MASTER_PATHS.some((p) => set.has(p));
@@ -78,7 +79,7 @@ function normalizeAllowedPages(rawPages = []) {
     const clean = String(p || '').trim();
     if (valid.has(clean)) out.add(clean);
   }
-  if (['/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/leave', '/hr/salary', '/hr/advances', '/hr/adjustments', '/hr/payroll'].some((p) => out.has(p))) {
+  if (['/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/daily-reports', '/hr/leave', '/hr/salary', '/hr/advances', '/hr/adjustments', '/hr/payroll'].some((p) => out.has(p))) {
     out.add('/hr');
   }
   if (MASTER_PATHS.some((p) => out.has(p))) {
@@ -450,6 +451,26 @@ export const seedRoles = async () => {
           };
           dirty = true;
         }
+        if (['branchadmin', 'manager', 'staff'].includes(effectiveSeed.key)) {
+          for (const np of ['/tasks', '/social-calendar', '/reports', '/hr/attendance', '/hr/daily-reports']) {
+            if (!existing.allowedPages?.includes(np)) {
+              existing.allowedPages = [...(existing.allowedPages || []), np];
+              dirty = true;
+            }
+            if (!existing.access || !existing.access[np]) {
+              existing.access = {
+                ...(existing.access || {}),
+                [np]: {
+                  view: true,
+                  edit: np === '/hr/attendance' ? effectiveSeed.key !== 'staff' : true,
+                  delete: effectiveSeed.key === 'branchadmin' || effectiveSeed.key === 'manager',
+                  ...(np === '/hr/daily-reports' && effectiveSeed.key === 'staff' ? { own: true } : {})
+                }
+              };
+              dirty = true;
+            }
+          }
+        }
         if (dirty) await existing.save();
       }
     }
@@ -767,6 +788,13 @@ export const createRole = async (req, res, next) => {
       permissions
     });
 
+    await recordAudit(req, {
+      action: 'ROLE_CREATE',
+      entityType: 'Role',
+      entityId: String(role._id),
+      entityLabel: role.name,
+      details: { branches: role.branches, allowedPages: role.allowedPages?.length || 0 }
+    });
     return res.status(201).json({
       success: true,
       message: `Role '${role.name}' created successfully`,
@@ -962,6 +990,13 @@ export const updateRole = async (req, res, next) => {
       );
     }
 
+    await recordAudit(req, {
+      action: 'ROLE_UPDATE',
+      entityType: 'Role',
+      entityId: String(role._id),
+      entityLabel: role.name,
+      details: { branches: role.branches, allowedPages: role.allowedPages?.length || 0 }
+    });
     return res.status(200).json({
       success: true,
       message: `Role '${role.name}' updated successfully`,
@@ -989,6 +1024,13 @@ export const toggleRoleActive = async (req, res, next) => {
     role.status = nextActive ? 'Active' : 'Inactive';
     await role.save();
 
+    await recordAudit(req, {
+      action: 'ROLE_STATUS_TOGGLE',
+      entityType: 'Role',
+      entityId: String(role._id),
+      entityLabel: role.name,
+      details: { status: role.status }
+    });
     return res.status(200).json({
       success: true,
       message: `Role '${role.name}' is now ${role.status}`,
@@ -1021,6 +1063,12 @@ export const deleteRole = async (req, res, next) => {
     }
 
     await Role.findByIdAndDelete(role._id);
+    await recordAudit(req, {
+      action: 'ROLE_DELETE',
+      entityType: 'Role',
+      entityId: String(role._id),
+      entityLabel: role.name
+    });
     return res.status(200).json({
       success: true,
       message: `Role '${role.name}' deleted successfully`,

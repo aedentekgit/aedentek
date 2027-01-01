@@ -1,6 +1,7 @@
 import { AdminSettings } from '../models/AdminSettings.js';
 import { cleanNonStaticSettings, SETTING_SECTIONS } from '../utils/defaultSettings.js';
 import { validateBranchSelection, userAllowedBranches, canUserWriteBranch } from '../utils/branchHelper.js';
+import { getCached, invalidateCachePrefix } from '../utils/responseCache.js';
 
 const MASTER_IDENTIFIER = 'master_admin_settings';
 
@@ -24,7 +25,10 @@ export const getOrInitSettings = async () => {
  */
 export const getSettings = async (req, res, next) => {
   try {
-    const settings = await getOrInitSettings();
+    const settings = await getCached('settings:master', 15000, async () => {
+      const doc = await getOrInitSettings();
+      return doc && typeof doc.toObject === 'function' ? doc.toObject() : doc;
+    });
     return res.status(200).json({
       success: true,
       message: 'Admin settings retrieved successfully',
@@ -86,6 +90,7 @@ export const updateSettings = async (req, res, next) => {
     }
 
     await settings.save();
+    invalidateCachePrefix('settings:');
 
     return res.status(200).json({
       success: true,
@@ -112,7 +117,10 @@ export const getSection = async (req, res, next) => {
       });
     }
 
-    const settings = await getOrInitSettings();
+    const settings = await getCached('settings:master', 15000, async () => {
+      const doc = await getOrInitSettings();
+      return doc && typeof doc.toObject === 'function' ? doc.toObject() : doc;
+    });
     return res.status(200).json({
       success: true,
       section,
@@ -177,6 +185,7 @@ export const updateSection = async (req, res, next) => {
     }
 
     await settings.save();
+    invalidateCachePrefix('settings:');
 
     return res.status(200).json({
       success: true,
@@ -208,6 +217,7 @@ export const resetSettings = async (req, res, next) => {
         ...cleanNonStaticSettings,
       });
     }
+    invalidateCachePrefix('settings:');
 
     return res.status(200).json({
       success: true,

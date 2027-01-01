@@ -48,7 +48,9 @@ export function deriveLiveScope(rawUrl = '') {
   const parts = clean.split('/').filter(Boolean);
   if (!parts.length) return 'general';
   const [first, second] = parts;
+  if (first === 'social-posts') return 'social';
   if (first === 'hr' && second) {
+    if (second === 'daily-reports') return 'daily-reports';
     if (second === 'branches') return 'branches';
     if (second === 'roles') return 'roles';
     if (second === 'logins') return 'logins';
@@ -151,6 +153,8 @@ export function sseHandler(req, res) {
   res.on('error', cleanup);
 }
 
+import { clearAllResponseCache } from './responseCache.js';
+
 const SKIP_MUTATION_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/logout',
@@ -168,6 +172,7 @@ export function liveMutationBroadcaster(req, res, next) {
     const fullPath = `${req.baseUrl || ''}${req.path || ''}` || req.originalUrl || '';
     const cleanPath = fullPath.split('?')[0];
     if (SKIP_MUTATION_PATHS.has(cleanPath)) return;
+    clearAllResponseCache();
     const scope = deriveLiveScope(cleanPath);
     const branchRaw =
       (req.body && (req.body.branch || req.body.branches)) ||

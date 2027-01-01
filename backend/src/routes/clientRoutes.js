@@ -23,6 +23,11 @@ import {
   addDocument, updateDocument, deleteDocument,
   addSocial, updateSocial, deleteSocial
 } from '../controllers/clientSubController.js';
+import {
+  getClientSocialApis,
+  saveClientSocialApiConfig,
+  testClientSocialApiConfig
+} from '../controllers/socialApiConfigController.js';
 
 const router = express.Router();
 
@@ -71,6 +76,9 @@ router.delete('/:id/websites/:webId', checkClientSection('Projects'), deleteWebs
 router.post('/:id/social', checkClientSection('Social'), addSocial);
 router.put('/:id/social/:socId', checkClientSection('Social'), updateSocial);
 router.delete('/:id/social/:socId', checkClientSection('Social'), deleteSocial);
+router.get('/:id/social-apis', checkClientSection('Social'), getClientSocialApis);
+router.put('/:id/social-apis/:platform', checkClientSection('Social'), saveClientSocialApiConfig);
+router.post('/:id/social-apis/:platform/test', checkClientSection('Social'), testClientSocialApiConfig);
 router.post('/:id/credentials', checkClientSection('Credentials'), addCredential);
 router.put('/:id/credentials/:credId', checkClientSection('Credentials'), updateCredential);
 router.delete('/:id/credentials/:credId', checkClientSection('Credentials'), deleteCredential);

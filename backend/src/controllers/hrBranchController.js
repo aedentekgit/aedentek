@@ -24,6 +24,7 @@ import TeamChannel from '../models/TeamChannel.js';
 import { safeContains } from '../utils/hrCrud.js';
 import { omitFields } from '../middleware/sanitize.js';
 import { userAllowedBranches, splitBranchList, branchMatchFilter } from '../utils/branchHelper.js';
+import { getCached } from '../utils/responseCache.js';
 import {
   IP_RESTRICTION_MODES,
   normalizeAndValidateAllowedIps,
@@ -180,62 +181,67 @@ export const getAllBranches = async (req, res, next) => {
 // GET /api/hr/branches/options — active branch names for dropdowns (scoped to logged-in user's branch restriction)
 export const getBranchOptions = async (req, res, next) => {
   try {
-    const docs = await Branch.find({ status: 'Active' }).sort({ name: 1 });
     const allowed = userAllowedBranches(req.user);
-    const allowedLower = allowed ? new Set(allowed.map((b) => String(b || '').trim().toLowerCase())) : null;
-    const filteredDocs = allowedLower
-      ? docs.filter((d) => allowedLower.has(String(d.name || '').trim().toLowerCase()))
-      : docs;
-    const visibleNames = filteredDocs.length
-      ? filteredDocs.map((d) => d.name)
-      : (allowed ? allowed.filter(Boolean) : []);
-    const userTokens = splitBranchList(req.user?.branch);
-    const matchedUserBranch = userTokens.length
-      ? visibleNames.find((n) => userTokens.some((t) => n.toLowerCase() === t.toLowerCase())) || ''
-      : '';
-    const defaultDoc = filteredDocs.find((d) => d.isDefault) || null;
-    const firstOrFallback = filteredDocs[0] ? filteredDocs[0].name : (visibleNames[0] || '');
-    const defaultBranch = allowed
-      ? (matchedUserBranch || (defaultDoc ? defaultDoc.name : firstOrFallback))
-      : (defaultDoc ? defaultDoc.name : (matchedUserBranch || firstOrFallback));
-    const branchItems = filteredDocs.map((d) => ({
-      _id: String(d._id),
-      id: String(d._id),
-      name: d.name,
-      code: String(d.code || '').trim(),
-      logo: String(d.logo || '').trim(),
-      themeColor: String(d.themeColor || '').trim(),
-      secondaryColor: String(d.secondaryColor || '').trim(),
-      themeMode: String(d.themeMode || '').trim(),
-      themeType: String(d.themeType || '').trim(),
-      headerFont: String(d.headerFont || '').trim(),
-      paragraphFont: String(d.paragraphFont || '').trim(),
-      showThemeToggle: Boolean(d.showThemeToggle),
-      isDefault: Boolean(d.isDefault)
-    }));
-    const defaultBranchDoc = filteredDocs.find((d) => d.isDefault) || filteredDocs[0] || null;
-    const defaultBranchId = defaultBranchDoc ? String(defaultBranchDoc._id) : '';
-    const allowedBranchIds = filteredDocs.map((d) => String(d._id));
-    const userBranchIds = Array.isArray(req.user?.branchIds) && req.user.branchIds.length
-      ? req.user.branchIds.map((id) => String(id))
-      : splitBranchList(req.user?.branch)
-          .map((n) => docs.find((d) => String(d.name || '').trim().toLowerCase() === n.toLowerCase()))
-          .filter(Boolean)
-          .map((d) => String(d._id));
+    const cacheKey = `branches:options:${allowed ? allowed.join('|') : '*'}::${req.user?.branch || ''}`;
+    const payload = await getCached(cacheKey, 15000, async () => {
+      const docs = await Branch.find({ status: 'Active' }).sort({ name: 1 }).lean();
+      const allowedLower = allowed ? new Set(allowed.map((b) => String(b || '').trim().toLowerCase())) : null;
+      const filteredDocs = allowedLower
+        ? docs.filter((d) => allowedLower.has(String(d.name || '').trim().toLowerCase()))
+        : docs;
+      const visibleNames = filteredDocs.length
+        ? filteredDocs.map((d) => d.name)
+        : (allowed ? allowed.filter(Boolean) : []);
+      const userTokens = splitBranchList(req.user?.branch);
+      const matchedUserBranch = userTokens.length
+        ? visibleNames.find((n) => userTokens.some((t) => n.toLowerCase() === t.toLowerCase())) || ''
+        : '';
+      const defaultDoc = filteredDocs.find((d) => d.isDefault) || null;
+      const firstOrFallback = filteredDocs[0] ? filteredDocs[0].name : (visibleNames[0] || '');
+      const defaultBranch = allowed
+        ? (matchedUserBranch || (defaultDoc ? defaultDoc.name : firstOrFallback))
+        : (defaultDoc ? defaultDoc.name : (matchedUserBranch || firstOrFallback));
+      const branchItems = filteredDocs.map((d) => ({
+        _id: String(d._id),
+        id: String(d._id),
+        name: d.name,
+        code: String(d.code || '').trim(),
+        logo: String(d.logo || '').trim(),
+        themeColor: String(d.themeColor || '').trim(),
+        secondaryColor: String(d.secondaryColor || '').trim(),
+        themeMode: String(d.themeMode || '').trim(),
+        themeType: String(d.themeType || '').trim(),
+        headerFont: String(d.headerFont || '').trim(),
+        paragraphFont: String(d.paragraphFont || '').trim(),
+        showThemeToggle: Boolean(d.showThemeToggle),
+        isDefault: Boolean(d.isDefault)
+      }));
+      const defaultBranchDoc = filteredDocs.find((d) => d.isDefault) || filteredDocs[0] || null;
+      const defaultBranchId = defaultBranchDoc ? String(defaultBranchDoc._id) : '';
+      const allowedBranchIds = filteredDocs.map((d) => String(d._id));
+      const userBranchIds = Array.isArray(req.user?.branchIds) && req.user.branchIds.length
+        ? req.user.branchIds.map((id) => String(id))
+        : splitBranchList(req.user?.branch)
+            .map((n) => docs.find((d) => String(d.name || '').trim().toLowerCase() === n.toLowerCase()))
+            .filter(Boolean)
+            .map((d) => String(d._id));
 
-    return res.status(200).json({
-      success: true,
-      message: 'Branch options retrieved successfully',
-      data: visibleNames,
-      branchItems,
-      defaultBranch,
-      defaultBranchId,
-      allowAll: !allowed,
-      locked: Boolean(allowed && visibleNames.length <= 1),
-      userBranch: String(req.user?.branch || '').trim() || matchedUserBranch,
-      userBranchIds,
-      allowedBranchIds: allowed ? allowedBranchIds : []
+      return {
+        success: true,
+        message: 'Branch options retrieved successfully',
+        data: visibleNames,
+        branchItems,
+        defaultBranch,
+        defaultBranchId,
+        allowAll: !allowed,
+        locked: Boolean(allowed && visibleNames.length <= 1),
+        userBranch: String(req.user?.branch || '').trim() || matchedUserBranch,
+        userBranchIds,
+        allowedBranchIds: allowed ? allowedBranchIds : []
+      };
     });
+
+    return res.status(200).json(payload);
   } catch (error) {
     return next(error);
   }

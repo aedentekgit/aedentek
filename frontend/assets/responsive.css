@@ -1760,3 +1760,23 @@ html body main.glv3-page {
     background: #ffffff !important;
   }
 }
+
+/* Global foreground hover elevation: ensure hovered tiles/cards lift in front of neighbors & strips */
+.kpis,
+.cd-social,
+.tmpl-gallery {
+  overflow: visible;
+}
+
+.kpi:hover,
+.cd-soc:hover,
+.dl-kpi:hover,
+.dl-card:hover,
+.tmpl-card:hover,
+.acct-telemetry-item:hover,
+.sc-client-tile:hover,
+.sc-post-tile:hover {
+  position: relative;
+  z-index: 6;
+}
+

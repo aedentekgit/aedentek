@@ -3,7 +3,7 @@ import User from '../models/User.js';
 import Staff from '../models/Staff.js';
 import express from 'express';
 import {
-  getAllStaff, getStaffBranches, getStaffById,
+  getAllStaff, getStaffBranches, getStaffById, getStaffOverview, applySalaryIncrement,
   createStaff, updateStaff, deleteStaff
 } from '../controllers/hrStaffController.js';
 import {
@@ -42,6 +42,7 @@ import {
   updateOfferLetter, deleteOfferLetter
 } from '../controllers/offerLetterController.js';
 import { checkPage, hasFullAccessGrant, isSuperAdminUser, normalizeRole, pageAccess, requireRole, ROLES } from '../middleware/rbac.js';
+import { getMyDailyStatus, punchMyAttendance, listDailyReports, upsertDailyReport, addDailyReportRemark } from '../controllers/dailyReportController.js';
 import {
   getAllLogins,
   createLogin,
@@ -131,6 +132,8 @@ router.delete('/hr/branches/:id', requireRole([ROLES.ADMIN]), deleteBranch);
 // --- Employees — Admin & Manager only ------------------------------------
 router.get('/staff', requireRole([ROLES.ADMIN, ROLES.MANAGER]), getAllStaff);
 router.get('/staff/branches', requireRole([ROLES.ADMIN, ROLES.MANAGER]), getStaffBranches);
+router.get('/staff/:id/overview', requireRole([ROLES.ADMIN, ROLES.MANAGER]), getStaffOverview);
+router.post('/staff/:id/increment', requireRole([ROLES.ADMIN]), applySalaryIncrement);
 router.get('/staff/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), getStaffById);
 router.post('/staff', requireRole([ROLES.ADMIN, ROLES.MANAGER]), createStaff);
 router.put('/staff/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), updateStaff);
@@ -210,6 +213,13 @@ router.get('/hr/offer-letters/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), g
 router.post('/hr/offer-letters', requireRole([ROLES.ADMIN, ROLES.MANAGER]), createOfferLetter);
 router.put('/hr/offer-letters/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), updateOfferLetter);
 router.delete('/hr/offer-letters/:id', requireRole([ROLES.ADMIN, ROLES.MANAGER]), deleteOfferLetter);
+
+// --- Employee Daily Work Reports & Self Attendance (/hr/daily-reports) ---
+router.get('/hr/daily-reports/my-status', checkPage('/hr/daily-reports', 'view'), getMyDailyStatus);
+router.post('/hr/daily-reports/punch', checkPage('/hr/daily-reports', 'view'), punchMyAttendance);
+router.get('/hr/daily-reports', checkPage('/hr/daily-reports', 'view'), listDailyReports);
+router.post('/hr/daily-reports', checkPage('/hr/daily-reports', 'view'), upsertDailyReport);
+router.post('/hr/daily-reports/:id/remark', checkPage('/hr/daily-reports', 'edit'), addDailyReportRemark);
 
 // --- Portal Login Accounts (User Logins) — RBAC /hr/logins ---------------
 router.get('/hr/logins', checkPage('/hr/logins', 'view'), getAllLogins);

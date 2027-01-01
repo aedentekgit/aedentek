@@ -67,6 +67,7 @@ import {
 } from "./index-DG0_cRQu.js";
 import { usePaged } from "./pager.js";
 import { FormWizard, Panel, PreviewCard, useFormMode } from "./wizard.js";
+import { SocialApiSettingsPanel } from "./social-api-panel.js";
 
 const { useState, useEffect, useMemo, useRef, useLayoutEffect } = ReactHooks();
 const runtime = jsxRuntime();
@@ -2121,83 +2122,106 @@ function Client360CommandCenter({ id }) {
 
       // TAB 3: Social Media & Corporate Feeds
       activeTab === 'Social' &&
-        withPager(lists.social, jsx(Card, {
-          children: jsxs(Fragment, {
-            children: [
-              cdSectionToolbar(
-                'client-social-search',
-                'Search social channels…',
-                qOf('social'),
-                setQOf('social'),
-                jsx('button', {
-                  type: 'button',
-                  onClick: () => {
-                    setNewSocName('');
-                    setNewSocHandle('');
-                    setNewSocDesc('');
-                    setNewSocHref('');
-                    setNewSocTone('blue');
-                    setShowAddSocModal(true);
-                  },
-                  className: 'btn btn--sm btn--primary',
-                  children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Channel'] })
-                }),
-                false
-              ),
-              (() => {
-                const currentSocial = lists.social?.body
-                  ? (lists.social.rows || [])
-                  : (Array.isArray(client.social) ? client.social : []);
-                if (!currentSocial.length) {
-                  return jsx('div', { style: { padding: '24px 0' }, children: jsx(EmptyState, { icon: 'globe', title: 'No social channels configured', text: 'Add official commercial channels and brand handles for this client.' }) });
-                }
-                return jsx('div', {
-                  className: 'cd-social',
-                  children: currentSocial.map((s) =>
-                    jsxs(
-                      'div',
-                      {
-                        className: `cd-soc cd-soc--${s.tone || 'blue'}`,
-                        children: [
-                          jsxs('div', {
-                            className: 'cd-soc__top',
+        jsxs(Fragment, {
+          children: [
+            withPager(lists.social, jsx(Card, {
+              children: jsxs(Fragment, {
+                children: [
+                  cdSectionToolbar(
+                    'client-social-search',
+                    'Search social channels…',
+                    qOf('social'),
+                    setQOf('social'),
+                    jsx('button', {
+                      type: 'button',
+                      onClick: () => {
+                        setNewSocName('');
+                        setNewSocHandle('');
+                        setNewSocDesc('');
+                        setNewSocHref('');
+                        setNewSocTone('blue');
+                        setShowAddSocModal(true);
+                      },
+                      className: 'btn btn--sm btn--primary',
+                      children: jsxs('span', { style: { display: 'flex', alignItems: 'center', gap: 6 }, children: [jsx(Icon, { name: 'plus' }), 'Add Channel'] })
+                    }),
+                    false
+                  ),
+                  (() => {
+                    const currentSocial = lists.social?.body
+                      ? (lists.social.rows || [])
+                      : (Array.isArray(client.social) ? client.social : []);
+                    if (!currentSocial.length) {
+                      return jsx('div', { style: { padding: '24px 0' }, children: jsx(EmptyState, { icon: 'globe', title: 'No social channels configured', text: 'Add official commercial channels and brand handles for this client.' }) });
+                    }
+                    return jsx('div', {
+                      className: 'cd-social',
+                      children: currentSocial.map((s) =>
+                        jsxs(
+                          'div',
+                          {
+                            className: `cd-soc cd-soc--${s.tone || 'blue'}`,
                             children: [
-                              jsx('span', { className: 'cd-soc__ico', children: jsx(Icon, { name: s.icon || 'globe' }) }),
                               jsxs('div', {
-                                style: { display: 'flex', alignItems: 'center', gap: 8 },
+                                className: 'cd-soc__top',
                                 children: [
-                                  jsx(StatusPill, { kind: s.kind || 'good', children: s.status || 'Active' }),
-                                  jsx('button', {
-                                    type: 'button',
-                                    className: 'ibtn ibtn--sm action-chip action-chip--delete',
-                                    title: `Remove ${s.name}`,
-                                    onClick: () => handleDeleteSocial(s),
-                                    children: jsx(Icon, { name: 'trash' })
+                                  jsx('span', { className: 'cd-soc__ico', children: jsx(Icon, { name: s.icon || 'globe' }) }),
+                                  jsxs('div', {
+                                    style: { display: 'flex', alignItems: 'center', gap: 8 },
+                                    children: [
+                                      jsx(StatusPill, { kind: s.kind || 'good', children: s.status || 'Active' }),
+                                      jsx('button', {
+                                        type: 'button',
+                                        className: 'ibtn ibtn--sm action-chip action-chip--delete',
+                                        title: `Remove ${s.name}`,
+                                        onClick: () => handleDeleteSocial(s),
+                                        children: jsx(Icon, { name: 'trash' })
+                                      })
+                                    ]
                                   })
                                 ]
+                              }),
+                              jsx('b', { className: 'cd-soc__name', children: s.name }),
+                              jsx('span', { className: 'cd-soc__handle', children: s.handle || '—' }),
+                              jsx('p', { className: 'cd-soc__desc', children: s.desc || 'No description provided' }),
+                              jsxs('a', {
+                                href: s.href || '#',
+                                target: '_blank',
+                                rel: 'noreferrer',
+                                className: 'cd-soc__cta',
+                                children: [s.cta || 'View Channel', jsx(Icon, { name: 'arrow-up-right' })]
                               })
                             ]
-                          }),
-                          jsx('b', { className: 'cd-soc__name', children: s.name }),
-                          jsx('span', { className: 'cd-soc__handle', children: s.handle || '—' }),
-                          jsx('p', { className: 'cd-soc__desc', children: s.desc || 'No description provided' }),
-                          jsxs('a', {
-                            href: s.href || '#',
-                            target: '_blank',
-                            rel: 'noreferrer',
-                            className: 'cd-soc__cta',
-                            children: [s.cta || 'View Channel', jsx(Icon, { name: 'arrow-up-right' })]
-                          })
-                        ]
-                      },
-                      s.id || s.key
-                    )
-                  )
-                });
-              })()
-            ]
-          })
-        })),
+                          },
+                          s.id || s.key
+                        )
+                      )
+                    });
+                  })()
+                ]
+              })
+            })),
+            jsx('div', {
+              style: { marginTop: 18 },
+              children: jsxs(Card, {
+                children: [
+                  jsxs('div', {
+                    style: { marginBottom: 14 },
+                    children: [
+                      jsx('h3', { style: { fontSize: 'var(--fs-lg)', fontWeight: 700, margin: 0 }, children: 'Social Media APIs & Auto-Publishing' }),
+                      jsx('p', { style: { fontSize: 13, color: 'var(--muted)', margin: '4px 0 0' }, children: 'Configure encrypted OAuth tokens, account IDs, Simulator / Live mode & Test Connection for this client.' })
+                    ]
+                  }),
+                  jsx(SocialApiSettingsPanel, {
+                    clientId: client.clientId || id,
+                    clientName: client.company || client.name || '',
+                    allowClientSwitch: false
+                  })
+                ]
+              })
+            })
+          ]
+        }),
 
       // TAB 4: Credentials & Encrypted Server Vault
       activeTab === 'Credentials' &&

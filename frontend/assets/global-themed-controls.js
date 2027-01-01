@@ -1538,9 +1538,19 @@
     thumbWrap.appendChild(placeholderIco);
     thumbWrap.appendChild(preview);
 
+    const sizeHint = /seal|signature/i.test(text)
+      ? 'PNG, JPG, SVG, WebP · Max 2 MB (300×120 px)'
+      : /favicon/i.test(text)
+      ? 'PNG, SVG, ICO · Max 2 MB (64×64 px)'
+      : /\bqr\b/i.test(text)
+      ? 'PNG, JPG, SVG, WebP · Max 2 MB (300×300 px)'
+      : /logo/i.test(text)
+      ? 'PNG, JPG, SVG, WebP · Max 2 MB (240×80 px)'
+      : 'PNG, JPG, SVG, WebP · Max 2 MB';
+
     const meta = document.createElement('div');
     meta.className = 'tl-upload__meta';
-    meta.innerHTML = '<b>No image uploaded</b><span>PNG, JPG, SVG or WebP · max 2 MB</span>';
+    meta.innerHTML = '<b>No image uploaded</b><span>' + sizeHint + '</span>';
 
     const actions = document.createElement('div');
     actions.className = 'tl-upload__actions';
@@ -1601,7 +1611,7 @@
         if (preview.src !== v) preview.src = v;
         preview.style.display = 'block';
         placeholderIco.style.display = 'none';
-        const kb = v.startsWith('data:') ? Math.max(1, Math.round(v.length * 0.75 / 1024)) + ' KB uploaded' : 'Image uploaded';
+        const kb = v.startsWith('data:') ? Math.max(1, Math.round(v.length * 0.75 / 1024)) + ' KB uploaded · Max 2 MB' : 'Image uploaded · Max 2 MB';
         meta.querySelector('b').textContent = 'Image added';
         meta.querySelector('span').textContent = kb;
         setBtnLabel('Replace');
@@ -1611,7 +1621,7 @@
         preview.style.display = 'none';
         placeholderIco.style.display = 'inline-grid';
         meta.querySelector('b').textContent = 'No image uploaded';
-        meta.querySelector('span').textContent = 'PNG, JPG, SVG or WebP · max 2 MB';
+        meta.querySelector('span').textContent = sizeHint;
         setBtnLabel('Upload');
         rm.style.display = 'none';
       }
@@ -1715,16 +1725,17 @@
   // React-owned children are not rewritten. Text-labeled CTAs, close/menu
   // toggles, theme/nav chrome, switches and form submits are all skipped.
   // ---------------------------------------------------------------------
-  // Helper to strictly identify calendar elements and containers
+  // Helper to strictly identify calendar & view-tab elements so tab switchers / calendar tiles are never collapsed into chips
   function isCalendarElement(el) {
     if (!el) return false;
+    if (el.getAttribute && el.getAttribute('role') === 'tab') return true;
     const cls = typeof el.className === 'string' ? el.className : (el.className?.baseVal || '');
-    if (/(^|\s)ca-/.test(cls)) return true;
-    if (el.closest && el.closest('.ca-wrap, .ca-grid, .ca-cell, .ca-month, .ca-day, .ca-ag, .ca-row, .ca-list, [class*="ca-"]')) return true;
+    if (/(^|\s)(ca-|sc-)/.test(cls)) return true;
+    if (el.closest && el.closest('.ca-wrap, .ca-grid, .ca-cell, .ca-month, .ca-day, .ca-ag, .ca-row, .ca-list, [class*="ca-"], .sc-cal-grid, .sc-controls-card, .sc-client-card, [role="tablist"]')) return true;
     return false;
   }
 
-  const CHIP_SKIP = /(^|\s)(side__close|side__theme|side__collapse|top__bell|top__sidebar-toggle|top__branch-x|top__range-main|top__range-x|top__range-chev|tl-chev|me-btn|nav__chev|nav__item|ibtn--close|switch|tabbar__|side-goal|form-save-row|tl-cancel|lb-card__open|lb-cont|lb-mark|dl-owner|dl-chip|dl-clear|dl-col__add|ol-print-btn|acct-pdf-export-btn|rl-perm-bulk-btn|rl-branch-pill|rl-status-toggle|rl-branch-dd__trigger|rl-branch-dd__opt|tl-branch-ms__trigger|tl-branch-ms__chip-x|tl-branch-ms__clear-btn|pr-eye-btn|pr-change-pw-btn|tl-deploy-toast__close|tl-deploy-toast__btn|ca-\S*)(\s|$)/;
+  const CHIP_SKIP = /(^|\s)(side__close|side__theme|side__collapse|top__bell|top__sidebar-toggle|top__branch-x|top__range-main|top__range-x|top__range-chev|tl-chev|me-btn|nav__chev|nav__item|ibtn--close|switch|tabbar__|side-goal|form-save-row|tl-cancel|lb-card__open|lb-cont|lb-mark|dl-owner|dl-chip|dl-clear|dl-col__add|ol-print-btn|acct-pdf-export-btn|rl-perm-bulk-btn|rl-branch-pill|rl-status-toggle|rl-branch-dd__trigger|rl-branch-dd__opt|tl-branch-ms__trigger|tl-branch-ms__chip-x|tl-branch-ms__clear-btn|pr-eye-btn|pr-change-pw-btn|tl-deploy-toast__close|tl-deploy-toast__btn|ca-\S*|sc-\S*)(\s|$)/;
   function globalActKind(el) {
     if (el.classList.contains('lb-card__open') || el.classList.contains('lb-cont') || el.classList.contains('dl-owner')) return null;
     if (isCalendarElement(el)) return null;
@@ -2601,6 +2612,17 @@
     R5 + 'th' + NOT_TMPL + ' .ico,' +
     R5 + 'thead th' + NOT_TMPL + ' .ico{' +
     'color: var(--primary-contrast, var(--on-primary, #ffffff));' +
+    '}' +
+    R5 + 'thead th' + NOT_TMPL + ' button.hr-sort,' +
+    R5 + 'thead th' + NOT_TMPL + ' button.hr-sort:hover,' +
+    R5 + 'thead th' + NOT_TMPL + ' button.hr-sort.is-on,' +
+    R5 + 'thead th' + NOT_TMPL + ' button.th-sort,' +
+    R5 + 'thead th' + NOT_TMPL + ' button.th-sort:hover,' +
+    R5 + 'thead th' + NOT_TMPL + ' button.th-sort.is-on{' +
+    'color: var(--primary-contrast, var(--on-primary, #ffffff)) !important;' +
+    'text-transform: inherit !important;' +
+    'letter-spacing: inherit !important;' +
+    'background: transparent !important;' +
     '}';
 
   // ---------------------------------------------------------------------

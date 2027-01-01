@@ -11,6 +11,7 @@ import {
 import {
   getEmployeeExpenseOptions, getAllExpenses, createExpense, updateExpense, deleteExpense,
   getAllExpenseCategories, createExpenseCategory, updateExpenseCategory, deleteExpenseCategory,
+  getExpenseTypeOptions, getAllExpenseTypes, createExpenseType, updateExpenseType, deleteExpenseType,
   getAllStockInwards, getStockInwardById, createStockInward, updateStockInward, deleteStockInward
 } from '../controllers/accounts/acctOpsController.js';
 import {
@@ -76,6 +77,13 @@ router.get('/expense-categories', getAllExpenseCategories);
 router.post('/expense-categories', createExpenseCategory);
 router.put('/expense-categories/:id', updateExpenseCategory);
 router.delete('/expense-categories/:id', deleteExpenseCategory);
+
+// --- 4b. Expense types (Custom Types & List Name Values) --------------------
+router.get('/expense-types/options', getExpenseTypeOptions);
+router.get('/expense-types', getAllExpenseTypes);
+router.post('/expense-types', createExpenseType);
+router.put('/expense-types/:id', updateExpenseType);
+router.delete('/expense-types/:id', deleteExpenseType);
 
 // --- 5. Stock inward --------------------------------------------------------
 // --- EMI plans (replaces the Stock Inward screen in the UI) ------------------

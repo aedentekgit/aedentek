@@ -524,10 +524,7 @@
         h += '<div class="drp__fields"><label class="drp__field"><span>From</span><input class="drp__input" data-field="from" inputmode="numeric" placeholder="dd/mm/yyyy" value="' + dmy(st.from) + '" aria-label="From date"></label>' +
           '<i class="drp__slash" aria-hidden="true">→</i>' +
           '<label class="drp__field"><span>To</span><input class="drp__input" data-field="to" inputmode="numeric" placeholder="dd/mm/yyyy" value="' + dmy(st.to) + '" aria-label="To date"></label></div>';
-        h += '<div class="drp__body"><div class="drp__side"><div class="drp__cap">Presets</div>' +
-          [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['last7', 'Last 7 days'], ['last30', 'Last 30 days'], ['month', 'Whole month']].map(function (p) {
-            return '<button type="button" class="drp__chip' + (st.mode === p[0] ? ' is-on' : '') + '" data-preset="' + p[0] + '">' + p[1] + '</button>';
-          }).join('') + '</div>';
+        h += '<div class="drp__body drp__body--date">';
         var atCurrentMonth = st.viewY > now.getFullYear() || (st.viewY === now.getFullYear() && st.viewM >= now.getMonth());
         h += '<div class="drp__main"><div class="drp__nav"><button type="button" class="drp__arrow" data-act="prev" aria-label="Previous month">' + icon('left') + '</button>' +
           '<div class="drp__navt"><b>' + MONTHS[st.viewM] + ' ' + st.viewY + '</b></div>' +
@@ -661,32 +658,6 @@
         if (!st.awaitEnd || !st.from) { st.from = d; st.to = ''; st.awaitEnd = true; st.mode = 'custom_date'; }
         else if (d < st.from) { st.from = d; st.to = ''; st.mode = 'custom_date'; }
         else { st.to = d; st.awaitEnd = false; st.mode = d === st.from ? 'custom_date' : 'custom_range'; }
-        render();
-        return;
-      }
-      if (t.dataset.preset) {
-        var n = new Date();
-        var tt = ymd(n);
-        var curCyc = getCurrentBillingCycleRange(n);
-        var viewCyc = getBillingMonthRange(st.viewY, st.viewM);
-        var map = {
-          today: { s: tt, e: tt, m: 'today' },
-          yesterday: { s: ymd(addDays(n, -1)), e: ymd(addDays(n, -1)), m: 'yesterday' },
-          week: { s: ymd(addDays(n, -((n.getDay() + 6) % 7))), e: tt, m: 'this_week' },
-          last7: { s: ymd(addDays(n, -6)), e: tt, m: 'last_7_days' },
-          last30: { s: ymd(addDays(n, -29)), e: tt, m: 'last_30_days' },
-          month: { s: curCyc.startDate, e: clampToToday(viewCyc.endDate) || tt, m: 'custom_range' }
-        }[t.dataset.preset];
-        if (t.dataset.preset === 'month') {
-          map.s = curCyc.startDate;
-          map.e = clampToToday(curCyc.endDate) || tt;
-        }
-        st.from = map.s;
-        st.to = map.e;
-        st.mode = map.m;
-        st.awaitEnd = false;
-        var f = parseYmd(st.from);
-        if (f) { st.viewY = f.getFullYear(); st.viewM = f.getMonth(); }
         render();
         return;
       }

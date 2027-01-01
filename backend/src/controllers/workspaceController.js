@@ -36,6 +36,7 @@ import {
 } from '../utils/branchHelper.js';
 import { isPageOwnOnly, pageAccess } from '../middleware/rbac.js';
 import { computeOverallProfitAndLoss } from '../utils/accountsEngine.js';
+import { getCached } from '../utils/responseCache.js';
 
 const TONES = ['cobalt', 'slate', 'amber', 'teal', 'citron', 'sky'];
 const STAGE_LABELS = {
@@ -199,45 +200,55 @@ async function computeDashboardAnalytics({ deals, users, meId, metricDocs, start
 }
 
 export async function getMergedWorkspaceState(req) {
-  const [
-    teamDocs,
-    companyDocs,
-    personDocs,
-    dealDocs,
-    touchDocs,
-    taskDocs,
-    projectDocs,
-    payoutDocs,
-    sequenceDocs,
-    templateDocs,
-    threadDocs,
-    playbookDocs,
-    noticeDocs,
-    ticketDocs,
-    metricDocs,
-    clientDocs,
-    dbUsers,
-    dbInvoices
-  ] = await Promise.all([
-    TeamMember.find().lean(),
-    WorkspaceCompany.find().lean(),
-    WorkspacePerson.find().lean(),
-    Deal.find().sort({ createdAt: -1 }).lean(),
-    Touchpoint.find().sort({ at: -1, time: -1 }).lean(),
-    CalendarTask.find().lean(),
-    WorkspaceProject.find().lean(),
-    CommissionPayout.find().lean(),
-    OutreachSequence.find().lean(),
-    OutreachTemplate.find().lean(),
-    InboxThread.find().lean(),
-    Playbook.find().lean(),
-    Notice.find().sort({ createdAt: -1 }).lean(),
-    SupportTicket.find().sort({ createdAt: -1 }).lean(),
-    DashboardMonthlyMetric.find().sort({ order: 1 }).lean(),
-    Client.find().lean(),
-    User.find({ active: true }).select('-password -authKey').lean(),
-    Invoice.find().lean()
-  ]);
+  const userKey = [
+    req?.user?.id || 'anon',
+    req?.user?.role || '',
+    req?.user?.accessLevel || '',
+    req?.user?.isSuperAdmin ? '1' : '0',
+    req?.query?.branch || 'all',
+    Array.isArray(req?.user?.allowedBranches) ? req.user.allowedBranches.join('|') : '*'
+  ].join('::');
+
+  return getCached(`workspace:${userKey}`, 10000, async () => {
+    const [
+      teamDocs,
+      companyDocs,
+      personDocs,
+      dealDocs,
+      touchDocs,
+      taskDocs,
+      projectDocs,
+      payoutDocs,
+      sequenceDocs,
+      templateDocs,
+      threadDocs,
+      playbookDocs,
+      noticeDocs,
+      ticketDocs,
+      metricDocs,
+      clientDocs,
+      dbUsers,
+      dbInvoices
+    ] = await Promise.all([
+      TeamMember.find().lean(),
+      WorkspaceCompany.find().lean(),
+      WorkspacePerson.find().lean(),
+      Deal.find().sort({ createdAt: -1 }).lean(),
+      Touchpoint.find().sort({ at: -1, time: -1 }).lean(),
+      CalendarTask.find().lean(),
+      WorkspaceProject.find().lean(),
+      CommissionPayout.find().lean(),
+      OutreachSequence.find().lean(),
+      OutreachTemplate.find().lean(),
+      InboxThread.find().lean(),
+      Playbook.find().lean(),
+      Notice.find().sort({ createdAt: -1 }).lean(),
+      SupportTicket.find().sort({ createdAt: -1 }).lean(),
+      DashboardMonthlyMetric.find().sort({ order: 1 }).lean(),
+      Client.find().select('clientId name company category city branch status website').lean(),
+      User.find({ active: true }).select('_id username name email phone accessLevel role branch passwordChangedAt lastLogin').lean(),
+      Invoice.find().select('invoiceNumber clientId clientName branch issueDate dueDate status paidDate totalAmount items').lean()
+    ]);
 
   const users = buildCleanList(teamDocs);
   for (const u of dbUsers) {
@@ -358,25 +369,26 @@ export async function getMergedWorkspaceState(req) {
   }
   dashboard.overallPnl = overallPnl;
 
-  return {
-    users: filteredUsers,
-    companies: byBr(companies),
-    people: byBr(buildCleanList(personDocs)),
-    deals: filteredDeals,
-    touches: byBr(buildCleanList(touchDocs)),
-    tasks: filteredTasks,
-    projects: filteredProjects,
-    payouts: buildCleanList(payoutDocs),
-    sequences: byBr(buildCleanList(sequenceDocs)),
-    templates: byBr(buildCleanList(templateDocs)),
-    threads: byBr(buildCleanList(threadDocs)),
-    playbooks: byBr(buildCleanList(playbookDocs)),
-    notices: buildCleanList(noticeDocs),
-    tickets: byBr(buildCleanList(ticketDocs)),
-    invoices: byBr(invoices),
-    dashboard,
-    meId
-  };
+    return {
+      users: filteredUsers,
+      companies: byBr(companies),
+      people: byBr(buildCleanList(personDocs)),
+      deals: filteredDeals,
+      touches: byBr(buildCleanList(touchDocs)),
+      tasks: filteredTasks,
+      projects: filteredProjects,
+      payouts: buildCleanList(payoutDocs),
+      sequences: byBr(buildCleanList(sequenceDocs)),
+      templates: byBr(buildCleanList(templateDocs)),
+      threads: byBr(buildCleanList(threadDocs)),
+      playbooks: byBr(buildCleanList(playbookDocs)),
+      notices: buildCleanList(noticeDocs),
+      tickets: byBr(buildCleanList(ticketDocs)),
+      invoices: byBr(invoices),
+      dashboard,
+      meId
+    };
+  });
 }
 
 // ---------- BOOTSTRAP, DASHBOARD & RESET ----------

@@ -232,7 +232,15 @@ export const resolveCategoryRef = async (CatModel, { categoryId, category } = {}
 };
 
 export const VALID_ENTRY_TYPES = ['Normal', 'Client', 'Employee'];
-export const normalizeEntryType = (val) => (VALID_ENTRY_TYPES.includes(val) ? val : 'Normal');
+export const normalizeEntryType = (val) => {
+  const clean = String(val || '').trim();
+  if (!clean) return 'Normal';
+  const low = clean.toLowerCase();
+  if (low === 'normal') return 'Normal';
+  if (low === 'client') return 'Client';
+  if (low === 'employee') return 'Employee';
+  return clean;
+};
 export const formatStaffDisplayName = (s) =>
   String(s?.name || [s?.firstName, s?.middleName, s?.lastName].filter(Boolean).join(' ') || '').trim();
 
@@ -395,7 +403,7 @@ export const loadLedger = async ({ from, to, branch, user } = {}) => {
   const brCheck = branchScopeMongoFilter(user, branch, { includeAllBranchesDocs: true });
   if (brCheck.unauthorized) return [];
   if (brCheck.filter) query.branch = brCheck.filter;
-  const entries = await JournalEntry.find(query).sort({ date: 1, entryNumber: 1 });
+  const entries = await JournalEntry.find(query).sort({ date: 1, entryNumber: 1 }).lean();
   return user ? entries.filter((e) => canUserAccessBranch(user, e.branch)) : (branch && branch !== 'All Branches' ? entries.filter(branchFilter(branch)) : entries);
 };
 
@@ -504,7 +512,9 @@ export const buildProfitAndLoss = (entries, { cogs: cogsFallback = 0 } = {}) => 
 
 /** Computes Cost of Goods Sold from stock-backed sales invoice lines. */
 export const computeCogsFromInvoices = async (invoices) => {
-  const inwards = await StockInward.find().lean();
+  const hasStockLine = (invoices || []).some((inv) => (inv.items || []).some((it) => Boolean(it.stockRef)));
+  if (!hasStockLine) return 0;
+  const inwards = await StockInward.find().select('items.sku items.unitCost').lean();
   const costBySku = new Map();
   for (const inward of inwards) {
     for (const item of inward.items || []) {
@@ -529,19 +539,62 @@ export const computeOverallProfitAndLoss = async ({ from = '', to = '', branch =
   if (scopeCheck.unauthorized) return null;
   const effFrom = String(from || '').trim();
   const effTo = String(to || '').trim();
-  const [entries, invoices] = await Promise.all([
-    loadLedger({ from: effFrom, to: effTo, branch, user }),
-    SalesInvoice.find(scopeCheck.filter ? { branch: scopeCheck.filter } : {}).lean()
+
+  const match = {};
+  if (effFrom || effTo) {
+    match.date = {};
+    if (effFrom) match.date.$gte = effFrom;
+    if (effTo) match.date.$lte = effTo;
+  }
+  if (scopeCheck.filter) match.branch = scopeCheck.filter;
+
+  const aggRows = await JournalEntry.aggregate([
+    ...(Object.keys(match).length ? [{ $match: match }] : []),
+    { $unwind: '$lines' },
+    {
+      $group: {
+        _id: { code: '$lines.accountCode', branch: '$branch' },
+        debit: { $sum: '$lines.debit' },
+        credit: { $sum: '$lines.credit' }
+      }
+    }
   ]);
-  const scopedInvoices = invoices.filter(
-    (i) =>
-      matchesBranch(i.branch, branch) &&
-      canUserAccessBranch(user, i.branch) &&
-      (!effFrom || String(i.invoiceDate || '') >= effFrom) &&
-      (!effTo || String(i.invoiceDate || '') <= effTo)
-  );
-  const cogs = await computeCogsFromInvoices(scopedInvoices);
-  return buildProfitAndLoss(entries, { cogs });
+
+  const scopedLines = [];
+  let posted4050 = 0;
+  for (const row of aggRows) {
+    const bName = row?._id?.branch || '';
+    if (!matchesBranch(bName, branch)) continue;
+    if (user && !canUserAccessBranch(user, bName)) continue;
+    const code = row?._id?.code;
+    const debit = round2(row.debit);
+    const credit = round2(row.credit);
+    if (code === '4050') posted4050 = round2(posted4050 + debit - credit);
+    scopedLines.push({ accountCode: code, debit, credit });
+  }
+
+  let cogs = 0;
+  if (posted4050 === 0) {
+    const invFilter = scopeCheck.filter ? { branch: scopeCheck.filter } : {};
+    if (effFrom || effTo) {
+      invFilter.invoiceDate = {};
+      if (effFrom) invFilter.invoiceDate.$gte = effFrom;
+      if (effTo) invFilter.invoiceDate.$lte = effTo;
+    }
+    const invoices = await SalesInvoice.find(invFilter)
+      .select('branch invoiceDate items.stockRef items.quantity')
+      .lean();
+    const scopedInvoices = invoices.filter(
+      (i) =>
+        matchesBranch(i.branch, branch) &&
+        (!user || canUserAccessBranch(user, i.branch)) &&
+        (!effFrom || String(i.invoiceDate || '') >= effFrom) &&
+        (!effTo || String(i.invoiceDate || '') <= effTo)
+    );
+    cogs = await computeCogsFromInvoices(scopedInvoices);
+  }
+
+  return buildProfitAndLoss([{ lines: scopedLines }], { cogs });
 };
 
 // ---------------------------------------------------------------------

@@ -7,8 +7,8 @@ const expenseSchema = new mongoose.Schema({
   description: { type: String, default: '', trim: true },
   expenseType: {
     type: String,
-    enum: ['Normal', 'Client', 'Employee'],
     default: 'Normal',
+    trim: true,
     index: true
   },
   clientId: { type: String, default: '', trim: true, index: true },

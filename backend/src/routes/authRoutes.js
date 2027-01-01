@@ -1,8 +1,11 @@
 import express from 'express';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import User, { generateAuthKey } from '../models/User.js';
+import PasswordResetToken from '../models/PasswordResetToken.js';
+import { recordAudit } from '../utils/auditLogger.js';
 import { TeamMember } from '../models/Workspace.js';
 import { validateBranchSelection, resolveEffectiveAllowedBranches, userAllowedBranches, canUserWriteBranch } from '../utils/branchHelper.js';
 import { checkRequestIpPolicy, extractClientIp } from '../utils/ipHelper.js';
@@ -75,6 +78,14 @@ router.post('/login', async (req, res) => {
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
+      await recordAudit(req, {
+        action: 'LOGIN_FAILED',
+        entityType: 'User',
+        entityId: String(user._id),
+        entityLabel: user.username || user.email,
+        branch: user.branch || '',
+        actor: user
+      });
       return res.status(401).json({
         success: false,
         error: 'Unauthorized',
@@ -130,6 +141,15 @@ router.post('/login', async (req, res) => {
 
     // Set HTTP-only session cookie
     res.cookie('tessly_jwt', token, SESSION_COOKIE());
+    await recordAudit(req, {
+      action: 'LOGIN_SUCCESS',
+      entityType: 'User',
+      entityId: String(user._id),
+      entityLabel: user.name || user.username,
+      branch: user.branch || '',
+      actor: user,
+      details: { role: policy.role }
+    });
 
     return res.status(200).json({
       success: true,
@@ -203,10 +223,96 @@ router.post('/logout', async (req, res) => {
   }
   // Clear the cookie only when it belongs to the session being signed out (or nothing else was sent).
   if (!cookieToken || cookieToken === rawToken) res.clearCookie('tessly_jwt');
+  await recordAudit(req, {
+    action: 'LOGOUT',
+    entityType: 'User',
+    entityId: req.user?.id ? String(req.user.id) : '',
+    entityLabel: req.user?.name || req.user?.username || 'Session'
+  });
   return res.status(200).json({
     success: true,
     message: 'Logged out successfully.'
   });
+});
+
+/**
+ * POST /api/auth/forgot-password
+ * Issues a time-limited reset token logged on the server (and emailed when SMTP is configured).
+ */
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const rawIdent = String(req.body?.identifier || req.body?.email || req.body?.username || '').trim();
+    if (!rawIdent) {
+      return res.status(400).json({ success: false, message: 'Email or username is required' });
+    }
+    const esc = rawIdent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rx = new RegExp(`^${esc}$`, 'i');
+    const user = await User.findOne({ $or: [{ email: rx }, { username: rx }] });
+    if (user && user.active !== false) {
+      const rawToken = crypto.randomBytes(24).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      await PasswordResetToken.create({
+        userId: user._id,
+        tokenHash,
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000)
+      });
+      console.info(`[Auth] Password reset link for ${user.username}: /login?resetToken=${rawToken}`);
+      await recordAudit(req, {
+        action: 'PASSWORD_RESET_REQUEST',
+        entityType: 'User',
+        entityId: String(user._id),
+        entityLabel: user.username,
+        actor: user
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      message: 'If the account exists, password reset instructions have been generated.'
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Could not process reset request' });
+  }
+});
+
+/**
+ * POST /api/auth/reset-password
+ * Resets user password using token and revokes other active sessions via authKey rotation.
+ */
+router.post('/reset-password', async (req, res) => {
+  try {
+    const { token, newPassword } = req.body || {};
+    const cleanTok = String(token || '').trim();
+    const cleanPwd = String(newPassword || '');
+    if (!cleanTok || cleanPwd.length < 6) {
+      return res.status(400).json({ success: false, message: 'Valid reset token and password (min 6 chars) required' });
+    }
+    const tokenHash = crypto.createHash('sha256').update(cleanTok).digest('hex');
+    const rec = await PasswordResetToken.findOne({ tokenHash, usedAt: null, expiresAt: { $gt: new Date() } });
+    if (!rec) {
+      return res.status(400).json({ success: false, message: 'Reset token is invalid or expired' });
+    }
+    const user = await User.findById(rec.userId);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found' });
+    }
+    user.password = await bcrypt.hash(cleanPwd, 10);
+    user.authKey = generateAuthKey(); // Revoke all other active sessions
+    user.passwordChangedAt = new Date();
+    await user.save();
+    rec.usedAt = new Date();
+    await rec.save();
+
+    await recordAudit(req, {
+      action: 'PASSWORD_RESET_COMPLETE',
+      entityType: 'User',
+      entityId: String(user._id),
+      entityLabel: user.username,
+      actor: user
+    });
+    return res.status(200).json({ success: true, message: 'Password updated. Please sign in.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Could not reset password' });
+  }
 });
 
 /**

@@ -99,21 +99,21 @@ export const RBAC_PERMISSIONS = {
 // Explicit page/route access matrix per role (mirrors frontend route guard)
 export const ROLE_ALLOWED_PAGES = {
   [ROLES.ADMIN]: [
-    '/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach',
+    '/today', '/clients', '/tasks', '/projects', '/deals', '/reports', '/inbox', '/team-chat', '/social-calendar', '/calendar', '/outreach',
     '/finance', '/finance/settings', '/accounts', '/hr', '/hr/staff', '/hr/offer-letters',
-    '/hr/attendance', '/hr/leave', '/hr/salary', '/hr/advances', '/hr/adjustments', '/hr/payroll',
+    '/hr/attendance', '/hr/daily-reports', '/hr/leave', '/hr/salary', '/hr/advances', '/hr/adjustments', '/hr/payroll',
     '/masters', '/hr/branches', '/hr/shifts', '/hr/leave-types', '/hr/roles', '/hr/offer-letter-templates',
-    '/clients/service-types', '/clients/project-stages', '/accounts/expense-categories', '/accounts/asset-categories',
-    '/team', '/hr/logins', '/library', '/settings', '/profile', '/support'
+    '/clients/service-types', '/clients/project-stages', '/accounts/expense-categories', '/accounts/expense-types', '/accounts/asset-categories',
+    '/team', '/hr/logins', '/library', '/settings', '/audit-log', '/profile', '/support'
   ],
   [ROLES.MANAGER]: [
-    '/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach',
-    '/finance', '/accounts', '/hr', '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/leave',
+    '/today', '/clients', '/tasks', '/projects', '/deals', '/reports', '/inbox', '/team-chat', '/social-calendar', '/calendar', '/outreach',
+    '/finance', '/accounts', '/hr', '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/daily-reports', '/hr/leave',
     '/team', '/library', '/profile', '/support'
   ],
   [ROLES.STAFF]: [
-    '/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach',
-    '/library', '/profile', '/support'
+    '/today', '/clients', '/tasks', '/projects', '/deals', '/reports', '/inbox', '/team-chat', '/social-calendar', '/calendar', '/outreach',
+    '/hr', '/hr/attendance', '/hr/daily-reports', '/library', '/profile', '/support'
   ]
 };
 
@@ -339,7 +339,7 @@ export const authenticateUser = async (req, res, next) => {
   // Public endpoints (login, logout, refresh, health) never reject on stale or expired tokens.
   // Match the exact request path (query string excluded) so "?x=/api/auth/login" cannot skip auth.
   const reqPath = String(req.originalUrl || req.url || '').split('?')[0].replace(/\/+$/, '');
-  const PUBLIC_PATHS = ['/api/auth/login', '/api/auth/logout', '/api/auth/refresh', '/api/health'];
+  const PUBLIC_PATHS = ['/api/auth/login', '/api/auth/logout', '/api/auth/refresh', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/health'];
   if (PUBLIC_PATHS.includes(reqPath)) {
     return next();
   }
@@ -596,6 +596,8 @@ export function resolveEndpointPageAction(req) {
   if (path.startsWith('/api/gst-rates')) return { page: '/finance/settings', action };
   if (path.startsWith('/api/invoices') || path.startsWith('/api/propagations')) return { page: '/finance', action };
   if (path.startsWith('/api/accounts/expense-categories')) return { page: '/accounts/expense-categories', action };
+  if (path.startsWith('/api/accounts/expense-types/options')) return { page: '/accounts', action: 'view' };
+  if (path.startsWith('/api/accounts/expense-types')) return { page: '/accounts/expense-types', action };
   if (path.startsWith('/api/accounts/asset-categories')) return { page: '/accounts/asset-categories', action };
   if (path.startsWith('/api/accounts')) return { page: '/accounts', action };
   if (path.startsWith('/api/service-types')) return { page: '/clients/service-types', action };
@@ -605,7 +607,12 @@ export function resolveEndpointPageAction(req) {
   if (path.startsWith('/api/hr/offer-letter-templates')) return { page: '/hr/offer-letter-templates', action };
   if (path.startsWith('/api/hr/offer-letters')) return { page: '/hr/offer-letters', action };
   if (path.startsWith('/api/hr/logins')) return { page: '/hr/logins', action };
+  if (path.startsWith('/api/hr/daily-reports')) return { page: '/hr/daily-reports', action };
   if (path.startsWith('/api/hr/staff-attendance')) return { page: '/hr/attendance', action };
+  if (path.startsWith('/api/tasks')) return { page: '/tasks', action };
+  if (path.startsWith('/api/social-posts') || path.startsWith('/api/social-calendar')) return { page: '/social-calendar', action };
+  if (path.startsWith('/api/monthly-reports')) return { page: '/reports', action };
+  if (path.startsWith('/api/audit-logs')) return { page: '/audit-log', action: 'view' };
   if (path.startsWith('/api/hr/leave-types')) return { page: '/hr/leave-types', action };
   if (path.startsWith('/api/hr/leave')) return { page: '/hr/leave', action };
   if (path.startsWith('/api/hr/branches/options')) return { page: null, action: 'view' };

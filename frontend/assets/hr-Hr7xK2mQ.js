@@ -47,6 +47,7 @@ import {
 } from './ui-D4_WaMI9.js';
 import { usePaged } from './pager.js';
 import { FormWizard, Panel, PreviewCard, useFormMode } from './wizard.js';
+import { StaffOverviewDrawer, SalaryIncrementHistoryTable } from './hr-staff-overview.js';
 
 const { useState, useEffect, useMemo, useRef, useLayoutEffect } = ReactHooks();
 
@@ -73,6 +74,7 @@ const HR_MODULES = [
   { id: 'offer-letters', label: 'Offer Letters', href: '/hr/offer-letters', icon: 'receipt' },
   { id: 'branches', label: 'Branches', href: '/hr/branches', icon: 'building' },
   { id: 'attendance', label: 'Attendance', href: '/hr/attendance', icon: 'clock' },
+  { id: 'daily-reports', label: 'Daily Reports', href: '/hr/daily-reports', icon: 'note' },
   { id: 'leave', label: 'Leave', href: '/hr/leave', icon: 'calendar' },
   { id: 'leave-types', label: 'Leave Types', href: '/hr/leave-types', icon: 'tag' },
   { id: 'shifts', label: 'Shifts', href: '/hr/shifts', icon: 'sun' },
@@ -100,6 +102,10 @@ const HR_PAGES = {
   attendance: {
     title: 'Biometric Attendance',
     sub: 'Daily punch ledger with late marks, working hours and absences.'
+  },
+  'daily-reports': {
+    title: 'Employee Daily Reports',
+    sub: 'Daily check-in/out attendance, assigned task progress & work report submissions.'
   },
   leave: {
     title: 'Leave Requests',
@@ -2002,6 +2008,7 @@ function StaffFormPage({ editId }) {
   const { branchParam: gBranch } = useGlobalBranch();
   const [roleOptions, setRoleOptions] = useState([]);
   const [staff, setStaff] = useState(null);
+  const [salaryIncrements, setSalaryIncrements] = useState([]);
   const [loaded, setLoaded] = useState(!editId);
   const [saving, setSaving] = useState(false);
   const [mode, setMode] = useFormMode();
@@ -2018,12 +2025,23 @@ function StaffFormPage({ editId }) {
     apiFetch('/api/roles/options').then((res) => {
       if (res.ok && res.data && Array.isArray(res.data.data)) setRoleOptions(res.data.data);
     });
-  }, ['roles']);
+    if (editId) {
+      apiFetch(`/api/staff/${editId}`).then((res) => {
+        if (res.ok && res.data && res.data.data) {
+          setStaff(res.data.data);
+          setSalaryIncrements(Array.isArray(res.data.salaryIncrements) ? res.data.salaryIncrements : []);
+        }
+      });
+    }
+  }, ['roles', 'hr', 'staff', 'salary']);
 
   useEffect(() => {
     if (!editId) return;
     apiFetch(`/api/staff/${editId}`).then((res) => {
-      if (res.ok && res.data && res.data.data) setStaff(res.data.data);
+      if (res.ok && res.data && res.data.data) {
+        setStaff(res.data.data);
+        setSalaryIncrements(Array.isArray(res.data.salaryIncrements) ? res.data.salaryIncrements : []);
+      }
       else toast('Employee not found', { icon: 'x' });
       setLoaded(true);
     });
@@ -2178,11 +2196,40 @@ function StaffFormPage({ editId }) {
     badge: isEdit ? 'Editing' : 'New employee',
     content: jsx(Panel, {
       children: jsxs('div', {
+        style: { minWidth: 0 },
         children: [
           jsx('div', {
             className: g.label === 'Portal access' ? 'form-grid' : 'form-grid form-grid--3',
             children: sectionFields(g).map((key) => renderStaffField(key, ctx))
-          })
+          }),
+          g.label === 'Salary elements' && isEdit
+            ? jsxs('div', {
+                style: { marginTop: 14, minWidth: 0, maxWidth: '100%' },
+                children: [
+                  jsxs('div', {
+                    className: 'form-grid',
+                    style: { padding: '10px 12px', borderRadius: 10, background: 'var(--card-2)', border: '1px solid var(--line)' },
+                    children: [
+                      jsxs('label', {
+                        className: 'field',
+                        children: [
+                          jsx('span', { className: 'field__label', children: 'Revision Effective Date (if salary changed)' }),
+                          jsx('input', { className: 'input', type: 'date', name: 'salaryEffectiveDate', defaultValue: new Date().toISOString().slice(0, 10) })
+                        ]
+                      }),
+                      jsxs('label', {
+                        className: 'field',
+                        children: [
+                          jsx('span', { className: 'field__label', children: 'Revision Reason / Note' }),
+                          jsx('input', { className: 'input', type: 'text', name: 'salaryRevisionReason', placeholder: 'e.g. Annual Appraisal 2027' })
+                        ]
+                      })
+                    ]
+                  }),
+                  jsx(SalaryIncrementHistoryTable, { increments: salaryIncrements })
+                ]
+              })
+            : null
         ]
       })
     })
@@ -2417,6 +2464,17 @@ function StaffEmployeesPage() {
                       children: jsxs('div', {
                         className: 'hr-row-actions',
                         children: [
+                          jsx(ActionButton, {
+                            icon: 'eye',
+                            label: 'View employee',
+                            variant: 'view',
+                            onClick: () => openDrawer(jsx(StaffOverviewDrawer, {
+                              staffId: row._id,
+                              initialRow: row,
+                              onEditEmployee: () => { closeDrawer(); openStaffDrawer('edit', row); },
+                              onChanged: reload
+                            }))
+                          }),
                           jsx(ActionButton, {
                             icon: 'edit',
                             label: 'Edit employee',
@@ -5143,17 +5201,20 @@ const ROLE_COLORS = [
 ];
 
 const ROLE_PRESETS = {
-  Staff: ['/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach', '/library', '/profile', '/support'],
-  Manager: ['/today', '/clients', '/projects', '/deals', '/inbox', '/team-chat', '/calendar', '/outreach', '/finance', '/accounts', '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/leave', '/team', '/library', '/profile', '/support']
+  Staff: ['/today', '/clients', '/tasks', '/projects', '/deals', '/reports', '/inbox', '/team-chat', '/social-calendar', '/calendar', '/outreach', '/hr/attendance', '/hr/daily-reports', '/library', '/profile', '/support'],
+  Manager: ['/today', '/clients', '/tasks', '/projects', '/deals', '/reports', '/inbox', '/team-chat', '/social-calendar', '/calendar', '/outreach', '/finance', '/accounts', '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/daily-reports', '/hr/leave', '/team', '/library', '/profile', '/support']
 };
 
 const PAGE_SHORT_CODES = {
   '/today': 'DB',
   '/clients': 'CL',
+  '/tasks': 'TK',
   '/projects': 'PR',
   '/deals': 'DL',
+  '/reports': 'MR',
   '/inbox': 'IB',
   '/team-chat': 'TC',
+  '/social-calendar': 'SC',
   '/calendar': 'CA',
   '/outreach': 'OR',
   '/finance': 'IN',
@@ -5162,6 +5223,7 @@ const PAGE_SHORT_CODES = {
   '/hr/staff': 'EM',
   '/hr/offer-letters': 'OL',
   '/hr/attendance': 'AT',
+  '/hr/daily-reports': 'DR',
   '/hr/leave': 'LV',
   '/hr/salary': 'SL',
   '/hr/advances': 'AD',
@@ -5180,6 +5242,7 @@ const PAGE_SHORT_CODES = {
   '/team': 'TM',
   '/library': 'PB',
   '/settings': 'SE',
+  '/audit-log': 'AL',
   '/profile': 'PF',
   '/support': 'SP'
 };
@@ -5248,14 +5311,14 @@ function CircleBadgeStack({ isAll, items, allTitle, kind }) {
   });
 }
 
-const DEFAULT_OWN_SCOPABLE_PAGES = ['/today', '/clients', '/projects', '/deals', '/inbox', '/calendar', '/outreach', '/hr/logins'];
+const DEFAULT_OWN_SCOPABLE_PAGES = ['/today', '/clients', '/tasks', '/projects', '/deals', '/inbox', '/calendar', '/outreach', '/hr/daily-reports', '/hr/logins'];
 const DEFAULT_READ_ONLY_PAGES = ['/today'];
 const DEFAULT_SHARED_MASTER_PAGES = [
   '/clients/service-types', '/clients/project-stages',
   '/accounts/expense-categories', '/accounts/asset-categories',
   '/hr/leave-types', '/hr/branches', '/hr/offer-letter-templates'
 ];
-const DEFAULT_ADMIN_ONLY_PAGES = ['/settings', '/hr/roles'];
+const DEFAULT_ADMIN_ONLY_PAGES = ['/settings', '/hr/roles', '/audit-log'];
 
 function buildInitialAccessMatrix(catalogList, opts = {}) {
   const {
@@ -7454,6 +7517,232 @@ function UserLoginsPage() {
   });
 }
 
+function DailyReportReviewDrawer({ report, onDone }) {
+  const [remark, setRemark] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const addRemark = async (ev) => {
+    ev.preventDefault();
+    if (!remark.trim()) return;
+    setSaving(true);
+    const res = await apiFetch(`/api/hr/daily-reports/${report._id}/remark`, {
+      method: 'POST',
+      body: JSON.stringify({ text: remark })
+    });
+    setSaving(false);
+    if (res.ok) {
+      toast('Remark added', { icon: 'check' });
+      closeDrawer();
+      onDone?.();
+    } else {
+      toast(res.data?.message || 'Could not save remark', { icon: 'x' });
+    }
+  };
+
+  return jsx(ModalDrawer, {
+    title: `${report.staffName} · ${report.date}`,
+    sub: `${report.branch || 'All Branches'} · In: ${report.checkIn || '—'} · Out: ${report.checkOut || '—'} (${report.workingMinutes || 0} min)`,
+    foot: jsx('button', { type: 'button', className: 'btn btn--ghost', onClick: closeDrawer, children: 'Close' }),
+    children: jsxs('div', {
+      className: 'hr-stack',
+      children: [
+        jsxs('div', {
+          className: 'card',
+          style: { padding: 12 },
+          children: [
+            jsx('b', { children: 'Work Summary' }),
+            jsx('p', { style: { margin: '6px 0 0', whiteSpace: 'pre-wrap' }, children: report.summary })
+          ]
+        }),
+        report.blockers
+          ? jsxs('div', {
+              className: 'card',
+              style: { padding: 12 },
+              children: [jsx('b', { children: 'Blockers' }), jsx('p', { style: { margin: '6px 0 0' }, children: report.blockers })]
+            })
+          : null,
+        (report.attachments || []).length
+          ? jsxs('div', {
+              style: { display: 'flex', gap: 8, flexWrap: 'wrap' },
+              children: report.attachments.map((a, idx) => jsx('a', { key: idx, href: a.url, target: '_blank', rel: 'noopener noreferrer', className: 'btn btn--ghost btn--sm', children: a.name }))
+            })
+          : null,
+        jsxs('form', {
+          onSubmit: addRemark,
+          className: 'card',
+          style: { padding: 12, display: 'flex', flexDirection: 'column', gap: 8 },
+          children: [
+            jsx('b', { children: `Admin Remarks (${(report.adminRemarks || []).length})` }),
+            (report.adminRemarks || []).map((r, i) => jsxs('div', { key: i, style: { fontSize: 13 }, children: [jsx('b', { children: `${r.authorName}: ` }), r.text] })),
+            jsxs('div', {
+              style: { display: 'flex', gap: 8 },
+              children: [
+                jsx('input', { className: 'input', style: { flex: 1 }, value: remark, onChange: (e) => setRemark(e.target.value), placeholder: 'Write review remark…' }),
+                jsx('button', { type: 'submit', className: 'btn btn--primary btn--sm', disabled: saving, children: saving ? 'Saving…' : 'Add Remark' })
+              ]
+            })
+          ]
+        })
+      ]
+    })
+  });
+}
+
+function DailyReportsPage() {
+  const [statusData, setStatusData] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [q, setQ] = useState('');
+  const [summary, setSummary] = useState('');
+  const [blockers, setBlockers] = useState('');
+  const [attachments, setAttachments] = useState([]);
+  const [saving, setSaving] = useState(false);
+
+  const load = async () => {
+    const [stRes, listRes] = await Promise.all([
+      apiFetch('/api/hr/daily-reports/my-status'),
+      apiFetch(`/api/hr/daily-reports${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)
+    ]);
+    if (stRes.ok && stRes.data?.data) {
+      const d = stRes.data.data;
+      setStatusData(d);
+      if (d.report) {
+        setSummary((prev) => prev || d.report.summary || '');
+        setBlockers((prev) => prev || d.report.blockers || '');
+        setAttachments((prev) => (prev.length ? prev : (d.report.attachments || [])));
+      }
+    }
+    if (listRes.ok && Array.isArray(listRes.data?.data)) setRows(listRes.data.data);
+  };
+
+  useEffect(() => { load(); }, [q]);
+  useLiveSync(() => { load(); }, ['hr', 'tasks', 'daily-reports']);
+
+  const punch = async (mode) => {
+    const res = await apiFetch('/api/hr/daily-reports/punch', { method: 'POST', body: JSON.stringify({ mode }) });
+    if (res.ok) { toast(res.data?.message || 'Recorded', { icon: 'check' }); load(); }
+    else toast(res.data?.message || 'Punch failed', { icon: 'x' });
+  };
+
+  const uploadFile = async (ev) => {
+    const f = ev.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const base64 = String(reader.result || '').split(',')[1] || '';
+      const res = await apiFetch('/api/uploads', { method: 'POST', body: JSON.stringify({ filename: f.name, data: base64, contentType: f.type }) });
+      if (res.ok && res.data?.url) {
+        setAttachments((prev) => [...prev, { name: f.name, url: res.data.url, contentType: f.type, size: f.size }]);
+        toast('Attachment added', { icon: 'check' });
+      }
+    };
+    reader.readAsDataURL(f);
+  };
+
+  const submitReport = async (ev) => {
+    ev.preventDefault();
+    if (!summary.trim()) return toast('Summary is required', { icon: 'x' });
+    setSaving(true);
+    const res = await apiFetch('/api/hr/daily-reports', {
+      method: 'POST',
+      body: JSON.stringify({
+        date: statusData?.date,
+        summary,
+        blockers,
+        attachments,
+        taskIds: (statusData?.assignedTasks || []).map((t) => String(t._id)),
+        taskCodes: (statusData?.assignedTasks || []).map((t) => t.taskCode)
+      })
+    });
+    setSaving(false);
+    if (res.ok) { toast(res.data?.message || 'Daily report saved', { icon: 'check' }); load(); }
+    else toast(res.data?.message || 'Save failed', { icon: 'x' });
+  };
+
+  const att = statusData?.attendance;
+
+  return jsxs('div', {
+    className: 'hr-stack',
+    children: [
+      jsx(Card, {
+        title: `My Today Attendance & Daily Log (${statusData?.date || '—'} · ${statusData?.timezone || 'Asia/Kolkata'})`,
+        children: jsxs('div', {
+          className: 'hr-stack',
+          children: [
+            jsxs('div', {
+              style: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
+              children: [
+                jsx('button', { type: 'button', className: 'btn btn--primary', disabled: Boolean(att?.checkIn), onClick: () => punch('checkin'), children: att?.checkIn ? `Checked In: ${att.checkIn}` : 'Check In Now' }),
+                jsx('button', { type: 'button', className: 'btn btn--ghost', disabled: !att?.checkIn || Boolean(att?.checkOut), onClick: () => punch('checkout'), children: att?.checkOut ? `Checked Out: ${att.checkOut} (${statusData?.workingMinutes || 0} min)` : 'Check Out Now' }),
+                (statusData?.assignedTasks || []).length
+                  ? jsxs('span', { className: 'muted', style: { fontSize: 12 }, children: ['Assigned Tasks: ', statusData.assignedTasks.map((t) => t.taskCode).join(', ')] })
+                  : null
+              ]
+            }),
+            jsxs('form', {
+              onSubmit: submitReport,
+              className: 'form-grid',
+              children: [
+                jsxs('label', { className: 'field span-2', children: [jsx('span', { className: 'field__label', children: 'Daily Work Summary *' }), jsx('textarea', { className: 'input', rows: 3, style: { height: 'auto', padding: 10 }, value: summary, onChange: (e) => setSummary(e.target.value), placeholder: 'What did you complete today on assigned tasks?' })] }),
+                jsxs('label', { className: 'field span-2', children: [jsx('span', { className: 'field__label', children: 'Blockers / Notes' }), jsx('input', { className: 'input', value: blockers, onChange: (e) => setBlockers(e.target.value), placeholder: 'Any blockers or pending client inputs…' })] }),
+                jsxs('div', {
+                  className: 'field span-2',
+                  style: { display: 'flex', flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
+                  children: [
+                    jsxs('label', { className: 'btn btn--ghost btn--sm', children: ['Attach File', jsx('input', { type: 'file', style: { display: 'none' }, onChange: uploadFile })] }),
+                    ...attachments.map((a, idx) => jsx('span', { key: idx, className: 'pill', children: a.name })),
+                    jsx('button', { type: 'submit', className: 'btn btn--primary', style: { marginLeft: 'auto' }, disabled: saving, children: saving ? 'Saving…' : statusData?.report ? 'Update Daily Report' : 'Submit Daily Report' })
+                  ]
+                })
+              ]
+            })
+          ]
+        })
+      }),
+      jsx(Card, {
+        title: 'Daily Work Reports Ledger',
+        tools: jsx(SearchInput, { value: q, onChange: setQ, placeholder: 'Search staff or summary…' }),
+        children: !rows.length
+          ? jsx(EmptyState, { icon: 'note', title: 'No daily reports yet', text: 'Check in and submit your first daily report above.' })
+          : jsx('div', {
+              className: 'table-wrap',
+              children: jsxs('table', {
+                className: 'table table--stack',
+                children: [
+                  jsx('thead', {
+                    children: jsxs('tr', {
+                      children: [
+                        jsx('th', { children: 'Date' }),
+                        jsx('th', { children: 'Employee' }),
+                        jsx('th', { children: 'Check In / Out' }),
+                        jsx('th', { children: 'Summary' }),
+                        jsx('th', { children: 'Status' }),
+                        jsx('th', { children: 'Actions' })
+                      ]
+                    })
+                  }),
+                  jsx('tbody', {
+                    children: rows.map((r) =>
+                      jsxs('tr', {
+                        key: r._id,
+                        children: [
+                          jsx('td', { 'data-label': 'Date', children: r.date }),
+                          jsx('td', { 'data-label': 'Employee', children: jsx('b', { children: r.staffName }) }),
+                          jsx('td', { 'data-label': 'Check In / Out', children: `${r.checkIn || '—'} → ${r.checkOut || '—'} (${r.workingMinutes || 0}m)` }),
+                          jsx('td', { 'data-label': 'Summary', children: String(r.summary || '').slice(0, 90) }),
+                          jsx('td', { 'data-label': 'Status', children: jsx(StatusPill, { tone: r.status === 'Reviewed' ? 'good' : 'cobalt', children: r.status }) }),
+                          jsx('td', { 'data-label': 'Actions', children: jsx('button', { type: 'button', className: 'btn btn--ghost btn--sm', onClick: () => openDrawer(jsx(DailyReportReviewDrawer, { report: r, onDone: load })), children: 'Review' }) })
+                        ]
+                      })
+                    )
+                  })
+                ]
+              })
+            })
+      })
+    ]
+  });
+}
+
 function HrPage({ route }) {
   const rawSub = route && route.sub ? String(route.sub) : "";
   const sub = HR_PAGES[rawSub] ? rawSub : DEFAULT_SUB;
@@ -7473,6 +7762,7 @@ function HrPage({ route }) {
   else if (sub === "logins") content = jsx(UserLoginsPage, {});
   else if (sub === "offer-letters") content = jsx(OfferLettersPage, {});
   else if (sub === "attendance") content = jsx(AttendancePage, {});
+  else if (sub === "daily-reports") content = jsx(DailyReportsPage, {});
   else if (sub === "leave") content = jsx(LeavePage, {});
   else if (sub === "payroll") content = jsx(PayrollPage, {});
   else content = jsx(GenericHrModule, { config: HR_MODULE_CONFIG[sub] });

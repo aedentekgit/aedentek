@@ -7,7 +7,9 @@ import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { getCached } from './utils/responseCache.js';
 import { connectDB } from './config/db.js';
 import settingsProfileRoutes from './routes/settingsProfileRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
@@ -26,6 +28,11 @@ import hrRoutes from './routes/hrRoutes.js';
 import accountsRoutes from './routes/accountsRoutes.js';
 import workspaceRoutes from './routes/workspaceRoutes.js';
 import teamChatRoutes from './routes/teamChatRoutes.js';
+import taskWorkflowRoutes from './routes/taskWorkflowRoutes.js';
+import socialCalendarRoutes from './routes/socialCalendarRoutes.js';
+import monthlyReportRoutes from './routes/monthlyReportRoutes.js';
+import auditLogRoutes from './routes/auditLogRoutes.js';
+import { startBackgroundSchedulers } from './utils/schedulers.js';
 import { seedFinanceData } from './utils/seedFinance.js';
 import { seedHrData } from './utils/seedHr.js';
 import { seedAccountsData } from './utils/seedAccounts.js';
@@ -130,6 +137,102 @@ app.use(
 );
 
 app.use(securityHeaders({ publicDir: HAS_SPA ? PUBLIC_DIR : null }));
+
+// Lightweight built-in gzip compression for API JSON/text responses >= 1024 bytes.
+// Strictly skips SSE streams (/api/events, /api/realtime) and binary uploads.
+app.use((req, res, next) => {
+  if (req.method === 'HEAD') return next();
+  const ae = String(req.headers['accept-encoding'] || '');
+  if (!ae.includes('gzip')) return next();
+  const url = String(req.originalUrl || req.url || '');
+  if (url.startsWith('/api/events') || url.startsWith('/api/realtime') || url.startsWith('/api/uploads')) {
+    return next();
+  }
+  const origSend = res.send.bind(res);
+  res.send = function compressedSend(body) {
+    try {
+      if (
+        res.headersSent ||
+        res.statusCode === 204 ||
+        res.statusCode === 304 ||
+        res.getHeader('Content-Encoding') ||
+        !body
+      ) {
+        return origSend(body);
+      }
+      const ctype = String(res.getHeader('Content-Type') || '');
+      const isCompressible = ctype.includes('json') || ctype.startsWith('text/') || typeof body === 'string';
+      if (!isCompressible) return origSend(body);
+      const buf = Buffer.isBuffer(body) ? body : Buffer.from(String(body));
+      if (buf.length < 1024) return origSend(body);
+      const gz = zlib.gzipSync(buf, { level: 6 });
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.removeHeader('Content-Length');
+      return origSend(gz);
+    } catch {
+      return origSend(body);
+    }
+  };
+  return next();
+});
+
+// Streaming large upload endpoint (e.g. Monthly & Review Reports up to MAX_REPORT_UPLOAD_GB)
+// Must sit before express.json() so raw binary streams pipe directly to disk without buffering in memory.
+const MAX_REPORT_UPLOAD_BYTES = (Number(process.env.MAX_REPORT_UPLOAD_GB) || 500) * 1024 * 1024 * 1024;
+const STREAM_ALLOWED_EXT = new Set([
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico',
+  '.pdf', '.txt', '.csv', '.rtf',
+  '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.odt', '.ods', '.odp',
+  '.mp4', '.mov', '.webm', '.mkv', '.avi',
+  '.zip', '.rar', '.7z', '.tar', '.gz'
+]);
+app.post('/api/uploads/stream', authenticateUser, (req, res) => {
+  if (typeof req.setTimeout === 'function') req.setTimeout(0);
+  if (typeof res.setTimeout === 'function') res.setTimeout(0);
+  const rawName = decodeURIComponent(String(req.headers['x-file-name'] || 'upload.bin'));
+  const safeName = rawName.replace(/[^a-zA-Z0-9.\-_]/g, '_').slice(-80);
+  const ext = path.extname(safeName).toLowerCase();
+  if (!STREAM_ALLOWED_EXT.has(ext)) {
+    return res.status(415).json({ success: false, message: `File type '${ext || 'none'}' is not allowed` });
+  }
+  const declaredLen = Number(req.headers['content-length'] || 0);
+  if (declaredLen > MAX_REPORT_UPLOAD_BYTES) {
+    return res.status(413).json({ success: false, message: 'File exceeds configured upload limit' });
+  }
+  const storedName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+  const destPath = path.join(UPLOAD_DIR, storedName);
+  const ws = fs.createWriteStream(destPath);
+  let received = 0;
+  let aborted = false;
+
+  req.on('data', (chunk) => {
+    received += chunk.length;
+    if (received > MAX_REPORT_UPLOAD_BYTES && !aborted) {
+      aborted = true;
+      req.unpipe(ws);
+      ws.destroy();
+      try { if (fs.existsSync(destPath)) fs.unlinkSync(destPath); } catch {}
+      res.status(413).json({ success: false, message: 'File exceeds configured upload limit' });
+    }
+  });
+  ws.on('finish', () => {
+    if (aborted) return;
+    res.status(200).json({
+      success: true,
+      url: `/uploads/${storedName}`,
+      storedName,
+      originalName: safeName,
+      contentType: String(req.headers['x-content-type'] || req.headers['content-type'] || 'application/octet-stream'),
+      sizeBytes: received
+    });
+  });
+  ws.on('error', () => {
+    if (aborted || res.headersSent) return;
+    res.status(500).json({ success: false, message: 'Streaming upload failed' });
+  });
+  req.pipe(ws);
+});
 
 // Body parsing with 10MB limit for base64 logos, seals, and QR assets
 app.use(express.json({ limit: '40mb' }));
@@ -271,18 +374,17 @@ app.get('/api/health', (req, res) => {
 // Public non-secret platform branding (Site Name, Company Tagline, Logo, Regional Display & Social)
 app.get('/api/branding', async (req, res) => {
   try {
-    const settings = await getOrInitSettings();
-    const g = settings?.general || {};
-    const s = settings?.social || {};
-    const sender = settings?.invoiceSender || {};
-    const siteName = String(g.siteName || '').trim();
-    const companyName = String(sender.companyName || '').trim();
-    const companyTagline = String(sender.companyTagline || '').trim();
-    const logo = String(g.logo || sender.companyLogo || '').trim();
-    const country = String(g.country || settings?.preferences?.country || '').trim().toUpperCase();
-    res.status(200).json({
-      success: true,
-      data: {
+    const brandingData = await getCached('settings:branding', 15000, async () => {
+      const settings = await getOrInitSettings();
+      const g = settings?.general || {};
+      const s = settings?.social || {};
+      const sender = settings?.invoiceSender || {};
+      const siteName = String(g.siteName || '').trim();
+      const companyName = String(sender.companyName || '').trim();
+      const companyTagline = String(sender.companyTagline || '').trim();
+      const logo = String(g.logo || sender.companyLogo || '').trim();
+      const country = String(g.country || settings?.preferences?.country || '').trim().toUpperCase();
+      return {
         siteName,
         companyName,
         companyTagline,
@@ -308,8 +410,9 @@ app.get('/api/branding', async (req, res) => {
           whatsappNumber: String(s.whatsappNumber || '').trim(),
           youtubeUrl: String(s.youtubeUrl || '').trim(),
         },
-      },
+      };
     });
+    res.status(200).json({ success: true, data: brandingData });
   } catch (err) {
     res.status(200).json({
       success: true,
@@ -408,6 +511,40 @@ app.use('/api', (req, res, next) => {
   }
   return next();
 });
+const PUBLIC_SOCIAL_MEDIA_MIME = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm'
+};
+
+// Public media streaming route for external social crawlers (Meta/Instagram/Threads) mounted BEFORE auth
+const servePublicSocialMedia = (req, res) => {
+  const raw = path.basename(decodeURIComponent(String(req.params.filename || '')));
+  if (!raw || raw.includes('..') || raw.includes('/') || raw.includes('\\')) {
+    return res.status(400).json({ success: false, message: 'Invalid filename' });
+  }
+  const ext = path.extname(raw).toLowerCase();
+  const mime = PUBLIC_SOCIAL_MEDIA_MIME[ext];
+  if (!mime) {
+    return res.status(415).json({ success: false, message: 'Unsupported media type' });
+  }
+  const fullPath = path.resolve(UPLOAD_DIR, raw);
+  if (!fullPath.startsWith(path.resolve(UPLOAD_DIR)) || !fs.existsSync(fullPath)) {
+    return res.status(404).json({ success: false, message: 'Media not found' });
+  }
+  res.setHeader('Content-Type', mime);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  return res.sendFile(fullPath);
+};
+app.get('/api/social-calendar/media/:filename', servePublicSocialMedia);
+app.get('/api/social-posts/media/:filename', servePublicSocialMedia);
+
 app.use('/api', authenticateUser);
 app.get('/api/events', sseHandler);
 app.get('/api/realtime', sseHandler);
@@ -435,6 +572,11 @@ app.use('/api/project-stages', projectStageRoutes);
 app.use('/api', hrRoutes);
 app.use('/api/accounts', accountsRoutes);
 app.use('/api/team-chat', teamChatRoutes);
+app.use('/api/tasks', taskWorkflowRoutes);
+app.use('/api/social-posts', socialCalendarRoutes);
+app.use('/api/social-calendar', socialCalendarRoutes);
+app.use('/api/monthly-reports', monthlyReportRoutes);
+app.use('/api/audit-logs', auditLogRoutes);
 app.use('/api', workspaceRoutes);
 
 // Fallback error and 404 handlers (JSON only)
@@ -460,6 +602,7 @@ export const startServer = async () => {
     await backfillMissingBranches();
     await backfillIdReferences();
     await encryptLegacyClientCredentials();
+    startBackgroundSchedulers();
     const server = app.listen(PORT, () => {
       console.log(`[Server] Aedentek CRM Backend running on http://localhost:${PORT}`);
       console.log(`[Server] API Health check available at http://localhost:${PORT}/api/health`);

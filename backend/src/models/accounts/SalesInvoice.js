@@ -13,8 +13,8 @@ const salesInvoiceSchema = new mongoose.Schema({
   invoiceNumber: { type: String, required: true, unique: true, index: true },
   inwardType: {
     type: String,
-    enum: ['Normal', 'Client', 'Employee'],
     default: 'Normal',
+    trim: true,
     index: true
   },
   customer: { type: String, required: true, index: true },

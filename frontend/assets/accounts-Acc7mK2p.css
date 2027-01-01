@@ -1309,6 +1309,81 @@
   background: #f8fafc;
 }
 
+/* Expense Types Master — Multi-value List Name Builder & Pill List */
+.acct-name-chips-cell {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.acct-name-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  color: var(--primary-ink, var(--primary));
+  border: 1px solid color-mix(in srgb, var(--primary) 26%, transparent);
+}
+
+.acct-name-chip__x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 0;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  color: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.acct-name-chip__x:hover {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+}
+
+.acct-name-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.acct-name-builder__row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.acct-name-builder__row .input {
+  flex: 1 1 auto;
+}
+
+.acct-name-builder__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--line-2, rgba(20, 26, 38, 0.16));
+  background: var(--card-2, #f2f4f7);
+  min-height: 44px;
+  align-items: center;
+}
+
+.acct-counterparty-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .acct-pdf-summary-item {
   display: flex;
   align-items: baseline;

@@ -8,6 +8,8 @@
 
   var CACHE_KEY = 'tessly:activeBranch';
   var LOGO_CACHE_KEY = 'tessly:active-branch-logo';
+  var OPTS_CACHE_KEY = 'tessly:branchOptionsCache:v1';
+  var _inflightRefresh = null;
   var state = {
     activeBranch: 'All Branches',
     branches: [],
@@ -290,36 +292,70 @@
     }
   }
 
+  function currentTokSig() {
+    try {
+      var t = sessionStorage.getItem('tessly:jwt') || sessionStorage.getItem('tessly:authKey') || sessionStorage.getItem('tessly:token') || '';
+      return t ? t.slice(-16) : '';
+    } catch (e) { return ''; }
+  }
+
+  function applyOptionsPayload(json) {
+    state.branches = Array.isArray(json.data) ? json.data : [];
+    state.branchItems = Array.isArray(json.branchItems) ? json.branchItems : [];
+    syncBranchMaps(state.branchItems);
+    state.defaultBranch = json.defaultBranch || state.branches[0] || '';
+    state.defaultBranchId = json.defaultBranchId || (state.nameToId[String(state.defaultBranch || '').toLowerCase()] || '');
+    state.userBranchIds = Array.isArray(json.userBranchIds) ? json.userBranchIds : [];
+    state.loaded = true;
+  }
+
+  try {
+    var sig0 = currentTokSig();
+    if (sig0) {
+      var rawOpts = sessionStorage.getItem(OPTS_CACHE_KEY);
+      var parsedOpts = rawOpts ? JSON.parse(rawOpts) : null;
+      if (parsedOpts && parsedOpts.sig === sig0 && parsedOpts.payload && Array.isArray(parsedOpts.payload.data)) {
+        applyOptionsPayload(parsedOpts.payload);
+      }
+    }
+  } catch (e) {}
+
   async function refresh(force) {
     if (state.loaded && !force) return snapshot();
+    if (_inflightRefresh && !force) return _inflightRefresh;
     var headers = authHeaders();
     if (!headers.Authorization) return snapshot();
-    try {
-      var res = await fetch('/api/hr/branches/options', { cache: 'no-store', headers: headers });
-      if (!res.ok) return snapshot();
-      var json = await res.json();
-      if (json && json.success) {
-        state.branches = Array.isArray(json.data) ? json.data : [];
-        state.branchItems = Array.isArray(json.branchItems) ? json.branchItems : [];
-        syncBranchMaps(state.branchItems);
-        state.defaultBranch = json.defaultBranch || state.branches[0] || '';
-        state.defaultBranchId = json.defaultBranchId || (state.nameToId[String(state.defaultBranch || '').toLowerCase()] || '');
-        state.userBranchIds = Array.isArray(json.userBranchIds) ? json.userBranchIds : [];
-        state.loaded = true;
-        var avail = scopedBranches(state.branches);
-        if (!hasAllBranchesAccess()) {
-          if (!state.activeBranch || state.activeBranch === 'All Branches' || !avail.includes(state.activeBranch)) {
-            state.activeBranch = avail[0] || state.defaultBranch;
+    _inflightRefresh = (async function () {
+      try {
+        var res = await fetch('/api/hr/branches/options', { cache: 'no-store', headers: headers });
+        if (!res.ok) return snapshot();
+        var json = await res.json();
+        if (json && json.success) {
+          applyOptionsPayload(json);
+          try {
+            var sig = currentTokSig();
+            if (sig) sessionStorage.setItem(OPTS_CACHE_KEY, JSON.stringify({ sig: sig, ts: Date.now(), payload: json }));
+          } catch (e) {}
+          var avail = scopedBranches(state.branches);
+          if (!hasAllBranchesAccess()) {
+            if (!state.activeBranch || state.activeBranch === 'All Branches' || !avail.includes(state.activeBranch)) {
+              state.activeBranch = avail[0] || state.defaultBranch;
+              try { localStorage.setItem(CACHE_KEY, state.activeBranch); } catch (e) {}
+            }
+          } else if (state.activeBranch !== 'All Branches' && state.branches.length > 0 && !state.branches.includes(state.activeBranch)) {
+            state.activeBranch = 'All Branches';
             try { localStorage.setItem(CACHE_KEY, state.activeBranch); } catch (e) {}
           }
-        } else if (state.activeBranch !== 'All Branches' && state.branches.length > 0 && !state.branches.includes(state.activeBranch)) {
-          state.activeBranch = 'All Branches';
-          try { localStorage.setItem(CACHE_KEY, state.activeBranch); } catch (e) {}
+          emit();
         }
-        emit();
-      }
-    } catch (e) {}
-    return snapshot();
+      } catch (e) {}
+      return snapshot();
+    })();
+    try {
+      return await _inflightRefresh;
+    } finally {
+      _inflightRefresh = null;
+    }
   }
 
   function validate(branch, opts) {

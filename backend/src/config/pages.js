@@ -8,8 +8,10 @@ export const PAGE_CATALOG = [
     pages: [
       { path: '/today', label: 'Dashboard', desc: 'Main daily workspace overview', readOnly: true, ownScopable: true },
       { path: '/clients', label: 'Clients', desc: 'Client directory, profiles & onboarding', ownScopable: true },
+      { path: '/tasks', label: 'Tasks & Workflow', desc: 'Client tasks, assignments, deliverables, reviews & revisions', ownScopable: true },
       { path: '/projects', label: 'Projects', desc: 'Client project timelines & milestones', ownScopable: true },
-      { path: '/deals', label: 'Deals', desc: 'Sales pipeline board & Q4 forecast', ownScopable: true }
+      { path: '/deals', label: 'Deals', desc: 'Sales pipeline board & Q4 forecast', ownScopable: true },
+      { path: '/reports', label: 'Monthly Reports', desc: 'Client monthly & review report file repository' }
     ]
   },
   {
@@ -17,6 +19,7 @@ export const PAGE_CATALOG = [
     pages: [
       { path: '/inbox', label: 'Inbox', desc: 'Client messages & threads', ownScopable: true },
       { path: '/team-chat', label: 'Team Chat', desc: 'Internal Cliq-style channels, direct messages & mentions' },
+      { path: '/social-calendar', label: 'Social Calendar', desc: 'Client social media schedule, approvals & auto-publishing' },
       { path: '/calendar', label: 'Calendar', desc: 'Tasks, calls & schedule', ownScopable: true },
       { path: '/outreach', label: 'Outreach', desc: 'Email sequences & templates', ownScopable: true }
     ]
@@ -40,6 +43,7 @@ export const PAGE_CATALOG = [
       { path: '/hr/staff', label: 'Employees', desc: 'Employee directory & onboarding' },
       { path: '/hr/offer-letters', label: 'Offer Letters', desc: 'Issue & manage candidate offer letters' },
       { path: '/hr/attendance', label: 'Attendance', desc: 'Daily attendance & biometric logs' },
+      { path: '/hr/daily-reports', label: 'Daily Reports', desc: 'Employee check-in/out & daily work logs', ownScopable: true },
       { path: '/hr/leave', label: 'Leave Requests', desc: 'Leave applications & approvals' },
       { path: '/hr/salary', label: 'Salary Structures', desc: 'Employee compensation templates' },
       { path: '/hr/advances', label: 'Salary Advances', desc: 'Advance requests & EMI recovery' },
@@ -53,6 +57,7 @@ export const PAGE_CATALOG = [
       { path: '/clients/service-types', label: 'Service Types', desc: 'Client credential service types', sharedMaster: true },
       { path: '/clients/project-stages', label: 'Project Stages', desc: 'Project milestone stages', sharedMaster: true },
       { path: '/accounts/expense-categories', label: 'Expense Categories', desc: 'Accounts expense heads', sharedMaster: true },
+      { path: '/accounts/expense-types', label: 'Expense Types', desc: 'Custom expense types & preset name lists', sharedMaster: true },
       { path: '/accounts/asset-categories', label: 'Asset Categories', desc: 'Fixed asset categories', sharedMaster: true },
       { path: '/hr/leave-types', label: 'Leave Types', desc: 'Paid / unpaid leave quotas', sharedMaster: true },
       { path: '/hr/branches', label: 'Branches', desc: 'Company office locations', sharedMaster: true },
@@ -68,6 +73,7 @@ export const PAGE_CATALOG = [
       { path: '/hr/logins', label: 'Login Accounts', desc: 'Manage portal logins, roles, branch access & passwords', ownScopable: true },
       { path: '/library', label: 'Playbooks', desc: 'Sales playbooks & SOPs' },
       { path: '/settings', label: 'Admin Settings', desc: 'Platform settings, SMTP, Razorpay & theme', adminOnly: true },
+      { path: '/audit-log', label: 'Audit Log', desc: 'Security, login, task & role activity history', adminOnly: true },
       { path: '/profile', label: 'Profile', desc: 'Personal profile settings' },
       { path: '/support', label: 'Support', desc: 'Help center & documentation' }
     ]
@@ -77,12 +83,13 @@ export const PAGE_CATALOG = [
 export const ALL_CATALOG_PATHS = PAGE_CATALOG.flatMap((g) => g.pages.map((p) => p.path));
 export const CATALOG_PATH_SET = new Set(ALL_CATALOG_PATHS);
 
-export const ADMIN_ONLY_PAGES = new Set(['/settings', '/hr/roles']);
+export const ADMIN_ONLY_PAGES = new Set(['/settings', '/hr/roles', '/audit-log']);
 export const READ_ONLY_PAGES = new Set(['/today']);
 export const SHARED_MASTER_PAGES = new Set([
   '/clients/service-types',
   '/clients/project-stages',
   '/accounts/expense-categories',
+  '/accounts/expense-types',
   '/accounts/asset-categories',
   '/hr/leave-types',
   '/hr/branches',
@@ -92,16 +99,18 @@ export const SHARED_MASTER_PAGES = new Set([
 export const OWN_SCOPABLE_PAGES = new Set([
   '/today',
   '/clients',
+  '/tasks',
   '/projects',
   '/deals',
   '/inbox',
   '/calendar',
   '/outreach',
+  '/hr/daily-reports',
   '/hr/logins'
 ]);
 
 export const HR_SUB_PAGES = [
-  '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/leave',
+  '/hr/staff', '/hr/offer-letters', '/hr/attendance', '/hr/daily-reports', '/hr/leave',
   '/hr/salary', '/hr/advances', '/hr/adjustments', '/hr/payroll'
 ];
 

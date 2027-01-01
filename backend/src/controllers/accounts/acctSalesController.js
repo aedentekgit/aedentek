@@ -122,8 +122,9 @@ export const getAllSales = async (req, res, next) => {
     }
     const query = {};
     if (status && status !== 'All') query.status = status;
-    if (inwardType && VALID_ENTRY_TYPES.includes(inwardType)) {
-      query.inwardType = inwardType === 'Normal' ? { $in: ['Normal', null, ''] } : inwardType;
+    if (inwardType && String(inwardType).trim() && inwardType !== 'All') {
+      const cleanType = normalizeEntryType(inwardType);
+      query.inwardType = cleanType === 'Normal' ? { $in: ['Normal', null, ''] } : cleanType;
     }
     const catFilter = buildCategoryQueryFilter({ categoryId, category });
     if (catFilter) {
