@@ -4956,15 +4956,64 @@ html body td.tl-act-cell > *{display:flex!important;align-items:center;justify-c
 html body td.tl-act-cell .tl-act-slots{justify-content:center}
 html body table.table.table.table th.tl-act-th.tl-act-th,html body table.table.table.table td.tl-act-cell.tl-act-cell,html body table th.tl-act-th.tl-act-th,html body table td.tl-act-cell.tl-act-cell{padding-left:12px!important;padding-right:12px!important;width:1%!important;min-width:0!important;max-width:none!important;text-align:center!important}
 
-/* Row-limited tables: header stays pinned while the rows scroll */
-.table-wrap[data-row-limit]{scrollbar-width:thin}
-.table-wrap[data-row-limit] thead th{position:sticky;top:0;z-index:3}
+/* Global Fixed Header + 10-Row Inner Scroll Container (applies across all list tables) */
+.table-wrap[data-row-limit="10"] {
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.table-wrap[data-row-limit="10"]::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.table-wrap[data-row-limit="10"]::-webkit-scrollbar-thumb {
+  background: var(--line-2, rgba(20, 28, 45, 0.22));
+  border-radius: 999px;
+}
+.table-wrap:not(.acct-lines):not(.ivb-table-wrap) > table:not(.printable-invoice-sheet):not(.inv-sheet):not(.inv-lines) {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+.table-wrap[data-row-limit] > table > thead,
+html body .inex-split .table-wrap > table > thead {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 12 !important;
+  box-shadow: 0 3px 10px -4px rgba(18, 20, 23, 0.22);
+}
+.table-wrap[data-row-limit] > table > thead th,
+html body .inex-split .table-wrap > table > thead th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 12 !important;
+}
 
-/* Inward & Expenses: each register shows 5 rows, then scrolls inside its own container */
-html body .inex-split .table-wrap{max-height:408px;overflow-y:auto!important;overflow-x:auto;scrollbar-width:thin;overscroll-behavior:contain}
-html body .inex-split .table-wrap thead th{position:sticky;top:0;z-index:2;background:var(--card-2)!important}
-html body .inex-split .table-wrap::-webkit-scrollbar{width:8px;height:8px}
-html body .inex-split .table-wrap::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:999px}
+/* Inward & Expenses: side-by-side registers show up to 10 rows then scroll inside their container */
+html body .inex-split .table-wrap { max-height: 540px; overflow-y: auto !important; overflow-x: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+html body .inex-split .table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+html body .inex-split .table-wrap::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 999px; }
+
+@media (max-width: 760px) {
+  .table-wrap[data-row-limit="10"]:has(> table[data-rt="cards"]) {
+    max-height: none !important;
+    overflow-y: visible !important;
+  }
+}
+@media print {
+  .table-wrap[data-row-limit],
+  html body .inex-split .table-wrap {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .table-wrap[data-row-limit] > table > thead,
+  .table-wrap[data-row-limit] > table > thead th,
+  html body .inex-split .table-wrap > table > thead,
+  html body .inex-split .table-wrap > table > thead th {
+    position: static !important;
+    box-shadow: none !important;
+  }
+}
 
 /* Accounts preview boxes (collection summary etc.): full-width header band, even rows */
 html body .acct-preview{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;gap:0}

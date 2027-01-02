@@ -9,6 +9,8 @@
  */
 import JournalEntry from '../models/accounts/JournalEntry.js';
 import SalesInvoice from '../models/accounts/SalesInvoice.js';
+import Expense from '../models/accounts/Expense.js';
+import CreditNote from '../models/accounts/CreditNote.js';
 import StockInward from '../models/accounts/StockInward.js';
 import Client from '../models/Client.js';
 import Staff from '../models/Staff.js';
@@ -595,6 +597,217 @@ export const computeOverallProfitAndLoss = async ({ from = '', to = '', branch =
   }
 
   return buildProfitAndLoss([{ lines: scopedLines }], { cogs });
+};
+
+const groupBreakdown = (items, keyFn, amountFn, totalAmount) => {
+  const buckets = new Map();
+  for (const item of items) {
+    const key = keyFn(item);
+    const amt = round2(amountFn(item));
+    const cur = buckets.get(key) || { name: key, count: 0, amount: 0 };
+    cur.count += 1;
+    cur.amount = round2(cur.amount + amt);
+    buckets.set(key, cur);
+  }
+  return Array.from(buckets.values())
+    .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name))
+    .map((r) => ({
+      ...r,
+      sharePct: totalAmount > 0 ? round2((r.amount / totalAmount) * 100) : 0
+    }));
+};
+
+/**
+ * Full Profit & Loss analytics for /accounts/reports/profit-loss:
+ * preserves the exact double-entry Ledger P&L contract while adding margin ratios,
+ * category/type breakdowns, and chronological monthly P&L rows.
+ */
+export const computeDetailedProfitAndLoss = async ({ from = '', to = '', branch = '', user = null } = {}) => {
+  const basePnl = await computeOverallProfitAndLoss({ from, to, branch, user });
+  if (!basePnl) return null;
+
+  const scopeCheck = branchScopeMongoFilter(user, branch, { includeAllBranchesDocs: true });
+  const effFrom = String(from || '').trim();
+  const effTo = String(to || '').trim();
+  const inBranchScope = (doc) =>
+    matchesBranch(doc?.branch, branch) && (!user || canUserAccessBranch(user, doc?.branch));
+  const inDateRange = (val) => {
+    const d = String(val || '').slice(0, 10);
+    if (!effFrom && !effTo) return true;
+    if (!d) return false;
+    return (!effFrom || d >= effFrom) && (!effTo || d <= effTo);
+  };
+
+  const jeMatch = {};
+  if (effFrom || effTo) {
+    jeMatch.date = {};
+    if (effFrom) jeMatch.date.$gte = effFrom;
+    if (effTo) jeMatch.date.$lte = effTo;
+  }
+  if (scopeCheck.filter) jeMatch.branch = scopeCheck.filter;
+
+  const invMatch = scopeCheck.filter ? { branch: scopeCheck.filter } : {};
+  const expMatch = scopeCheck.filter ? { branch: scopeCheck.filter } : {};
+  const cnMatch = scopeCheck.filter ? { branch: scopeCheck.filter } : {};
+
+  const [journalDocs, invoiceDocs, expenseDocs, creditDocs] = await Promise.all([
+    JournalEntry.find(jeMatch).select('date branch lines').lean(),
+    SalesInvoice.find(invMatch).select('invoiceDate category inwardType grandTotal paidAmount outstandingAmount branch status').lean(),
+    Expense.find(expMatch).select('date category expenseType amount branch').lean(),
+    CreditNote.find(cnMatch).select('creditDate date issueDate createdAt totalCredit branch status').lean()
+  ]);
+
+  const invoices = invoiceDocs
+    .filter((i) => i.status !== 'Cancelled' && i.status !== 'Draft')
+    .filter(inBranchScope)
+    .filter((i) => inDateRange(i.invoiceDate));
+  const expenses = expenseDocs.filter(inBranchScope).filter((e) => inDateRange(e.date));
+  const credits = creditDocs
+    .filter((c) => c.status !== 'Cancelled' && c.status !== 'Draft')
+    .filter(inBranchScope)
+    .filter((c) => {
+      const dt = c.creditDate || c.date || c.issueDate || (c.createdAt ? new Date(c.createdAt).toISOString().slice(0, 10) : '');
+      return inDateRange(dt);
+    });
+
+  const inwardTotal = round2(invoices.reduce((s, i) => s + (Number(i.grandTotal) || 0), 0));
+  const collectedTotal = round2(invoices.reduce((s, i) => s + (Number(i.paidAmount) || 0), 0));
+  const outstandingTotal = round2(invoices.reduce((s, i) => s + (Number(i.outstandingAmount) || 0), 0));
+  const creditsTotal = round2(credits.reduce((s, c) => s + (Number(c.totalCredit) || 0), 0));
+  const netOperationalInward = round2(inwardTotal - creditsTotal);
+  const expenseTotal = round2(expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0));
+  const netOperationalProfit = round2(netOperationalInward - expenseTotal);
+
+  // Build chronological monthly P&L merging Ledger accounts & Operational Inward/Expense
+  const monthlyMap = new Map();
+  const ensureMonth = (ym) => {
+    const key = ym || 'Undated';
+    if (!monthlyMap.has(key)) {
+      monthlyMap.set(key, {
+        month: key,
+        ledgerRevenue: 0,
+        ledgerReturns: 0,
+        ledgerCogs: 0,
+        ledgerExpenses: 0,
+        inward: 0,
+        credits: 0,
+        expenses: 0,
+        inwardCount: 0,
+        expenseCount: 0
+      });
+    }
+    return monthlyMap.get(key);
+  };
+
+  for (const je of journalDocs) {
+    if (!inBranchScope(je) || !inDateRange(je.date)) continue;
+    const ym = /^\d{4}-\d{2}/.test(String(je.date || '')) ? String(je.date).slice(0, 7) : 'Undated';
+    const bucket = ensureMonth(ym);
+    for (const l of je.lines || []) {
+      const code = String(l.accountCode || '').trim();
+      const acc = resolveEngineAccount(code);
+      if (!acc) continue;
+      const d = Number(l.debit) || 0;
+      const c = Number(l.credit) || 0;
+      if (acc.type === 'Revenue') bucket.ledgerRevenue = round2(bucket.ledgerRevenue + c - d);
+      else if (acc.type === 'Contra Revenue') bucket.ledgerReturns = round2(bucket.ledgerReturns + d - c);
+      else if (acc.type === 'COGS') bucket.ledgerCogs = round2(bucket.ledgerCogs + d - c);
+      else if (acc.type === 'Expense') bucket.ledgerExpenses = round2(bucket.ledgerExpenses + d - c);
+    }
+  }
+  for (const inv of invoices) {
+    const ym = /^\d{4}-\d{2}/.test(String(inv.invoiceDate || '')) ? String(inv.invoiceDate).slice(0, 7) : 'Undated';
+    const bucket = ensureMonth(ym);
+    bucket.inward = round2(bucket.inward + (Number(inv.grandTotal) || 0));
+    bucket.inwardCount += 1;
+  }
+  for (const cn of credits) {
+    const dt = String(cn.creditDate || cn.date || cn.issueDate || (cn.createdAt ? new Date(cn.createdAt).toISOString().slice(0, 10) : ''));
+    const ym = /^\d{4}-\d{2}/.test(dt) ? dt.slice(0, 7) : 'Undated';
+    const bucket = ensureMonth(ym);
+    bucket.credits = round2(bucket.credits + (Number(cn.totalCredit) || 0));
+  }
+  for (const exp of expenses) {
+    const ym = /^\d{4}-\d{2}/.test(String(exp.date || '')) ? String(exp.date).slice(0, 7) : 'Undated';
+    const bucket = ensureMonth(ym);
+    bucket.expenses = round2(bucket.expenses + (Number(exp.amount) || 0));
+    bucket.expenseCount += 1;
+  }
+
+  const monthly = Array.from(monthlyMap.values())
+    .sort((a, b) => {
+      if (a.month === 'Undated') return 1;
+      if (b.month === 'Undated') return -1;
+      return a.month.localeCompare(b.month);
+    })
+    .map((m) => {
+      const ledgerNetRev = round2(m.ledgerRevenue - m.ledgerReturns);
+      const ledgerNetProfit = round2(ledgerNetRev - m.ledgerCogs - m.ledgerExpenses);
+      const opNetInward = round2(m.inward - m.credits);
+      const operationalNet = round2(opNetInward - m.expenses);
+      return {
+        month: m.month,
+        ledgerRevenue: ledgerNetRev,
+        ledgerCogs: m.ledgerCogs,
+        ledgerExpenses: m.ledgerExpenses,
+        ledgerNetProfit,
+        inward: m.inward,
+        credits: m.credits,
+        expenses: m.expenses,
+        operationalNet,
+        inwardCount: m.inwardCount,
+        expenseCount: m.expenseCount,
+        marginPct: ledgerNetRev > 0 ? round2((ledgerNetProfit / ledgerNetRev) * 100) : 0
+      };
+    });
+
+  const netRev = basePnl.revenue?.net || 0;
+  return {
+    ...basePnl,
+    ratios: {
+      grossMarginPct: netRev > 0 ? round2((basePnl.grossProfit / netRev) * 100) : 0,
+      netMarginPct: netRev > 0 ? round2((basePnl.netProfit / netRev) * 100) : 0,
+      expenseRatioPct: netRev > 0 ? round2(((basePnl.opex?.total || 0) / netRev) * 100) : 0
+    },
+    operational: {
+      inwardTotal,
+      inwardCount: invoices.length,
+      collectedTotal,
+      outstandingTotal,
+      creditsTotal,
+      creditsCount: credits.length,
+      netOperationalInward,
+      expenseTotal,
+      expenseCount: expenses.length,
+      netOperationalProfit,
+      operationalMarginPct: netOperationalInward > 0 ? round2((netOperationalProfit / netOperationalInward) * 100) : 0
+    },
+    revenueByCategory: groupBreakdown(
+      invoices,
+      (i) => String(i.category || 'Uncategorized').trim() || 'Uncategorized',
+      (i) => i.grandTotal,
+      inwardTotal
+    ),
+    revenueByType: groupBreakdown(
+      invoices,
+      (i) => normalizeEntryType(i.inwardType),
+      (i) => i.grandTotal,
+      inwardTotal
+    ),
+    expenseByCategory: groupBreakdown(
+      expenses,
+      (e) => String(e.category || 'Uncategorized').trim() || 'Uncategorized',
+      (e) => e.amount,
+      expenseTotal
+    ),
+    expenseByType: groupBreakdown(
+      expenses,
+      (e) => normalizeEntryType(e.expenseType),
+      (e) => e.amount,
+      expenseTotal
+    ),
+    monthly
+  };
 };
 
 // ---------------------------------------------------------------------

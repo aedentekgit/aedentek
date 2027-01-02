@@ -247,7 +247,7 @@
     'finance/settings': 'bank', 'finance/templates': 'template',
     'accounts/dashboard': 'grid', 'accounts/sales': 'arrowIn', 'accounts/expenses': 'arrowOut',
     'accounts/inward-expenses': 'swap', 'accounts/emi': 'calendar', 'accounts/credit-notes': 'note',
-    'accounts/assets': 'box', 'accounts/adjustment-entry': 'sliders', 'accounts/reports': 'chart',
+    'accounts/assets': 'box', 'accounts/adjustment-entry': 'sliders', 'accounts/profit-loss': 'trend', 'accounts/reports': 'chart',
     'hr/staff': 'users', 'hr/offer-letters': 'mail', 'hr/attendance': 'check', 'hr/daily-reports': 'pen', 'hr/leave': 'plane',
     'tasks': 'check', 'social-calendar': 'calendar', 'reports': 'box', 'audit-log': 'shield',
     'hr/salary': 'wallet', 'hr/advances': 'coins', 'hr/adjustments': 'pen', 'hr/payroll': 'payslip',

@@ -2201,14 +2201,64 @@
   applyCurrency(document.body);
 
   // ---------------------------------------------------------------------
-  // Paginated tables expand naturally to show all rows on the page
-  // (e.g., 10 / 25 / 50 / 100 per page) without internal vertical scrolling.
+  // Global 10-row list scroll cap + fixed sticky table header helper.
+  // Keeps page layout static and scrolls inside .table-wrap whenever >10 rows exist.
   // ---------------------------------------------------------------------
-  document.querySelectorAll('.table-wrap[data-row-limit]').forEach((wrap) => {
-    wrap.style.maxHeight = '';
-    wrap.style.overflowY = '';
-    delete wrap.dataset.rowLimit;
-  });
+  window.__tlApplyTableRowLimit = function applyTableRowLimit(table) {
+    if (!table || !table.tHead || !table.tBodies || !table.tBodies.length) return;
+    var wrap = table.closest('.table-wrap');
+    if (!wrap) return;
+
+    var skip = (
+      table.hasAttribute('data-tl-no-rowlimit') ||
+      getComputedStyle(table.tHead).display === 'none' ||
+      table.matches('.printable-invoice-sheet, .inv-sheet, .inv-lines') ||
+      Boolean(table.closest('.printable-invoice-sheet, #printable-accounts-doc, .acct-pdf-sheet, .spec-sheet, .ol-doc, .ol-preview-pane, .inv-sheet, .inv-preview-card, .acct-lines, .ivb-table-wrap, .acct-view-table'))
+    );
+    if (skip) {
+      wrap.style.maxHeight = '';
+      wrap.style.overflowY = '';
+      wrap.removeAttribute('data-row-limit');
+      return;
+    }
+
+    if (!wrap.hasAttribute('tabindex')) wrap.setAttribute('tabindex', '0');
+    if (!wrap.hasAttribute('role')) wrap.setAttribute('role', 'region');
+    if (!wrap.hasAttribute('aria-label') && !wrap.hasAttribute('aria-labelledby')) {
+      var card = wrap.closest('.card');
+      var ttlEl = card ? card.querySelector('.card__title, .card__head h2, .card__head h3') : null;
+      var lbl = ttlEl ? String(ttlEl.textContent || '').trim() : 'Data table';
+      if (lbl) wrap.setAttribute('aria-label', lbl);
+    }
+
+    var tbody = table.tBodies[0];
+    var visibleRows = [];
+    for (var i = 0; i < tbody.rows.length; i++) {
+      var tr = tbody.rows[i];
+      if (tr.hasAttribute('data-tl-row-hide') || tr.classList.contains('cd-empty-row')) continue;
+      if (getComputedStyle(tr).display === 'none') continue;
+      visibleRows.push(tr);
+    }
+
+    var MAX_VISIBLE_ROWS = 10;
+    if (visibleRows.length <= MAX_VISIBLE_ROWS) {
+      wrap.style.maxHeight = '';
+      wrap.style.overflowY = '';
+      wrap.removeAttribute('data-row-limit');
+      return;
+    }
+
+    var headH = table.tHead.getBoundingClientRect().height || 42;
+    var footH = table.tFoot ? table.tFoot.getBoundingClientRect().height : 0;
+    var rowsH = 0;
+    for (var r = 0; r < MAX_VISIBLE_ROWS; r++) {
+      rowsH += visibleRows[r].getBoundingClientRect().height || 48;
+    }
+    var targetMax = Math.ceil(headH + rowsH + footH + 2);
+    wrap.setAttribute('data-row-limit', '10');
+    wrap.style.maxHeight = targetMax + 'px';
+    wrap.style.overflowY = 'auto';
+  };
 
   // ---------------------------------------------------------------------
   // GLOBAL AUTO-REFRESH & NAVIGATION SHIELD
@@ -3267,6 +3317,7 @@
 
     syncTableBar(table, st, dataRows.length, shownCount, activeFilterEntries);
     syncEmptyFilterNote(table, st, dataRows.length, shownCount, activeFilterEntries.length > 0);
+    if (typeof window.__tlApplyTableRowLimit === 'function') window.__tlApplyTableRowLimit(table);
     if (typeof window.__responsiveSweep === 'function' && !st._sweepQueued) {
       st._sweepQueued = true;
       requestAnimationFrame(function () {
@@ -3658,8 +3709,10 @@
     var tables = document.querySelectorAll('.table-wrap > table');
     for (var i = 0; i < tables.length; i++) {
       var tbl = tables[i];
+      if (typeof window.__tlApplyTableRowLimit === 'function') window.__tlApplyTableRowLimit(tbl);
       if (isSkippedTable(tbl)) continue;
       applyVisibilityAndFilters(tbl);
+      if (typeof window.__tlApplyTableRowLimit === 'function') window.__tlApplyTableRowLimit(tbl);
     }
   }
 
@@ -3683,6 +3736,7 @@
   function start() {
     sweepTables();
     if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', scheduleSweep, { passive: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

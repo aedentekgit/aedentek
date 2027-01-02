@@ -14,7 +14,7 @@ import {
   CHART_OF_ACCOUNTS, loadLedger, buildTrialBalance, buildProfitAndLoss,
   buildBalanceSheet, buildGeneralLedgerBook, buildMonthlyTrends,
   getBillingMonthCycleRange, aggregateByAccount, netBalance, round2,
-  computeCogsFromInvoices, computeOverallProfitAndLoss
+  computeCogsFromInvoices, computeOverallProfitAndLoss, computeDetailedProfitAndLoss
 } from '../../utils/accountsEngine.js';
 import { canUserAccessBranch, branchScopeMongoFilter, denyBranchAccess, matchesBranch } from '../../utils/branchHelper.js';
 
@@ -254,7 +254,7 @@ export const getProfitAndLoss = async (req, res, next) => {
     if (scopeCheck.unauthorized) {
       return denyBranchAccess(res, req, branch, 'profit and loss report');
     }
-    const report = await computeOverallProfitAndLoss({ from: effFrom, to: effTo, branch, user: req.user });
+    const report = await computeDetailedProfitAndLoss({ from: effFrom, to: effTo, branch, user: req.user });
     return res.status(200).json({
       success: true,
       message: 'Profit and loss retrieved successfully',

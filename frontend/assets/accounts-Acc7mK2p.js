@@ -449,6 +449,7 @@ const ACCOUNT_MODULES = [
   { id: 'assets', label: 'Asset Records', href: '/accounts/assets', icon: 'building' },
   { id: 'asset-categories', label: 'Asset Categories', href: '/accounts/asset-categories', icon: 'library' },
   { id: 'adjustment-entry', label: 'Adjustment Entry', href: '/accounts/adjustment-entry', icon: 'note' },
+  { id: 'profit-loss', label: 'Profit & Loss', href: '/accounts/profit-loss', icon: 'finance' },
   { id: 'reports', label: 'Financial Reports', href: '/accounts/reports', icon: 'reports' }
 ];
 
@@ -492,6 +493,10 @@ const ACCOUNT_PAGES = {
   'adjustment-entry': {
     title: 'Adjustment Entry',
     sub: 'Manual double-entry vouchers for anything the operational modules cannot post.'
+  },
+  'profit-loss': {
+    title: 'Profit & Loss',
+    sub: 'Income, operating expenses, gross margin and net profit statement.'
   },
   reports: {
     title: 'Financial Reports',
@@ -6502,80 +6507,389 @@ function BalanceSheetReport() {
   });
 }
 
+function downloadProfitLossCsv(filename, headers, rows) {
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function ProfitLossReport() {
-  const { branchParam: gBranch } = useGlobalBranch();
+  const { branchParam: gBranch, activeBranch } = useGlobalBranch();
   const globalRange = useDateRange();
+  const [view, setView] = useState('statement');
+  const [query, setQuery] = useState('');
   const plParams = [
     globalRange.from ? `from=${encodeURIComponent(globalRange.from)}` : '',
     globalRange.to ? `to=${encodeURIComponent(globalRange.to)}` : '',
     gBranch ? `branch=${encodeURIComponent(gBranch)}` : ''
   ].filter(Boolean).join('&');
-  const { data, loading, error } = useApi(`/api/accounts/reports/profit-loss${plParams ? `?${plParams}` : ''}`);
+  const { data, loading, error, reload } = useApi(`/api/accounts/reports/profit-loss${plParams ? `?${plParams}` : ''}`);
   const r = data || {};
   const revenue = r.revenue || {};
   const opex = r.opex || {};
+  const ratios = r.ratios || {};
+  const operational = r.operational || {};
+  const monthly = Array.isArray(r.monthly) ? r.monthly : [];
+  const revByCat = Array.isArray(r.revenueByCategory) ? r.revenueByCategory : [];
+  const expByCat = Array.isArray(r.expenseByCategory) ? r.expenseByCategory : [];
+  const revByType = Array.isArray(r.revenueByType) ? r.revenueByType : [];
+  const expByType = Array.isArray(r.expenseByType) ? r.expenseByType : [];
 
-  if (loading) return jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Building the profit and loss statement.' });
+  if (loading && !data) {
+    return jsx(EmptyState, { icon: 'clock', title: 'Loading…', text: 'Building the profit and loss statement.' });
+  }
   if (error) return jsx(AcctBanner, { children: error });
+
+  const totalCosts = Number(r.cogs || 0) + Number(opex.total || 0);
+  const opexTotal = Number(opex.total || 0);
+  const qLower = query.trim().toLowerCase();
+
+  const opexRows = (opex.byCategory || []).filter((row) =>
+    !qLower || `${row.code} ${row.name}`.toLowerCase().includes(qLower)
+  );
+  const monthlyRows = monthly.filter((row) =>
+    !qLower || `${row.month} ${row.month === 'Undated' ? 'Undated' : monthLabel(row.month)}`.toLowerCase().includes(qLower)
+  );
+  const revCatRows = revByCat.filter((row) => !qLower || String(row.name || '').toLowerCase().includes(qLower));
+  const expCatRows = expByCat.filter((row) => !qLower || String(row.name || '').toLowerCase().includes(qLower));
+
+  const exportCsv = () => {
+    const slug = (activeBranch || 'all-branches').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    if (view === 'monthly') {
+      downloadProfitLossCsv(
+        `profit-loss-monthly-${slug}.csv`,
+        ['Month', 'Inward', 'Expenses', 'Operational Net', 'Ledger Revenue', 'Ledger COGS', 'Ledger OPEX', 'Ledger Net Profit', 'Margin %'],
+        monthlyRows.map((m) => [
+          m.month === 'Undated' ? 'Undated' : monthLabel(m.month),
+          m.inward,
+          m.expenses,
+          m.operationalNet,
+          m.ledgerRevenue,
+          m.ledgerCogs,
+          m.ledgerExpenses,
+          m.ledgerNetProfit,
+          `${Number(m.marginPct || 0)}%`
+        ])
+      );
+    } else if (view === 'categories') {
+      downloadProfitLossCsv(
+        `profit-loss-categories-${slug}.csv`,
+        ['Side', 'Category', 'Records', 'Amount', 'Share %'],
+        [
+          ...revCatRows.map((c) => ['Income / Inward', c.name, c.count, c.amount, `${c.sharePct}%`]),
+          ...expCatRows.map((c) => ['Expense', c.name, c.count, c.amount, `${c.sharePct}%`])
+        ]
+      );
+    } else {
+      downloadProfitLossCsv(
+        `profit-loss-statement-${slug}.csv`,
+        ['Section', 'Line Item', 'Amount'],
+        [
+          ['Revenue', 'Inward / Sales Revenue (4000)', Number(revenue.pos || 0)],
+          ['Revenue', 'Membership Revenue (4100)', Number(revenue.membership || 0)],
+          ['Revenue', 'Personal Training Revenue (4200)', Number(revenue.personalTraining || 0)],
+          ['Revenue', 'Inward Returns & Credit Notes (4900)', -Number(revenue.returns || 0)],
+          ['Revenue', 'Gross Revenue', Number(revenue.gross || 0)],
+          ['Revenue', 'Net Revenue', Number(revenue.net || 0)],
+          ['Costs', 'Cost of Goods Sold (COGS)', Number(r.cogs || 0)],
+          ['Profit', 'Gross Profit', Number(r.grossProfit || 0)],
+          ['Costs', 'Operating Expenses (OPEX)', Number(opex.total || 0)],
+          ...opexRows.map((c) => ['OPEX Account', `${c.code} - ${c.name}`, Number(c.amount || 0)]),
+          ['Profit', 'Net Profit / (Loss)', Number(r.netProfit || 0)],
+          ['Operational', 'Operational Total Inward', Number(operational.inwardTotal || 0)],
+          ['Operational', 'Operational Credit Notes', -Number(operational.creditsTotal || 0)],
+          ['Operational', 'Operational Total Expenses', Number(operational.expenseTotal || 0)],
+          ['Operational', 'Operational Net Surplus / (Deficit)', Number(operational.netOperationalProfit || 0)]
+        ]
+      );
+    }
+    toast('Profit & Loss CSV exported', { icon: 'check' });
+  };
+
+  const viewTabs = [
+    { id: 'statement', label: 'Statement Summary' },
+    { id: 'monthly', label: `Monthly P&L (${monthly.length})` },
+    { id: 'categories', label: 'Category Breakdown' }
+  ];
 
   return jsxs('div', {
     className: 'acct-stack',
     children: [
-      jsxs('div', {
-        className: 'acct-grid acct-grid--2',
-        children: [
-          jsx(Card, {
-            title: 'Revenue',
-            sub: 'Income earned in the period.',
-            children: jsx('div', {
-              className: 'acct-report',
-              children: [
-                jsx(ReportRow, { label: 'Membership revenue', value: fmtINR(revenue.membership) }),
-                jsx(ReportRow, { label: 'Personal training revenue', value: fmtINR(revenue.personalTraining) }),
-                jsx(ReportRow, { label: 'Retail POS revenue', value: fmtINR(revenue.pos) }),
-                jsx(ReportRow, { label: 'Inward returns & credit notes', value: `− ${fmtINR(revenue.returns)}` }),
-                jsx(ReportRow, { label: 'Gross revenue', value: fmtINR(revenue.gross), strong: true }),
-                jsx(ReportRow, { label: 'Net revenue', value: fmtINR(revenue.net), tone: 'total', strong: true })
-              ]
-            })
-          }),
-          jsx(Card, {
-            title: 'Costs & profit',
-            sub: 'What it cost to run the business.',
-            children: jsx('div', {
-              className: 'acct-report',
-              children: [
-                jsx(ReportRow, { label: 'Cost of goods sold', value: `− ${fmtINR(r.cogs)}` }),
-                jsx(ReportRow, { label: 'Gross profit', value: fmtINR(r.grossProfit), strong: true }),
-                jsx(ReportRow, { label: 'Operating expenses', value: `− ${fmtINR(opex.total)}` }),
-                jsx(ReportRow, { label: 'Net profit', value: fmtINR(r.netProfit), tone: 'total', strong: true })
-              ]
-            })
-          })
+      jsx(KpiRow, {
+        items: [
+          {
+            label: 'Net revenue (Ledger)',
+            value: fmtINR(revenue.net),
+            foot: `Gross ${fmtINR(revenue.gross)} · Returns ${fmtINR(revenue.returns)}`,
+            tone: 'cobalt',
+            icon: 'receipt'
+          },
+          {
+            label: 'Total costs (COGS + OPEX)',
+            value: fmtINR(totalCosts),
+            foot: `OPEX ratio ${Number(ratios.expenseRatioPct || 0)}%`,
+            tone: 'slate',
+            icon: 'card'
+          },
+          {
+            label: 'Gross profit',
+            value: fmtINR(r.grossProfit),
+            foot: `Gross margin ${Number(ratios.grossMarginPct || 0)}%`,
+            tone: 'teal',
+            icon: 'finance'
+          },
+          {
+            label: Number(r.netProfit || 0) >= 0 ? 'Net profit' : 'Net loss',
+            value: fmtINR(r.netProfit),
+            foot: `Net margin ${Number(ratios.netMarginPct || 0)}%`,
+            tone: Number(r.netProfit || 0) >= 0 ? 'teal' : 'amber',
+            icon: 'finance'
+          }
         ]
       }),
       jsx(Card, {
-        title: 'Operating expenses by account',
-        sub: 'Every expense account that carried a debit in the period.',
         flush: true,
-        children: jsx(AcctTable, {
-          head: ['Code', 'Account', 'Amount'],
-          rows: opex.byCategory || [],
-          emptyIcon: 'card',
-          emptyTitle: 'No operating expenses',
-          emptyText: 'Nothing was posted to an expense account in this period.',
-          renderRow: (row) =>
-            jsx('tr', {
-              'data-row': '',
-              key: row.code,
+        children: jsxs('div', {
+          className: 'acct-stack',
+          children: [
+            jsx(AcctToolbar, {
               children: [
-                jsx('td', { children: asText(row.code) }),
-                jsx('td', { children: asText(row.name) }),
-                jsx('td', { children: jsx('b', { children: fmtINR(row.amount) }) })
+                jsx(SearchInput, {
+                  value: query,
+                  onChange: setQuery,
+                  placeholder: view === 'monthly' ? 'Filter month…' : view === 'categories' ? 'Filter category…' : 'Filter ledger account…'
+                }),
+                jsx(SubTabs, { items: viewTabs, active: view, onChange: setView }),
+                jsx('button', {
+                  type: 'button',
+                  className: 'btn btn--ghost',
+                  onClick: exportCsv,
+                  'data-pl-export-csv': '1',
+                  children: [jsx(Icon, { name: 'download' }), 'Export CSV']
+                }),
+                jsx('button', {
+                  type: 'button',
+                  className: 'btn btn--ghost',
+                  onClick: reload,
+                  children: 'Refresh'
+                })
               ]
             })
+          ]
         })
-      })
+      }),
+      view === 'statement'
+        ? jsxs(Fragment, {
+            children: [
+              jsxs('div', {
+                className: 'acct-grid acct-grid--2',
+                children: [
+                  jsx(Card, {
+                    title: 'Income & Revenue (Ledger)',
+                    sub: 'Income posted across revenue accounts in the selected period.',
+                    children: jsx('div', {
+                      className: 'acct-report',
+                      children: [
+                        jsx(ReportRow, { label: 'Direct inward / sales revenue (4000)', value: fmtINR(revenue.pos) }),
+                        ...(Number(revenue.membership || 0) !== 0
+                          ? [jsx(ReportRow, { label: 'Membership revenue (4100)', value: fmtINR(revenue.membership) })]
+                          : []),
+                        ...(Number(revenue.personalTraining || 0) !== 0
+                          ? [jsx(ReportRow, { label: 'Personal training revenue (4200)', value: fmtINR(revenue.personalTraining) })]
+                          : []),
+                        jsx(ReportRow, { label: 'Inward returns & credit notes (4900)', value: `− ${fmtINR(revenue.returns)}` }),
+                        jsx(ReportRow, { label: 'Gross revenue', value: fmtINR(revenue.gross), strong: true }),
+                        jsx(ReportRow, { label: 'Net revenue', value: fmtINR(revenue.net), tone: 'total', strong: true })
+                      ]
+                    })
+                  }),
+                  jsx(Card, {
+                    title: 'Costs & Net Profit (Ledger)',
+                    sub: 'COGS, operating expenses and bottom-line profit.',
+                    children: jsx('div', {
+                      className: 'acct-report',
+                      children: [
+                        jsx(ReportRow, { label: 'Cost of goods sold (COGS)', value: `− ${fmtINR(r.cogs)}` }),
+                        jsx(ReportRow, { label: `Gross profit (${Number(ratios.grossMarginPct || 0)}% margin)`, value: fmtINR(r.grossProfit), strong: true }),
+                        jsx(ReportRow, { label: 'Operating expenses (OPEX)', value: `− ${fmtINR(opex.total)}` }),
+                        jsx(ReportRow, {
+                          label: `Net ${Number(r.netProfit || 0) >= 0 ? 'profit' : 'loss'} (${Number(ratios.netMarginPct || 0)}% margin)`,
+                          value: fmtINR(r.netProfit),
+                          tone: 'total',
+                          strong: true
+                        })
+                      ]
+                    })
+                  })
+                ]
+              }),
+              jsxs('div', {
+                className: 'acct-grid acct-grid--2',
+                children: [
+                  jsx(Card, {
+                    title: 'Operational Inward vs Expenses Summary',
+                    sub: `${operational.inwardCount || 0} inward · ${operational.expenseCount || 0} expenses in period`,
+                    children: jsx('div', {
+                      className: 'acct-report',
+                      children: [
+                        jsx(ReportRow, { label: `Total inward (${operational.inwardCount || 0} records)`, value: fmtINR(operational.inwardTotal) }),
+                        jsx(ReportRow, { label: 'Collected inward', value: fmtINR(operational.collectedTotal) }),
+                        jsx(ReportRow, { label: `Credit notes / returns (${operational.creditsCount || 0})`, value: `− ${fmtINR(operational.creditsTotal)}` }),
+                        jsx(ReportRow, { label: `Total expenses (${operational.expenseCount || 0} entries)`, value: `− ${fmtINR(operational.expenseTotal)}` }),
+                        jsx(ReportRow, {
+                          label: `Operational net (${Number(operational.operationalMarginPct || 0)}% margin)`,
+                          value: fmtINR(operational.netOperationalProfit),
+                          tone: 'total',
+                          strong: true
+                        })
+                      ]
+                    })
+                  }),
+                  jsx(Card, {
+                    title: 'Inward & Expense Split by Entry Type',
+                    sub: 'Grouped by Client, Normal and Employee classifications.',
+                    children: jsx('div', {
+                      className: 'acct-report',
+                      children: [
+                        ...(revByType.length
+                          ? revByType.map((t) => jsx(ReportRow, { key: `rev-${t.type || t.name}`, label: `Inward · ${t.name} (${t.count})`, value: `${fmtINR(t.amount)} (${t.sharePct}%)` }))
+                          : [jsx(ReportRow, { label: 'Inward by type', value: 'No inward entries' })]),
+                        ...(expByType.length
+                          ? expByType.map((t) => jsx(ReportRow, { key: `exp-${t.type || t.name}`, label: `Expense · ${t.name} (${t.count})`, value: `${fmtINR(t.amount)} (${t.sharePct}%)` }))
+                          : [jsx(ReportRow, { label: 'Expenses by type', value: 'No expense entries' })])
+                      ]
+                    })
+                  })
+                ]
+              }),
+              jsx(Card, {
+                title: 'Operating expenses by ledger account',
+                sub: 'Every expense account that carried a debit in the period.',
+                flush: true,
+                children: jsx(AcctTable, {
+                  head: ['Code', 'Account', 'Amount', 'Share %'],
+                  rows: opexRows,
+                  emptyIcon: 'card',
+                  emptyTitle: 'No operating expenses',
+                  emptyText: 'Nothing was posted to an expense account in this period.',
+                  renderRow: (row) => {
+                    const share = opexTotal > 0 ? Math.round((Number(row.amount || 0) / opexTotal) * 10000) / 100 : 0;
+                    return jsx('tr', {
+                      'data-row': '',
+                      key: row.code,
+                      children: [
+                        jsx('td', { children: asText(row.code) }),
+                        jsx('td', { children: asText(row.name) }),
+                        jsx('td', { children: jsx('b', { children: fmtINR(row.amount) }) }),
+                        jsx('td', { children: `${share}%` })
+                      ]
+                    });
+                  }
+                })
+              })
+            ]
+          })
+        : null,
+      view === 'monthly'
+        ? jsx(Card, {
+            title: 'Month-by-Month Profit & Loss',
+            sub: `${monthlyRows.length} month${monthlyRows.length === 1 ? '' : 's'} in ascending chronological order`,
+            flush: true,
+            children: jsx(AcctTable, {
+              head: ['Month', 'Inward', 'Expenses', 'Operational Net', 'Ledger Revenue', 'Ledger OPEX', 'Ledger Net Profit', 'Margin %'],
+              rows: monthlyRows,
+              emptyIcon: 'reports',
+              emptyTitle: 'No monthly P&L activity',
+              emptyText: 'No inward, expense, or journal activity matched this range.',
+              renderRow: (row) =>
+                jsx('tr', {
+                  'data-row': '',
+                  key: row.month,
+                  children: [
+                    jsx('td', { children: jsx('b', { children: row.month === 'Undated' ? 'Undated' : monthLabel(row.month) }) }),
+                    jsx('td', { children: fmtINR(row.inward) }),
+                    jsx('td', { children: fmtINR(row.expenses) }),
+                    jsx('td', {
+                      children: jsx('span', {
+                        className: Number(row.operationalNet || 0) >= 0 ? 'acct-in' : 'acct-due--overdue',
+                        children: fmtINR(row.operationalNet)
+                      })
+                    }),
+                    jsx('td', { children: fmtINR(row.ledgerRevenue) }),
+                    jsx('td', { children: fmtINR(row.ledgerExpenses) }),
+                    jsx('td', {
+                      children: jsx('b', {
+                        className: Number(row.ledgerNetProfit || 0) >= 0 ? 'acct-in' : 'acct-due--overdue',
+                        children: fmtINR(row.ledgerNetProfit)
+                      })
+                    }),
+                    jsx('td', { children: `${Number(row.marginPct || 0)}%` })
+                  ]
+                })
+            })
+          })
+        : null,
+      view === 'categories'
+        ? jsxs('div', {
+            className: 'acct-grid acct-grid--2',
+            children: [
+              jsx(Card, {
+                title: 'Inward / Revenue by Category',
+                sub: `${revCatRows.length} categor${revCatRows.length === 1 ? 'y' : 'ies'}`,
+                flush: true,
+                children: jsx(AcctTable, {
+                  head: ['Category', 'Records', 'Amount', 'Share %'],
+                  rows: revCatRows,
+                  emptyIcon: 'receipt',
+                  emptyTitle: 'No inward categories',
+                  emptyText: 'No inward records in this period.',
+                  renderRow: (row) =>
+                    jsx('tr', {
+                      'data-row': '',
+                      key: row.name,
+                      children: [
+                        jsx('td', { children: jsx('b', { children: asText(row.name) }) }),
+                        jsx('td', { children: fmtCount(row.count) }),
+                        jsx('td', { children: jsx('b', { children: fmtINR(row.amount) }) }),
+                        jsx('td', { children: `${Number(row.sharePct || 0)}%` })
+                      ]
+                    })
+                })
+              }),
+              jsx(Card, {
+                title: 'Expenses by Category',
+                sub: `${expCatRows.length} categor${expCatRows.length === 1 ? 'y' : 'ies'}`,
+                flush: true,
+                children: jsx(AcctTable, {
+                  head: ['Category', 'Entries', 'Amount', 'Share %'],
+                  rows: expCatRows,
+                  emptyIcon: 'card',
+                  emptyTitle: 'No expense categories',
+                  emptyText: 'No expense entries in this period.',
+                  renderRow: (row) =>
+                    jsx('tr', {
+                      'data-row': '',
+                      key: row.name,
+                      children: [
+                        jsx('td', { children: jsx('b', { children: asText(row.name) }) }),
+                        jsx('td', { children: fmtCount(row.count) }),
+                        jsx('td', { children: jsx('b', { children: fmtINR(row.amount) }) }),
+                        jsx('td', { children: `${Number(row.sharePct || 0)}%` })
+                      ]
+                    })
+                })
+              })
+            ]
+          })
+        : null
     ]
   });
 }
@@ -7200,6 +7514,7 @@ function AccountsPage({ route }) {
   else if (sub === 'assets') content = jsx(AssetsPage, {});
   else if (sub === 'asset-categories') content = jsx(GenericMasterModule, { config: ASSET_CATEGORY_CONFIG });
   else if (sub === 'adjustment-entry') content = jsx(AdjustmentEntryPage, {});
+  else if (sub === 'profit-loss') content = jsx(ProfitLossReport, {});
   else if (sub === 'reports') content = jsx(ReportsPage, {});
   else content = jsx(DashboardPage, {});
 

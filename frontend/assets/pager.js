@@ -34,7 +34,8 @@ const normalizePageSize = (val, fallback = PAGE_SIZE) => {
 
 const readStoredPageSize = (base, fallback = PAGE_SIZE) => {
   try {
-    const raw = localStorage.getItem(`tessly:pageSize:${base}`);
+    localStorage.removeItem(`tessly:pageSize:${base}`);
+    const raw = sessionStorage.getItem(`tessly:pageSize:${base}`);
     if (raw) return normalizePageSize(raw, fallback);
   } catch {}
   return fallback;
@@ -42,7 +43,7 @@ const readStoredPageSize = (base, fallback = PAGE_SIZE) => {
 
 const saveStoredPageSize = (base, val) => {
   try {
-    localStorage.setItem(`tessly:pageSize:${base}`, String(val));
+    sessionStorage.setItem(`tessly:pageSize:${base}`, String(val));
   } catch {}
 };
 
