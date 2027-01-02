@@ -4956,7 +4956,118 @@ html body td.tl-act-cell > *{display:flex!important;align-items:center;justify-c
 html body td.tl-act-cell .tl-act-slots{justify-content:center}
 html body table.table.table.table th.tl-act-th.tl-act-th,html body table.table.table.table td.tl-act-cell.tl-act-cell,html body table th.tl-act-th.tl-act-th,html body table td.tl-act-cell.tl-act-cell{padding-left:12px!important;padding-right:12px!important;width:1%!important;min-width:0!important;max-width:none!important;text-align:center!important}
 
-/* Global Fixed Header + 10-Row Inner Scroll Container (applies across all list tables) */
+/* ==========================================================================
+   SUPPORT PAGE (/support) UI/UX RESTORATION
+   Overrides global `label { flex-direction: column }` & button rules so the
+   help search bar stays inline left-aligned and FAQ accordion items render cleanly.
+   ========================================================================== */
+html body .page.sp .sp-hero {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-card, 20px) !important;
+  padding: 20px !important;
+  margin-bottom: var(--gap, 16px) !important;
+}
+html body .page.sp label.sp-search,
+html body .page.sp .sp-search {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  width: 100% !important;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 14px 0 18px !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--line-2, rgba(20, 28, 45, 0.16)) !important;
+  background: var(--raised, var(--card)) !important;
+  box-sizing: border-box !important;
+}
+html body .page.sp .sp-search:focus-within {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent) !important;
+}
+html body .page.sp .sp-search > .ico,
+html body .page.sp .sp-search > svg {
+  position: static !important;
+  transform: none !important;
+  flex: 0 0 auto !important;
+  width: 18px !important;
+  height: 18px !important;
+  color: var(--muted) !important;
+  margin: 0 !important;
+}
+html body .page.sp .sp-search > input[type="search"],
+html body .page.sp .sp-search > input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: left !important;
+  font-size: var(--fs-base, 14px) !important;
+  font-weight: 500 !important;
+  color: var(--text) !important;
+  outline: none !important;
+}
+html body .page.sp .sp-search > input::placeholder {
+  color: var(--faint, var(--muted)) !important;
+  text-align: left !important;
+  opacity: 0.85 !important;
+}
+html body .page.sp .sp-faq__q {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  padding: 14px 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: left !important;
+  font-size: var(--fs-base, 14px) !important;
+  font-weight: 600 !important;
+  color: var(--text) !important;
+  white-space: normal !important;
+}
+html body .page.sp .sp-faq__q:hover {
+  color: var(--primary-ink, var(--primary)) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body .page.sp .sp-faq__q > span {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  text-align: left !important;
+  font-size: var(--fs-base, 14px) !important;
+  line-height: 1.45 !important;
+}
+html body .page.sp .sp-faq__icon {
+  flex: 0 0 auto !important;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 6px !important;
+  border-radius: 8px !important;
+  background: var(--well, rgba(20, 28, 45, 0.06)) !important;
+  color: var(--text) !important;
+  transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease !important;
+}
+html body .page.sp .sp-faq__item.is-open .sp-faq__icon {
+  background: var(--primary) !important;
+  color: var(--on-primary, #ffffff) !important;
+  transform: rotate(45deg) !important;
+}
+
 .table-wrap[data-row-limit="10"] {
   overflow-y: auto !important;
   overflow-x: auto !important;

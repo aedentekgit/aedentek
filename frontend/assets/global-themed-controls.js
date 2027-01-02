@@ -1735,7 +1735,7 @@
     return false;
   }
 
-  const CHIP_SKIP = /(^|\s)(side__close|side__theme|side__collapse|top__bell|top__sidebar-toggle|top__branch-x|top__range-main|top__range-x|top__range-chev|tl-chev|me-btn|nav__chev|nav__item|ibtn--close|switch|tabbar__|side-goal|form-save-row|tl-cancel|lb-card__open|lb-cont|lb-mark|dl-owner|dl-chip|dl-clear|dl-col__add|ol-print-btn|acct-pdf-export-btn|rl-perm-bulk-btn|rl-branch-pill|rl-status-toggle|rl-branch-dd__trigger|rl-branch-dd__opt|tl-branch-ms__trigger|tl-branch-ms__chip-x|tl-branch-ms__clear-btn|pr-eye-btn|pr-change-pw-btn|tl-deploy-toast__close|tl-deploy-toast__btn|ca-\S*|sc-\S*)(\s|$)/;
+  const CHIP_SKIP = /(^|\s)(side__close|side__theme|side__collapse|top__bell|top__sidebar-toggle|top__branch-x|top__range-main|top__range-x|top__range-chev|tl-chev|me-btn|nav__chev|nav__item|ibtn--close|switch|tabbar__|side-goal|form-save-row|tl-cancel|lb-card__open|lb-cont|lb-mark|dl-owner|dl-chip|dl-clear|dl-col__add|ol-print-btn|acct-pdf-export-btn|rl-perm-bulk-btn|rl-branch-pill|rl-status-toggle|rl-branch-dd__trigger|rl-branch-dd__opt|tl-branch-ms__trigger|tl-branch-ms__chip-x|tl-branch-ms__clear-btn|pr-eye-btn|pr-change-pw-btn|tl-deploy-toast__close|tl-deploy-toast__btn|sp-faq__q|sp-topic|ca-\S*|sc-\S*)(\s|$)/;
   function globalActKind(el) {
     if (el.classList.contains('lb-card__open') || el.classList.contains('lb-cont') || el.classList.contains('dl-owner')) return null;
     if (isCalendarElement(el)) return null;
@@ -1795,7 +1795,13 @@
         return;
       }
       if (el.dataset.tlAct) return;                                  // already a table chip
-      if (el.closest('.glv3-page, .tl-dialog, .menu, .finder, .tl-stage, .vault-input-group, .ib-conv__head, .ca-wrap, .ca-grid, .ca-cell, .ca-month, .ca-day, .ca-ag, [class*="ca-"]')) return;
+      if (el.closest('.glv3-page, .tl-dialog, .menu, .finder, .tl-stage, .vault-input-group, .ib-conv__head, .sp-faq, .sp-topics, .sp-hero, .ca-wrap, .ca-grid, .ca-cell, .ca-month, .ca-day, .ca-ag, [class*="ca-"]')) {
+        if (el.dataset.tlAct || el.classList.contains('tl-act')) {
+          delete el.dataset.tlAct;
+          el.classList.remove('tl-act', 'tl-act--delete', 'tl-act--edit', 'tl-act--view', 'tl-act--download', 'tl-act--send', 'tl-act--star', 'tl-act--text');
+        }
+        return;
+      }
       if (CHIP_SKIP.test(' ' + (el.className || '') + ' ')) return;
       if (el.closest('.side__foot, .tabbar')) return;
       if (el.getAttribute('role') === 'switch') return;
