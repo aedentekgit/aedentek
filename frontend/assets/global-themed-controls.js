@@ -3228,7 +3228,10 @@
         hidden: loadHiddenSet(sKey, cols),
         filters: st ? st.filters : new Map(), // colKey -> { query: string, selected: Set<string>|null }
         barEl: st ? st.barEl : null,
-        emptyEl: st ? st.emptyEl : null
+        emptyEl: st ? st.emptyEl : null,
+        colBtnEl: st ? st.colBtnEl : null,
+        inlineCtlsEl: st ? st.inlineCtlsEl : null,
+        fltBtnEl: st ? st.fltBtnEl : null
       };
       stateMap.set(table, st);
     } else {
@@ -3405,6 +3408,11 @@
 
     if (!st.barEl || !st.barEl.isConnected || st.barEl.nextElementSibling !== wrap) {
       if (st.barEl && st.barEl.parentNode) st.barEl.parentNode.removeChild(st.barEl);
+      Array.from(wrap.parentNode.children || []).forEach(function (child) {
+        if (child !== wrap && child.matches && child.matches('.tl-tbl-bar') && child._tlTable === table) {
+          wrap.parentNode.removeChild(child);
+        }
+      });
       var bar = document.createElement('div');
       bar.className = 'tl-tbl-bar';
       bar.setAttribute('data-tl-colbar', '1');
@@ -3423,7 +3431,10 @@
     }
 
     if (dock) {
-      st.inlineCtlsEl.appendChild(st.colBtnEl);
+      Array.from(st.inlineCtlsEl.children).forEach(function (ch) {
+        if (ch !== st.colBtnEl) st.inlineCtlsEl.removeChild(ch);
+      });
+      if (st.colBtnEl.parentNode !== st.inlineCtlsEl) st.inlineCtlsEl.appendChild(st.colBtnEl);
       if (st.inlineCtlsEl.parentNode !== dock) {
         var anchorCta = dock.querySelector('.btn--primary');
         if (anchorCta && anchorCta.parentNode === dock) {
@@ -3434,7 +3445,10 @@
       }
     } else {
       if (st.inlineCtlsEl.parentNode) st.inlineCtlsEl.parentNode.removeChild(st.inlineCtlsEl);
-      st.barEl._rightEl.appendChild(st.colBtnEl);
+      Array.from(st.barEl._rightEl.children).forEach(function (ch) {
+        if (ch !== st.colBtnEl) st.barEl._rightEl.removeChild(ch);
+      });
+      if (st.colBtnEl.parentNode !== st.barEl._rightEl) st.barEl._rightEl.appendChild(st.colBtnEl);
     }
 
     return { docked: Boolean(dock), bar: st.barEl };
