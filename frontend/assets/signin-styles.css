@@ -5068,6 +5068,7 @@ html body .page.sp .sp-faq__item.is-open .sp-faq__icon {
   transform: rotate(45deg) !important;
 }
 
+/* Global Fixed Header + 10-Row Inner Scroll Container (applies across all list tables) */
 .table-wrap[data-row-limit="10"] {
   overflow-y: auto !important;
   overflow-x: auto !important;
